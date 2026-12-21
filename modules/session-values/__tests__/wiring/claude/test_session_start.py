@@ -21,6 +21,7 @@ from baseline.file_names import (
     WIRING_LOG_FILE_NAME,
 )
 from baseline.wired_folder.places import places_of
+from lib.names.names import path_key
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -28,7 +29,7 @@ from lib.sessions.values import SESSION_ID_VARIABLE
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
 BRAND = WIRING_FOLDER.name
-MODULE_NAME = "session-values"
+MODULE_NAME = path_key(MODULE_FOLDER)
 SETTINGS_FILE_NAME = "settings.json"
 SESSION_ID = "session-1"
 TIMEOUT_SECONDS = 30
@@ -130,7 +131,7 @@ class SessionStartTest(unittest.TestCase):
     # The Wiring Run //
 
     def test_a_wiring_run_with_the_agent_module_has_only_the_unread_handoffs_and_writes_the_hook_and_the_allow_rules(self) -> None:
-        wiring = wire_temporary_profile(self.root, BRAND, [LoadedModule(MODULE_FOLDER, name=MODULE_NAME), LoadedModule(agent_module_folder(BRAND))], profile_name="bakery")
+        wiring = wire_temporary_profile(self.root, BRAND, [LoadedModule(MODULE_FOLDER), LoadedModule(agent_module_folder(BRAND))], profile_name="bakery")
         engine, profile, result = wiring.engine, wiring.profile, wiring.result
         self.assertEqual(result.issues.as_dicts(), [])
         settings = json.loads((result.wired_folder / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))

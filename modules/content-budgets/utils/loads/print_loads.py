@@ -19,8 +19,11 @@ from typing import List, Mapping, Optional, Sequence
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
 from baseline.scripts.script_session import ScriptSessionError, script_entry_name
+from lib.files.python_file import load_python_file
 
-from loads_file import loads_path, read_loads
+loads_file = load_python_file(Path(__file__).resolve().parent / "loads_file.py", once=True)
+loads_path = loads_file.loads_path
+read_loads = loads_file.read_loads
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Sequence
 
@@ -15,20 +14,14 @@ from lib.forms.status_line_part import STATUS_LINE_PART, status_line_part_proble
 # CONSTANTS ---------------------------------------------------------------- #
 
 STATUS_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "status"
-PARTS_FILE_MODULE = "status_parts_file"
 GROUPS_OPTION = "groups"
 
 # HELPERS ---------------------------------------------------------------- #
 
 
 def _status_file(name: str):
-    """Load a file of the script folder, which owns the built-in groups and the form of the parts file. The folder is first on the import path while it loads, since its files import the parts file by name, which is taken out of the loaded modules again."""
-    sys.path.insert(0, str(STATUS_FOLDER))
-    try:
-        return load_python_file(STATUS_FOLDER / f"{name}.py", f"session_status_line_{name}")
-    finally:
-        sys.path.remove(str(STATUS_FOLDER))
-        sys.modules.pop(PARTS_FILE_MODULE, None)
+    """Load a file of the script folder, which owns the built-in groups and the form of the parts file, by its path."""
+    return load_python_file(STATUS_FOLDER / f"{name}.py", once=True)
 
 
 def _source(context) -> str:
@@ -67,7 +60,7 @@ def chosen_names(context, available: Sequence[str]) -> List[str]:
 
 def write_status_parts(context) -> None:
     """Write the parts file: the chosen groups in order, the built-in ones first, with the wired folder and the brand of the run."""
-    parts_file = _status_file(PARTS_FILE_MODULE)
+    parts_file = _status_file("status_parts_file")
     builtin = list(_status_file("status_line").BUILTIN_GROUPS)
     handed = handed_groups(context, builtin)
     commands = {group["name"]: group["command"] for group in handed}

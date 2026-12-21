@@ -20,6 +20,7 @@ from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
 from baseline.wired_folder.places import places_of
 from lib.files.files import render_json_object
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -88,8 +89,8 @@ class ExamplesScriptTest(unittest.TestCase):
         code, output, errors = self.run_script("list", "--module", str(self.module))
         self.assertEqual(code, 0, errors)
         self.assertEqual(output.splitlines(), [
-            f"Example: {MODULE_NAME}: content/{MARKDOWN_EXAMPLE.as_posix()}",
-            f"Example: {MODULE_NAME}: content/{TERMS_FILE.as_posix()}: {EXAMPLE_TERM}",
+            f"Example: {path_key(self.module)}: content/{MARKDOWN_EXAMPLE.as_posix()}",
+            f"Example: {path_key(self.module)}: content/{TERMS_FILE.as_posix()}: {EXAMPLE_TERM}",
         ])
         self.assertEqual(self.snapshot(), before)
 
@@ -123,7 +124,7 @@ class ExamplesScriptTest(unittest.TestCase):
         engine_module = engine / "modules" / ENGINE_MODULE_NAME
         write_module(engine_module)
         wired = self.root / "wired"
-        places = places_of(self.root / "profile", engine, {MODULE_NAME: self.module, ENGINE_MODULE_NAME: engine_module})
+        places = places_of(self.root / "profile", engine, {path_key(self.module): self.module, path_key(engine_module): engine_module})
         write_text(wired / PLACES_FILE_NAME, render_json_object(places.to_dict()))
         code, output, errors = self.run_script("list", environ={WIRED_FOLDER_VARIABLE: str(wired)})
         self.assertEqual(code, 0, errors)

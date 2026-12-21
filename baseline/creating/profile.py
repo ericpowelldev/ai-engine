@@ -12,7 +12,7 @@ from typing import List, Optional, Sequence
 
 from baseline.connectors.wiring_load import brand_problem
 from baseline.creating.module import folder_problem, relative_path, remove_written
-from baseline.file_names import MODULE_CONFIG_FILE_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, TEMPLATES_FOLDER_NAME
+from baseline.file_names import LOAD_ORDER_FILE_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, TEMPLATES_FOLDER_NAME
 from baseline.launching.path_entry import Machine
 from baseline.launching.ready import ReadyProfile, ready_profile
 from baseline.profiles.known import list_known_profiles
@@ -84,12 +84,12 @@ def _write_profile(engine_root: Path, folder: Path, profile_text: str) -> None:
 # CORE - PROJECT PROFILE ---------------------------------------------------------------- #
 
 
-def create_project_profile(project_folder: Path, name: str, description: str, module_settings: Optional[dict] = None) -> Path:
-    """Write the profile folder of a project, `.profile/`: its `profile.json` with the name and the description and no brand, and its `module-config.json` with the settings of each module when given. Nothing is wired and no launcher is made. Gives the profile folder, and raises OSError when a file cannot be written."""
+def create_project_profile(project_folder: Path, name: str, description: str, entries: Optional[List[dict]] = None) -> Path:
+    """Write the profile folder of a project, `.profile/`: its `profile.json` with the name and the description and no brand, and its `load-order.json` with the entries when given. Nothing is wired and no launcher is made. Gives the profile folder, and raises OSError when a file cannot be written."""
     profile_folder = Path(project_folder) / PROJECT_PROFILE_FOLDER_NAME
     write_whole(profile_folder / PROFILE_FILE_NAME, render_json_object({"name": name, "description": description}))
-    if module_settings:
-        write_whole(profile_folder / MODULE_CONFIG_FILE_NAME, render_json_object({"modules": module_settings}))
+    if entries:
+        write_whole(profile_folder / LOAD_ORDER_FILE_NAME, render_json_object({"modules": entries}))
     return profile_folder
 
 

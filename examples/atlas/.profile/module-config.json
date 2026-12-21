@@ -1,14 +1,3 @@
 {
-  "modules": {
-    "project-atlas": {
-      "project": "The spring seed swap",
-      "records": {
-        "assets": {
-          "store": "outside",
-          "where": "the library's shared photo album",
-          "form": "photos of the table layout and the sign sheets"
-        }
-      }
-    }
-  }
+  "envs": {}
 }

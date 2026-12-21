@@ -14,9 +14,11 @@ import sys
 from pathlib import Path
 
 from baseline.scripts.script_session import ScriptSessionError, script_entry_name
+from lib.files.python_file import load_python_file
 
-import hook_answer
-from limit_checks import check_soft_token_limit
+hook_answer = load_python_file(Path(__file__).resolve().parent / "hook_answer.py", once=True)
+limit_checks = load_python_file(hook_answer.LIMITS_FOLDER / "limit_checks.py", once=True)
+check_soft_token_limit = limit_checks.check_soft_token_limit
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 

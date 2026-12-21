@@ -16,6 +16,7 @@ from baseline.connectors.wire_profile import WireProfileResult
 from baseline.connectors.wiring_load import PHASE_HAND, load_wiring
 from baseline.issues.issues import Issues
 from lib.forms.orientation_report_part import is_script_part
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -26,22 +27,22 @@ FIXTURES = MODULE_FOLDER / "__fixtures__" / "wiring"
 FLOWS_MODULE = FIXTURES / BRAND / "bakery-orders"
 READER_MODULE = FIXTURES / "shared" / "report-reader"
 MODULE_JSON = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))
-DOCUMENTS = f"documents/{FLOWS_MODULE.name}/flows/order"
+DOCUMENTS = f"documents/{path_key(FLOWS_MODULE)}/flows/order"
 PARTS_FILE = "report-parts.json"
 
 # The parts of the orientation report that this module hands, which no module of the run reads without the reader.
-PARTS_ISSUE = {"source": "handoff orientation_report_part", "message": f"handed by {MODULE_FOLDER.name}, and no loaded module reads it"}
+PARTS_ISSUE = {"source": "handoff orientation_report_part", "message": f"handed by {path_key(MODULE_FOLDER)}, and no loaded module reads it"}
 # The part of the status line that this module hands, which no module of the run reads without a status line module.
-STATUS_PART_ISSUE = {"source": "handoff status_line_part", "message": f"handed by {MODULE_FOLDER.name}, and no loaded module reads it"}
+STATUS_PART_ISSUE = {"source": "handoff status_line_part", "message": f"handed by {path_key(MODULE_FOLDER)}, and no loaded module reads it"}
 # The content of this module's amendment, which no module of the run applies without a module that handles amendments.
-AMENDMENTS_ISSUE = {"source": "content-type amendments", "message": f"no loaded module handles it, so the content of {MODULE_FOLDER.name} is ignored"}
+AMENDMENTS_ISSUE = {"source": "content-type amendments", "message": f"no loaded module handles it, so the content of {path_key(MODULE_FOLDER)} is ignored"}
 
 # HELPERS ---------------------------------------------------------------- #
 
 
 def handed_flows_file():
     """Import the file of this module's flows hand connector as the wiring loads it, so that its relative imports resolve."""
-    wirings = load_wiring([SimpleNamespace(name=MODULE_FOLDER.name, folder=str(MODULE_FOLDER))], BRAND, Issues())
+    wirings = load_wiring([SimpleNamespace(name=path_key(MODULE_FOLDER), folder=str(MODULE_FOLDER))], BRAND, Issues())
     [function] = [connector.function for connector in wirings[0].connectors[PHASE_HAND] if connector.function.__name__ == "hand_flows"]
     return importlib.import_module(function.__module__)
 
@@ -75,7 +76,7 @@ class FlowsWiringTest(unittest.TestCase):
 
     def keep_command(self, result: WireProfileResult, flow: str) -> str:
         """Give the command that keeps a flow, as this module's procedures write it."""
-        return run_line(str(self.engine), result.wired_folder, MODULE_FOLDER.name, "select", [flow])
+        return run_line(str(self.engine), result.wired_folder, path_key(MODULE_FOLDER), "select", [flow])
 
     def test_a_flow_becomes_its_procedure_its_guides_and_its_documents_with_their_pointers_as_paths(self) -> None:
         result = self.wire([FLOWS_MODULE])
@@ -105,9 +106,9 @@ class FlowsWiringTest(unittest.TestCase):
         script_parts = [part for part in handed["parts"] if is_script_part(part)]
         self.assertEqual(len(text_parts), 1)
         self.assertIn("- order: Baking to order.", text_parts[0]["text"])
-        self.assertIn(run_line(str(self.engine), result.wired_folder, MODULE_FOLDER.name, "select", ["--default"]), text_parts[0]["text"])
+        self.assertIn(run_line(str(self.engine), result.wired_folder, path_key(MODULE_FOLDER), "select", ["--default"]), text_parts[0]["text"])
         self.assertNotIn("catering", text_parts[0]["text"])
-        self.assertEqual([(part["module"], part["script"]) for part in script_parts], [(MODULE_FOLDER.name, "current")])
+        self.assertEqual([(part["module"], part["script"]) for part in script_parts], [(path_key(MODULE_FOLDER), "current")])
         self.assertIn(script_parts[0]["script"], MODULE_JSON["scripts"])
 
     def test_the_flows_part_carries_the_question_that_asks_which_flow_to_work_in_whenever_a_flow_is_routed(self) -> None:
@@ -118,7 +119,7 @@ class FlowsWiringTest(unittest.TestCase):
 
     def settings_of(self, result: WireProfileResult) -> dict:
         """Read the settings file that this module's folder of the wired folder holds."""
-        return json.loads((result.wired_folder / MODULE_FOLDER.name / "flows.json").read_text(encoding="utf-8"))
+        return json.loads((result.wired_folder / path_key(MODULE_FOLDER) / "flows.json").read_text(encoding="utf-8"))
 
     def test_a_default_flow_that_names_a_known_flow_is_kept_in_the_settings_file(self) -> None:
         result = self.wire([FLOWS_MODULE], {"default_flow": "order"})

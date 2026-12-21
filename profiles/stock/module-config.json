@@ -1,20 +1,3 @@
 {
-  "modules": {
-    "content-budgets": {
-      "exempt_procedures": ["audit-module", "entry", "retro", "study"]
-    },
-    "content-type-glossary": {
-      "see_content_type": "activities"
-    },
-    "worker-tiers": {
-      "tier_content_types": {
-        "xs": ["activities", "glossary"],
-        "sm": ["activities", "glossary"],
-        "md": ["activities", "glossary"],
-        "lg": ["activities", "glossary"],
-        "xl": ["activities", "glossary"]
-      }
-    }
-  },
   "envs": {}
 }

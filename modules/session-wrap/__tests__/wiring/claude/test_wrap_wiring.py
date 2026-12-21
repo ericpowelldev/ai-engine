@@ -7,7 +7,6 @@ import os
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,21 +16,21 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_fo
 from baseline.connectors.wire_profile import WireProfileResult
 from baseline.file_names import LOCAL_FOLDER_NAME, STATE_FOLDER_NAME
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
+from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
 COLD_WRAP_FOLDER = MODULE_FOLDER / "utils" / "cold_wrap"
-if str(COLD_WRAP_FOLDER) not in sys.path:
-    sys.path.insert(0, str(COLD_WRAP_FOLDER))
 
-import cold_wrap  # noqa: E402
-import cold_wrap_settings  # noqa: E402
+cold_wrap = load_python_file(COLD_WRAP_FOLDER / "cold_wrap.py", once=True)
+cold_wrap_settings = load_python_file(COLD_WRAP_FOLDER / "cold_wrap_settings.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-MODULE_NAME = MODULE_FOLDER.name
+MODULE_NAME = path_key(MODULE_FOLDER)
 BRAND = WIRING_FOLDER.name
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "wiring" / "claude"
 WATCHER_FILE = WIRING_FOLDER / "cold_wrap_watcher.py"

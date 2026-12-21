@@ -14,21 +14,16 @@ import unittest
 from pathlib import Path
 
 from lib.files.lock_folder import LOCK_OWNER_FILE
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 UTILS_FOLDER = MODULE_FOLDER / "utils" / "loading"
 
-# The scripts import their siblings by name, as they do when they run from their own folder. No bytecode is written into the module's folder.
-sys.path.insert(0, str(UTILS_FOLDER))
-_writes_bytecode = sys.dont_write_bytecode
-sys.dont_write_bytecode = True
-import loaded_log  # noqa: E402
-import pieces  # noqa: E402
-import prompt_line  # noqa: E402
-
-sys.dont_write_bytecode = _writes_bytecode
+loaded_log = load_python_file(UTILS_FOLDER / "loaded_log.py", once=True)
+pieces = load_python_file(UTILS_FOLDER / "pieces.py", once=True)
+prompt_line = load_python_file(UTILS_FOLDER / "prompt_line.py", once=True)
 
 SESSION_ID = "session-1"
 

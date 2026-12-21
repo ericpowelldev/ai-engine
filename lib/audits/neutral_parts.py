@@ -17,7 +17,7 @@ WIRING_FOLDER = "wiring"
 SHARED_WIRING_FOLDER = "shared"
 
 # The folders of the engine's root that name no brand, whole, and the engine's documents and examples besides the files directly at its root, each relative to the engine's root.
-NEUTRAL_ENGINE_FOLDERS = (TESTS_FOLDER, "baseline", "lib", "profiles", "templates")
+NEUTRAL_ENGINE_FOLDERS = (FIXTURES_FOLDER, TESTS_FOLDER, "baseline", "lib", "profiles", "templates")
 ENGINE_DOCUMENTS = ("docs", "examples", f"{MODULES_FOLDER}/README.md")
 
 # HELPERS ---------------------------------------------------------------- #

@@ -90,7 +90,7 @@ def stack_sections(resolved: ResolvedProfile, issues: Issues) -> List[StackSecti
         StackSection("Profiles, from the engine's own to the launched one:", tuple(profile_line(profile) for profile in resolved.chain)),
         StackSection("Project's profile:", (profile_line(project),) if project is not None else ()),
         StackSection("Modules, in load order:", tuple(f"{module.name}  [{module.folder}]" for module in resolved.modules)),
-        StackSection("Entries that do not load:", tuple(f"{entry.name}: {entry.reason}  [{entry.file}]" for entry in resolved.skipped)),
+        StackSection("Entries that do not load:", tuple(f"{entry.path}: {entry.reason}  [{entry.file}]" for entry in resolved.skipped)),
     ]
     sections += [StackSection(f"Settings of {module.name}:", tuple(setting_lines(module.settings, module.setting_sources))) for module in resolved.modules]
     sections.append(StackSection("Envs:", tuple(env_lines(resolved.envs))))

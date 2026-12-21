@@ -2,7 +2,6 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib.util
 import os
 import shlex
 import sys
@@ -12,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import write_text
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,28 +20,12 @@ STATUS_FOLDER = MODULE_FOLDER / "utils" / "status"
 GROUP_COMMAND = MODULE_FOLDER / "__fixtures__" / "utils" / "status" / "group_command.py"
 SESSION_ID = "session-1"
 WIRED_FOLDER = "/wired/bakery"
-
-# The sibling file that the renderer imports by name, taken out of the loaded modules again so that no other test finds it.
-SIBLING_NAMES = ("status_parts_file",)
-
 # HELPERS ---------------------------------------------------------------- #
 
 
 def status_file(name: str):
-    """Import a file of the script folder by its path, with its folder first on the import path and no bytecode written."""
-    sys.path.insert(0, str(STATUS_FOLDER))
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location(f"session_status_line_{name}", STATUS_FOLDER / f"{name}.py")
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-        sys.path.remove(str(STATUS_FOLDER))
-        for sibling in SIBLING_NAMES:
-            sys.modules.pop(sibling, None)
+    """Load a file of the script folder by its path under a name of its own."""
+    return load_python_file(STATUS_FOLDER / f"{name}.py", f"session_status_line_{name}")
 
 
 def command(mode: str) -> str:

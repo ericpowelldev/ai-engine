@@ -20,7 +20,7 @@ from baseline.file_names import (
 )
 from baseline.launching.launch_facts import read_launch_facts
 
-from .wiring_test_kit import BRAND, MODULE_FOLDER, MODULE_NAME, PLATFORM
+from .wiring_test_kit import BRAND, MODULE_FOLDER, PLATFORM
 
 # CORE - LAUNCH FACTS TESTS ---------------------------------------------------------------- #
 
@@ -38,7 +38,7 @@ class LaunchFactsTest(unittest.TestCase):
         self.stock = write_stock_profile(self.engine)
         self.profile = self.root / "profiles" / "bakery"
         write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", "brands": [BRAND]})
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"name": MODULE_NAME, "path": str(MODULE_FOLDER)}]})
+        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(MODULE_FOLDER)}]})
 
     def test_a_wiring_run_returns_and_writes_the_handed_launch_facts(self) -> None:
         result = wire_profile(

@@ -5,18 +5,18 @@
 import contextlib
 import importlib.util
 import io
-import sys
 import unittest
 from pathlib import Path
 from typing import Tuple
 
+from lib.files.python_file import load_python_file
+
 MODULE_FOLDER = Path(__file__).resolve().parents[4]
 CHECK_FOLDER = MODULE_FOLDER / "content" / "checks" / "fast-audits"
 SESSION_CASE_FOLDER = MODULE_FOLDER / "__tests__" / "utils" / "audits"
-if str(SESSION_CASE_FOLDER) not in sys.path:
-    sys.path.insert(0, str(SESSION_CASE_FOLDER))
 
-from audit_session_case import make_audit_session  # noqa: E402
+audit_session_case = load_python_file(SESSION_CASE_FOLDER / "audit_session_case.py", once=True)
+make_audit_session = audit_session_case.make_audit_session
 
 # HELPERS ---------------------------------------------------------------- #
 

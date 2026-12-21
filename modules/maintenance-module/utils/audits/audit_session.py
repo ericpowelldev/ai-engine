@@ -19,6 +19,7 @@ from baseline.profiles.resolve import LoadedModule, ProfileFolderError, Resolved
 from baseline.scripts.script_session import ScriptSessionError, entry_settings, script_profile
 from baseline.wired_folder.places import Places, PlacesError, read_places
 from lib.files.files import read_json_object
+from lib.names.names import path_key
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -134,8 +135,8 @@ def add_wired_option(parser: argparse.ArgumentParser) -> None:
 
 
 def unknown_module_problem(argument: str, session_problem: str) -> str:
-    """Say that an argument names no module, with why the session could not be read when it could not."""
-    return f"{argument} is no folder of a module and no entry name of a loaded module" + (f" ({session_problem})" if session_problem else "")
+    """Say that an argument names no module folder, with why the session could not be read when it could not."""
+    return f"{argument} is no folder that holds a {MODULE_FILE_NAME}" + (f" ({session_problem})" if session_problem else "")
 
 
 # CORE - TARGET ---------------------------------------------------------------- #
@@ -147,17 +148,9 @@ def module_folder_of(file: Path) -> Optional[Path]:
 
 
 
-def resolve_target(argument: str, session: Optional[ModuleSession]) -> Optional[AuditTarget]:
-    """Give the module an argument names: a folder with a `module.json`, or the entry name of a module the session loads. None when it names neither."""
-    folder = Path(argument)
-    if (folder / MODULE_FILE_NAME).is_file():
-        folder = folder.resolve()
-        loaded = loaded_module_at(session, folder) if session is not None else None
-        if loaded is not None:
-            return AuditTarget(folder, loaded.name)
-        name = declared_object(folder).get("name")
-        return AuditTarget(folder, name if isinstance(name, str) and name else folder.name)
-    if session is None:
+def resolve_target(argument: str) -> Optional[AuditTarget]:
+    """Give the module whose folder an argument names, from the current folder when it is relative, with its module key, or None when the folder holds no module.json."""
+    folder = Path(os.path.abspath(argument))
+    if not (folder / MODULE_FILE_NAME).is_file():
         return None
-    loaded = next((module for module in session.resolved.modules if module.name == argument), None)
-    return AuditTarget(Path(loaded.folder).resolve(), loaded.name) if loaded is not None else None
+    return AuditTarget(folder.resolve(), path_key(folder))

@@ -17,9 +17,11 @@ from typing import Callable, Dict, Optional
 
 from lib.files import lock_folder
 from lib.files.files import write_whole
+from lib.files.python_file import load_python_file
 from lib.transcripts.model import Cursor
 
-from usage_ledger import FIGURE_KEYS
+usage_ledger = load_python_file(Path(__file__).resolve().parent / "usage_ledger.py", once=True)
+FIGURE_KEYS = usage_ledger.FIGURE_KEYS
 
 # TYPES ---------------------------------------------------------------- #
 

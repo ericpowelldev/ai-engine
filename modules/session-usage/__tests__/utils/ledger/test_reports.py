@@ -5,25 +5,24 @@
 import contextlib
 import io
 import json
-import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
 from baseline.launching.variables import ENTRY_NAME_VARIABLE, WIRED_FOLDER_VARIABLE
+from lib.files.python_file import load_python_file
 from lib.sessions.values import SESSION_ID_VARIABLE
 from lib.transcripts.readers import load_reader, token_weights
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 LEDGER_FOLDER = MODULE_FOLDER / "utils" / "ledger"
-sys.path.insert(0, str(LEDGER_FOLDER))
 
-import collector  # noqa: E402
-import measure_session  # noqa: E402
-import usage_ledger  # noqa: E402
-import usage_report  # noqa: E402
-import usage_settings  # noqa: E402
+collector = load_python_file(LEDGER_FOLDER / "collector.py", once=True)
+measure_session = load_python_file(LEDGER_FOLDER / "measure_session.py", once=True)
+usage_ledger = load_python_file(LEDGER_FOLDER / "usage_ledger.py", once=True)
+usage_report = load_python_file(LEDGER_FOLDER / "usage_report.py", once=True)
+usage_settings = load_python_file(LEDGER_FOLDER / "usage_settings.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -17,6 +17,9 @@ PROJECT_FOLDER_VARIABLE = "CLAUDE_PROJECT_DIR"
 # The fields of a tool's input that name a written file, in the order they are read.
 FILE_KEYS = ("file_path", "notebook_path")
 
+# The module's neutral scripts of loading on demand, which the hook scripts of this folder load by path.
+LOADING_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "loading"
+
 # CORE - EVENT INPUT ---------------------------------------------------------------- #
 
 
@@ -70,10 +73,3 @@ def base_folder(event: Mapping, environ: Mapping[str, str]) -> str:
 def start_source(event: Mapping) -> str:
     """Give how the session started: `startup`, `resume`, `clear`, or `compact`."""
     return text_field(event, "source")
-
-
-def add_utils_folder() -> None:
-    """Put the module's neutral scripts of loading on demand on the path of a script of this folder."""
-    folder = str(Path(__file__).resolve().parents[2] / "utils" / "loading")
-    if folder not in sys.path:
-        sys.path.insert(0, folder)

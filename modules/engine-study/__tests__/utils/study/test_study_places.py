@@ -60,10 +60,10 @@ class StudyPlacesTest(unittest.TestCase):
         write_text(self.bread / PLACES.README_NAME, "# bread\n")
         self.cake = root / "modules" / "cake"
         write_json(self.cake / MODULE_FILE_NAME, {"name": "cake"})
-        write_stock_profile(self.engine, [("bread", str(self.bread))])
+        write_stock_profile(self.engine, [str(self.bread)])
         self.profile = root / "profiles" / "bakery"
         write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"name": "cake", "path": str(self.cake)}]})
+        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(self.cake)}]})
 
     def run_places(self, argv: Sequence[str], environ: Dict[str, str]) -> Tuple[int, str, str]:
         """Run the script on the temporary engine root and give its exit code, its output, and its messages."""

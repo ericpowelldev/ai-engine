@@ -4,22 +4,20 @@
 
 import contextlib
 import io
-import sys
 import unittest
 from pathlib import Path
 from typing import List, Mapping, Sequence, Tuple
 
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
+from lib.files.python_file import load_python_file
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 LINKS_FOLDER = MODULE_FOLDER / "utils" / "links"
 SESSION_CASE_FOLDER = MODULE_FOLDER / "__tests__" / "utils" / "audits"
-for folder in (LINKS_FOLDER, SESSION_CASE_FOLDER):
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
 
-import content_links  # noqa: E402
-from audit_session_case import make_audit_session  # noqa: E402
+content_links = load_python_file(LINKS_FOLDER / "content_links.py", once=True)
+audit_session_case = load_python_file(SESSION_CASE_FOLDER / "audit_session_case.py", once=True)
+make_audit_session = audit_session_case.make_audit_session
 
 # CONSTANTS ---------------------------------------------------------------- #
 

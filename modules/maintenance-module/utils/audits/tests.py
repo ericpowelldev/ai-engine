@@ -15,8 +15,10 @@ from typing import List, Optional
 from baseline.launching.variables import SESSION_VARIABLES
 from lib.audits.findings import Finding
 from lib.audits.inventory import TESTS_FOLDER, list_audited_files
+from lib.files.python_file import load_python_file
 
-from audit_context import AuditContext
+audit_context = load_python_file(Path(__file__).resolve().parent / "audit_context.py", once=True)
+AuditContext = audit_context.AuditContext
 
 # CONSTANTS ---------------------------------------------------------------- #
 

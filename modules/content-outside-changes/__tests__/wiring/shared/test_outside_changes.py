@@ -10,18 +10,19 @@ import unittest
 from pathlib import Path
 from typing import Dict, List
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, stock_brand, wire_temporary_profile, write_text
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_brand, wire_temporary_profile, write_text
 from baseline.connectors.wire_profile import WireProfileResult
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "shared" / "shop-notes"
 BRAND = stock_brand()
-SOURCE = f"module {MODULE_FOLDER.name}"
+SOURCE = module_source(MODULE_FOLDER)
 
 CLAIM_ISSUE = {"source": SOURCE, "message": "the handoff outside_changes_claim: the value's path leaves the wired folder, so it claims nothing"}
-UNREAD_REPORT_PART_ISSUE = {"source": "handoff orientation_report_part", "message": f"handed by {MODULE_FOLDER.name}, and no loaded module reads it"}
+UNREAD_REPORT_PART_ISSUE = {"source": "handoff orientation_report_part", "message": f"handed by {path_key(MODULE_FOLDER)}, and no loaded module reads it"}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -82,9 +83,9 @@ class OutsideChangesWiringTest(unittest.TestCase):
         second = self.wire()
         expected: List[Dict[str, str]] = [
             CLAIM_ISSUE,
-            change_issue(f"the file {CLOSING} was removed outside the wiring, and module {FIXTURE_MODULE.name} wrote it"),
+            change_issue(f"the file {CLOSING} was removed outside the wiring, and {module_source(FIXTURE_MODULE)} wrote it"),
             change_issue(f"the file {ADDED} was added outside the wiring"),
-            change_issue(f"the file {OPENING} was changed outside the wiring, and module {FIXTURE_MODULE.name} wrote it"),
+            change_issue(f"the file {OPENING} was changed outside the wiring, and {module_source(FIXTURE_MODULE)} wrote it"),
             UNREAD_REPORT_PART_ISSUE,
         ]
         self.assertEqual(second.issues.as_dicts(), expected)

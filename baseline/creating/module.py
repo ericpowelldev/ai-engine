@@ -12,8 +12,9 @@ from typing import Dict, List, Optional, Tuple
 
 from baseline.file_names import ENGINE_ROOT, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, TEMPLATES_FOLDER_NAME
 from baseline.modules.engine_version import read_engine_version
+from baseline.profiles.profile_file import path_text, resolve_path
 from lib.files.files import NotAnObjectError, read_json_object, render_json_object, write_whole
-from lib.names.names import is_valid_path_name
+from lib.names.names import real_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -65,8 +66,8 @@ def remove_written(folder: Path, existed: bool) -> None:
             child.unlink()
 
 
-def _read_load_order(load_order_file: Path, name: str) -> Tuple[Optional[dict], Optional[str]]:
-    """Read the load order file (an empty one when it is missing), or give a problem when it is unusable or already has the name."""
+def _read_load_order(load_order_file: Path, folder: Path, engine_root: Path) -> Tuple[Optional[dict], Optional[str]]:
+    """Read the load order file (an empty one when it is missing), or give a problem when it is unusable or already has an entry whose path reaches the folder."""
     if not load_order_file.exists():
         return {"modules": []}, None
     try:
@@ -78,8 +79,10 @@ def _read_load_order(load_order_file: Path, name: str) -> Tuple[Optional[dict], 
     modules = data.get("modules", [])
     if not isinstance(modules, list):
         return None, f"modules in {load_order_file} is not a list"
-    if any(isinstance(item, dict) and item.get("name") == name for item in modules):
-        return None, f"{load_order_file} already has an entry named {name}"
+    stated = [item["path"] for item in modules if isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].strip()]
+    reached = {real_path(resolve_path(text.strip(), str(load_order_file.parent), os.path.expanduser("~"), str(engine_root))) for text in stated}
+    if real_path(folder) in reached:
+        return None, f"{load_order_file} already has an entry for {folder}"
     return data, None
 
 
@@ -104,17 +107,14 @@ def _write_module(engine_root: Path, folder: Path, module_text: str) -> None:
 
 def create_module(
     folder: str,
-    name: Optional[str] = None,
+    name: str,
     profile_folder: Optional[str] = None,
     engine_root: str = ENGINE_ROOT,
 ) -> CreatedModule:
-    """Create a module in a folder, and add an entry for it to the load order of a profile when one is named. Problems come back as texts with nothing written."""
+    """Create a module in a folder with the label given, and add an entry for it to the load order of a profile when one is named. Problems come back as texts with nothing written."""
     result = CreatedModule()
     engine_root = Path(engine_root)
     target = Path(os.path.abspath(folder))
-    module_name = name if name is not None else target.name
-    if not is_valid_path_name(module_name):
-        result.problems.append(f"the name {module_name!r} must be lowercase letters and digits joined by single hyphens")
     target_problem = folder_problem(target)
     if target_problem:
         result.problems.append(target_problem)
@@ -130,7 +130,7 @@ def create_module(
         if not profile.is_dir():
             result.problems.append(f"{profile} is not a folder")
         else:
-            load_order, load_order_problem = _read_load_order(load_order_file, module_name)
+            load_order, load_order_problem = _read_load_order(load_order_file, target, engine_root)
             if load_order_problem:
                 result.problems.append(load_order_problem)
     if result.problems:
@@ -138,9 +138,9 @@ def create_module(
 
     existed = target.exists()
     try:
-        _write_module(engine_root, target, _render_module_file(engine_root, module_name, engine_version))
+        _write_module(engine_root, target, _render_module_file(engine_root, name, engine_version))
         if load_order_file is not None and load_order is not None:
-            entry = {"name": module_name, "path": relative_path(target, load_order_file.parent)}
+            entry = {"path": path_text(str(target), str(load_order_file.parent), str(engine_root))}
             load_order.setdefault("modules", []).append(entry)
             write_whole(load_order_file, render_json_object(load_order))
             result.entry = entry

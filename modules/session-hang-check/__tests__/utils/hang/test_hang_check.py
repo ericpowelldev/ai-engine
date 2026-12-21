@@ -5,21 +5,19 @@
 import json
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from lib.files.python_file import load_python_file
 from lib.sessions.watching import Clock
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 HANG_FOLDER = MODULE_FOLDER / "utils" / "hang"
-if str(HANG_FOLDER) not in sys.path:
-    sys.path.insert(0, str(HANG_FOLDER))
 
-import hang_check  # noqa: E402
-import hang_settings  # noqa: E402
-from hang_check import SessionEvent  # noqa: E402
+hang_check = load_python_file(HANG_FOLDER / "hang_check.py", once=True)
+hang_settings = load_python_file(HANG_FOLDER / "hang_settings.py", once=True)
+SessionEvent = hang_check.SessionEvent
 
 # CONSTANTS ---------------------------------------------------------------- #
 

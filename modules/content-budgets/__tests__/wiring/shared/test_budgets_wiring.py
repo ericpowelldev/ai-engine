@@ -11,17 +11,18 @@ import unittest
 from pathlib import Path
 from typing import Dict, List
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, stock_brand, wire_temporary_profile
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_brand, wire_temporary_profile
 from baseline.connectors.wire_profile import WireProfileResult
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "shared" / "bakery-notes"
 BRAND = stock_brand()
-# The profile lists this module under an entry name of its own, so that its loads file is placed by the entry name alone.
-ENTRY_NAME = "budgets"
-SOURCE = f"module {ENTRY_NAME}"
+# The key that the engine keys this module by: the one made from its folder's path.
+ENTRY_NAME = path_key(MODULE_FOLDER)
+SOURCE = module_source(MODULE_FOLDER)
 
 # Settings under which the fixture's greeting, the description and body of `close-till`, and the body of `open-till` are over their limits less the headroom, and `open-till` is exempt.
 HEADROOM_PERCENT = 50
@@ -52,7 +53,7 @@ def over_message(part: str, content_type: str, path: str, size: int, limit: int)
     """Write the issue of one load over its limit less the headroom."""
     threshold = limit * (100 - HEADROOM_PERCENT) / 100
     return (
-        f"the {part} of {content_type} from module {FIXTURE_MODULE.name} in {path} is {size} characters, "
+        f"the {part} of {content_type} from {module_source(FIXTURE_MODULE)} in {path} is {size} characters, "
         f"over its limit of {limit} less a headroom of {HEADROOM_PERCENT} percent ({threshold:g})"
     )
 
@@ -79,7 +80,7 @@ class BudgetsWiringTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         modules = [
-            LoadedModule(MODULE_FOLDER, name=ENTRY_NAME, settings=settings),
+            LoadedModule(MODULE_FOLDER, settings=settings),
             LoadedModule(FIXTURE_MODULE),
             LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False}),
         ]
@@ -88,7 +89,6 @@ class BudgetsWiringTest(unittest.TestCase):
     def test_the_loads_over_their_limits_are_the_listed_issues_and_the_loads_file_lists_every_load(self) -> None:
         result = self.wire(SETTINGS)
         data = LOADS_FILE_FORM.read_loads(result.wired_folder, ENTRY_NAME)
-        self.assertFalse((result.wired_folder / MODULE_FOLDER.name).exists())
         loads = data["loads"]
         greeting_path = path_of(loads, "notes", "always_on")
         close_description_path = path_of(loads, "procedures", "description", FIXTURE.CLOSE_TILL["name"])

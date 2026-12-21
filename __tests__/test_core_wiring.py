@@ -42,6 +42,7 @@ from baseline.profiles.resolve import resolve_profile_folder
 from baseline.wired_folder.location import wired_folder_of
 from baseline.wired_folder.log import read_log
 from baseline.wired_folder.places import read_places
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -49,7 +50,7 @@ BRAND = stock_brand()
 PROFILE_NAME = "bakery"
 PROJECT_NAME = "shop"
 AGENT_MODULE = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / f"agent-{BRAND}"
-FIXTURE_MODULE = Path(__file__).resolve().parent / "__fixtures__" / "core" / "kitchen"
+FIXTURE_MODULE = Path(__file__).resolve().parents[1] / "__fixtures__" / "core" / "kitchen"
 LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
 # The programs that the entry script and a launcher call, besides Python.
 SHELL_TOOLS = ("bash", "dirname", "tr")
@@ -164,7 +165,7 @@ class CoreWiringTest(unittest.TestCase):
 
         shutil.copytree(FIXTURE_MODULE, cls.base / "modules" / FIXTURE_MODULE.name)
         local_order = cls.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME
-        local_order.write_text(json.dumps({"modules": [{"name": FIXTURE_MODULE.name, "path": f"../../../modules/{FIXTURE_MODULE.name}"}]}), encoding="utf-8")
+        local_order.write_text(json.dumps({"modules": [{"path": f"../../../modules/{FIXTURE_MODULE.name}"}]}), encoding="utf-8")
         cls.wired = cls.run_words("wire", "--profile", str(cls.profile), "--brand", BRAND)
         cls.wired_folder = wired_folder_of(cls.profile, BRAND, PROFILE_NAME)
         cls.wired_files = files_under(cls.wired_folder)
@@ -235,8 +236,8 @@ class CoreWiringTest(unittest.TestCase):
         self.assertEqual((str(self.profile), str(self.engine)), (self.places.profile_folder, self.places.engine_root))
         loaded = resolve_profile_folder(str(self.profile), None, str(self.engine), str(self.home), Issues()).modules
         self.assertEqual({module.name: module.folder for module in loaded}, self.places.module_folders)
-        self.assertEqual(FIXTURE_MODULE.name, loaded[-1].name)
-        self.assertIn(AGENT_MODULE.name, self.places.module_folders)
+        self.assertEqual(FIXTURE_MODULE.name, os.path.basename(loaded[-1].folder))
+        self.assertIn(path_key(self.engine / MODULES_FOLDER_NAME / AGENT_MODULE.name), self.places.module_folders)
 
     def test_a_launch_starts_the_fake_program_with_its_configuration_folder_set_to_the_wired_folder(self) -> None:
         self.assertEqual((0, ""), (self.launched["code"], self.launched["stderr"]))

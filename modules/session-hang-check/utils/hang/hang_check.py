@@ -18,14 +18,19 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from lib.files.files import write_whole
+from lib.files.python_file import load_python_file
 from lib.sessions import watching
 from lib.sessions.values import is_valid_session_id, session_folder
 from lib.sessions.watching import Clock
 from lib.transcripts.model import Cursor
 from lib.transcripts.readers import load_reader
 
-import hang_settings
-from hang_settings import GIVE_UP_SECONDS, HANG_SECONDS, REPEAT_SECONDS, STATE_FOLDER, TRANSCRIPT_READER
+hang_settings = load_python_file(Path(__file__).resolve().parent / "hang_settings.py", once=True)
+GIVE_UP_SECONDS = hang_settings.GIVE_UP_SECONDS
+HANG_SECONDS = hang_settings.HANG_SECONDS
+REPEAT_SECONDS = hang_settings.REPEAT_SECONDS
+STATE_FOLDER = hang_settings.STATE_FOLDER
+TRANSCRIPT_READER = hang_settings.TRANSCRIPT_READER
 
 # TYPES ---------------------------------------------------------------- #
 

@@ -3,14 +3,12 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
 import platform
 import re
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,7 +19,9 @@ from baseline.issues.issues import Issues
 from baseline.launching.path_entry import machine_platform
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
+from lib.files.python_file import load_python_file
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, orientation_report_part_problem
+from lib.names.names import path_key
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -31,49 +31,33 @@ WIRING_FOLDER = MODULE_FOLDER / "wiring" / "shared"
 REPORT_FOLDER = MODULE_FOLDER / "utils" / "report"
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "shared" / "report-notes"
 MODULE_NAME = "session-orientation"
+MODULE_KEY = path_key(MODULE_FOLDER)
 FIXTURE_NAME = "report-notes"
 BRAND = "brandx"
 SESSION_ID = "session-1"
 TIMEOUT_SECONDS = 60
 HEADING = re.compile(r"^## (.+)$", re.MULTILINE)
 
-# The sibling files that the scripts import by name, taken out of the loaded modules again so that no other test finds them.
-SIBLING_NAMES = ("parts_file", "report_text", "start_report")
-
 # HELPERS ---------------------------------------------------------------- #
 
 
-def load_file(path: Path, name: str, sibling_folder: Path = None):
-    """Import a file by its path, with its folder first on the import path when it imports siblings by name, writing no bytecode."""
-    if sibling_folder is not None:
-        sys.path.insert(0, str(sibling_folder))
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location(name, path)
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-        if sibling_folder is not None:
-            sys.path.remove(str(sibling_folder))
-            for sibling in SIBLING_NAMES:
-                sys.modules.pop(sibling, None)
+def load_file(path: Path, name: str):
+    """Load a file by its path under the name given."""
+    return load_python_file(path, name)
 
 
 # VARIABLES ---------------------------------------------------------------- #
 
 REPORT_PARTS = load_file(WIRING_FOLDER / "report_parts.py", "session_orientation_report_parts")
 FIXTURE_CONNECTORS = load_file(FIXTURE_MODULE / "wiring" / "shared" / "connectors.py", "report_notes_connectors")
-PRINT_REPORT = load_file(REPORT_FOLDER / "print_report.py", "session_orientation_print_report", REPORT_FOLDER)
+PRINT_REPORT = load_file(REPORT_FOLDER / "print_report.py", "session_orientation_print_report")
 REPORT_TEXT = load_file(REPORT_FOLDER / "report_text.py", "session_orientation_report_text")
 
 # The issues of the wiring: the procedure `orient`, which no brand's wiring of the run writes, and the value of the fixture module that is no part.
 EXPECTED_ISSUES = [
     {"source": "contribution procedures", "message": "no loaded module reads it, so it is ignored"},
     {
-        "source": f"module {MODULE_NAME}",
+        "source": f"module {MODULE_KEY}",
         "message": f"the handoff {ORIENTATION_REPORT_PART}: {orientation_report_part_problem(FIXTURE_CONNECTORS.NOT_A_PART)}, so it is left out",
     }
 ]
@@ -89,7 +73,7 @@ class ReportTest(unittest.TestCase):
         cls.root = Path(os.path.realpath(temporary.name))
         cls.project = cls.root / "project"
         write_text(cls.project / "README.md", "# The project\n")
-        modules = [LoadedModule(FIXTURE_MODULE, name=FIXTURE_NAME), LoadedModule(MODULE_FOLDER, name=MODULE_NAME)]
+        modules = [LoadedModule(FIXTURE_MODULE), LoadedModule(MODULE_FOLDER)]
         wiring = wire_temporary_profile(cls.root, BRAND, modules, profile_name="bakery", platform=machine_platform(platform.system()))
         cls.home, cls.engine, cls.result = wiring.home, wiring.engine, wiring.result
 
@@ -99,7 +83,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(self.result.issues.as_dicts(), EXPECTED_ISSUES)
 
     def test_the_parts_file_lists_the_handed_parts_then_the_entry_documents_with_only_the_readme(self) -> None:
-        data = json.loads((self.result.wired_folder / REPORT_PARTS._parts_file_module().parts_file_path(MODULE_NAME)).read_text(encoding="utf-8"))
+        data = json.loads((self.result.wired_folder / REPORT_PARTS._parts_file_module().parts_file_path(MODULE_KEY)).read_text(encoding="utf-8"))
         self.assertEqual([part["name"] for part in data["parts"]], ["notes", "empty", "greeting", "broken", REPORT_PARTS.ENTRY_DOCUMENTS_PART_NAME])
         self.assertEqual(data["parts"][-1]["arguments"], [REPORT_PARTS.README_NAME])
 
@@ -114,7 +98,7 @@ class ReportTest(unittest.TestCase):
             SESSION_ID_VARIABLE: SESSION_ID,
         }
         done = subprocess.run(
-            ["bash", str(self.engine / "baseline" / "scripts" / "run.sh"), "run", MODULE_NAME, "report", str(self.project)],
+            ["bash", str(self.engine / "baseline" / "scripts" / "run.sh"), "run", MODULE_KEY, "report", str(self.project)],
             capture_output=True,
             text=True,
             env=environment,

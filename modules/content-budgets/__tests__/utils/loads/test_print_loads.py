@@ -3,16 +3,15 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from baseline.launching.variables import ENTRY_NAME_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -26,18 +25,8 @@ ENTRY = {ENTRY_NAME_VARIABLE: ENTRY_NAME}
 
 
 def load_script():
-    """Import the script with its folder on the path, as it runs, writing no bytecode beside it."""
-    sys.path.insert(0, str(SCRIPT_FOLDER))
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location("content_budgets_print_loads", SCRIPT_FOLDER / "print_loads.py")
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-        sys.path.remove(str(SCRIPT_FOLDER))
-    return loaded
+    """Load the script by its path."""
+    return load_python_file(SCRIPT_FOLDER / "print_loads.py", "content_budgets_print_loads")
 
 
 def load(path: str, chars: int, over: bool, exempt: bool = False) -> dict:

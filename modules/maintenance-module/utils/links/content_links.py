@@ -24,12 +24,13 @@ from baseline.contributions.procedures import PROCEDURE_REFERENCE, PROCEDURES_FO
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from lib.audits.inventory import list_audited_files, read_lines
 from lib.documents.fences import fenced_line_indexes
+from lib.files.python_file import load_python_file
 
-AUDITS_FOLDER = str(Path(__file__).resolve().parents[1] / "audits")
-if AUDITS_FOLDER not in sys.path:
-    sys.path.insert(0, AUDITS_FOLDER)
-
-from audit_session import add_wired_option, module_folders, read_session  # noqa: E402
+AUDITS_FOLDER = Path(__file__).resolve().parents[1] / "audits"
+audit_session = load_python_file(AUDITS_FOLDER / "audit_session.py", once=True)
+add_wired_option = audit_session.add_wired_option
+module_folders = audit_session.module_folders
+read_session = audit_session.read_session
 
 # TYPES ---------------------------------------------------------------- #
 

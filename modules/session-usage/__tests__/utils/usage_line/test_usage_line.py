@@ -3,14 +3,15 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import re
-import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "utils" / "usage_line"))
+from lib.files.python_file import load_python_file
 
-import usage_line  # noqa: E402
-from usage_line import UsageFigures  # noqa: E402
+USAGE_LINE_FOLDER = Path(__file__).resolve().parents[3] / "utils" / "usage_line"
+
+usage_line = load_python_file(USAGE_LINE_FOLDER / "usage_line.py", once=True)
+UsageFigures = usage_line.UsageFigures
 
 # CONSTANTS ---------------------------------------------------------------- #
 

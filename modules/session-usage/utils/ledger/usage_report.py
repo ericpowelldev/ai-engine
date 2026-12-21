@@ -19,9 +19,17 @@ from datetime import date
 from pathlib import Path
 from typing import Callable, Dict, Hashable, List, Mapping, Optional, Tuple
 
-import usage_ledger
-from report_format import render_table, share, whole
-from usage_settings import LEDGER_FOLDER_KEY, script_usage_settings, wired_folder_of
+from lib.files.python_file import load_python_file
+
+usage_ledger = load_python_file(Path(__file__).resolve().parent / "usage_ledger.py", once=True)
+report_format = load_python_file(Path(__file__).resolve().parent / "report_format.py", once=True)
+render_table = report_format.render_table
+share = report_format.share
+whole = report_format.whole
+usage_settings = load_python_file(Path(__file__).resolve().parent / "usage_settings.py", once=True)
+LEDGER_FOLDER_KEY = usage_settings.LEDGER_FOLDER_KEY
+script_usage_settings = usage_settings.script_usage_settings
+wired_folder_of = usage_settings.wired_folder_of
 
 # TYPES ---------------------------------------------------------------- #
 

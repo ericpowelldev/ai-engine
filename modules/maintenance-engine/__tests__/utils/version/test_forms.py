@@ -6,7 +6,6 @@ import contextlib
 import io
 import json
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,13 +14,12 @@ from baseline.__tests__.engine_test_helpers import write_json
 from baseline.file_names import ENGINE_VERSION_FILE_NAME
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
+from lib.files.python_file import load_python_file
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 VERSION_FOLDER = MODULE_FOLDER / "utils" / "version"
-if str(VERSION_FOLDER) not in sys.path:
-    sys.path.insert(0, str(VERSION_FOLDER))
 
-import forms  # noqa: E402
+forms = load_python_file(VERSION_FOLDER / "forms.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 

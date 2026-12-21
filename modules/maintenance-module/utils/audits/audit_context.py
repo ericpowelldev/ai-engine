@@ -9,8 +9,11 @@ from pathlib import Path
 from typing import List, Optional
 
 from lib.audits.findings import Finding
+from lib.files.python_file import load_python_file
 
-from audit_session import AuditTarget, ModuleSession
+audit_session = load_python_file(Path(__file__).resolve().parent / "audit_session.py", once=True)
+AuditTarget = audit_session.AuditTarget
+ModuleSession = audit_session.ModuleSession
 
 # TYPES ---------------------------------------------------------------- #
 

@@ -5,24 +5,19 @@
 import contextlib
 import io
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 UTILS_FOLDER = MODULE_FOLDER / "utils" / "activities"
 
-# The script imports its sibling by name, as it does when it runs from its own folder. No bytecode is written into the module's folder.
-sys.path.insert(0, str(UTILS_FOLDER))
-_writes_bytecode = sys.dont_write_bytecode
-sys.dont_write_bytecode = True
-import file_patterns  # noqa: E402
-import predict  # noqa: E402
-
-sys.dont_write_bytecode = _writes_bytecode
+file_patterns = load_python_file(UTILS_FOLDER / "file_patterns.py", once=True)
+predict = load_python_file(UTILS_FOLDER / "predict.py", once=True)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 

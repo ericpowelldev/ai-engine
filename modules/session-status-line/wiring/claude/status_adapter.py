@@ -9,12 +9,13 @@ Usage: run.sh run --wired <wired folder> <entry name> status-line <parts file>
 
 from __future__ import annotations
 
-import importlib
 import json
 import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Sequence
+
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -28,10 +29,8 @@ COLUMNS_VARIABLE = "COLUMNS"
 
 
 def status_file(name: str):
-    """Import a file of the script folder, whose files import each other by name."""
-    if str(STATUS_FOLDER) not in sys.path:
-        sys.path.insert(0, str(STATUS_FOLDER))
-    return importlib.import_module(name)
+    """Load a file of the script folder by its path."""
+    return load_python_file(STATUS_FOLDER / f"{name}.py", once=True)
 
 
 def input_object(text: str) -> Dict[str, Any]:

@@ -23,6 +23,7 @@ from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
     LIB_FOLDER_NAME,
+    LOAD_ORDER_FILE_NAME,
     MODULE_CONFIG_FILE_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
@@ -39,6 +40,7 @@ from baseline.scripts.script_session import ScriptProfile
 from lib.audits.inventory import TESTS_FOLDER
 from lib.audits.neutral_parts import SHARED_WIRING_FOLDER, WIRING_FOLDER, brands_of
 from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -224,13 +226,12 @@ class ExamplesTest(unittest.TestCase):
         return self.folder / MODULES_FOLDER_NAME / module
 
     def label_setting(self, profile_folder: Path) -> str:
-        """Give the label option that a profile folder's settings set for the library module."""
-        return read_json(profile_folder / MODULE_CONFIG_FILE_NAME)["modules"][LIBRARY_MODULE][LABEL_OPTION]
+        """Give the label option that a profile folder's load order sets for the library module."""
+        return next(entry["options"][LABEL_OPTION] for entry in read_json(profile_folder / LOAD_ORDER_FILE_NAME)["modules"] if entry["path"].rstrip("/").rsplit("/", 1)[-1] == LIBRARY_MODULE)
 
     def atlas_under_stock(self) -> atlas.Atlas:
         """Read the example atlas the way the atlas script does, with its profile laid over the stock profile."""
-        entry_name = read_json(ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / ATLAS_MODULE / MODULE_FILE_NAME)["name"]
-        places = ScriptProfile(str(self.engine), str(self.home), str(self.stock_profile), entry_name)
+        places = ScriptProfile(str(self.engine), str(self.home), str(self.stock_profile), path_key(self.engine / MODULES_FOLDER_NAME / ATLAS_MODULE))
         return atlas.Atlas(self.atlas_folder, atlas_settings.read_settings(places, self.atlas_folder), places)
 
     # Tests //
@@ -358,7 +359,7 @@ class ExamplesTest(unittest.TestCase):
 
     def test_the_example_atlas_is_an_atlas_with_a_sound_structure(self) -> None:
         example = self.atlas_under_stock()
-        self.assertTrue(atlas_settings.is_atlas_folder(self.atlas_folder, example.settings.entry_name))
+        self.assertTrue(atlas_settings.is_atlas_folder(self.atlas_folder, example.places, example.settings.module_folder))
         self.assertEqual(atlas.structure_problems(example, os.environ), [])
 
     def test_the_example_atlas_task_list_is_what_the_script_renders_from_its_tasks(self) -> None:

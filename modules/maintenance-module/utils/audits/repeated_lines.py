@@ -9,8 +9,10 @@ from typing import Dict, List, Tuple
 
 from lib.audits.findings import Finding
 from lib.audits.inventory import list_audited_files, read_lines
+from lib.files.python_file import load_python_file
 
-from audit_context import AuditContext
+audit_context = load_python_file(Path(__file__).resolve().parent / "audit_context.py", once=True)
+AuditContext = audit_context.AuditContext
 
 # CONSTANTS ---------------------------------------------------------------- #
 

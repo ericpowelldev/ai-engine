@@ -15,13 +15,14 @@ from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, wire_temporary_profile
 from baseline.launching.path_entry import machine_platform
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
 BRAND = WIRING_FOLDER.name
-MODULE_NAME = "session-status-line"
+MODULE_NAME = path_key(MODULE_FOLDER)
 FIXTURE_NAME = "oven-gauge"
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "claude" / FIXTURE_NAME
 SETTINGS_FILE_NAME = "settings.json"
@@ -65,7 +66,7 @@ class StatusLineWiringTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
         cls.root = Path(os.path.realpath(temporary.name))
-        modules = [LoadedModule(FIXTURE_MODULE, name=FIXTURE_NAME), LoadedModule(MODULE_FOLDER, name=MODULE_NAME), LoadedModule(agent_module_folder(BRAND))]
+        modules = [LoadedModule(FIXTURE_MODULE), LoadedModule(MODULE_FOLDER), LoadedModule(agent_module_folder(BRAND))]
         wiring = wire_temporary_profile(cls.root, BRAND, modules, profile_name="bakery", platform=machine_platform(platform.system()))
         cls.home, cls.engine, cls.result = wiring.home, wiring.engine, wiring.result
         cls.settings = json.loads((cls.result.wired_folder / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))

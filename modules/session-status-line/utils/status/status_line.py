@@ -11,12 +11,15 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional
 
 from baseline.launching.variables import BRAND_VARIABLE, WIRED_FOLDER_VARIABLE
+from lib.files.python_file import load_python_file
 from lib.sessions.values import SESSION_ID_VARIABLE, is_valid_session_id
 
-from status_parts_file import StatusParts
+status_parts_file = load_python_file(Path(__file__).resolve().parent / "status_parts_file.py", once=True)
+StatusParts = status_parts_file.StatusParts
 
 # TYPES ---------------------------------------------------------------- #
 

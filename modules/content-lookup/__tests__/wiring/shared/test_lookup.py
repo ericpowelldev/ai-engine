@@ -3,11 +3,9 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +16,8 @@ from baseline.content.entry import Entry
 from baseline.contributions.collect import OnDemandPiece
 from baseline.launching.variables import ENTRY_NAME_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
+from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -27,27 +27,15 @@ NOTES_MODULE = FIXTURES / "garden-notes"
 EXTRA_MODULE = FIXTURES / "garden-extra"
 SCRIPT_FOLDER = MODULE_FOLDER / "utils" / "lookup"
 BRAND = stock_brand()
-# The profile lists this module under an entry name of its own, so that its definitions file and its script are found by the entry name alone.
-ENTRY_NAME = "lookup"
+# The key that the engine keys this module by: the one made from its folder's path.
+ENTRY_NAME = path_key(MODULE_FOLDER)
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def load_file(name: str, path: Path, folder_on_path: bool = False):
-    """Import a file by its path, with its folder on the path when it imports its siblings, writing no bytecode beside it."""
-    if folder_on_path:
-        sys.path.insert(0, str(path.parent))
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location(name, path)
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-        if folder_on_path:
-            sys.path.remove(str(path.parent))
-    return loaded
+def load_file(name: str, path: Path):
+    """Load a file by its path under the name given."""
+    return load_python_file(path, name)
 
 
 def run_lookup(argv: list, environ: dict) -> tuple:
@@ -60,7 +48,7 @@ def run_lookup(argv: list, environ: dict) -> tuple:
 
 # VARIABLES ---------------------------------------------------------------- #
 
-lookup = load_file("content_lookup_script", SCRIPT_FOLDER / "lookup.py", folder_on_path=True)
+lookup = load_file("content_lookup_script", SCRIPT_FOLDER / "lookup.py")
 definitions = load_file("content_lookup_definitions", MODULE_FOLDER / "wiring" / "shared" / "definitions.py")
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -71,7 +59,7 @@ class LookupWiringTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.temporary = tempfile.TemporaryDirectory()
         modules = [
-            LoadedModule(MODULE_FOLDER, name=ENTRY_NAME),
+            LoadedModule(MODULE_FOLDER),
             LoadedModule(NOTES_MODULE),
             LoadedModule(EXTRA_MODULE),
             LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False}),
@@ -86,17 +74,16 @@ class LookupWiringTest(unittest.TestCase):
     def test_the_wiring_has_no_issue_and_places_the_definitions_file_by_the_entry_name(self) -> None:
         self.assertEqual(self.result.issues.as_dicts(), [])
         self.assertTrue((self.result.wired_folder / lookup.definitions_path(ENTRY_NAME)).is_file())
-        self.assertFalse((self.result.wired_folder / MODULE_FOLDER.name).exists())
 
     def test_a_script_started_under_another_entry_name_or_none_exits_two(self) -> None:
-        for environ in ({WIRED_FOLDER_VARIABLE: str(self.result.wired_folder)}, {**self.session, ENTRY_NAME_VARIABLE: MODULE_FOLDER.name}):
+        for environ in ({WIRED_FOLDER_VARIABLE: str(self.result.wired_folder)}, {**self.session, ENTRY_NAME_VARIABLE: "other-entry"}):
             with self.subTest(environ=environ):
                 self.assertEqual(run_lookup(["mint"], environ)[0], USAGE_EXIT_CODE)
 
     def test_a_replaced_entry_prints_only_the_definition_in_effect_with_its_module_s_folder(self) -> None:
         code, lines = run_lookup(["mint"], self.session)
         self.assertEqual(code, 0)
-        self.assertEqual(lines[:2], ["# plants/mint", f"- module {EXTRA_MODULE.name} ({EXTRA_MODULE})"])
+        self.assertEqual(lines[:2], ["# plants/mint", f"- module {path_key(EXTRA_MODULE)} ({EXTRA_MODULE})"])
         self.assertEqual(json.loads("\n".join(lines[2:])), {"care": "Cut it back each month."})
 
     def test_a_procedure_is_found_under_the_procedures_and_a_content_type_limits_the_search(self) -> None:

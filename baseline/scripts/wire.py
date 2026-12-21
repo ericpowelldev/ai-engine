@@ -93,7 +93,7 @@ def main(
         say(SCRIPT_NAME, str(error))
         return FAILURE_EXIT_CODE
     issues = Issues()
-    profile = read_profile_file(os.path.abspath(arguments.profile), str(machine.home), issues)
+    profile = read_profile_file(os.path.abspath(arguments.profile), str(machine.home), root, issues)
     if profile is None:
         say(SCRIPT_NAME, "; ".join(issue.message for issue in issues))
         return FAILURE_EXIT_CODE

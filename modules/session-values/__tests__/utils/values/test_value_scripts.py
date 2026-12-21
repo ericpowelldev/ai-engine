@@ -3,10 +3,8 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +15,7 @@ from baseline.file_names import PLACES_FILE_NAME
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
 from baseline.wired_folder.places import places_of
+from lib.files.python_file import load_python_file
 from lib.sessions.values import SESSION_ID_VARIABLE, read_values
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -30,18 +29,8 @@ OTHER_SESSION_ID = "session-2"
 
 
 def value_script(name: str):
-    """Import a script of this folder by its path, as the runner starts it, with its folder first on the import path and no bytecode written."""
-    sys.path.insert(0, str(VALUES_FOLDER))
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location(f"session_values_{name}", VALUES_FOLDER / f"{name}.py")
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-        sys.path.remove(str(VALUES_FOLDER))
+    """Load a script of this folder by its path under a name of its own, as the runner starts it."""
+    return load_python_file(VALUES_FOLDER / f"{name}.py", f"session_values_{name}")
 
 
 # VARIABLES ---------------------------------------------------------------- #

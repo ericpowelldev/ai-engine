@@ -7,9 +7,23 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from limit_rules import GUARD_TEXT, Verdict, tier_of_worker, token_verdict, turn_verdict
-from limit_settings import TIER_LIMITS_OPTION, read_limit_settings
-from worker_reading import WorkerCall, marker_path, read_noted_step, worker_calls, write_noted_step
+from lib.files.python_file import load_python_file
+
+limit_rules = load_python_file(Path(__file__).resolve().parent / "limit_rules.py", once=True)
+GUARD_TEXT = limit_rules.GUARD_TEXT
+Verdict = limit_rules.Verdict
+tier_of_worker = limit_rules.tier_of_worker
+token_verdict = limit_rules.token_verdict
+turn_verdict = limit_rules.turn_verdict
+limit_settings = load_python_file(Path(__file__).resolve().parent / "limit_settings.py", once=True)
+TIER_LIMITS_OPTION = limit_settings.TIER_LIMITS_OPTION
+read_limit_settings = limit_settings.read_limit_settings
+worker_reading = load_python_file(Path(__file__).resolve().parent / "worker_reading.py", once=True)
+WorkerCall = worker_reading.WorkerCall
+marker_path = worker_reading.marker_path
+read_noted_step = worker_reading.read_noted_step
+worker_calls = worker_reading.worker_calls
+write_noted_step = worker_reading.write_noted_step
 
 # CORE - CHECKS ---------------------------------------------------------------- #
 

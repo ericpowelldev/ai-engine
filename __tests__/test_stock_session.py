@@ -29,7 +29,6 @@ from baseline.file_names import (
     LIB_FOLDER_NAME,
     LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
-    MODULE_CONFIG_FILE_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
     PROFILES_FOLDER_NAME,
@@ -47,6 +46,7 @@ from baseline.wired_folder.log import read_log
 from baseline.wired_folder.places import read_places
 from lib.forms.orientation_report_part import script_part_line
 from lib.forms.worker_tiers import WORKER_TIERS
+from lib.names.names import path_key
 from lib.runs.runs import WIRED_OPTION, run_line
 from lib.sessions.values import SESSION_ID_VARIABLE
 
@@ -59,7 +59,7 @@ SESSION_ID = "session-1"
 # The session that no launcher started, with every variable of the engine taken out of the agent's environment.
 UNLAUNCHED_SESSION_ID = "session-2"
 ENGINE_VARIABLE_PREFIX = "ENGINE_"
-FIXTURE_MODULE = Path(__file__).resolve().parent / "__fixtures__" / "stock" / "orders"
+FIXTURE_MODULE = Path(__file__).resolve().parents[1] / "__fixtures__" / "stock" / "orders"
 LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
 # The programs that the entry script, a launcher, and the agent's actions call, besides Python.
 SHELL_TOOLS = ("bash", "dirname", "tr")
@@ -98,6 +98,11 @@ STATUS_LINE_MODULE = "session-status-line"
 BUDGETS_SCRIPT = "loads"
 FLOW_SELECT_SCRIPT = "select"
 STOCK_MODULES_FOLDER = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME
+ON_DEMAND_KEY = path_key(STOCK_MODULES_FOLDER / ON_DEMAND_MODULE)
+FLOWS_KEY = path_key(STOCK_MODULES_FOLDER / FLOWS_MODULE)
+BUDGETS_KEY = path_key(STOCK_MODULES_FOLDER / BUDGETS_MODULE)
+ORIENTATION_KEY = path_key(STOCK_MODULES_FOLDER / ORIENTATION_MODULE)
+STATUS_LINE_KEY = path_key(STOCK_MODULES_FOLDER / STATUS_LINE_MODULE)
 
 # A fake agent: writes its environment as JSON to the file named by its first argument.
 FAKE_AGENT = '#!{python}\nimport json, os, sys\nopen(sys.argv[1], "w").write(json.dumps(dict(os.environ)))\n'
@@ -224,7 +229,7 @@ class StockSessionTest(unittest.TestCase):
     def make_project(cls) -> None:
         """Make the project: an atlas with its own profile that changes a setting, a README, and a file that the fixture's activity governs."""
         write_json(cls.project_profile / PROFILE_FILE_NAME, {"name": PROJECT_NAME})
-        write_json(cls.project_profile / MODULE_CONFIG_FILE_NAME, {"modules": {"project-atlas": {"project": PROJECT_NAME}, ON_DEMAND_MODULE: {"prompt_line_text": PROJECT_PROMPT_LINE}}})
+        write_json(cls.project_profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": "engine:modules/project-atlas", "options": {"project": PROJECT_NAME}}, {"path": f"engine:modules/{ON_DEMAND_MODULE}", "options": {"prompt_line_text": PROJECT_PROMPT_LINE}}]})
         write_text(cls.project / "README.md", "# The shop\n")
         write_text(cls.project / GOVERNED_FILE, "# A wedding cake\n")
 
@@ -264,8 +269,7 @@ class StockSessionTest(unittest.TestCase):
         if cls.created.returncode:
             raise AssertionError(f"the profile was not created: {cls.created.stderr}")
         shutil.copytree(FIXTURE_MODULE, cls.base / MODULES_FOLDER_NAME / FIXTURE_MODULE.name)
-        write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"name": FIXTURE_MODULE.name, "path": f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"}]})
-        write_json(cls.profile / MODULE_CONFIG_FILE_NAME, {"modules": {"session-hang-check": {"hang_seconds": HANG_SECONDS}}})
+        write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"}, {"path": "engine:modules/session-hang-check", "options": {"hang_seconds": HANG_SECONDS}}]})
         cls.make_project()
         cls.registered = cls.run_words("register", str(cls.project_profile))
 
@@ -290,12 +294,12 @@ class StockSessionTest(unittest.TestCase):
         cls.resolved = resolve_profile_folder(str(cls.profile), str(cls.project_profile), str(cls.engine), str(cls.home), Issues())
         wrap = gather_procedures(cls.resolved.modules, Issues())["wrap"]
         cls.wrap_text = (cls.wired_folder / FILES["procedure_files"].procedure_path(wrap)).read_text(encoding="utf-8")
-        cls.loads = LOADS_FILE.read_loads(cls.wired_folder, BUDGETS_MODULE)["loads"]
-        cls.pieces = json.loads((cls.wired_folder / FILES["loading_files"].pieces_path(ON_DEMAND_MODULE)).read_text(encoding="utf-8"))["pieces"]
-        cls.report_parts = json.loads((cls.wired_folder / REPORT_PARTS_FILE.parts_file_path(ORIENTATION_MODULE)).read_text(encoding="utf-8"))["parts"]
-        cls.status_parts = json.loads((cls.wired_folder / STATUS_PARTS_FILE.parts_file_path(STATUS_LINE_MODULE)).read_text(encoding="utf-8"))
+        cls.loads = LOADS_FILE.read_loads(cls.wired_folder, BUDGETS_KEY)["loads"]
+        cls.pieces = json.loads((cls.wired_folder / FILES["loading_files"].pieces_path(ON_DEMAND_KEY)).read_text(encoding="utf-8"))["pieces"]
+        cls.report_parts = json.loads((cls.wired_folder / REPORT_PARTS_FILE.parts_file_path(ORIENTATION_KEY)).read_text(encoding="utf-8"))["parts"]
+        cls.status_parts = json.loads((cls.wired_folder / STATUS_PARTS_FILE.parts_file_path(STATUS_LINE_KEY)).read_text(encoding="utf-8"))
         cls.pointers = {name: (cls.wired_folder / FILES["on_demand_files"].RULE_PATH.format(name=name)).read_text(encoding="utf-8") for name in cls.pieces}
-        prompt_line = FILES["loading_files"].prompt_line_path(ON_DEMAND_MODULE)
+        prompt_line = FILES["loading_files"].prompt_line_path(ON_DEMAND_KEY)
         cls.prompt_lines = [(folder / prompt_line).read_text(encoding="utf-8") for folder in (cls.wired_folder, cls.alone_folder)]
 
     @classmethod
@@ -310,7 +314,7 @@ class StockSessionTest(unittest.TestCase):
         cls.exported = dict(match.groups() for match in map(EXPORT_LINE.match, env_file.read_text(encoding="utf-8").splitlines()) if match)
         cls.script_part_runs = {part["name"]: cls.act(script_part_line(cls.engine, cls.wired_folder, part, cls.project)) for part in cls.report_parts if "script" in part}
 
-        cls.selected = cls.act(run_line(cls.engine, cls.wired_folder, FLOWS_MODULE, FLOW_SELECT_SCRIPT, [FLOW_NAME]))
+        cls.selected = cls.act(run_line(cls.engine, cls.wired_folder, FLOWS_KEY, FLOW_SELECT_SCRIPT, [FLOW_NAME]))
         status_input = {"cwd": str(cls.project), "session_id": SESSION_ID, "model": {"display_name": MODEL_NAME}, "context_window": CONTEXT_WINDOW}
         without_identifier = {name: value for name, value in cls.agent_environment.items() if name != SESSION_ID_VARIABLE}
         cls.status_line = subprocess.run(["bash", "-c", cls.settings["statusLine"]["command"]], cwd=str(cls.project), env=without_identifier, input=json.dumps(status_input), capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
@@ -325,7 +329,7 @@ class StockSessionTest(unittest.TestCase):
 
         stop = {**start, "hook_event_name": "Stop", "background_tasks": [{"id": BACKGROUND_COMMAND, "status": "running"}]}
         cls.wake_runs = [cls.act(hook["command"], stop) for hook in hooks_of(cls.settings, "Stop") if hook.get("asyncRewake")]
-        cls.budgets_report = cls.act(run_line(cls.engine, cls.wired_folder, BUDGETS_MODULE, BUDGETS_SCRIPT))
+        cls.budgets_report = cls.act(run_line(cls.engine, cls.wired_folder, BUDGETS_KEY, BUDGETS_SCRIPT))
 
     @classmethod
     def run_unlaunched_session(cls) -> None:
@@ -372,11 +376,11 @@ class StockSessionTest(unittest.TestCase):
     def test_the_wiring_loads_every_stock_module_not_marked_off_and_has_no_issue(self) -> None:
         self.assertEqual([], self.log.issues)
         self.assertEqual([], self.alone_log.issues)
-        loaded = [module.name for module in self.resolved.modules]
-        skipped = [entry.name for entry in self.resolved.skipped]
+        folders = [Path(module.folder).name for module in self.resolved.modules]
+        skipped = [Path(entry.path).name for entry in self.resolved.skipped]
         stock = sorted(path.name for path in STOCK_MODULES_FOLDER.iterdir() if path.is_dir())
-        self.assertEqual(stock, sorted(set(loaded + skipped) - {FIXTURE_MODULE.name}))
-        self.assertEqual(sorted(loaded), sorted(self.places.module_folders))
+        self.assertEqual(stock, sorted(set(folders + skipped) - {FIXTURE_MODULE.name}))
+        self.assertEqual(sorted(module.name for module in self.resolved.modules), sorted(self.places.module_folders))
         self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_FILE_NAME}, set(self.wired_files))
 
     def test_the_wired_folder_holds_every_procedure_and_the_always_on_file_with_pieces_of_several_modules(self) -> None:
@@ -412,7 +416,7 @@ class StockSessionTest(unittest.TestCase):
 
     def test_the_settings_file_starts_the_actions_of_every_module_with_one_through_the_temporary_engine(self) -> None:
         commands = [hook["command"] for groups in self.settings["hooks"].values() for group in groups for hook in group["hooks"]] + [self.settings["statusLine"]["command"]]
-        self.assertEqual(EVENT_MODULES, {module for command in commands for module in command_modules(command)})
+        self.assertEqual({path_key(STOCK_MODULES_FOLDER / name) for name in EVENT_MODULES}, {module for command in commands for module in command_modules(command)})
         for command in commands:
             self.assertTrue(command.startswith(f"{self.entry_script} run "), command)
 
@@ -493,7 +497,7 @@ class StockSessionTest(unittest.TestCase):
 
     def test_the_exempt_procedures_of_the_engine_profile_are_exempt_in_the_loads(self) -> None:
         exempt = {load["path"] for load in self.loads if load["exempt"]}
-        budgets = next(module for module in self.resolved.modules if module.name == BUDGETS_MODULE)
+        budgets = next(module for module in self.resolved.modules if module.name == BUDGETS_KEY)
         procedures = gather_procedures(self.resolved.modules, Issues())
         expected = {FILES["procedure_files"].procedure_path(procedures[name]) for name in budgets.settings["exempt_procedures"]}
         self.assertTrue(expected)

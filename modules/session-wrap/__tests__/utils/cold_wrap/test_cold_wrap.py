@@ -3,21 +3,19 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from lib.files.python_file import load_python_file
 from lib.sessions import watching
 from lib.sessions.watching import Clock
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 COLD_WRAP_FOLDER = MODULE_FOLDER / "utils" / "cold_wrap"
-if str(COLD_WRAP_FOLDER) not in sys.path:
-    sys.path.insert(0, str(COLD_WRAP_FOLDER))
 
-import cold_wrap  # noqa: E402
-import cold_wrap_settings  # noqa: E402
+cold_wrap = load_python_file(COLD_WRAP_FOLDER / "cold_wrap.py", once=True)
+cold_wrap_settings = load_python_file(COLD_WRAP_FOLDER / "cold_wrap_settings.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -1,9 +1,11 @@
-"""Checks of names: a name that builds a path, and the name of a launcher, `<brand>-<profile name>`."""
+"""Checks of names: a name that builds a path, and the name of a launcher, `<brand>-<profile name>`; and the key made from a folder's path."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import shutil
 from pathlib import Path
@@ -12,6 +14,9 @@ from typing import Iterable, Optional
 # CONSTANTS ---------------------------------------------------------------- #
 
 PATH_NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+# The count of hexadecimal digits of a path hash.
+PATH_HASH_DIGITS = 12
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -50,3 +55,22 @@ def launcher_name_issue(brand: str, profile_name: str, exempt_folders: Iterable[
     if any(_is_inside(Path(found), folder) for folder in exempt_folders):
         return None
     return f"the launcher name {name!r} is already a program of this machine ({found}), so the launcher would never run"
+
+
+# CORE - PATH KEYS ---------------------------------------------------------------- #
+
+
+def real_path(path) -> str:
+    """The path with `~` expanded, symlinks resolved, and case folded where the system folds it."""
+    return os.path.normcase(os.path.realpath(os.path.expanduser(str(path))))
+
+
+def path_hash(path) -> str:
+    """The first digits of the SHA-256 of the real path, in hexadecimal."""
+    return hashlib.sha256(real_path(path).encode("utf-8", "surrogateescape")).hexdigest()[:PATH_HASH_DIGITS]
+
+
+def path_key(path) -> str:
+    """The folder's final name in lowercase with every run of other characters as one hyphen, then a hyphen and the path hash."""
+    words = re.sub(r"[^a-z0-9]+", "-", os.path.basename(real_path(path)).lower()).strip("-")
+    return f"{words}-{path_hash(path)}" if words else path_hash(path)

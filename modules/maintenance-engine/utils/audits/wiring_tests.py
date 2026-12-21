@@ -9,9 +9,20 @@ from pathlib import Path
 from typing import List, Sequence
 
 from lib.audits.findings import Finding
+from lib.files.python_file import load_python_file
 
-from engine_context import EngineContext
-from engine_files import CODE_SUFFIXES, TESTS_FOLDER, UTILS_FOLDER, WIRING_FOLDER, brand_folders, list_engine_files, module_folders, relative_name, touches
+engine_context = load_python_file(Path(__file__).resolve().parent / "engine_context.py", once=True)
+EngineContext = engine_context.EngineContext
+engine_files = load_python_file(Path(__file__).resolve().parent / "engine_files.py", once=True)
+CODE_SUFFIXES = engine_files.CODE_SUFFIXES
+TESTS_FOLDER = engine_files.TESTS_FOLDER
+UTILS_FOLDER = engine_files.UTILS_FOLDER
+WIRING_FOLDER = engine_files.WIRING_FOLDER
+brand_folders = engine_files.brand_folders
+list_engine_files = engine_files.list_engine_files
+module_folders = engine_files.module_folders
+relative_name = engine_files.relative_name
+touches = engine_files.touches
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -10,7 +10,7 @@ Usage:
   run.sh run [--profile <folder>] <entry name> atlas verify [--atlas <folder>]
   run.sh run [--profile <folder>] <entry name> atlas orientation <folder>
 
-The profile is the session's, which the entry script's `--profile` sets. The atlas is the folder that `--atlas` names, else the nearest folder at or above the working folder whose profile names a project for this module. Its settings are those of the profile with the atlas's own profile laid over it. A task or an epic is named by its numbers from the top, such as `2/1`. For a type of record that the map stores outside, the action goes to the tooling that the map names as `<entry name>/<script name>`, a script of a loaded module that takes the same action and arguments and exits 3 when it lacks the action. `orientation` prints the status of the folder given when it is an atlas, and nothing otherwise. The script exits 2 when it refuses, 1 when a verification finds problems or a tooling fails, and 3 when an outside type has no tooling or its tooling lacks the action.
+The profile is the session's, which the entry script's `--profile` sets. The atlas is the folder that `--atlas` names, else the nearest folder at or above the working folder whose profile names a project for this module. Its settings are those of the profile with the atlas's own profile laid over it. A task or an epic is named by its numbers from the top, such as `2/1`. For a type of record that the map stores outside, the action goes to the tooling that the map names as {"module": <path>, "script": <script name>}, a script of a loaded module whose folder the path reaches from the atlas's .profile/ folder, that takes the same action and arguments and exits 3 when it lacks the action. `orientation` prints the status of the folder given when it is an atlas, and nothing otherwise. The script exits 2 when it refuses, 1 when a verification finds problems or a tooling fails, and 3 when an outside type has no tooling or its tooling lacks the action.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -18,24 +18,56 @@ The profile is the session's, which the entry script's `--profile` sets. The atl
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional
+from typing import Dict, List, Mapping, Optional, Tuple
 
+from baseline.profiles.profile_file import resolve_path
+from baseline.profiles.resolve import LoadedModule
 from baseline.scripts.run import ScriptRunError, command_for, script_environment, script_path_of, session_brand
 from baseline.scripts.script_output import say
 from baseline.scripts.script_session import ScriptProfile
 from lib.files.files import write_whole
-from lib.names.names import is_valid_path_name
+from lib.files.python_file import load_python_file
+from lib.names.names import is_valid_path_name, real_path
 
-from atlas_creation import CARD_TEMPLATE_NAME, LOG_TEMPLATE_NAME, ROOT_TEMPLATE_NAMES, CreateRequest, create_atlas, render_template
-from atlas_map import LOG_TYPE, STORE_OUTSIDE, TASKS_TYPE, entry_problems, local_path_of, outside_types
-from atlas_settings import Refusal, Settings, find_atlas_folder, is_atlas_folder, read_settings, script_places
-from atlas_tasks import CARD_STATUS_LINE, NUMBERED_FOLDER, README_NAME, TASK_NAME_FORM, atlas_status, numbered_folders, read_tasks, render_task_list, task_tree_problems
+atlas_creation = load_python_file(Path(__file__).resolve().parent / "atlas_creation.py", once=True)
+CARD_TEMPLATE_NAME = atlas_creation.CARD_TEMPLATE_NAME
+LOG_TEMPLATE_NAME = atlas_creation.LOG_TEMPLATE_NAME
+ROOT_TEMPLATE_NAMES = atlas_creation.ROOT_TEMPLATE_NAMES
+CreateRequest = atlas_creation.CreateRequest
+create_atlas = atlas_creation.create_atlas
+render_template = atlas_creation.render_template
+atlas_map = load_python_file(Path(__file__).resolve().parent / "atlas_map.py", once=True)
+LOG_TYPE = atlas_map.LOG_TYPE
+STORE_OUTSIDE = atlas_map.STORE_OUTSIDE
+TASKS_TYPE = atlas_map.TASKS_TYPE
+entry_problems = atlas_map.entry_problems
+local_path_of = atlas_map.local_path_of
+outside_types = atlas_map.outside_types
+atlas_settings = load_python_file(Path(__file__).resolve().parent / "atlas_settings.py", once=True)
+Refusal = atlas_settings.Refusal
+Settings = atlas_settings.Settings
+find_atlas_folder = atlas_settings.find_atlas_folder
+is_atlas_folder = atlas_settings.is_atlas_folder
+project_profile_folder_of = atlas_settings.project_profile_folder_of
+read_settings = atlas_settings.read_settings
+script_places = atlas_settings.script_places
+atlas_tasks = load_python_file(Path(__file__).resolve().parent / "atlas_tasks.py", once=True)
+CARD_STATUS_LINE = atlas_tasks.CARD_STATUS_LINE
+NUMBERED_FOLDER = atlas_tasks.NUMBERED_FOLDER
+README_NAME = atlas_tasks.README_NAME
+TASK_NAME_FORM = atlas_tasks.TASK_NAME_FORM
+atlas_status = atlas_tasks.atlas_status
+numbered_folders = atlas_tasks.numbered_folders
+read_tasks = atlas_tasks.read_tasks
+render_task_list = atlas_tasks.render_task_list
+task_tree_problems = atlas_tasks.task_tree_problems
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -141,19 +173,33 @@ def tooling_arguments(argv: List[str]) -> List[str]:
     return kept
 
 
-def tooling_command(atlas: Atlas, tooling: str, arguments: List[str], environ: Mapping[str, str]) -> List[str]:
-    """Build the command of a tooling named `<entry name>/<script name>`, or refuse when it names no loaded module or no script of one."""
-    entry_name, _separator, script_name = tooling.partition("/")
-    if not entry_name or not script_name or "/" in script_name:
-        raise Refusal(f"the tooling {tooling!r} is not written as <entry name>/<script name>")
-    module = next((module for module in atlas.settings.resolved.modules if module.name == entry_name), None)
+def tooling_text(tooling: object) -> str:
+    """Give a tooling as its messages show it."""
+    return json.dumps(tooling, sort_keys=True, ensure_ascii=False)
+
+
+def tooling_module(atlas: Atlas, tooling: object) -> Tuple[LoadedModule, str]:
+    """Give the loaded module and the script name of a tooling written as {"module": <path>, "script": <script name>}, the path resolved from the atlas's profile folder, or refuse."""
+    module_path = tooling.get("module") if isinstance(tooling, dict) else None
+    script_name = tooling.get("script") if isinstance(tooling, dict) else None
+    if not isinstance(module_path, str) or not module_path.strip() or not isinstance(script_name, str) or not script_name.strip():
+        raise Refusal(f"the tooling {tooling_text(tooling)} is not written as {{\"module\": <path>, \"script\": <script name>}}")
+    profile = project_profile_folder_of(atlas.folder)
+    folder = real_path(resolve_path(module_path.strip(), str(profile), atlas.places.home_folder, atlas.places.engine_root))
+    module = next((module for module in atlas.settings.resolved.modules if real_path(module.folder) == folder), None)
     if module is None:
-        raise Refusal(f"the tooling {tooling!r} names no loaded module")
+        raise Refusal(f"the tooling {tooling_text(tooling)} names no loaded module")
+    return module, script_name.strip()
+
+
+def tooling_command(atlas: Atlas, tooling: object, arguments: List[str], environ: Mapping[str, str]) -> Tuple[List[str], LoadedModule]:
+    """Build the command of a tooling and give it with the tooling's module, or refuse when it names no loaded module or no script of one."""
+    module, script_name = tooling_module(atlas, tooling)
     try:
         path = script_path_of(module.folder, script_name, atlas.places.engine_root, session_brand(None, environ))
-        return command_for(path, [*arguments, "--atlas", str(atlas.folder)])
+        return command_for(path, [*arguments, "--atlas", str(atlas.folder)]), module
     except ScriptRunError as error:
-        raise Refusal(f"the tooling {tooling!r} cannot start: {error}") from error
+        raise Refusal(f"the tooling {tooling_text(tooling)} cannot start: {error}") from error
 
 
 def hand_to_tooling(atlas: Atlas, type_name: str, arguments: List[str], environ: Mapping[str, str]) -> int:
@@ -161,23 +207,23 @@ def hand_to_tooling(atlas: Atlas, type_name: str, arguments: List[str], environ:
     entry = atlas.settings.records[type_name]
     action = arguments[0]
     tooling = entry.get("tooling")
-    if not isinstance(tooling, str) or not tooling:
+    if not tooling:
         print(f"The type {type_name} is stored outside ({entry.get('where', 'no place named')}), and the map names no tooling for it, so the action {action} was not done.")
         return LACKS_EXIT_CODE
-    command = tooling_command(atlas, tooling, arguments, environ)
+    command, module = tooling_command(atlas, tooling, arguments, environ)
     try:
-        environment = script_environment(environ, atlas.places.engine_root, tooling.partition("/")[0])
+        environment = script_environment(environ, atlas.places.engine_root, module.name)
         result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=TOOLING_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
-        print(f"The tooling {tooling} of the type {type_name} did not finish within {TOOLING_TIMEOUT_SECONDS} seconds.")
+        print(f"The tooling {tooling_text(tooling)} of the type {type_name} did not finish within {TOOLING_TIMEOUT_SECONDS} seconds.")
         return PROBLEMS_EXIT_CODE
     if result.returncode == LACKS_EXIT_CODE:
-        print(f"The tooling {tooling} of the type {type_name} lacks the action {action}, so it was not done.")
+        print(f"The tooling {tooling_text(tooling)} of the type {type_name} lacks the action {action}, so it was not done.")
         return LACKS_EXIT_CODE
     if result.stdout:
         print(result.stdout.rstrip("\n"))
     if result.returncode != 0:
-        print(f"The tooling {tooling} failed with exit code {result.returncode}: {result.stderr.strip()}")
+        print(f"The tooling {tooling_text(tooling)} failed with exit code {result.returncode}: {result.stderr.strip()}")
         return PROBLEMS_EXIT_CODE
     return 0
 
@@ -191,7 +237,7 @@ def tooling_problems(atlas: Atlas, environ: Mapping[str, str]) -> List[str]:
     for name, entry in outside_types(atlas.settings.records):
         if entry.get("tooling"):
             try:
-                tooling_command(atlas, str(entry["tooling"]), [], environ)
+                tooling_command(atlas, entry["tooling"], [], environ)
             except Refusal as refusal:
                 problems.append(f"the type {name}: {refusal}")
     return problems
@@ -332,9 +378,9 @@ def verify_atlas(atlas: Atlas, arguments: List[str], environ: Mapping[str, str])
     code = PROBLEMS_EXIT_CODE if problems else 0
     handed = set()
     for type_name, entry in outside_types(atlas.settings.records):
-        if entry.get("tooling") in handed:
+        if tooling_text(entry.get("tooling")) in handed:
             continue
-        handed.add(entry.get("tooling"))
+        handed.add(tooling_text(entry.get("tooling")))
         try:
             code = max(code, hand_to_tooling(atlas, type_name, arguments, environ))
         except Refusal:
@@ -347,9 +393,9 @@ def verify_atlas(atlas: Atlas, arguments: List[str], environ: Mapping[str, str])
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def load_atlas(given: Optional[str], places: ScriptProfile, entry_name: str, working_folder: Path) -> Atlas:
+def load_atlas(given: Optional[str], places: ScriptProfile, module_folder: str, working_folder: Path) -> Atlas:
     """Find the atlas and read the settings in effect for it, with its own profile laid over."""
-    folder = find_atlas_folder(given, entry_name, working_folder)
+    folder = find_atlas_folder(given, places, module_folder, working_folder)
     return Atlas(folder, read_settings(places, folder), places)
 
 
@@ -363,10 +409,10 @@ def run_create(arguments: argparse.Namespace, places: ScriptProfile, settings: S
     return 0
 
 
-def run_orientation(folder: str, places: ScriptProfile, entry_name: str) -> int:
+def run_orientation(folder: str, places: ScriptProfile, module_folder: str) -> int:
     """Print the status of the folder when it is an atlas, and nothing otherwise."""
     atlas_folder = Path(folder).resolve()
-    if is_atlas_folder(atlas_folder, entry_name):
+    if is_atlas_folder(atlas_folder, places, module_folder):
         print(show_status(Atlas(atlas_folder, read_settings(places, atlas_folder), places)))
     return 0
 
@@ -404,8 +450,8 @@ def main(argv: Optional[List[str]] = None, environ: Optional[Mapping[str, str]] 
         if arguments.action == "create":
             return run_create(arguments, places, settings, environ)
         if arguments.action == "orientation":
-            return run_orientation(arguments.folder, places, settings.entry_name)
-        atlas = load_atlas(arguments.atlas, places, settings.entry_name, working_folder)
+            return run_orientation(arguments.folder, places, settings.module_folder)
+        atlas = load_atlas(arguments.atlas, places, settings.module_folder, working_folder)
         return run_atlas_action(arguments, argv, atlas, environ)
     except Refusal as refusal:
         say(SCRIPT_NAME, str(refusal))

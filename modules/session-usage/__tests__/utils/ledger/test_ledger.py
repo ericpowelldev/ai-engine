@@ -12,18 +12,18 @@ from pathlib import Path
 
 from baseline.launching.variables import ENTRY_NAME_VARIABLE, WIRED_FOLDER_VARIABLE
 from lib.files.lock_folder import LOCK_OWNER_FILE, LOCK_POLL_SECONDS
+from lib.files.python_file import load_python_file
 from lib.sessions.values import set_value
 from lib.transcripts.model import add_up
 from lib.transcripts.readers import load_reader, token_weights
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 LEDGER_FOLDER = MODULE_FOLDER / "utils" / "ledger"
-sys.path.insert(0, str(LEDGER_FOLDER))
 
-import collector  # noqa: E402
-import usage_ledger  # noqa: E402
-import usage_settings  # noqa: E402
-import usage_state  # noqa: E402
+collector = load_python_file(LEDGER_FOLDER / "collector.py", once=True)
+usage_ledger = load_python_file(LEDGER_FOLDER / "usage_ledger.py", once=True)
+usage_settings = load_python_file(LEDGER_FOLDER / "usage_settings.py", once=True)
+usage_state = load_python_file(LEDGER_FOLDER / "usage_state.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 

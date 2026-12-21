@@ -7,17 +7,15 @@ It reads the session's identifier and the path of its transcript from the hook's
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Optional
 
+from lib.files.python_file import load_python_file
 from lib.sessions.watching import Clock, text_of
 
-COLD_WRAP_FOLDER = str(Path(__file__).resolve().parents[2] / "utils" / "cold_wrap")
-if COLD_WRAP_FOLDER not in sys.path:
-    sys.path.insert(0, COLD_WRAP_FOLDER)
+COLD_WRAP_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "cold_wrap"
 
-import cold_wrap  # noqa: E402
+cold_wrap = load_python_file(COLD_WRAP_FOLDER / "cold_wrap.py", once=True)
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 

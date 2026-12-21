@@ -8,6 +8,14 @@ import importlib.util
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Optional
+
+from lib.names.names import path_hash
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+# A file loaded with no name is listed under this prefix and its path hash, so two files of one bare name in two folders are two modules.
+PATH_MODULE_NAME_PREFIX = "engine_file_"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -24,9 +32,15 @@ def _loaded_from(name: str, path: Path):
 # CORE - PYTHON FILES ---------------------------------------------------------------- #
 
 
-def load_python_file(path, name: str, *, once: bool = False) -> ModuleType:
-    """Load a Python file as a module listed under the name in `sys.modules`, writing no bytecode. `once` gives the module already listed under the name when it came from the same path. Raises ImportError naming the file when there is no such file, and the file's own error when it fails to run, with the name unlisted again."""
+def path_module_name(path) -> str:
+    """Give the name under which a file loaded with no name is listed: the prefix and the hash of the file's real path."""
+    return f"{PATH_MODULE_NAME_PREFIX}{path_hash(path)}"
+
+
+def load_python_file(path, name: Optional[str] = None, *, once: bool = False) -> ModuleType:
+    """Load a Python file as a module listed in `sys.modules` under the name, or under `path_module_name(path)` when no name is given, writing no bytecode. `once` gives the module already listed under that name when it came from the same path. Raises ImportError naming the file when there is no such file, and the file's own error when it fails to run, with the name unlisted again."""
     path = Path(path)
+    name = path_module_name(path) if name is None else name
     if once:
         loaded = _loaded_from(name, path)
         if loaded is not None:

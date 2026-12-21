@@ -5,21 +5,19 @@
 import contextlib
 import io
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import write_json
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
+from lib.files.python_file import load_python_file
 from lib.options.options_table import END_LINE, START_LINE, render_options_table
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 TABLE_FOLDER = MODULE_FOLDER / "utils" / "options_table"
-if str(TABLE_FOLDER) not in sys.path:
-    sys.path.insert(0, str(TABLE_FOLDER))
 
-import options_table  # noqa: E402
+options_table = load_python_file(TABLE_FOLDER / "options_table.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 

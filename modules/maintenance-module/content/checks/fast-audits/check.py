@@ -15,13 +15,13 @@ from pathlib import Path
 from typing import List, Mapping, Optional
 
 from lib.audits.findings import Finding, render_finding
+from lib.files.python_file import load_python_file
 
-AUDITS_FOLDER = str(Path(__file__).resolve().parents[3] / "utils" / "audits")
-if AUDITS_FOLDER not in sys.path:
-    sys.path.insert(0, AUDITS_FOLDER)
-
-from audit_session import module_folder_of  # noqa: E402
-from run_audits import find_findings  # noqa: E402
+AUDITS_FOLDER = Path(__file__).resolve().parents[3] / "utils" / "audits"
+audit_session = load_python_file(AUDITS_FOLDER / "audit_session.py", once=True)
+module_folder_of = audit_session.module_folder_of
+run_audits = load_python_file(AUDITS_FOLDER / "run_audits.py", once=True)
+find_findings = run_audits.find_findings
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -152,7 +152,7 @@ def brand_lines(words: Sequence[BrandWord]) -> List[str]:
 def stock_profile_module_names() -> List[str]:
     """List, in name order, the folder names of the modules that the engine's own profile lists, each entry whether on or off."""
     file = Path(stock_profile_folder_of(str(ENGINE_ROOT))) / LOAD_ORDER_FILE_NAME
-    order = read_load_order_file(str(file), tempfile.gettempdir(), Issues())
+    order = read_load_order_file(str(file), tempfile.gettempdir(), str(ENGINE_ROOT), Issues())
     return sorted(Path(entry.path).name for entry in (order.entries if order else []) if entry.path)
 
 
@@ -174,7 +174,7 @@ class EngineIsNeutralTest(unittest.TestCase):
         self.assertTrue(all((ENGINE_ROOT / name).exists() for name in ENGINE_DOCUMENTS))
         files = neutral_engine_files(ENGINE_ROOT, self.brands)
         self.assertEqual([], brand_lines(brand_words_in(files, self.brands)))
-        described = [path for path in files if path.relative_to(ENGINE_ROOT).parts[0] != TEST_FOLDER_NAMES[1]]
+        described = [path for path in files if path.relative_to(ENGINE_ROOT).parts[0] not in TEST_FOLDER_NAMES]
         self.assertEqual([], scan_files(described, {**PRODUCT_WORD_CHECKS, **PERSONAL_CHECKS}))
 
     def test_each_module_outside_its_brand_wiring_names_no_brand(self) -> None:

@@ -9,7 +9,6 @@ Usage: run.sh run --wired <wired folder> <entry name> session-start <wired folde
 
 from __future__ import annotations
 
-import importlib
 import json
 import os
 import sys
@@ -17,12 +16,11 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Sequence
 
 from baseline.launching.variables import LAUNCHED_WIRED_FOLDER_VARIABLE
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 REPORT_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "report"
-START_REPORT_MODULE = "start_report"
-
 # The most characters that Claude takes from the output of one hook.
 OUTPUT_LIMIT = 10000
 
@@ -68,10 +66,8 @@ def failure_line(reason: str) -> str:
 
 
 def start_report_module():
-    """Import the neutral report of this module's script folder, which the script folder's own files import by name."""
-    if str(REPORT_FOLDER) not in sys.path:
-        sys.path.insert(0, str(REPORT_FOLDER))
-    return importlib.import_module(START_REPORT_MODULE)
+    """Load the neutral report of this module's script folder by its path."""
+    return load_python_file(REPORT_FOLDER / "start_report.py", once=True)
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #

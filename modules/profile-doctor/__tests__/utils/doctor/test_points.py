@@ -6,7 +6,6 @@ import contextlib
 import io
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,13 +31,12 @@ from baseline.profiles.known import add_known_profile, write_record
 from baseline.profiles.resolve import resolve_profile_folder
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.wired_folder.log import read_log
+from lib.files.python_file import load_python_file
 
 DOCTOR_FOLDER = Path(__file__).resolve().parents[3] / "utils" / "doctor"
-sys.dont_write_bytecode = True
-sys.path.insert(0, str(DOCTOR_FOLDER))
 
-import doctor  # noqa: E402
-import doctor_points  # noqa: E402
+doctor = load_python_file(DOCTOR_FOLDER / "doctor.py", once=True)
+doctor_points = load_python_file(DOCTOR_FOLDER / "doctor_points.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -72,7 +70,7 @@ class DoctorPointsTest(unittest.TestCase):
         write_json(self.module / MODULE_FILE_NAME, {"name": "bread"})
         self.profile = self.root / "profiles" / PROFILE_NAME
         write_json(self.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME})
-        self.write_load_order([{"name": "bread", "path": str(self.module)}])
+        self.write_load_order([{"path": str(self.module)}])
         self.machine = doctor_points.DoctorMachine(str(self.engine), str(self.home), PLATFORM)
 
     def write_load_order(self, modules: List[dict]) -> None:
@@ -127,7 +125,7 @@ class DoctorPointsTest(unittest.TestCase):
     def test_the_profile_point_fails_for_an_entry_whose_path_holds_no_module(self) -> None:
         self.assertTrue(doctor_points.profile_point(*self.resolve()).holds)
         missing = self.root / "modules" / "gone"
-        self.write_load_order([{"name": "bread", "path": str(self.module)}, {"name": "gone", "path": str(missing)}])
+        self.write_load_order([{"path": str(self.module)}, {"path": str(missing)}])
         point = doctor_points.profile_point(*self.resolve())
         self.assertFalse(point.holds)
         self.assertIn(str(missing), point.sentence)
@@ -167,7 +165,7 @@ class DoctorPointsTest(unittest.TestCase):
     def test_a_wired_point_holds_after_a_wiring_fails_once_the_profile_breaks_and_writes_nothing(self) -> None:
         wired = self.wire()
         self.assertTrue(doctor_points.wired_point(wired, str(self.profile), self.machine).holds)
-        self.write_load_order([{"name": "gone", "path": str(self.root / "modules" / "gone")}])
+        self.write_load_order([{"path": str(self.root / "modules" / "gone")}])
         before = files_with_bytes(self.profile)
         point = doctor_points.wired_point(wired, str(self.profile), self.machine)
         self.assertFalse(point.holds)

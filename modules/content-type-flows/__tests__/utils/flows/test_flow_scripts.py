@@ -3,10 +3,8 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,14 +15,13 @@ from baseline.file_names import PLACES_FILE_NAME
 from baseline.launching.variables import ENTRY_NAME_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
 from baseline.wired_folder.places import places_of
+from lib.files.python_file import load_python_file
 from lib.sessions.values import SESSION_ID_VARIABLE, read_values
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 FLOWS_FOLDER = Path(__file__).resolve().parents[3] / "utils" / "flows"
 SESSION_ID = "session-1"
-# The sibling files that the scripts import by name, taken out of the loaded modules again so that no other test finds them.
-SIBLING_NAMES = ("flow_settings", "session_flow", "validate")
 ENTRY_NAME = "flows-entry"
 DEFAULT_FLOW_NAME = "bake"
 
@@ -32,20 +29,8 @@ DEFAULT_FLOW_NAME = "bake"
 
 
 def flow_script(name: str):
-    """Import a script of this folder by its path, as the runner starts it, with its folder first on the import path and no bytecode written."""
-    sys.path.insert(0, str(FLOWS_FOLDER))
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location(f"content_type_flows_{name}", FLOWS_FOLDER / f"{name}.py")
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-        sys.path.remove(str(FLOWS_FOLDER))
-        for sibling in SIBLING_NAMES:
-            sys.modules.pop(sibling, None)
+    """Load a script of this folder by its path."""
+    return load_python_file(FLOWS_FOLDER / f"{name}.py", f"content_type_flows_{name}")
 
 
 # VARIABLES ---------------------------------------------------------------- #

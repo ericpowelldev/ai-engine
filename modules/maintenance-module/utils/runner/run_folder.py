@@ -18,12 +18,11 @@ from typing import Mapping, Optional, Sequence
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from baseline.scripts.script_session import ScriptSessionError, script_entry_name, session_places
 from lib.audits.run_folder import make_run_folder
+from lib.files.python_file import load_python_file
 
-AUDITS_FOLDER = str(Path(__file__).resolve().parents[1] / "audits")
-if AUDITS_FOLDER not in sys.path:
-    sys.path.insert(0, AUDITS_FOLDER)
-
-from audit_session import add_wired_option  # noqa: E402
+AUDITS_FOLDER = Path(__file__).resolve().parents[1] / "audits"
+audit_session = load_python_file(AUDITS_FOLDER / "audit_session.py", once=True)
+add_wired_option = audit_session.add_wired_option
 
 # CONSTANTS ---------------------------------------------------------------- #
 

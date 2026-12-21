@@ -4,13 +4,17 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import List
 
 from lib.audits.findings import Finding
+from lib.files.python_file import load_python_file
 from lib.options.options_table import START_LINE, OptionsTableError, replace_options_table
 
-from audit_context import AuditContext
-from audit_session import declared_object
+audit_context = load_python_file(Path(__file__).resolve().parent / "audit_context.py", once=True)
+AuditContext = audit_context.AuditContext
+audit_session = load_python_file(Path(__file__).resolve().parent / "audit_session.py", once=True)
+declared_object = audit_session.declared_object
 
 # CONSTANTS ---------------------------------------------------------------- #
 

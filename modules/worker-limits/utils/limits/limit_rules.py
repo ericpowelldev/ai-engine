@@ -5,11 +5,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, Optional, Tuple
 
+from lib.files.python_file import load_python_file
 from lib.forms.worker_tiers import WORKER_TIERS, is_worker_tier
 
-from limit_settings import SOFT_TOKEN_LIMIT, SOFT_TOKEN_STEP, TURN_LIMIT
+limit_settings = load_python_file(Path(__file__).resolve().parent / "limit_settings.py", once=True)
+SOFT_TOKEN_LIMIT = limit_settings.SOFT_TOKEN_LIMIT
+SOFT_TOKEN_STEP = limit_settings.SOFT_TOKEN_STEP
+TURN_LIMIT = limit_settings.TURN_LIMIT
 
 # TYPES ---------------------------------------------------------------- #
 

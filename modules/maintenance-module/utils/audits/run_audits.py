@@ -1,6 +1,6 @@
 """run_audits.py: run the scripted audits of one module and print one line per finding, and nothing when the module is clean.
 
-`<module>` is a folder that holds a `module.json`, or the entry name of a module that the session's profile loads. The session is read from the places file of the wired folder given with `--wired`, else of the session's wired folder. The audits that need the session's profile each give one finding when it cannot be read. With no `--audit`, every audit runs that the option `scripted_audits` does not turn off (a name it does not list is on). `--audit` runs only the audits it names, turned off or not. `--out` writes the lines to the file, whole, and prints nothing. An audit that breaks becomes a finding, and the others still run. Exit 0 whatever the findings, and 2 for an unknown module or audit.
+`<module>` is a folder that holds a `module.json`. The session is read from the places file of the wired folder given with `--wired`, else of the session's wired folder. The audits that need the session's profile each give one finding when it cannot be read. With no `--audit`, every audit runs that the option `scripted_audits` does not turn off (a name it does not list is on). `--audit` runs only the audits it names, turned off or not. `--out` writes the lines to the file, whole, and prints nothing. An audit that breaks becomes a finding, and the others still run. Exit 0 whatever the findings, and 2 for an unknown module or audit.
 
 Usage: run.sh run <entry name> audits <module> [--audit <name>]... [--out <file>] [--wired <folder>]
 """
@@ -18,19 +18,27 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from lib.audits.findings import Finding, render_finding
 from lib.files.files import write_whole
+from lib.files.python_file import load_python_file
 from lib.options.number_checks import is_count
 
-import brand_words
-import layout
-import name_clashes
-import options_table
-import references
-import repeated_lines
-import tests
-import validity
-import work_markers
-from audit_context import AuditContext
-from audit_session import add_wired_option, engine_root_of, own_settings, read_session, resolve_target, unknown_module_problem
+brand_words = load_python_file(Path(__file__).resolve().parent / "brand_words.py", once=True)
+layout = load_python_file(Path(__file__).resolve().parent / "layout.py", once=True)
+name_clashes = load_python_file(Path(__file__).resolve().parent / "name_clashes.py", once=True)
+options_table = load_python_file(Path(__file__).resolve().parent / "options_table.py", once=True)
+references = load_python_file(Path(__file__).resolve().parent / "references.py", once=True)
+repeated_lines = load_python_file(Path(__file__).resolve().parent / "repeated_lines.py", once=True)
+tests = load_python_file(Path(__file__).resolve().parent / "tests.py", once=True)
+validity = load_python_file(Path(__file__).resolve().parent / "validity.py", once=True)
+work_markers = load_python_file(Path(__file__).resolve().parent / "work_markers.py", once=True)
+audit_context = load_python_file(Path(__file__).resolve().parent / "audit_context.py", once=True)
+AuditContext = audit_context.AuditContext
+audit_session = load_python_file(Path(__file__).resolve().parent / "audit_session.py", once=True)
+add_wired_option = audit_session.add_wired_option
+engine_root_of = audit_session.engine_root_of
+own_settings = audit_session.own_settings
+read_session = audit_session.read_session
+resolve_target = audit_session.resolve_target
+unknown_module_problem = audit_session.unknown_module_problem
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -45,7 +53,7 @@ TIMEOUT_OPTION = "test_timeout_seconds"
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line of `audits`."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Run the scripted audits of one module.")
-    parser.add_argument("module", help="a folder of a module, or the entry name of a loaded module")
+    parser.add_argument("module", help="the folder of the module to audit")
     parser.add_argument("--audit", action="append", default=[], help="run only this audit (repeatable)")
     parser.add_argument("--out", help="write the findings to this file and print nothing")
     add_wired_option(parser)
@@ -86,7 +94,7 @@ def find_findings(module: str, named: Sequence[str], environ: Mapping[str, str],
     if unknown:
         return None, f"unknown audit {', '.join(unknown)}; the audits are {', '.join(AUDITS)}"
     session, problem = read_session(wired, environ)
-    target = resolve_target(module, session)
+    target = resolve_target(module)
     if target is None:
         return None, unknown_module_problem(module, problem)
     settings: Dict[str, object] = own_settings(environ)

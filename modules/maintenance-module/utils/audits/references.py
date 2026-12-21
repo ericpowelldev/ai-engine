@@ -7,22 +7,24 @@ An include must name a document of the module and a heading it has, and a script
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path, PurePosixPath
 from typing import List, Optional, Set
 
 from lib.audits.findings import Finding
 from lib.documents.headings import section_text
+from lib.files.python_file import load_python_file
 
-from audit_context import AuditContext
-from audit_session import declared_object
-from module_definitions import PROCEDURE_KIND, audited_modules, list_definitions
+audit_context = load_python_file(Path(__file__).resolve().parent / "audit_context.py", once=True)
+AuditContext = audit_context.AuditContext
+audit_session = load_python_file(Path(__file__).resolve().parent / "audit_session.py", once=True)
+declared_object = audit_session.declared_object
+module_definitions = load_python_file(Path(__file__).resolve().parent / "module_definitions.py", once=True)
+PROCEDURE_KIND = module_definitions.PROCEDURE_KIND
+audited_modules = module_definitions.audited_modules
+list_definitions = module_definitions.list_definitions
 
-LINKS_FOLDER = str(Path(__file__).resolve().parents[1] / "links")
-if LINKS_FOLDER not in sys.path:
-    sys.path.insert(0, LINKS_FOLDER)
-
-import content_links  # noqa: E402
+LINKS_FOLDER = Path(__file__).resolve().parents[1] / "links"
+content_links = load_python_file(LINKS_FOLDER / "content_links.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -18,11 +18,18 @@ from baseline.launching.variables import BRAND_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_session import ScriptSessionError, script_entry_name
 from baseline.wired_folder.log import WiringLog, read_log
 from baseline.wired_folder.places import Places, PlacesError, read_places
+from lib.files.python_file import load_python_file
 from lib.forms.orientation_report_part import is_script_part, script_part_line
 from lib.sessions.values import SESSION_ID_VARIABLE, is_valid_session_id
 
-from parts_file import PartsFileError, parts_file_path, read_parts
-from report_text import PART_NAME_ISSUES, issues_part_text, render_report
+parts_file = load_python_file(Path(__file__).resolve().parent / "parts_file.py", once=True)
+PartsFileError = parts_file.PartsFileError
+parts_file_path = parts_file.parts_file_path
+read_parts = parts_file.read_parts
+report_text = load_python_file(Path(__file__).resolve().parent / "report_text.py", once=True)
+PART_NAME_ISSUES = report_text.PART_NAME_ISSUES
+issues_part_text = report_text.issues_part_text
+render_report = report_text.render_report
 
 # TYPES ---------------------------------------------------------------- #
 

@@ -13,11 +13,12 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
-import event_input
+from lib.files.python_file import load_python_file
 
-event_input.add_utils_folder()
-
-from loaded_log import add_loaded, clean_name  # noqa: E402
+event_input = load_python_file(Path(__file__).resolve().parent / "event_input.py", once=True)
+loaded_log = load_python_file(event_input.LOADING_FOLDER / "loaded_log.py", once=True)
+add_loaded = loaded_log.add_loaded
+clean_name = loaded_log.clean_name
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 

@@ -15,10 +15,13 @@ from baseline.modules.engine_version import read_engine_version
 from lib.audits.findings import Finding
 from lib.audits.inventory import CACHE_FOLDER, FIXTURES_FOLDER, TESTS_FOLDER
 from lib.audits.neutral_parts import WIRING_FOLDER
+from lib.files.python_file import load_python_file
 from lib.forms.audit_items import AUDIT_ITEMS_FILE, read_audit_items
 
-from audit_context import AuditContext
-from audit_session import declared_object
+audit_context = load_python_file(Path(__file__).resolve().parent / "audit_context.py", once=True)
+AuditContext = audit_context.AuditContext
+audit_session = load_python_file(Path(__file__).resolve().parent / "audit_session.py", once=True)
+declared_object = audit_session.declared_object
 
 # CONSTANTS ---------------------------------------------------------------- #
 

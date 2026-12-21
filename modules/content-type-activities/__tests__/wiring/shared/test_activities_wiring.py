@@ -19,11 +19,12 @@ from baseline.content.entry import Entry
 from baseline.file_names import MODULES_FOLDER_NAME
 from baseline.issues.issues import Issues
 from lib.forms.orientation_report_part import script_part_line
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
-MODULE_NAME = MODULE_FOLDER.name
+MODULE_NAME = path_key(MODULE_FOLDER)
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "wiring" / "shared"
 CONTENT_MODULE = FIXTURES / "seed-catalogue"
 READER_MODULE = FIXTURES / "form-reader"

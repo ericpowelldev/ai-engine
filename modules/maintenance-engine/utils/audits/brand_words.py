@@ -10,9 +10,14 @@ from typing import List, Sequence
 from lib.audits.brand_words import BrandWord, brand_words_in, neutral_brand_words
 from lib.audits.findings import Finding
 from lib.audits.neutral_parts import brands_of, neutral_engine_files
+from lib.files.python_file import load_python_file
 
-from engine_context import EngineContext
-from engine_files import is_within, module_folders, relative_name
+engine_context = load_python_file(Path(__file__).resolve().parent / "engine_context.py", once=True)
+EngineContext = engine_context.EngineContext
+engine_files = load_python_file(Path(__file__).resolve().parent / "engine_files.py", once=True)
+is_within = engine_files.is_within
+module_folders = engine_files.module_folders
+relative_name = engine_files.relative_name
 
 # CONSTANTS ---------------------------------------------------------------- #
 

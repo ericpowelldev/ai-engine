@@ -26,18 +26,18 @@ from baseline.file_names import (
     PROFILE_FILE_NAME,
 )
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
+from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 RUNNER_FOLDER = MODULE_FOLDER / "utils" / "runner"
-if str(RUNNER_FOLDER) not in sys.path:
-    sys.path.insert(0, str(RUNNER_FOLDER))
 
-import audit_runner  # noqa: E402
+audit_runner = load_python_file(RUNNER_FOLDER / "audit_runner.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-MODULE_NAME = MODULE_FOLDER.name
+MODULE_NAME = path_key(MODULE_FOLDER)
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "utils" / "runner"
 ENGINE_MODULES = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME
 # A brand's agent module is named `agent-<brand>`, and its wiring lives in `wiring/<brand>/`.
@@ -93,7 +93,7 @@ class RunnerWiringTest(unittest.TestCase):
         shutil.copytree(FIXTURES, cls.fixtures)
         cls.profile = cls.root / "profiles" / PROFILE_NAME
         write_json(cls.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, "brands": [BRAND]})
-        modules = [{"name": folder.name, "path": str(folder)} for folder in (*HANDLER_FOLDERS, MODULE_FOLDER, AGENT_MODULE_FOLDER)]
+        modules = [{"path": str(folder)} for folder in (*HANDLER_FOLDERS, MODULE_FOLDER, AGENT_MODULE_FOLDER)]
         write_json(cls.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
         cls.result = wire_profile(str(cls.profile), BRAND, engine_root=str(cls.engine), stock_profile_folder=str(stock), home_folder=str(cls.home), platform=PLATFORM)
         cls.environ = {
@@ -147,7 +147,7 @@ class RunnerWiringTest(unittest.TestCase):
         self.assertEqual(listed.returncode, 0, listed.stderr)
         inventory = json.loads(inventory_file.read_text(encoding="utf-8"))
         sources = {item["source"] for area in inventory["areas"] for item in area["items"]}
-        self.assertEqual(sources, {"tidy-module", *(folder.name for folder in HANDLER_FOLDERS)})
+        self.assertEqual(sources, {path_key(self.fixtures / "tidy-module"), *(path_key(folder) for folder in HANDLER_FOLDERS)})
         refused = self.run_script("gate", str(inventory_file), str(run_folder))
         self.assertEqual(refused.returncode, 1)
         self.assertIn("no ledger", refused.stdout)

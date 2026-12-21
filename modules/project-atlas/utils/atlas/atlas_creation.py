@@ -16,13 +16,24 @@ from baseline.file_names import PROJECT_MODULE_FOLDER_NAME
 from baseline.launching.path_entry import this_machine
 from baseline.launching.ready import ready_profile
 from baseline.profiles.known import is_known_folder, list_known_profiles
+from baseline.profiles.profile_file import path_text
 from baseline.scripts.script_session import ScriptProfile
 from lib.files.files import write_whole
+from lib.files.python_file import load_python_file
 from lib.names.names import is_valid_path_name
 
-from atlas_map import LOG_TYPE, NOTES_TYPE, TASKS_TYPE, local_path_of
-from atlas_settings import Refusal, Settings, project_profile_folder_of
-from atlas_tasks import README_NAME, render_task_list
+atlas_map = load_python_file(Path(__file__).resolve().parent / "atlas_map.py", once=True)
+LOG_TYPE = atlas_map.LOG_TYPE
+NOTES_TYPE = atlas_map.NOTES_TYPE
+TASKS_TYPE = atlas_map.TASKS_TYPE
+local_path_of = atlas_map.local_path_of
+atlas_settings = load_python_file(Path(__file__).resolve().parent / "atlas_settings.py", once=True)
+Refusal = atlas_settings.Refusal
+Settings = atlas_settings.Settings
+project_profile_folder_of = atlas_settings.project_profile_folder_of
+atlas_tasks = load_python_file(Path(__file__).resolve().parent / "atlas_tasks.py", once=True)
+README_NAME = atlas_tasks.README_NAME
+render_task_list = atlas_tasks.render_task_list
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -65,9 +76,10 @@ def check_name(name: str, folder: Path, engine_root: str) -> None:
         raise Refusal(f"the known profile {taken[0].path} has the name {name!r} already")
 
 
-def write_profile(folder: Path, name: str, project: str, entry_name: str) -> None:
-    """Write the atlas's profile: its name and description, and the settings that name its project."""
-    create_project_profile(folder, name, f"The atlas of the project {project}.", {entry_name: {"project": project}})
+def write_profile(folder: Path, name: str, project: str, module_folder: str, engine_root: str) -> None:
+    """Write the atlas's profile: its name and description, and the load order entry of this module that names its project."""
+    entry = {"path": path_text(module_folder, str(project_profile_folder_of(folder)), engine_root), "options": {"project": project}}
+    create_project_profile(folder, name, f"The atlas of the project {project}.", [entry])
 
 
 def write_own_module(folder: Path, name: str, engine_root: str) -> None:
@@ -80,7 +92,7 @@ def write_own_module(folder: Path, name: str, engine_root: str) -> None:
 def write_records(folder: Path, settings: Settings, name: str, project: str) -> None:
     """Write the entry documents, and the places of the local records with the notes' reminders, the log, and the generated task list."""
     for file_name in ROOT_TEMPLATE_NAMES:
-        write_whole(folder / file_name, render_template(file_name, name=name, project=project, entry=settings.entry_name))
+        write_whole(folder / file_name, render_template(file_name, name=name, project=project))
     for type_name in settings.records:
         path = local_path_of(folder, settings.records, type_name)
         if path is not None and type_name != LOG_TYPE:
@@ -123,7 +135,7 @@ def create_atlas(request: CreateRequest, settings: Settings, places: ScriptProfi
     project = request.project or settings.project or request.name
     existed = folder.exists()
     try:
-        write_profile(folder, request.name, project, settings.entry_name)
+        write_profile(folder, request.name, project, settings.module_folder, places.engine_root)
         if request.with_module:
             write_own_module(folder, request.name, places.engine_root)
         write_records(folder, settings, request.name, project)

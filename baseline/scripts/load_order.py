@@ -1,4 +1,4 @@
-"""load_order.py: print a profile's resolved load order: each entry in order with its name, its path, whether it loads, and the file each field comes from, then each skipped entry with its reason, then the warnings.
+"""load_order.py: print a profile's resolved load order: each entry in order with its folder and label, whether it loads, the file each field and each option comes from, then each skipped entry with its reason, then the warnings.
 
 Usage: run.sh load-order --profile <folder> [--project-profile <folder>]
 """
@@ -13,12 +13,14 @@ import platform
 import sys
 from typing import Dict, List, Mapping, Optional, Sequence
 
-from baseline.file_names import ENGINE_ROOT
-from baseline.issues.issues import Issues
-from baseline.profiles.load_order import FIELD_ENABLED, FIELD_NAME, FIELD_PATH, FIELD_PLACE, LoadOrderEntry
+from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME
+from baseline.issues.issues import Issues, module_text
 from baseline.launching.path_entry import home_folder_of, machine_platform
-from baseline.profiles.resolve import ProfileFolderError, ResolvedProfile, SkippedEntry, resolve_profile_folder
+from baseline.profiles.load_order import FIELD_ENABLED, FIELD_OPTIONS, FIELD_PATH, FIELD_PLACE, LoadOrderEntry
+from baseline.profiles.resolve import LoadedModule, ProfileFolderError, ResolvedProfile, SkippedEntry, resolve_profile_folder
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
+from lib.names.names import real_path
+from lib.options.stack_lines import setting_lines
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -35,27 +37,34 @@ def _field_line(field_name: str, value: object, sources: Dict[str, str]) -> str:
 
 
 def _not_loading_reasons(resolved: ResolvedProfile) -> Dict[str, str]:
-    """Give, by entry name, why a listed entry does not load."""
-    listed = {entry.name for entry in resolved.entries}
-    return {skipped.name: skipped.reason for skipped in resolved.skipped if skipped.name in listed}
+    """Give, by the real path of its folder, why a listed entry does not load."""
+    listed = {real_path(entry.path) for entry in resolved.entries}
+    return {real_path(skipped.path): skipped.reason for skipped in resolved.skipped if real_path(skipped.path) in listed}
 
 
-def _entry_lines(position: int, entry: LoadOrderEntry, loaded: set, reasons: Dict[str, str]) -> List[str]:
-    """Give the lines of one listed entry: its state, then each field with its file."""
-    state = "loads" if entry.name in loaded else f"does not load: {reasons.get(entry.name, 'unknown')}"
-    return [
-        f"{position}. {entry.name} ({state})",
-        _field_line(FIELD_NAME, entry.name, entry.sources),
+def _option_lines(module: LoadedModule) -> List[str]:
+    """Give each option that a load order sets for a loaded module, with its value and the file it comes from."""
+    defaults_file = os.path.join(module.folder, MODULE_FILE_NAME)
+    sources = {path: source for path, source in module.setting_sources.items() if source != defaults_file}
+    return [f"{INDENT}{FIELD_OPTIONS}.{line}" for line in setting_lines(module.settings, sources)]
+
+
+def _entry_lines(position: int, entry: LoadOrderEntry, loaded: Dict[str, LoadedModule], reasons: Dict[str, str]) -> List[str]:
+    """Give the lines of one listed entry: its folder and label with its state, each field with its file, then each option a load order sets."""
+    module = loaded.get(real_path(entry.path))
+    state = "loads" if module is not None else f"does not load: {reasons.get(real_path(entry.path), 'unknown')}"
+    lines = [
+        f"{position}. {module_text(entry.path, module.label if module is not None else None)}, {state}",
         _field_line(FIELD_PATH, entry.path, entry.sources),
         _field_line(FIELD_ENABLED, "true" if entry.enabled else "false", entry.sources),
         _field_line(FIELD_PLACE, position, entry.sources),
     ]
+    return lines + (_option_lines(module) if module is not None else [])
 
 
 def _skipped_line(skipped: SkippedEntry) -> str:
     """Give the line of one entry that the load order skipped."""
-    path = f" {skipped.path}" if skipped.path else ""
-    return f"- {skipped.name}{path}: {skipped.reason}  (in {skipped.file})"
+    return f"- {skipped.path}: {skipped.reason}  (in {skipped.file})"
 
 
 # CORE - LOAD ORDER SCRIPT ---------------------------------------------------------------- #
@@ -67,14 +76,14 @@ def render_load_order(resolved: ResolvedProfile, issues: Issues) -> str:
     if resolved.project_profile is not None:
         lines.append(f"With the project's profile {resolved.project_profile.name} ({resolved.project_profile.folder})")
     lines.append("")
-    loaded = {module.name for module in resolved.modules}
+    loaded = {real_path(module.folder): module for module in resolved.modules}
     reasons = _not_loading_reasons(resolved)
     for position, entry in enumerate(resolved.entries, start=1):
         lines.extend(_entry_lines(position, entry, loaded, reasons))
     if not resolved.entries:
         lines.append("(no entries)")
-    listed = {entry.name for entry in resolved.entries}
-    skipped = [item for item in resolved.skipped if item.name not in listed]
+    listed = {real_path(entry.path) for entry in resolved.entries}
+    skipped = [item for item in resolved.skipped if real_path(item.path) not in listed]
     if skipped:
         lines.extend(["", "Skipped entries:"] + [_skipped_line(item) for item in skipped])
     if len(issues):

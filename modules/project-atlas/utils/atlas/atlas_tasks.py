@@ -7,9 +7,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from lib.files.python_file import load_python_file
 from lib.names.names import is_valid_path_name
 
-from atlas_map import TASKS_TYPE, local_path_of, outside_types
+atlas_map = load_python_file(Path(__file__).resolve().parent / "atlas_map.py", once=True)
+TASKS_TYPE = atlas_map.TASKS_TYPE
+local_path_of = atlas_map.local_path_of
+outside_types = atlas_map.outside_types
 
 # TYPES ---------------------------------------------------------------- #
 

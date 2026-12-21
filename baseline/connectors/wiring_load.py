@@ -83,9 +83,9 @@ def _namespace_package(name: str, folders: List[str]) -> None:
     sys.modules[name] = package
 
 
-def _module_key(position: int, name: str) -> str:
-    """Give a module's unique package name: its position in the load order and its entry's name, made safe for an import."""
-    return f"m{position}_{NOT_A_KEY_PATTERN.sub('_', name)}"
+def _package_name(key: str) -> str:
+    """Give a module's package name under the namespace: its module key, made safe for an import."""
+    return f"m_{NOT_A_KEY_PATTERN.sub('_', key)}"
 
 
 def _stated_list(source_module: object, list_name: str, source: str, issues: Issues) -> list:
@@ -169,7 +169,7 @@ def _read_file(wiring: ModuleWiring, key: str, folder: str, issues: Issues) -> N
 
 
 def load_wiring(modules: Sequence, brand: str, issues: Issues) -> List[ModuleWiring]:
-    """Load, for a brand, each module's `wiring/shared/` file and then its `wiring/<brand>/` file, in load order. Each module has a `name` (its entry's name) and a `folder`. A brand that cannot be one loads nothing, with an issue."""
+    """Load, for a brand, each module's `wiring/shared/` file and then its `wiring/<brand>/` file, in load order. Each module has a `name` (its module key) and a `folder`. A brand that cannot be one loads nothing, with an issue."""
     problem = brand_problem(brand)
     if problem is not None:
         issues.add(f"brand {brand}", problem)
@@ -177,9 +177,9 @@ def load_wiring(modules: Sequence, brand: str, issues: Issues) -> List[ModuleWir
     _purge(NAMESPACE_ROOT)
     _namespace_package(NAMESPACE_ROOT, [])
     loaded: List[ModuleWiring] = []
-    for position, module in enumerate(modules):
+    for module in modules:
         wiring = ModuleWiring(name=module.name, folder=str(module.folder), connectors={phase: [] for phase in PHASES})
-        key = _module_key(position, module.name)
+        key = _package_name(module.name)
         for folder in (SHARED_FOLDER_NAME, brand):
             _read_file(wiring, key, folder, issues)
         loaded.append(wiring)

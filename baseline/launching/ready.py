@@ -107,7 +107,7 @@ def ready_profile(profile_folder: str, *, engine_root: Path, machine: Machine) -
     """Add a profile to the known profiles and, when it lists brands, wire it for each and write its launchers. A brand with no launch facts gets a line and no launcher, and the rest still happens."""
     issues = Issues()
     folder = os.path.abspath(profile_folder)
-    profile = read_profile_file(folder, str(machine.home), issues)
+    profile = read_profile_file(folder, str(machine.home), str(engine_root), issues)
     if profile is None:
         return ReadyProfile(folder, problem="; ".join(issue.message for issue in issues))
     ready = ReadyProfile(folder, profile.name, lines=[f"{issue.source}: {issue.message}" for issue in issues])

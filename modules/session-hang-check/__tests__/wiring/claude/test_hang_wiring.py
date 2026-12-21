@@ -18,18 +18,18 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_fo
 from baseline.connectors.wire_profile import WireProfileResult
 from baseline.file_names import LOCAL_FOLDER_NAME, STATE_FOLDER_NAME
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
+from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
 HANG_FOLDER = MODULE_FOLDER / "utils" / "hang"
-if str(HANG_FOLDER) not in sys.path:
-    sys.path.insert(0, str(HANG_FOLDER))
 
-import hang_settings  # noqa: E402
+hang_settings = load_python_file(HANG_FOLDER / "hang_settings.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-MODULE_NAME = MODULE_FOLDER.name
+MODULE_NAME = path_key(MODULE_FOLDER)
 BRAND = WIRING_FOLDER.name
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "wiring" / "claude"
 WATCHER_FILE = WIRING_FOLDER / "hang_watcher.py"

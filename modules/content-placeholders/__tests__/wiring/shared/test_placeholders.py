@@ -23,6 +23,7 @@ from baseline.file_names import (
     PROFILE_FILE_NAME,
 )
 from baseline.issues.issues import Issues
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -164,21 +165,18 @@ class PlaceholdersWiringTest(unittest.TestCase):
         stock = write_stock_profile(engine)
         profile = root / "profiles" / "bakery"
         write_json(profile / PROFILE_FILE_NAME, {"name": "bakery", "brands": [BRAND]})
-        write_json(
-            profile / MODULE_CONFIG_FILE_NAME,
-            {"envs": {ENV_NAME: ENV_VALUE}, "modules": {FIXTURE_NAME: {LABEL_OPTION: LABEL_SWAP}, AGENT_MODULE_FOLDER.name: {"install_plugins": False}}},
-        )
+        write_json(profile / MODULE_CONFIG_FILE_NAME, {"envs": {ENV_NAME: ENV_VALUE}})
         modules = [
-            {"name": MODULE_FOLDER.name, "path": str(MODULE_FOLDER)},
-            {"name": FIXTURE_NAME, "path": str(FIXTURE_MODULE)},
-            {"name": AGENT_MODULE_FOLDER.name, "path": str(AGENT_MODULE_FOLDER)},
+            {"path": str(MODULE_FOLDER)},
+            {"path": str(FIXTURE_MODULE), "options": {LABEL_OPTION: LABEL_SWAP}},
+            {"path": str(AGENT_MODULE_FOLDER), "options": {"install_plugins": False}},
         ]
         write_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
         result = wire_profile(str(profile), BRAND, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform=PLATFORM)
         self.assertEqual(result.issues.as_dicts(), [])
         written = "\n".join(path.read_text(encoding="utf-8") for path in result.wired_folder.rglob("*.md"))
         self.assertIn(f"Each jar is labeled in {ENV_VALUE}.", written)
-        self.assertIn(f"Run {run_line(str(engine), result.wired_folder, FIXTURE_NAME, 'stock')} in {ENV_VALUE}.", written)
+        self.assertIn(f"Run {run_line(str(engine), result.wired_folder, path_key(FIXTURE_MODULE), 'stock')} in {ENV_VALUE}.", written)
         self.assertIn("Write swap labels.\nClose the pantry door.", written)
         self.assertNotIn("<!-- when", written)
         self.assertNotIn("<!-- amendable", written)

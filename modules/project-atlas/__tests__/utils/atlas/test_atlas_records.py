@@ -2,18 +2,24 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from lib.files.python_file import load_python_file
+
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 UTILS_FOLDER = MODULE_FOLDER / "utils" / "atlas"
-if str(UTILS_FOLDER) not in sys.path:
-    sys.path.insert(0, str(UTILS_FOLDER))
 
-from atlas_map import entry_problems, local_path_of, records_of  # noqa: E402
-from atlas_tasks import atlas_status, render_task_list, read_tasks, task_tree_problems  # noqa: E402
+atlas_map = load_python_file(UTILS_FOLDER / "atlas_map.py", once=True)
+entry_problems = atlas_map.entry_problems
+local_path_of = atlas_map.local_path_of
+records_of = atlas_map.records_of
+atlas_tasks = load_python_file(UTILS_FOLDER / "atlas_tasks.py", once=True)
+atlas_status = atlas_tasks.atlas_status
+render_task_list = atlas_tasks.render_task_list
+read_tasks = atlas_tasks.read_tasks
+task_tree_problems = atlas_tasks.task_tree_problems
 
 # CONSTANTS ---------------------------------------------------------------- #
 

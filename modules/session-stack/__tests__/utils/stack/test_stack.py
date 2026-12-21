@@ -66,12 +66,13 @@ class StackTest(unittest.TestCase):
         shutil.copy(ENGINE_SOURCE_ROOT / ENGINE_VERSION_FILE_NAME, self.engine / ENGINE_VERSION_FILE_NAME)
         self.bread = self.make_module(root / "modules" / "bread", {"count": 1, "loaf": {"size": "md"}})
         self.cake = self.make_module(root / "modules" / "cake", {})
-        self.stock = write_stock_profile(self.engine, [("bread", str(self.bread))])
+        self.stock = write_stock_profile(self.engine, [str(self.bread)])
         self.profile = root / "profiles" / "bakery"
         write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"name": "cake", "path": str(self.cake), "enabled": False}]})
+        self.order = self.profile / LOAD_ORDER_FILE_NAME
+        write_json(self.order, {"modules": [{"path": str(self.cake), "enabled": False}, {"path": str(self.bread), "options": {"count": 2, "crust": "thick"}}]})
         self.shared_settings = self.profile / MODULE_CONFIG_FILE_NAME
-        write_json(self.shared_settings, {"modules": {"bread": {"count": 2, "crust": "thick"}}, "envs": {"OVEN": "hot"}})
+        write_json(self.shared_settings, {"envs": {"OVEN": "hot"}})
         self.local_settings = self.profile / LOCAL_FOLDER_NAME / MODULE_CONFIG_FILE_NAME
         write_json(self.local_settings, {"envs": {"TOKEN": SECRET_VALUE}, "secret_envs": ["TOKEN"]})
 
@@ -97,12 +98,12 @@ class StackTest(unittest.TestCase):
         self.assertEqual(section(output, "Modules, in load order:"), [f"bread  [{self.bread}]"])
         skipped = section(output, "Entries that do not load:")
         self.assertEqual(len(skipped), 1)
-        self.assertTrue(skipped[0].startswith("cake: "))
+        self.assertTrue(skipped[0].startswith(f"{self.cake}: "))
         self.assertEqual(
             section(output, "Settings of bread:"),
             [
-                f"count = 2  [{self.shared_settings}]",
-                f'crust = "thick"  [{self.shared_settings}]',
+                f"count = 2  [{self.order}]",
+                f'crust = "thick"  [{self.order}]',
                 f'loaf.size = "md"  [{self.bread / MODULE_FILE_NAME}]',
             ],
         )

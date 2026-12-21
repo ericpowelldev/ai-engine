@@ -11,9 +11,15 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 from lib.audits.findings import Finding
+from lib.files.python_file import load_python_file
 
-from engine_context import EngineContext
-from engine_files import CODE_SUFFIXES, is_within, list_engine_files, relative_name
+engine_context = load_python_file(Path(__file__).resolve().parent / "engine_context.py", once=True)
+EngineContext = engine_context.EngineContext
+engine_files = load_python_file(Path(__file__).resolve().parent / "engine_files.py", once=True)
+CODE_SUFFIXES = engine_files.CODE_SUFFIXES
+is_within = engine_files.is_within
+list_engine_files = engine_files.list_engine_files
+relative_name = engine_files.relative_name
 
 # CONSTANTS ---------------------------------------------------------------- #
 

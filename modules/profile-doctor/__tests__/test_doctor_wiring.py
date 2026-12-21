@@ -28,6 +28,7 @@ from baseline.launching.path_entry import MAC, Machine, bin_folder_of
 from baseline.launching.ready import ReadyProfile, write_ready_launchers
 from baseline.launching.variables import session_variables
 from baseline.profiles.known import add_known_profile
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -78,7 +79,7 @@ class DoctorWiringTest(unittest.TestCase):
 
     def write_load_order(self, folders: List[Path]) -> None:
         """Write the profile's local load order with each module by its folder's name and its path."""
-        modules = [{"name": folder.name, "path": str(folder)} for folder in folders]
+        modules = [{"path": str(folder)} for folder in folders]
         write_json(self.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
 
     def wire(self) -> WireProfileResult:
@@ -104,7 +105,7 @@ class DoctorWiringTest(unittest.TestCase):
         environment = session_variables(str(self.profile), None, str(wired_folder), str(self.engine), BRAND)
         environment.update({"HOME": str(self.home), "PATH": str(self.programs), "PYTHONDONTWRITEBYTECODE": "1"})
         done = subprocess.run(
-            ["/bin/bash", str(self.engine / BASELINE_FOLDER_NAME / "scripts" / "run.sh"), "run", MODULE_FOLDER.name, "doctor"],
+            ["/bin/bash", str(self.engine / BASELINE_FOLDER_NAME / "scripts" / "run.sh"), "run", path_key(MODULE_FOLDER), "doctor"],
             capture_output=True,
             text=True,
             env=environment,

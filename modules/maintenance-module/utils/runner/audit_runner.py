@@ -4,20 +4,20 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
 
 from baseline.content.gather import handled_content_types
 from lib.audits.inventory import inventory_items
 from lib.documents.documents import read_json_document
+from lib.files.python_file import load_python_file
 from lib.forms.audit_items import audit_items_of, read_audit_items
 
-AUDITS_FOLDER = str(Path(__file__).resolve().parents[1] / "audits")
-if AUDITS_FOLDER not in sys.path:
-    sys.path.insert(0, AUDITS_FOLDER)
-
-from audit_session import AuditTarget, ModuleSession, declared_object  # noqa: E402
+AUDITS_FOLDER = Path(__file__).resolve().parents[1] / "audits"
+audit_session = load_python_file(AUDITS_FOLDER / "audit_session.py", once=True)
+AuditTarget = audit_session.AuditTarget
+ModuleSession = audit_session.ModuleSession
+declared_object = audit_session.declared_object
 
 # CONSTANTS ---------------------------------------------------------------- #
 

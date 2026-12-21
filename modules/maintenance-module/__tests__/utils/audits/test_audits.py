@@ -10,16 +10,18 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
+from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 AUDITS_FOLDER = MODULE_FOLDER / "utils" / "audits"
-TESTS_FOLDER = Path(__file__).resolve().parent
-for folder in (AUDITS_FOLDER, TESTS_FOLDER):
-    if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
 
-import run_audits  # noqa: E402
-from audit_session_case import BRAND, TEST_TIMEOUT_SECONDS, AuditSession, make_audit_session  # noqa: E402
+run_audits = load_python_file(AUDITS_FOLDER / "run_audits.py", once=True)
+audit_session_case = load_python_file(Path(__file__).resolve().parent / "audit_session_case.py", once=True)
+BRAND = audit_session_case.BRAND
+TEST_TIMEOUT_SECONDS = audit_session_case.TEST_TIMEOUT_SECONDS
+AuditSession = audit_session_case.AuditSession
+make_audit_session = audit_session_case.make_audit_session
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -71,9 +73,15 @@ def tearDownModule() -> None:
 
 
 class CleanModuleTest(unittest.TestCase):
-    def test_a_loaded_module_with_nothing_wrong_named_by_its_entry_prints_nothing(self) -> None:
-        code, lines, errors = run_script([CLEAN], session.environ)
+    def test_a_loaded_module_with_nothing_wrong_given_by_its_folder_prints_nothing(self) -> None:
+        code, lines, errors = run_script([str(session.modules[CLEAN])], session.environ)
         self.assertEqual((code, lines, errors), (0, [], ""))
+
+    def test_a_module_given_by_a_name_is_refused(self) -> None:
+        code, lines, errors = run_script([CLEAN], session.environ)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(lines, [])
+        self.assertIn(CLEAN, errors)
 
 
 class FaultyModuleTest(unittest.TestCase):
@@ -96,7 +104,7 @@ class FaultyModuleTest(unittest.TestCase):
         self.assertEqual(len(self.found["brand_words"]), 2)
 
     def test_name_clashes_names_the_other_module_that_defines_the_entry(self) -> None:
-        self.assertEqual(self.found["name_clashes"], [f"name_clashes: the notes entry Proofing is also defined by {HANDLER}"])
+        self.assertEqual(self.found["name_clashes"], [f"name_clashes: the notes entry Proofing is also defined by {path_key(session.modules[HANDLER])}"])
 
     def test_the_options_table_differs_from_the_declared_defaults(self) -> None:
         self.assertEqual(len(self.found["options_table"]), 1)
@@ -136,7 +144,7 @@ class ChoosingAuditsTest(unittest.TestCase):
         self.assertEqual(sorted(by_audit(written)), ["repeated_lines", "work_markers"])
 
     def test_an_unknown_audit_or_module_exits_with_the_usage_code(self) -> None:
-        self.assertEqual(run_script([CLEAN, "--audit", "spelling"], session.environ)[0], 2)
+        self.assertEqual(run_script([str(session.modules[CLEAN]), "--audit", "spelling"], session.environ)[0], 2)
         self.assertEqual(run_script(["no-such-module"], session.environ)[0], 2)
 
     def test_the_option_turns_an_audit_off_and_a_name_runs_it_anyway(self) -> None:
@@ -156,7 +164,6 @@ class NoSessionTest(unittest.TestCase):
             self.assertIn("needs the session's profile", found[name][0])
         self.assertIn("were not checked", found["references"][-1])
         self.assertIn("docs/first.md#Missing has no such heading", "\n".join(found["references"]))
-        self.assertEqual(run_script([CLEAN], environ)[0], 2)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ import argparse
 import os
 import platform
 import sys
+from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from baseline.file_names import ENGINE_ROOT
@@ -23,8 +24,13 @@ from baseline.launching.path_entry import home_folder_of, machine_platform
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE, PROFILE_FOLDER_VARIABLE
 from baseline.profiles.resolve import ProfileFolderError, ResolvedProfile, resolve_profile_folder
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
+from lib.files.python_file import load_python_file
 
-from doctor_points import DoctorMachine, check_points, closing_line, point_line
+doctor_points = load_python_file(Path(__file__).resolve().parent / "doctor_points.py", once=True)
+DoctorMachine = doctor_points.DoctorMachine
+check_points = doctor_points.check_points
+closing_line = doctor_points.closing_line
+point_line = doctor_points.point_line
 
 # TYPES ---------------------------------------------------------------- #
 

@@ -20,13 +20,14 @@ from baseline.file_names import WIRING_LOG_FILE_NAME
 from baseline.launching.path_entry import machine_platform
 from baseline.launching.variables import LAUNCHED_WIRED_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, orientation_report_part_problem
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
 BRAND = WIRING_FOLDER.name
-MODULE_NAME = "session-orientation"
+MODULE_NAME = path_key(MODULE_FOLDER)
 FIXTURE_NAME = "report-notes"
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "shared" / FIXTURE_NAME
 SETTINGS_FILE_NAME = "settings.json"
@@ -82,7 +83,7 @@ class SessionStartTest(unittest.TestCase):
         cls.project = cls.root / "project"
         for name in (README_NAME, SESSION_START_HOOK.INSTRUCTION_FILE_NAME):
             write_text(cls.project / name, f"# {name}\n")
-        modules = [LoadedModule(FIXTURE_MODULE, name=FIXTURE_NAME), LoadedModule(MODULE_FOLDER, name=MODULE_NAME), LoadedModule(agent_module_folder(BRAND))]
+        modules = [LoadedModule(FIXTURE_MODULE), LoadedModule(MODULE_FOLDER), LoadedModule(agent_module_folder(BRAND))]
         wiring = wire_temporary_profile(cls.root, BRAND, modules, profile_name="bakery", platform=machine_platform(platform.system()))
         cls.home, cls.engine, cls.result = wiring.home, wiring.engine, wiring.result
         cls.wired = cls.result.wired_folder

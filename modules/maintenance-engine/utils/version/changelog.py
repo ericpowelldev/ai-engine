@@ -20,13 +20,9 @@ from typing import List, Mapping, Optional, Sequence
 from baseline.modules.engine_version import read_engine_version
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from lib.files.files import write_whole
+from lib.files.python_file import load_python_file
 
-# The files of this topic sit beside this script, which a run through the entry script does not put on the import path.
-VERSION_FOLDER = str(Path(__file__).resolve().parent)
-if VERSION_FOLDER not in sys.path:
-    sys.path.insert(0, VERSION_FOLDER)
-
-import forms  # noqa: E402
+forms = load_python_file(Path(__file__).resolve().parent / "forms.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 

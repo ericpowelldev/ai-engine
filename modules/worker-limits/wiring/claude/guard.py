@@ -10,9 +10,13 @@ Usage: run.sh run --wired <wired folder> <entry name> guard
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
-import hook_answer
-from limit_checks import check_guard
+from lib.files.python_file import load_python_file
+
+hook_answer = load_python_file(Path(__file__).resolve().parent / "hook_answer.py", once=True)
+limit_checks = load_python_file(hook_answer.LIMITS_FOLDER / "limit_checks.py", once=True)
+check_guard = limit_checks.check_guard
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 

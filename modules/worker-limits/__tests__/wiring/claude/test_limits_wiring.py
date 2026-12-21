@@ -16,15 +16,16 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_fo
 from baseline.connectors.wire_profile import WireProfileResult
 from baseline.connectors.wiring_load import PHASE_READ, load_wiring
 from baseline.issues.issues import Issues
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
-MODULE_NAME = MODULE_FOLDER.name
-# The profile lists this module under an entry name of its own, so that its files and scripts are found by the entry name alone.
-ENTRY_NAME = "tool-limits"
+MODULE_NAME = path_key(MODULE_FOLDER)
+# The name that the engine keys this module by: the final name of its folder.
+ENTRY_NAME = path_key(MODULE_FOLDER)
 BRAND = WIRING_FOLDER.name
 SESSION_TRANSCRIPT = MODULE_FOLDER / "__fixtures__" / "wiring" / "claude" / "sess1.jsonl"
 SESSION_ID = "sess1"
@@ -71,7 +72,7 @@ class LimitsWiringTest(unittest.TestCase):
 
     def wire(self, settings: dict, with_agent_module: bool = True) -> WireProfileResult:
         """Wire a profile that loads this module under its entry name, and the agent module unless told not to, with the given settings of this module."""
-        modules = [LoadedModule(MODULE_FOLDER, name=ENTRY_NAME, settings=settings)]
+        modules = [LoadedModule(MODULE_FOLDER, settings=settings)]
         if with_agent_module:
             modules.append(LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False}))
         wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="orchard")
@@ -106,8 +107,6 @@ class LimitsWiringTest(unittest.TestCase):
             self.assertIn(self.command(result, LIMIT_HOOKS.TOKEN_LIMIT_SCRIPT), commands_of(settings, event))
         limits = LIMIT_SETTINGS.read_limit_settings(result.wired_folder, ENTRY_NAME)
         self.assertTrue(Path(limits[LIMIT_SETTINGS.TRANSCRIPT_READER_KEY]).is_file())
-        self.assertFalse((result.wired_folder / MODULE_NAME).exists())
-
     def test_a_guard_turned_off_and_no_turn_limit_leave_only_the_soft_token_limit(self) -> None:
         result = self.wire({"guard": False, "turn_limit": 0})
         self.assertEqual(result.issues.as_dicts(), [])

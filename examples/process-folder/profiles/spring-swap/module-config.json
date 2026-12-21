@@ -1,5 +1,3 @@
 {
-  "modules": {
-    "content-type-flows": { "default_flow": "swap-day" }
-  }
+  "envs": {}
 }

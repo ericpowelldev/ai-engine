@@ -11,7 +11,7 @@ import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import List, Optional, Sequence, Union
 from unittest import mock
 
 from baseline.connectors.wire_profile import WireProfileResult, wire_profile
@@ -30,6 +30,7 @@ from baseline.file_names import (
 )
 from lib.audits.brand_words import BRAND_MODULE_PREFIX
 from lib.audits.neutral_parts import WIRING_FOLDER, brands_of
+from lib.names.names import path_key
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -39,17 +40,16 @@ GivenPath = Union[str, Path]
 
 @dataclass(frozen=True)
 class LoadedModule:
-    """A module that a temporary profile loads: its folder, its entry name (the folder's name when None), its settings in the module config (none written when None), and its `enabled` flag (none written when None)."""
+    """A module that a temporary profile loads: its folder, its options in the load order (none written when None), and its enabled flag (none written when None)."""
 
     folder: Path
-    name: Optional[str] = None
     settings: Optional[dict] = None
     enabled: Optional[bool] = None
 
     @property
-    def entry_name(self) -> str:
-        """Give the name of the module's entry in the load order and the module config."""
-        return self.name if self.name is not None else Path(self.folder).name
+    def key(self) -> str:
+        """Give the module key that the engine keys the module by: the one made from its folder's path."""
+        return path_key(self.folder)
 
 
 @dataclass(frozen=True)
@@ -128,16 +128,21 @@ def link_engine_parts(engine: Path, parts: Sequence[str]) -> Path:
     return engine
 
 
-def write_stock_profile(engine: Path, modules: Optional[Sequence[Tuple[str, str]]] = None) -> Path:
-    """Write the engine's own profile of a temporary engine root, with a load order that lists each module by its name and its path when modules are given, and give its folder."""
+def write_stock_profile(engine: Path, modules: Optional[Sequence[str]] = None) -> Path:
+    """Write the engine's own profile of a temporary engine root, with a load order that lists each module by its path when modules are given, and give its folder."""
     stock = Path(engine) / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME
     write_json(stock / PROFILE_FILE_NAME, {"name": STOCK_PROFILE_FOLDER_NAME})
     if modules is not None:
-        write_json(stock / LOAD_ORDER_FILE_NAME, {"modules": [{"name": name, "path": path} for name, path in modules]})
+        write_json(stock / LOAD_ORDER_FILE_NAME, {"modules": [{"path": path} for path in modules]})
     return stock
 
 
 # CORE - TEMPORARY WIRING ---------------------------------------------------------------- #
+
+
+def module_source(folder: GivenPath) -> str:
+    """Give the source that the engine names a module's issues by."""
+    return f"module {path_key(folder)}"
 
 
 def agent_module_folder(brand: str) -> Path:
@@ -172,20 +177,18 @@ def session_env_file_variable(brand: str) -> str:
 
 def _load_order_entry(module: LoadedModule) -> dict:
     """Give a module's entry in a profile's load order."""
-    entry = {"name": module.entry_name, "path": str(module.folder)}
+    entry: dict = {"path": str(module.folder)}
     if module.enabled is not None:
         entry["enabled"] = module.enabled
+    if module.settings is not None:
+        entry["options"] = module.settings
     return entry
 
 
 def write_temporary_profile(profile: Path, brand: str, modules: Sequence[LoadedModule]) -> None:
-    """Write a profile that names a brand, its module config when a module has settings, and its local load order of the modules."""
+    """Write a profile that names a brand, and its local load order of the modules with their options."""
     write_json(profile / PROFILE_FILE_NAME, {"name": profile.name, "brands": [brand]})
-    settings = {module.entry_name: module.settings for module in modules if module.settings is not None}
-    if settings:
-        write_json(profile / MODULE_CONFIG_FILE_NAME, {"modules": settings})
-    else:
-        (profile / MODULE_CONFIG_FILE_NAME).unlink(missing_ok=True)
+    (profile / MODULE_CONFIG_FILE_NAME).unlink(missing_ok=True)
     write_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": [_load_order_entry(module) for module in modules]})
 
 

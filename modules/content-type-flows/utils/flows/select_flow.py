@@ -13,12 +13,19 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
+from lib.files.python_file import load_python_file
 
-from session_flow import FlowWriteError, SessionFlowError, flow_line, keep_flow
-from validate import NO_FLOW_NAME
+session_flow = load_python_file(Path(__file__).resolve().parent / "session_flow.py", once=True)
+FlowWriteError = session_flow.FlowWriteError
+SessionFlowError = session_flow.SessionFlowError
+flow_line = session_flow.flow_line
+keep_flow = session_flow.keep_flow
+validate = load_python_file(Path(__file__).resolve().parent / "validate.py", once=True)
+NO_FLOW_NAME = validate.NO_FLOW_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 

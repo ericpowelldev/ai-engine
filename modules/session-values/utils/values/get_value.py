@@ -12,12 +12,17 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
+from lib.files.python_file import load_python_file
 from lib.sessions.values import read_values
 
-from session_target import TargetError, require_value_name, session_target
+session_target_file = load_python_file(Path(__file__).resolve().parent / "session_target.py", once=True)
+TargetError = session_target_file.TargetError
+require_value_name = session_target_file.require_value_name
+session_target = session_target_file.session_target
 
 # CONSTANTS ---------------------------------------------------------------- #
 

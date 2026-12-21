@@ -14,6 +14,7 @@ from baseline.connectors.wire_profile import WireProfileResult
 from baseline.connectors.wiring_load import PHASE_HAND, load_wiring
 from baseline.content.entry import Entry
 from baseline.issues.issues import Issues
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -23,7 +24,7 @@ BRAND = stock_brand()
 INSTRUCTION_FILE = instruction_file_name(BRAND)
 
 # The issues of this wiring: the form that this module hands and no module of the run reads.
-LISTED_ISSUES = [{"source": "handoff worker_part", "message": f"handed by {MODULE_FOLDER.name}, and no loaded module reads it"}]
+LISTED_ISSUES = [{"source": "handoff worker_part", "message": f"handed by {path_key(MODULE_FOLDER)}, and no loaded module reads it"}]
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -59,7 +60,7 @@ class GlossaryWiringTest(unittest.TestCase):
 
 class TermsForRoleTest(unittest.TestCase):
     def test_a_term_goes_to_the_roles_it_names_and_a_term_with_no_roles_to_every_role(self) -> None:
-        wirings = load_wiring([SimpleNamespace(name=MODULE_FOLDER.name, folder=str(MODULE_FOLDER))], BRAND, Issues())
+        wirings = load_wiring([SimpleNamespace(name=path_key(MODULE_FOLDER), folder=str(MODULE_FOLDER))], BRAND, Issues())
         glossary_text = importlib.import_module(wirings[0].connectors[PHASE_HAND][0].function.__module__)
         entries = [
             Entry("weeding", "seeds", {"also": [], "meaning": "Pulling weeds.", "see": "", "wiring": {"agent_roles": ["workers"]}}),

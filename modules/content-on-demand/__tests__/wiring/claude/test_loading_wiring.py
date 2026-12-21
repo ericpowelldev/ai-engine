@@ -3,11 +3,9 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import importlib
-import importlib.util
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,12 +17,14 @@ from baseline.connectors.wire_profile import WireProfileResult
 from baseline.connectors.wiring_load import PHASE_HAND, load_wiring
 from baseline.file_names import LOCAL_FOLDER_NAME
 from baseline.issues.issues import Issues
+from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
-MODULE_NAME = MODULE_FOLDER.name
+MODULE_NAME = path_key(MODULE_FOLDER)
 BRAND = WIRING_FOLDER.name
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "claude" / "seed-notes"
 DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
@@ -39,18 +39,8 @@ ALL_ON = {"file_pointers": True, "guard": True, "loaded_log": True, "prompt_line
 
 
 def wiring_file(name: str):
-    """Import one file of this wiring by its path, with its folder and the module's neutral scripts on the path, writing no bytecode into the module's folder."""
-    if str(WIRING_FOLDER) not in sys.path:
-        sys.path.insert(0, str(WIRING_FOLDER))
-    spec = importlib.util.spec_from_file_location(f"content_on_demand_{name}", WIRING_FOLDER / f"{name}.py")
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
+    """Load one file of this wiring by its path."""
+    return load_python_file(WIRING_FOLDER / f"{name}.py", f"content_on_demand_{name}")
 
 
 def connector_file(function_name: str):

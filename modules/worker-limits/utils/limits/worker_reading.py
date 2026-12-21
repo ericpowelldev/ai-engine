@@ -9,10 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from lib.files.python_file import load_python_file
 from lib.sessions.values import is_valid_session_id, session_folder
 from lib.transcripts.readers import load_reader
 
-from limit_settings import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
+limit_settings = load_python_file(Path(__file__).resolve().parent / "limit_settings.py", once=True)
+STATE_FOLDER_KEY = limit_settings.STATE_FOLDER_KEY
+TRANSCRIPT_READER_KEY = limit_settings.TRANSCRIPT_READER_KEY
 
 # TYPES ---------------------------------------------------------------- #
 

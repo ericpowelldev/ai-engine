@@ -12,6 +12,7 @@ from typing import Optional
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, LoadedModule, agent_module_folder, wire_temporary_profile, write_json
 from baseline.connectors.wire_profile import WireProfileResult
 from baseline.file_names import ENGINE_VERSION_FILE_NAME
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,7 +21,7 @@ WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
 BRAND = WIRING_FOLDER.name
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "claude" / "bakery-tools"
 SETTINGS_FILE_NAME = "settings.json"
-COPY_FILE = Path(MODULE_FOLDER.name) / "written-settings.json"
+COPY_FILE = Path(path_key(MODULE_FOLDER)) / "written-settings.json"
 
 # The connectors file of a module that hands two values the settings file leaves out: one with a key that no settings entry has, and one whose `replace` holds an empty path.
 LEFT_OUT_ENTRIES_CONNECTORS = (
@@ -30,7 +31,7 @@ LEFT_OUT_ENTRIES_CONNECTORS = (
     "HAND = [hand_left_out_entries]\n"
 )
 # The issue of a wiring that compares the settings file: the claim of the file, which no module of the run reads.
-CLAIM_ISSUE = {"source": "handoff outside_changes_claim", "message": f"handed by {MODULE_FOLDER.name}, and no loaded module reads it"}
+CLAIM_ISSUE = {"source": "handoff outside_changes_claim", "message": f"handed by {path_key(MODULE_FOLDER)}, and no loaded module reads it"}
 
 # CORE - TESTS ---------------------------------------------------------------- #
 

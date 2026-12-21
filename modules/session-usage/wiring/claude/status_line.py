@@ -15,11 +15,13 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
-USAGE_LINE_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "usage_line"
-if str(USAGE_LINE_FOLDER) not in sys.path:
-    sys.path.insert(0, str(USAGE_LINE_FOLDER))
+from lib.files.python_file import load_python_file
 
-from usage_line import UsageFigures, render_usage_line  # noqa: E402
+USAGE_LINE_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "usage_line"
+
+usage_line = load_python_file(USAGE_LINE_FOLDER / "usage_line.py", once=True)
+UsageFigures = usage_line.UsageFigures
+render_usage_line = usage_line.render_usage_line
 
 # CONSTANTS ---------------------------------------------------------------- #
 

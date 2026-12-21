@@ -18,15 +18,21 @@ from typing import List, Mapping, Optional, Set
 
 from baseline.contributions.procedures import PROCEDURES_FOLDER_NAME
 from lib.files.files import write_whole
+from lib.files.python_file import load_python_file
 
 UTILS_FOLDER = Path(__file__).resolve().parents[3] / "utils"
-for topic in ("audits", "links"):
-    if str(UTILS_FOLDER / topic) not in sys.path:
-        sys.path.insert(0, str(UTILS_FOLDER / topic))
-
-from audit_session import ModuleSession, module_folder_of, module_folders, own_entry_name, read_session, resolve_target  # noqa: E402
-from content_links import CONTENT_FOLDER, find_links  # noqa: E402
-from module_definitions import list_definitions  # noqa: E402
+audit_session = load_python_file(UTILS_FOLDER / "audits" / "audit_session.py", once=True)
+ModuleSession = audit_session.ModuleSession
+module_folder_of = audit_session.module_folder_of
+module_folders = audit_session.module_folders
+own_entry_name = audit_session.own_entry_name
+read_session = audit_session.read_session
+resolve_target = audit_session.resolve_target
+content_links = load_python_file(UTILS_FOLDER / "links" / "content_links.py", once=True)
+CONTENT_FOLDER = content_links.CONTENT_FOLDER
+find_links = content_links.find_links
+module_definitions = load_python_file(UTILS_FOLDER / "audits" / "module_definitions.py", once=True)
+list_definitions = module_definitions.list_definitions
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -55,7 +61,7 @@ def read_record(path: Path) -> Optional[Set[str]]:
 
 def defined_names(session: ModuleSession, module: Path) -> Set[str]:
     """Give the names that one module defines: its procedures and the entries of its content."""
-    target = resolve_target(str(module), session)
+    target = resolve_target(str(module))
     return {definition.name for definition in list_definitions(session, [(target.name, target.folder)])}
 
 

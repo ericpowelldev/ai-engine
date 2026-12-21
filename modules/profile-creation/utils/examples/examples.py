@@ -22,6 +22,7 @@ from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from baseline.wired_folder.places import PlacesError, read_places
 from lib.documents.documents import read_document
 from lib.files.files import read_json_object, render_json_object, write_whole
+from lib.names.names import path_key
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -74,9 +75,9 @@ def session_modules(given_wired: Optional[str], environ: Mapping[str, str]) -> L
 
 
 def chosen_modules(arguments: argparse.Namespace, environ: Mapping[str, str]) -> List[Tuple[str, Path]]:
-    """Give the modules to search: the folders given, each named by its folder's name, else the session's."""
+    """Give the modules to search: the folders given, each named by its module key, else the session's."""
     if arguments.module:
-        return [(Path(folder).name, Path(os.path.abspath(folder))) for folder in arguments.module]
+        return [(path_key(folder), Path(os.path.abspath(folder))) for folder in arguments.module]
     return session_modules(arguments.wired, environ)
 
 

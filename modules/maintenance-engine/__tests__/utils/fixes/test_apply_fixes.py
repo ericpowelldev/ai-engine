@@ -8,7 +8,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,13 +16,12 @@ from unittest import mock
 
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
+from lib.files.python_file import load_python_file
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 FIXES_FOLDER = MODULE_FOLDER / "utils" / "fixes"
-if str(FIXES_FOLDER) not in sys.path:
-    sys.path.insert(0, str(FIXES_FOLDER))
 
-import apply_fixes  # noqa: E402
+apply_fixes = load_python_file(FIXES_FOLDER / "apply_fixes.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 

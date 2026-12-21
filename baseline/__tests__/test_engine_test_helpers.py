@@ -18,6 +18,7 @@ from baseline.__tests__.engine_test_helpers import (
     amendment_added_text,
     files_under,
     link_engine_parts,
+    module_source,
     wire_temporary_profile,
     wired_procedure_text,
     write_json,
@@ -35,6 +36,7 @@ from baseline.file_names import (
     PROFILES_FOLDER_NAME,
     STOCK_PROFILE_FOLDER_NAME,
 )
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -102,21 +104,26 @@ class EngineTestHelpersTest(unittest.TestCase):
 
     # Temporary Profile //
 
-    def test_the_profile_lists_each_module_by_its_entry_name_with_settings_and_enabled_only_where_given(self) -> None:
+    def test_the_profile_lists_each_module_by_its_path_with_options_and_enabled_only_where_given(self) -> None:
         profile = self.root / "pantry"
         first, second = self.root / "first", self.root / "second"
-        write_temporary_profile(profile, BRAND, [LoadedModule(first, settings={"a": 1}), LoadedModule(second, name="renamed", enabled=False)])
+        write_temporary_profile(profile, BRAND, [LoadedModule(first, settings={"a": 1}), LoadedModule(second, enabled=False)])
         self.assertEqual(read_json(profile / PROFILE_FILE_NAME), {"name": "pantry", "brands": [BRAND]})
         entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
-        self.assertEqual(entries, [{"name": "first", "path": str(first)}, {"name": "renamed", "path": str(second), "enabled": False}])
-        self.assertEqual(read_json(profile / MODULE_CONFIG_FILE_NAME), {"modules": {"first": {"a": 1}}})
-
-    def test_a_rewrite_with_no_settings_leaves_no_module_config(self) -> None:
-        profile = self.root / "pantry"
-        write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first", settings={})])
-        self.assertTrue((profile / MODULE_CONFIG_FILE_NAME).is_file())
-        write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first")])
+        self.assertEqual(entries, [{"path": str(first), "options": {"a": 1}}, {"path": str(second), "enabled": False}])
         self.assertFalse((profile / MODULE_CONFIG_FILE_NAME).exists())
+
+    def test_a_profile_never_has_a_module_config(self) -> None:
+        profile = self.root / "pantry"
+        write_json(profile / MODULE_CONFIG_FILE_NAME, {"envs": {}})
+        write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first", settings={})])
+        self.assertFalse((profile / MODULE_CONFIG_FILE_NAME).exists())
+        entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
+        self.assertEqual(entries[0]["options"], {})
+
+    def test_the_key_of_a_loaded_module_is_made_from_its_folder_path(self) -> None:
+        self.assertEqual(LoadedModule(self.root / "first").key, path_key(self.root / "first"))
+        self.assertEqual(module_source(self.root / "first"), f"module {path_key(self.root / 'first')}")
 
     # Wiring Run //
 

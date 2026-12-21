@@ -4,12 +4,18 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import List
 
 from lib.audits.findings import Finding
+from lib.files.python_file import load_python_file
 
-from audit_context import AuditContext, no_session_findings
-from module_definitions import audited_modules, list_definitions
+audit_context = load_python_file(Path(__file__).resolve().parent / "audit_context.py", once=True)
+AuditContext = audit_context.AuditContext
+no_session_findings = audit_context.no_session_findings
+module_definitions = load_python_file(Path(__file__).resolve().parent / "module_definitions.py", once=True)
+audited_modules = module_definitions.audited_modules
+list_definitions = module_definitions.list_definitions
 
 # CONSTANTS ---------------------------------------------------------------- #
 

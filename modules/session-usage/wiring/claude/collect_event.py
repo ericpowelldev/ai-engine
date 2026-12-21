@@ -16,14 +16,17 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+from lib.files.python_file import load_python_file
+from lib.transcripts.readers import load_reader
+
 LEDGER_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "ledger"
-if str(LEDGER_FOLDER) not in sys.path:
-    sys.path.insert(0, str(LEDGER_FOLDER))
 
-from lib.transcripts.readers import load_reader  # noqa: E402
-
-from collector import UsageEvent, collect_event  # noqa: E402
-from usage_settings import TRANSCRIPT_READER_KEY, script_usage_settings  # noqa: E402
+collector = load_python_file(LEDGER_FOLDER / "collector.py", once=True)
+UsageEvent = collector.UsageEvent
+collect_event = collector.collect_event
+usage_settings = load_python_file(LEDGER_FOLDER / "usage_settings.py", once=True)
+TRANSCRIPT_READER_KEY = usage_settings.TRANSCRIPT_READER_KEY
+script_usage_settings = usage_settings.script_usage_settings
 
 # CONSTANTS ---------------------------------------------------------------- #
 

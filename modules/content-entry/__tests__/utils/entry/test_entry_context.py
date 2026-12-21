@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, write_json, write_stock_profile, write_text
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_CONFIG_FILE_NAME, MODULES_FOLDER_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULES_FOLDER_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
 from baseline.wired_folder.places import places_of
 from lib.files.files import render_json_object
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -67,7 +68,7 @@ class EntryContextTest(unittest.TestCase):
         shutil.copy(ENGINE_SOURCE_ROOT / ENGINE_VERSION_FILE_NAME, self.engine / ENGINE_VERSION_FILE_NAME)
         write_stock_profile(self.engine)
         self.modules = self.root / "modules"
-        folders = {
+        self.folders = folders = {
             HANDLER: self.modules / HANDLER,
             BRINGER: self.modules / BRINGER,
             ENGINE_MODULE: self.engine / MODULES_FOLDER_NAME / ENGINE_MODULE,
@@ -76,9 +77,11 @@ class EntryContextTest(unittest.TestCase):
             shutil.copytree(FIXTURES / name, folder)
         self.profile = self.root / "profiles" / "bakery"
         write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"name": name, "path": str(folder)} for name, folder in folders.items()]})
+        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(folder)} for folder in folders.values()]})
         self.wired = self.root / "wired"
-        write_text(self.wired / PLACES_FILE_NAME, render_json_object(places_of(self.profile, self.engine, folders).to_dict()))
+        write_text(self.wired / PLACES_FILE_NAME, render_json_object(places_of(self.profile, self.engine, {path_key(folder): folder for folder in folders.values()}).to_dict()))
+        self.handler_key = path_key(folders[HANDLER])
+        self.bringer_key = path_key(folders[BRINGER])
         self.environ = {"HOME": str(home), WIRED_FOLDER_VARIABLE: str(self.wired)}
 
     def run_script(self, *arguments: str, environ: Optional[Dict[str, str]] = None) -> Tuple[int, str, str]:
@@ -103,24 +106,25 @@ class EntryContextTest(unittest.TestCase):
         before = self.written_files()
         code, output, errors = self.run_script(CONTENT_TYPE)
         self.assertEqual(code, 0, errors)
-        self.assertIn(f"handled by {HANDLER}", self.section(output, "Content-type")[0])
+        self.assertIn(f"handled by {self.handler_key}", self.section(output, "Content-type")[0])
         places = self.section(output, "Places")
         self.assertEqual(places, [
-            f"- {HANDLER}: {self.modules / HANDLER / 'content' / CONTENT_TYPE} (exists)",
-            f"- {BRINGER}: {self.modules / BRINGER / 'content' / CONTENT_TYPE} (exists)",
+            f"- {self.handler_key}: {self.modules / HANDLER / 'content' / CONTENT_TYPE} (exists)",
+            f"- {self.bringer_key}: {self.modules / BRINGER / 'content' / CONTENT_TYPE} (exists)",
         ])
         self.assertEqual(self.written_files(), before)
 
     def test_the_limits_in_effect_are_the_option_of_the_module_that_handles_the_content_type(self) -> None:
         self.assertEqual(self.section(self.run_script(CONTENT_TYPE)[1], "Limits"), ["(none)"])
-        write_json(self.profile / MODULE_CONFIG_FILE_NAME, {"modules": {HANDLER: {"limits": {"text_chars": 77}}}})
+        entries = [{"path": str(folder), **({"options": {"limits": {"text_chars": 77}}} if name == HANDLER else {})} for name, folder in self.folders.items()]
+        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": entries})
         self.assertEqual(self.section(self.run_script(CONTENT_TYPE)[1], "Limits"), ["- text_chars: 77"])
 
     def test_the_entries_that_hold_every_word_of_the_keyword_show_whether_each_is_in_effect(self) -> None:
-        self.assertEqual(self.section(self.run_script(CONTENT_TYPE, "dough")[1], "Entries that hold"), [f"- Proofing: module {HANDLER}, in effect"])
+        self.assertEqual(self.section(self.run_script(CONTENT_TYPE, "dough")[1], "Entries that hold"), [f"- Proofing: module {self.handler_key}, in effect"])
         self.assertEqual(
             self.section(self.run_script(CONTENT_TYPE, "paper", "bag")[1], "Entries that hold"),
-            [f"- {CLASHING_NAME}: module {HANDLER}, not in effect", f"- {CLASHING_NAME}: module {BRINGER}, in effect"],
+            [f"- {CLASHING_NAME}: module {self.handler_key}, not in effect", f"- {CLASHING_NAME}: module {self.bringer_key}, in effect"],
         )
         for keyword in (("doug",), ("dough", "oven")):
             with self.subTest(keyword=keyword):
@@ -128,7 +132,7 @@ class EntryContextTest(unittest.TestCase):
 
     def test_a_name_that_two_modules_define_is_listed_with_the_later_module_in_effect(self) -> None:
         clashes = self.section(self.run_script(CONTENT_TYPE)[1], "Names that two modules define")
-        self.assertEqual(clashes, [f"- {CLASHING_NAME}: modules {HANDLER}, {BRINGER}; in effect: {BRINGER}"])
+        self.assertEqual(clashes, [f"- {CLASHING_NAME}: modules {self.handler_key}, {self.bringer_key}; in effect: {self.bringer_key}"])
 
     def test_a_missing_or_unknown_content_type_lists_the_content_types_and_exits_with_a_usage_error(self) -> None:
         for arguments in ((), ("no-such-type",)):

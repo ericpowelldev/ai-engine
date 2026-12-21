@@ -16,14 +16,18 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from lib.files.files import write_whole
+from lib.files.python_file import load_python_file
 from lib.sessions import watching
 from lib.sessions.values import session_folder
 from lib.sessions.watching import Clock
 from lib.transcripts.model import Cursor
 from lib.transcripts.readers import load_reader
 
-import cold_wrap_settings
-from cold_wrap_settings import GIVE_UP_SECONDS, IDLE_SECONDS, STATE_FOLDER, TRANSCRIPT_READER
+cold_wrap_settings = load_python_file(Path(__file__).resolve().parent / "cold_wrap_settings.py", once=True)
+GIVE_UP_SECONDS = cold_wrap_settings.GIVE_UP_SECONDS
+IDLE_SECONDS = cold_wrap_settings.IDLE_SECONDS
+STATE_FOLDER = cold_wrap_settings.STATE_FOLDER
+TRANSCRIPT_READER = cold_wrap_settings.TRANSCRIPT_READER
 
 # TYPES ---------------------------------------------------------------- #
 

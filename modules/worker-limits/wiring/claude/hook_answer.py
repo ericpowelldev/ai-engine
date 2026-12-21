@@ -1,6 +1,6 @@
 """hook_answer.py: the shared frame of the limit scripts for Claude: read the hook's input as a call of a tool, run a limit's check, and answer in the form that Claude's hooks read.
 
-It puts the module's `utils/limits/` first on the import path, so that a script imports the neutral checks after it.
+`LIMITS_FOLDER` is the module's `utils/limits/` folder, from which each limit script loads the neutral checks by path.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -8,16 +8,17 @@ It puts the module's `utils/limits/` first on the import path, so that a script 
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 from typing import Callable, Optional, TextIO
 
-LIMITS_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "limits"
-if str(LIMITS_FOLDER) not in sys.path:
-    sys.path.insert(0, str(LIMITS_FOLDER))
+from lib.files.python_file import load_python_file
 
-from limit_rules import Verdict  # noqa: E402
-from worker_reading import WorkerCall  # noqa: E402
+LIMITS_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "limits"
+
+limit_rules = load_python_file(LIMITS_FOLDER / "limit_rules.py", once=True)
+Verdict = limit_rules.Verdict
+worker_reading = load_python_file(LIMITS_FOLDER / "worker_reading.py", once=True)
+WorkerCall = worker_reading.WorkerCall
 
 # CONSTANTS ---------------------------------------------------------------- #
 

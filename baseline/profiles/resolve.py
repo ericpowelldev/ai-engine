@@ -15,10 +15,11 @@ from baseline.issues.issues import Issues
 from baseline.modules.declaration import ModuleDeclaration, read_declaration
 from baseline.modules.engine_version import Version, read_engine_version
 from baseline.profiles.chain import read_chain
-from baseline.profiles.load_order import FIELD_ENABLED, LoadOrderEntry, LoadOrderFile, RawEntry, entry_with_path, lay_over_list, read_load_order_file
+from baseline.profiles.load_order import FIELD_ENABLED, LoadOrderEntry, LoadOrderFile, has_module, lay_over_list, read_load_order_file
 from baseline.profiles.merge import lay_over
 from baseline.profiles.profile_file import ProfileFile, read_profile_file
 from lib.files.files import NotAnObjectError, read_json_object
+from lib.names.names import path_key, real_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -29,17 +30,16 @@ class ProfileFolderError(Exception):
 
 @dataclass(frozen=True)
 class SkippedEntry:
-    """An entry of the load order that does not load: its name, its path if it has one, the file that decides it, and why."""
+    """An entry of the load order that does not load: its folder, the file that decides it, and why."""
 
-    name: str
-    path: Optional[str]
+    path: str
     file: str
     reason: str
 
 
 @dataclass
 class LoadedModule:
-    """A module that loads: its entry's name, its folder, its declaration, its entry, and its settings with the source of each value."""
+    """A module that loads: its module key (made from its folder's path), its folder, its declaration, its entry, its settings with the source of each value, and its label (the `name` of its `module.json`, or None)."""
 
     name: str
     folder: str
@@ -47,6 +47,7 @@ class LoadedModule:
     entry: LoadOrderEntry
     settings: dict = field(default_factory=dict)
     setting_sources: Dict[str, str] = field(default_factory=dict)
+    label: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -73,12 +74,10 @@ class ResolvedProfile:
 
 @dataclass(frozen=True)
 class SettingsFile:
-    """One `module-config.json` as read, with whether it is a `.local/` file and whether the engine's own profile states it."""
+    """One `module-config.json` as read, with whether it is a `.local/` file: its envs and the names of its secret envs."""
 
     file: str
     local: bool
-    engine_owned: bool
-    modules: Dict[str, dict] = field(default_factory=dict)
     envs: Dict[str, str] = field(default_factory=dict)
     secret_envs: List[str] = field(default_factory=list)
     every_env_secret: bool = False
@@ -87,10 +86,8 @@ class SettingsFile:
 # CONSTANTS ---------------------------------------------------------------- #
 
 REASON_OFF = "off"
-REASON_NO_PATH = "no path, and the inherited list lacks the name"
-REASON_NO_MODULE = f"the path has no {MODULE_FILE_NAME}"
+REASON_NO_MODULE = f"its folder holds no {MODULE_FILE_NAME}"
 REASON_UNREADABLE = f"its {MODULE_FILE_NAME} cannot be used"
-REASON_SAME_PATH = "another entry loads the module of its path"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -98,11 +95,6 @@ REASON_SAME_PATH = "another entry loads the module of its path"
 def _profile_files(folder: str, file_name: str) -> List[Tuple[str, bool]]:
     """Give a profile's shared file of a name, then its `.local/` file, each with whether it is local."""
     return [(os.path.join(folder, file_name), False), (os.path.join(folder, LOCAL_FOLDER_NAME, file_name), True)]
-
-
-def _copy_entries(entries: List[LoadOrderEntry]) -> List[LoadOrderEntry]:
-    """Copy a list of entries, so that laying over it leaves the original as it is."""
-    return [copy.deepcopy(entry) for entry in entries]
 
 
 def _read_object_file(file: str, label: str, issues: Issues) -> Optional[dict]:
@@ -116,21 +108,6 @@ def _read_object_file(file: str, label: str, issues: Issues) -> Optional[dict]:
     except (OSError, ValueError) as error:
         issues.add(file, f"cannot read the {label}: {error}")
     return None
-
-
-def _modules_part(data: dict, file: str, issues: Issues) -> Dict[str, dict]:
-    """Read `modules`: each entry name with its settings object. Anything else is reported and left out."""
-    value = data.get("modules", {})
-    if not isinstance(value, dict):
-        issues.add(file, "modules is not an object, so its settings are ignored")
-        return {}
-    kept: Dict[str, dict] = {}
-    for name, settings in value.items():
-        if not isinstance(settings, dict):
-            issues.add(file, f"the settings of {name} are not an object, so they are ignored")
-        else:
-            kept[name] = settings
-    return kept
 
 
 def _envs_part(data: dict, file: str, issues: Issues) -> Dict[str, str]:
@@ -159,21 +136,13 @@ def _secret_envs_part(data: dict, file: str, issues: Issues) -> Tuple[List[str],
     return list(value), False
 
 
-def _read_settings_file(file: str, local: bool, engine_owned: bool, issues: Issues) -> Optional[SettingsFile]:
-    """Read one `module-config.json`, or give None when it is missing or unusable."""
+def _read_settings_file(file: str, local: bool, issues: Issues) -> Optional[SettingsFile]:
+    """Read one `module-config.json`, or give None when it is missing or unusable. A `modules` part is not read."""
     data = _read_object_file(file, "module config", issues)
     if data is None:
         return None
     secret_envs, every_env_secret = _secret_envs_part(data, file, issues)
-    return SettingsFile(
-        file=file,
-        local=local,
-        engine_owned=engine_owned,
-        modules=_modules_part(data, file, issues),
-        envs=_envs_part(data, file, issues),
-        secret_envs=secret_envs,
-        every_env_secret=every_env_secret,
-    )
+    return SettingsFile(file=file, local=local, envs=_envs_part(data, file, issues), secret_envs=secret_envs, every_env_secret=every_env_secret)
 
 
 def _profile_folders(chain: List[ProfileFile], project_profile: Optional[ProfileFile]) -> List[str]:
@@ -187,32 +156,19 @@ def _profile_folders(chain: List[ProfileFile], project_profile: Optional[Profile
 # CORE - LOAD ORDER ---------------------------------------------------------------- #
 
 
-def _skip_reason(raw: RawEntry, entries: List[LoadOrderEntry]) -> str:
-    """Say why an entry that introduces a module was skipped by the load order, from the list it was laid over."""
-    if raw.path is None:
-        return REASON_NO_PATH
-    if os.path.isfile(os.path.join(raw.path, MODULE_FILE_NAME)) and entry_with_path(entries, raw.path, raw.name) is not None:
-        return REASON_SAME_PATH
-    return REASON_NO_MODULE
-
-
 def _lay_over_order_file(
     entries: List[LoadOrderEntry], order: LoadOrderFile, issues: Issues, skipped: List[SkippedEntry]
 ) -> List[LoadOrderEntry]:
-    """Lay a file's entries over the list one at a time, recording each entry that the load order skips."""
-    entries = _copy_entries(entries) if order.inherit else []
-    for raw in order.entries:
-        before = entries
-        entries = lay_over_list(entries, LoadOrderFile(file=order.file, entries=[raw]), issues)
-        if not raw.remove and all(entry.name != raw.name for entry in entries):
-            skipped.append(SkippedEntry(raw.name, raw.path, order.file, _skip_reason(raw, before)))
-    return entries
+    """Lay a file's entries over the list, recording each entry that the load order skips because its folder holds no `module.json`."""
+    laid = lay_over_list(entries, order, issues)
+    skipped.extend(SkippedEntry(raw.path, order.file, REASON_NO_MODULE) for raw in order.entries if not raw.remove and not has_module(raw.path))
+    return laid
 
 
-def _report_lost_engine_entries(order: LoadOrderFile, engine_names: List[str], issues: Issues) -> None:
-    """Name, in one line, each entry of the engine's own profile that a list with `inherit: false` does not state."""
-    stated = {raw.name for raw in order.entries if not raw.remove}
-    lost = [name for name in engine_names if name not in stated]
+def _report_lost_engine_entries(order: LoadOrderFile, engine_paths: List[str], issues: Issues) -> None:
+    """Name, in one line, the folder of each entry of the engine's own profile that a list with `inherit: false` does not state."""
+    stated = {real_path(raw.path) for raw in order.entries if not raw.remove}
+    lost = [path for path in engine_paths if real_path(path) not in stated]
     if lost:
         issues.add(
             order.file,
@@ -221,22 +177,22 @@ def _report_lost_engine_entries(order: LoadOrderFile, engine_names: List[str], i
 
 
 def resolve_load_order(
-    folders: List[str], home_folder: str, issues: Issues
+    folders: List[str], home_folder: str, engine_root: str, issues: Issues
 ) -> Tuple[List[LoadOrderEntry], List[SkippedEntry]]:
     """Lay each folder's `load-order.json`, then its `.local/` file, over the list, the first folder being the engine's own profile. Give the list and the skipped entries."""
     entries: List[LoadOrderEntry] = []
     skipped: List[SkippedEntry] = []
-    engine_names: List[str] = []
+    engine_paths: List[str] = []
     for position, folder in enumerate(folders):
         for file, _local in _profile_files(folder, LOAD_ORDER_FILE_NAME):
-            order = read_load_order_file(file, home_folder, issues)
+            order = read_load_order_file(file, home_folder, engine_root, issues)
             if order is None:
                 continue
             if position > 0 and not order.inherit:
-                _report_lost_engine_entries(order, engine_names, issues)
+                _report_lost_engine_entries(order, engine_paths, issues)
             entries = _lay_over_order_file(entries, order, issues, skipped)
         if position == 0:
-            engine_names = [entry.name for entry in entries]
+            engine_paths = [entry.path for entry in entries]
     return entries, skipped
 
 
@@ -248,13 +204,13 @@ def load_modules(
     skipped: List[SkippedEntry] = []
     for entry in entries:
         if not entry.enabled:
-            skipped.append(SkippedEntry(entry.name, entry.path, entry.sources.get(FIELD_ENABLED, ""), REASON_OFF))
+            skipped.append(SkippedEntry(entry.path, entry.sources.get(FIELD_ENABLED, ""), REASON_OFF))
             continue
         declaration = read_declaration(Path(entry.path), engine_version, issues)
         if declaration is None:
-            skipped.append(SkippedEntry(entry.name, entry.path, os.path.join(entry.path, MODULE_FILE_NAME), REASON_UNREADABLE))
+            skipped.append(SkippedEntry(entry.path, os.path.join(entry.path, MODULE_FILE_NAME), REASON_UNREADABLE))
             continue
-        modules.append(LoadedModule(name=entry.name, folder=entry.path, declaration=declaration, entry=entry))
+        modules.append(LoadedModule(name=path_key(entry.path), folder=entry.path, declaration=declaration, entry=entry, label=declaration.name or None))
     return modules, skipped
 
 
@@ -264,9 +220,9 @@ def load_modules(
 def read_settings_files(folders: List[str], issues: Issues) -> List[SettingsFile]:
     """Read each folder's `module-config.json`, then its `.local/` file, in order. The first folder is the engine's own profile."""
     files: List[SettingsFile] = []
-    for position, folder in enumerate(folders):
+    for folder in folders:
         for file, local in _profile_files(folder, MODULE_CONFIG_FILE_NAME):
-            settings_file = _read_settings_file(file, local, position == 0, issues)
+            settings_file = _read_settings_file(file, local, issues)
             if settings_file is not None:
                 files.append(settings_file)
     return files
@@ -279,27 +235,13 @@ def _report_unknown_settings(module: LoadedModule, layer: dict, file: str, issue
             issues.add(file, f"{module.name}: the setting {key} is not an option of the module")
 
 
-def resolve_settings(module: LoadedModule, files: List[SettingsFile], issues: Issues) -> None:
-    """Merge a module's settings in place: its defaults, then each file's `modules.<entry name>` in order."""
+def resolve_settings(module: LoadedModule, issues: Issues) -> None:
+    """Merge a module's settings in place: its defaults, then the `options` of each entry that reached its folder, in the order the files apply."""
     defaults_file = os.path.join(module.folder, MODULE_FILE_NAME)
     lay_over(module.settings, module.setting_sources, copy.deepcopy(module.declaration.options), defaults_file)
-    for settings_file in files:
-        layer = settings_file.modules.get(module.name)
-        if layer is None:
-            continue
-        _report_unknown_settings(module, layer, settings_file.file, issues)
-        lay_over(module.settings, module.setting_sources, layer, settings_file.file)
-
-
-def report_settings_without_module(modules: List[LoadedModule], files: List[SettingsFile], issues: Issues) -> None:
-    """Report settings for an entry that does not load, except those that the engine's own profile states."""
-    loaded = {module.name for module in modules}
-    for settings_file in files:
-        if settings_file.engine_owned:
-            continue
-        for name in settings_file.modules:
-            if name not in loaded:
-                issues.add(settings_file.file, f"settings for {name}, which does not load, are ignored")
+    for file, layer in module.entry.option_layers:
+        _report_unknown_settings(module, layer, file, issues)
+        lay_over(module.settings, module.setting_sources, layer, file)
 
 
 # CORE - ENVS ---------------------------------------------------------------- #
@@ -340,11 +282,11 @@ def resolve_envs(files: List[SettingsFile], issues: Issues) -> ResolvedEnvs:
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def _read_project_profile(project_folder: Optional[str], home_folder: str, issues: Issues) -> Optional[ProfileFile]:
+def _read_project_profile(project_folder: Optional[str], home_folder: str, engine_root: str, issues: Issues) -> Optional[ProfileFile]:
     """Read a project's profile when one is given. Its `extends` is never followed."""
     if project_folder is None:
         return None
-    return read_profile_file(project_folder, home_folder, issues)
+    return read_profile_file(project_folder, home_folder, engine_root, issues)
 
 
 def resolve_profile(
@@ -352,25 +294,25 @@ def resolve_profile(
     project_folder: Optional[str],
     stock_folder: str,
     home_folder: str,
+    engine_root: str,
     engine_version: Version,
     issues: Issues,
 ) -> ResolvedProfile:
     """Resolve a launched profile, with a project's profile laid over it last when one is given."""
-    chain = read_chain(launched_folder, stock_folder, home_folder, issues)
-    project_profile = _read_project_profile(project_folder, home_folder, issues)
+    chain = read_chain(launched_folder, stock_folder, home_folder, engine_root, issues)
+    project_profile = _read_project_profile(project_folder, home_folder, engine_root, issues)
     folders = _profile_folders(chain, project_profile)
 
     # Load Order //
 
-    entries, order_skipped = resolve_load_order(folders, home_folder, issues)
+    entries, order_skipped = resolve_load_order(folders, home_folder, engine_root, issues)
     modules, load_skipped = load_modules(entries, engine_version, issues)
 
     # Settings //
 
-    settings_files = read_settings_files(folders, issues)
     for module in modules:
-        resolve_settings(module, settings_files, issues)
-    report_settings_without_module(modules, settings_files, issues)
+        resolve_settings(module, issues)
+    settings_files = read_settings_files(folders, issues)
 
     return ResolvedProfile(
         profile=chain[-1],
@@ -391,4 +333,4 @@ def resolve_profile_folder(profile_folder: str, project_folder: Optional[str], e
         engine_version = read_engine_version(engine_root)
     except ValueError as error:
         raise ProfileFolderError(str(error)) from error
-    return resolve_profile(profile_folder, project_folder, stock_profile_folder_of(engine_root), home_folder, engine_version, issues)
+    return resolve_profile(profile_folder, project_folder, stock_profile_folder_of(engine_root), home_folder, engine_root, engine_version, issues)

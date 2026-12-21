@@ -9,10 +9,13 @@ from typing import Mapping, Optional, Tuple
 
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_session import ScriptSessionError, session_state_folder
+from lib.files.python_file import load_python_file
 from lib.sessions.values import read_values, session_id_of, set_value
 
-from flow_settings import read_default_flow
-from validate import NO_FLOW_NAME
+flow_settings = load_python_file(Path(__file__).resolve().parent / "flow_settings.py", once=True)
+read_default_flow = flow_settings.read_default_flow
+validate = load_python_file(Path(__file__).resolve().parent / "validate.py", once=True)
+NO_FLOW_NAME = validate.NO_FLOW_NAME
 
 # TYPES ---------------------------------------------------------------- #
 

@@ -16,6 +16,7 @@ from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, 
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE, ENTRY_NAME_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.wired_folder.places import places_of
 from lib.files.files import render_json_object
+from lib.names.names import path_key
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -59,19 +60,18 @@ def make_audit_session(loaded: Sequence[str]) -> AuditSession:
     modules = {name: root / "modules" / name for name in FIXTURE_NAMES}
     for name, folder in modules.items():
         shutil.copytree(FIXTURES / name, folder, ignore=shutil.ignore_patterns("__pycache__"))
-    folders: Dict[str, Path] = {name: modules[name] for name in loaded}
-    folders[MODULE_FOLDER.name] = MODULE_FOLDER
+    folders: Dict[str, Path] = {path_key(modules[name]): modules[name] for name in loaded}
+    folders[path_key(MODULE_FOLDER)] = MODULE_FOLDER
     profile = root / "profiles" / PROFILE_NAME
     write_json(profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, "brands": [BRAND]})
-    entries: List[dict] = [{"name": name, "path": str(folder)} for name, folder in folders.items()]
+    entries: List[dict] = [{"path": str(folder), **({"options": {"test_timeout_seconds": TEST_TIMEOUT_SECONDS}} if folder == MODULE_FOLDER else {})} for folder in folders.values()]
     write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": entries})
-    write_json(profile / MODULE_CONFIG_FILE_NAME, {"modules": {MODULE_FOLDER.name: {"test_timeout_seconds": TEST_TIMEOUT_SECONDS}}})
     write_json(profile / LOCAL_FOLDER_NAME / MODULE_CONFIG_FILE_NAME, {"envs": ENVS, "secret_envs": SECRET_ENVS})
     wired = root / "wired"
     write_text(wired / PLACES_FILE_NAME, render_json_object(places_of(profile, engine, folders).to_dict()))
     environ = {
         ENGINE_ROOT_VARIABLE: str(engine),
-        ENTRY_NAME_VARIABLE: MODULE_FOLDER.name,
+        ENTRY_NAME_VARIABLE: path_key(MODULE_FOLDER),
         "HOME": str(home),
         "PATH": os.environ.get("PATH", ""),
         PROFILE_FOLDER_VARIABLE: str(profile),

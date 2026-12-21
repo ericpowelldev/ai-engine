@@ -14,7 +14,11 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from file_patterns import folder_files, matching_files
+from lib.files.python_file import load_python_file
+
+file_patterns = load_python_file(Path(__file__).resolve().parent / "file_patterns.py", once=True)
+folder_files = file_patterns.folder_files
+matching_files = file_patterns.matching_files
 
 # CONSTANTS ---------------------------------------------------------------- #
 

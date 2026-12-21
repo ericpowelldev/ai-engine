@@ -18,13 +18,13 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 from baseline.file_names import MODULE_FILE_NAME
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, say
 from lib.audits.runner_settings import count_problems, default_sources, tier_problems
+from lib.files.python_file import load_python_file
 from lib.options.stack_lines import setting_lines
 
-AUDITS_FOLDER = str(Path(__file__).resolve().parents[1] / "audits")
-if AUDITS_FOLDER not in sys.path:
-    sys.path.insert(0, AUDITS_FOLDER)
-
-from audit_session import default_settings, own_entry  # noqa: E402
+AUDITS_FOLDER = Path(__file__).resolve().parents[1] / "audits"
+audit_session = load_python_file(AUDITS_FOLDER / "audit_session.py", once=True)
+default_settings = audit_session.default_settings
+own_entry = audit_session.own_entry
 
 # CONSTANTS ---------------------------------------------------------------- #
 

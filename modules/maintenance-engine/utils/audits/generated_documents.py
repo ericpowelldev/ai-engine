@@ -10,10 +10,15 @@ from typing import List, Optional
 from baseline.file_names import MODULE_FILE_NAME
 from lib.audits.findings import Finding
 from lib.files.files import read_json_object
+from lib.files.python_file import load_python_file
 from lib.options.options_table import START_LINE, OptionsTableError, replace_options_table
 
-from engine_context import EngineContext
-from engine_files import module_folders, relative_name, touches
+engine_context = load_python_file(Path(__file__).resolve().parent / "engine_context.py", once=True)
+EngineContext = engine_context.EngineContext
+engine_files = load_python_file(Path(__file__).resolve().parent / "engine_files.py", once=True)
+module_folders = engine_files.module_folders
+relative_name = engine_files.relative_name
+touches = engine_files.touches
 
 # CONSTANTS ---------------------------------------------------------------- #
 

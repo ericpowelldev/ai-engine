@@ -14,13 +14,14 @@ from unittest import mock
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, wire_temporary_profile
 from baseline.file_names import MODULES_FOLDER_NAME
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE, WIRED_FOLDER_VARIABLE
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
-MODULE_NAME = MODULE_FOLDER.name
+MODULE_NAME = path_key(MODULE_FOLDER)
 BRAND = WIRING_FOLDER.name
 TIMEOUT_SECONDS = 60
 SCRIPT_PLACEHOLDER = re.compile(r"\{\{SCRIPT:([^}]+)\}\}")

@@ -10,6 +10,7 @@ from pathlib import Path
 from baseline.__tests__.engine_test_helpers import WRAP_PROCEDURE_BODY, amendment_added_text, stock_brand, wire_with_wrap_procedure, wired_procedure_text
 from baseline.connectors.wire_profile import WireProfileResult
 from baseline.content.entry import entry_source
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -22,10 +23,10 @@ PART = "Records"
 
 # The wording of the amendments module for an amendment of a text that no loaded module brings.
 ABSENT_TARGET_ISSUE = {
-    "source": entry_source(MODULE_FOLDER.name, "amendments", TARGET),
+    "source": entry_source(path_key(MODULE_FOLDER), "amendments", TARGET),
     "message": f"amends the part {PART} of {TARGET}, and no loaded module brings a text named {TARGET}",
 }
-IGNORED_ISSUE = {"source": "content-type amendments", "message": f"no loaded module handles it, so the content of {MODULE_FOLDER.name} is ignored"}
+IGNORED_ISSUE = {"source": "content-type amendments", "message": f"no loaded module handles it, so the content of {path_key(MODULE_FOLDER)} is ignored"}
 
 # CORE - TESTS ---------------------------------------------------------------- #
 

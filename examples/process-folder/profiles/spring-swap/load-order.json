@@ -1,5 +1,6 @@
 {
   "modules": [
-    { "name": "swap-organizer", "path": "../../modules/swap-organizer" }
+    { "path": "../../modules/swap-organizer" },
+    { "path": "engine:modules/content-type-flows", "options": { "default_flow": "swap-day" } }
   ]
 }

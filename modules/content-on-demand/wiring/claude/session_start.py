@@ -13,11 +13,12 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
-import event_input
+from lib.files.python_file import load_python_file
 
-event_input.add_utils_folder()
-
-from loaded_log import clear_old_logs, clear_session_log  # noqa: E402
+event_input = load_python_file(Path(__file__).resolve().parent / "event_input.py", once=True)
+loaded_log = load_python_file(event_input.LOADING_FOLDER / "loaded_log.py", once=True)
+clear_old_logs = loaded_log.clear_old_logs
+clear_session_log = loaded_log.clear_session_log
 
 # CONSTANTS ---------------------------------------------------------------- #
 

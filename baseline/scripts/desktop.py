@@ -77,7 +77,7 @@ def read_desktop_facts(wired_folder: Path, brand: str) -> DesktopFacts:
 def set_for_profile(engine_root: Path, profile_folder: Path, brand: str, machine: Machine) -> str:
     """Point the brand's desktop app at the profile's own wired folder for the brand, and give the line to show."""
     issues = Issues()
-    profile = read_profile_file(str(profile_folder), str(machine.home), issues)
+    profile = read_profile_file(str(profile_folder), str(machine.home), str(engine_root), issues)
     if profile is None:
         raise DesktopRefusal("; ".join(issue.message for issue in issues))
     wired_folder = wired_folder_of(Path(profile.folder), brand, profile.name)

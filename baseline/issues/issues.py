@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterator, List
+from typing import Iterator, List, Optional
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -44,3 +44,11 @@ class Issues:
 
     def __len__(self) -> int:
         return len(self._items)
+
+
+# CORE - MODULE TEXT ---------------------------------------------------------------- #
+
+
+def module_text(folder: object, label: Optional[str]) -> str:
+    """Give a module as a message names it: its folder, with its label in brackets when it has one."""
+    return f"{folder} ({label})" if label else str(folder)

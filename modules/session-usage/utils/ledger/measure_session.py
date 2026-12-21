@@ -18,13 +18,22 @@ from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Tuple
 
+from lib.files.python_file import load_python_file
 from lib.sessions.values import session_id_of
 from lib.transcripts.model import Session, TokenWeights, add_up, peak_context
 from lib.transcripts.readers import load_reader, token_weights
 
-import usage_state
-from report_format import mean, render_table, share, whole
-from usage_settings import LEDGER_FOLDER_KEY, TRANSCRIPT_READER_KEY, script_usage_settings, wired_folder_of
+usage_state = load_python_file(Path(__file__).resolve().parent / "usage_state.py", once=True)
+report_format = load_python_file(Path(__file__).resolve().parent / "report_format.py", once=True)
+mean = report_format.mean
+render_table = report_format.render_table
+share = report_format.share
+whole = report_format.whole
+usage_settings = load_python_file(Path(__file__).resolve().parent / "usage_settings.py", once=True)
+LEDGER_FOLDER_KEY = usage_settings.LEDGER_FOLDER_KEY
+TRANSCRIPT_READER_KEY = usage_settings.TRANSCRIPT_READER_KEY
+script_usage_settings = usage_settings.script_usage_settings
+wired_folder_of = usage_settings.wired_folder_of
 
 # TYPES ---------------------------------------------------------------- #
 

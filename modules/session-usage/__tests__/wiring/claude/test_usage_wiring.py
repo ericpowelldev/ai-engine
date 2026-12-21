@@ -18,14 +18,15 @@ from baseline.connectors.wiring_load import PHASE_HAND, PHASE_READ, SHARED_FOLDE
 from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME
 from baseline.issues.issues import Issues
 from lib.forms.status_line_part import STATUS_LINE_PART, status_line_part_problem
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
-# The profile lists this module under an entry name of its own, so that its files and scripts are found by the entry name alone.
-ENTRY_NAME = "usage"
+# The name that the engine keys this module by: the final name of its folder.
+ENTRY_NAME = path_key(MODULE_FOLDER)
 BRAND = WIRING_FOLDER.name
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "wiring" / "claude"
 SESSION_TRANSCRIPT = FIXTURES / "sess1.jsonl"
@@ -73,7 +74,7 @@ class UsageWiringTest(unittest.TestCase):
 
     def wire(self, with_agent_module: bool = True) -> WireProfileResult:
         """Wire a profile that loads this module under its entry name, and the agent module unless told not to."""
-        modules = [LoadedModule(MODULE_FOLDER, name=ENTRY_NAME)]
+        modules = [LoadedModule(MODULE_FOLDER)]
         if with_agent_module:
             modules.append(LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False}))
         wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name=PROFILE_NAME)
@@ -116,8 +117,6 @@ class UsageWiringTest(unittest.TestCase):
         self.assertEqual(Path(usage["ledger_folder"]), self.ledger_folder())
         self.assertEqual((usage["profile"], usage["project"]), (PROFILE_NAME, ""))
         self.assertTrue(Path(usage["transcript_reader"]).is_file())
-        self.assertFalse((result.wired_folder / MODULE_FOLDER.name).exists())
-
     def test_without_a_transcript_reader_no_hook_and_no_settings_are_written(self) -> None:
         result = self.wire(with_agent_module=False)
         self.assertCountEqual([issue["source"] for issue in result.issues.as_dicts()], [f"module {ENTRY_NAME}", f"handoff {STATUS_LINE_PART}"])

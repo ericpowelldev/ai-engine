@@ -19,9 +19,14 @@ from pathlib import Path
 from typing import Iterator, List, Mapping, Optional, Tuple
 
 from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from lib.files.python_file import load_python_file
 from lib.sessions.values import read_values
 
-from wrap_session import SessionError, existing_session_folder, given_session_id, state_folder_of
+wrap_session = load_python_file(Path(__file__).resolve().parent / "wrap_session.py", once=True)
+SessionError = wrap_session.SessionError
+existing_session_folder = wrap_session.existing_session_folder
+given_session_id = wrap_session.given_session_id
+state_folder_of = wrap_session.state_folder_of
 
 # CONSTANTS ---------------------------------------------------------------- #
 

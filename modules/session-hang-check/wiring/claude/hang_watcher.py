@@ -7,18 +7,16 @@ It turns the hook's input into the neutral event of the module's watcher (the se
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import List, Optional
 
+from lib.files.python_file import load_python_file
 from lib.sessions.watching import Clock, text_of
 
-HANG_FOLDER = str(Path(__file__).resolve().parents[2] / "utils" / "hang")
-if HANG_FOLDER not in sys.path:
-    sys.path.insert(0, HANG_FOLDER)
+HANG_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "hang"
 
-import hang_check  # noqa: E402
-from hang_check import SessionEvent  # noqa: E402
+hang_check = load_python_file(HANG_FOLDER / "hang_check.py", once=True)
+SessionEvent = hang_check.SessionEvent
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, instruction_file_name, stock_brand, wire_temporary_profile
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, instruction_file_name, module_source, stock_brand, wire_temporary_profile
 from baseline.connectors.wire_profile import WireProfileResult
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -20,8 +20,8 @@ PROCEDURE_NAME = "wrap"
 
 # The issues of this wiring: the fixture's amendment of a text that no module brings, and of a part that its text does not mark.
 LISTED_ISSUES = [
-    {"source": f"module {FIXTURE_MODULE.name} amendments/opening", "message": "amends the part Intro of opening, and no loaded module brings a text named opening"},
-    {"source": f"module {FIXTURE_MODULE.name} amendments/wrap", "message": "amends the part Deliveries, which wrap does not mark as amendable"},
+    {"source": f"{module_source(FIXTURE_MODULE)} amendments/opening", "message": "amends the part Intro of opening, and no loaded module brings a text named opening"},
+    {"source": f"{module_source(FIXTURE_MODULE)} amendments/wrap", "message": "amends the part Deliveries, which wrap does not mark as amendable"},
 ]
 
 # CORE - TESTS ---------------------------------------------------------------- #

@@ -14,6 +14,7 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_fo
 from baseline.connectors.wire_profile import WireProfileResult
 from baseline.connectors.wiring_load import PHASE_HAND, load_wiring
 from baseline.issues.issues import Issues
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -73,7 +74,7 @@ class ChecksWiringTest(unittest.TestCase):
         (matcher, hook), = hooks_of(settings, "PreToolUse")
         self.assertEqual(matcher, self.check_hooks.moment_events.WRITE_MATCHER)
         declaration = str(wired / "checks" / "label-year.json")
-        self.assertEqual(hook["command"], self.check_hooks.check_command(str(self.engine), str(wired), MODULE_FOLDER.name, declaration))
+        self.assertEqual(hook["command"], self.check_hooks.check_command(str(self.engine), str(wired), path_key(MODULE_FOLDER), declaration))
         self.assertEqual(hook["timeout"], json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]["timeout_seconds"] + self.check_hooks.HOOK_TIMEOUT_MARGIN_SECONDS)
         self.assertEqual([matcher for matcher, _hook in hooks_of(settings, "UserPromptSubmit")], [None])
         denied = self.run_hook(hook["command"], {"session_id": "s1", "cwd": PROJECT, "tool_input": {"file_path": f"{PROJECT}/labels/2026/tomato.txt"}})
@@ -81,7 +82,7 @@ class ChecksWiringTest(unittest.TestCase):
         self.assertEqual(json.loads(denied.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
         passed = self.run_hook(hook["command"], {"session_id": "s1", "cwd": PROJECT, "tool_input": {"file_path": f"{PROJECT}/notes/tomato.md"}})
         self.assertEqual((passed.returncode, passed.stdout), (0, ""))
-        unreachable_command = self.check_hooks.check_command(str(self.engine), str(self.root / "no-wired-folder"), MODULE_FOLDER.name, declaration)
+        unreachable_command = self.check_hooks.check_command(str(self.engine), str(self.root / "no-wired-folder"), path_key(MODULE_FOLDER), declaration)
         unreachable = self.run_hook(unreachable_command, {"session_id": "s1", "cwd": PROJECT, "tool_input": {"file_path": f"{PROJECT}/labels/2026/tomato.txt"}})
         self.assertEqual((unreachable.returncode, unreachable.stdout), (0, ""))
 

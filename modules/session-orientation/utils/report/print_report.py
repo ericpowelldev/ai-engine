@@ -17,9 +17,13 @@ from typing import Mapping, Optional, Sequence
 
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
+from lib.files.python_file import load_python_file
 from lib.sessions.values import session_id_of
 
-from start_report import ReportError, SessionStart, start_report
+start_report_file = load_python_file(Path(__file__).resolve().parent / "start_report.py", once=True)
+ReportError = start_report_file.ReportError
+SessionStart = start_report_file.SessionStart
+start_report = start_report_file.start_report
 
 # CONSTANTS ---------------------------------------------------------------- #
 

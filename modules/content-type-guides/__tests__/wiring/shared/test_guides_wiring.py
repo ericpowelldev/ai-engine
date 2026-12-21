@@ -10,6 +10,7 @@ from pathlib import Path
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, stock_brand, wire_temporary_profile
 from baseline.connectors.wire_profile import WireProfileResult
 from lib.documents.documents import read_document
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -17,7 +18,7 @@ MODULE_FOLDER = Path(__file__).resolve().parents[3]
 BRAND = stock_brand()
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / BRAND / "catering-shop"
 GUIDES_FOLDER = FIXTURE_MODULE / "content" / "guides"
-BACKGROUND_FOLDER = f"documents/{FIXTURE_MODULE.name}/catering"
+BACKGROUND_FOLDER = f"documents/{path_key(FIXTURE_MODULE)}/catering"
 
 # CORE - TESTS ---------------------------------------------------------------- #
 

@@ -20,24 +20,21 @@ from baseline.file_names import ENGINE_ROOT
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from lib.audits.findings import Finding, render_finding
+from lib.files.python_file import load_python_file
 
-# The audit files sit beside this script, which a run through the entry script does not put on the import path.
-AUDITS_FOLDER = str(Path(__file__).resolve().parent)
-if AUDITS_FOLDER not in sys.path:
-    sys.path.insert(0, AUDITS_FOLDER)
-
-import brand_words  # noqa: E402
-import code_form  # noqa: E402
-import dead_code  # noqa: E402
-import generated_documents  # noqa: E402
-import machine_paths  # noqa: E402
-import markdown_fences  # noqa: E402
-import module_form  # noqa: E402
-import personal_data  # noqa: E402
-import python_commands  # noqa: E402
-import wiring_tests  # noqa: E402
-import writing  # noqa: E402
-from engine_context import EngineContext  # noqa: E402
+brand_words = load_python_file(Path(__file__).resolve().parent / "brand_words.py", once=True)
+code_form = load_python_file(Path(__file__).resolve().parent / "code_form.py", once=True)
+dead_code = load_python_file(Path(__file__).resolve().parent / "dead_code.py", once=True)
+generated_documents = load_python_file(Path(__file__).resolve().parent / "generated_documents.py", once=True)
+machine_paths = load_python_file(Path(__file__).resolve().parent / "machine_paths.py", once=True)
+markdown_fences = load_python_file(Path(__file__).resolve().parent / "markdown_fences.py", once=True)
+module_form = load_python_file(Path(__file__).resolve().parent / "module_form.py", once=True)
+personal_data = load_python_file(Path(__file__).resolve().parent / "personal_data.py", once=True)
+python_commands = load_python_file(Path(__file__).resolve().parent / "python_commands.py", once=True)
+wiring_tests = load_python_file(Path(__file__).resolve().parent / "wiring_tests.py", once=True)
+writing = load_python_file(Path(__file__).resolve().parent / "writing.py", once=True)
+engine_context = load_python_file(Path(__file__).resolve().parent / "engine_context.py", once=True)
+EngineContext = engine_context.EngineContext
 
 # CONSTANTS ---------------------------------------------------------------- #
 

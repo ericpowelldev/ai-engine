@@ -6,7 +6,6 @@ import contextlib
 import io
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,17 +14,18 @@ from typing import List, Set, Tuple
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
 from lib.audits.findings import Finding
+from lib.files.python_file import load_python_file
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 AUDITS_FOLDER = MODULE_FOLDER / "utils" / "audits"
-if str(AUDITS_FOLDER) not in sys.path:
-    sys.path.insert(0, str(AUDITS_FOLDER))
 
-import machine_paths  # noqa: E402
-import personal_data  # noqa: E402
-import run_engine_audits  # noqa: E402
-from engine_context import EngineContext  # noqa: E402
-from engine_files import PLANTED_FIXTURES  # noqa: E402
+machine_paths = load_python_file(AUDITS_FOLDER / "machine_paths.py", once=True)
+personal_data = load_python_file(AUDITS_FOLDER / "personal_data.py", once=True)
+run_engine_audits = load_python_file(AUDITS_FOLDER / "run_engine_audits.py", once=True)
+engine_context = load_python_file(AUDITS_FOLDER / "engine_context.py", once=True)
+EngineContext = engine_context.EngineContext
+engine_files = load_python_file(AUDITS_FOLDER / "engine_files.py", once=True)
+PLANTED_FIXTURES = engine_files.PLANTED_FIXTURES
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -12,11 +12,17 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
+from lib.files.python_file import load_python_file
 
-from session_flow import SessionFlowError, effective_flow, flow_line, flow_name
+session_flow = load_python_file(Path(__file__).resolve().parent / "session_flow.py", once=True)
+SessionFlowError = session_flow.SessionFlowError
+effective_flow = session_flow.effective_flow
+flow_line = session_flow.flow_line
+flow_name = session_flow.flow_name
 
 # CONSTANTS ---------------------------------------------------------------- #
 

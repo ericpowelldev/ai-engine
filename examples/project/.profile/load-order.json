@@ -1,5 +1,6 @@
 {
   "modules": [
-    { "name": "spring-swap-plan", "path": "../.module" }
+    { "path": "../.module" },
+    { "path": "../../process-folder/modules/seed-library", "options": { "label_style": "swap" } }
   ]
 }

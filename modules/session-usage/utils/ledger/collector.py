@@ -14,26 +14,32 @@ from functools import reduce
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from lib.files.python_file import load_python_file
 from lib.sessions.values import is_valid_session_id, read_values
 from lib.transcripts.model import Cursor, Thread, TokenWeights
 from lib.transcripts.readers import load_reader, token_weights
 
-import usage_state
-from usage_ledger import (
-    KIND_PROMPT,
-    KIND_WORKER,
-    LABEL_KEYS,
-    LEDGER_SUFFIX,
-    LINE_KEYS,
-    MONTH_FORMAT,
-    figures,
-    figures_of,
-    has_content,
-    merge_figures,
-    subtract_call,
-)
-from usage_settings import LEDGER_FOLDER_KEY, PROFILE_KEY, PROJECT_KEY, STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
-from usage_state import PROMPT_KEY, TranscriptState
+usage_state = load_python_file(Path(__file__).resolve().parent / "usage_state.py", once=True)
+usage_ledger = load_python_file(Path(__file__).resolve().parent / "usage_ledger.py", once=True)
+KIND_PROMPT = usage_ledger.KIND_PROMPT
+KIND_WORKER = usage_ledger.KIND_WORKER
+LABEL_KEYS = usage_ledger.LABEL_KEYS
+LEDGER_SUFFIX = usage_ledger.LEDGER_SUFFIX
+LINE_KEYS = usage_ledger.LINE_KEYS
+MONTH_FORMAT = usage_ledger.MONTH_FORMAT
+figures = usage_ledger.figures
+figures_of = usage_ledger.figures_of
+has_content = usage_ledger.has_content
+merge_figures = usage_ledger.merge_figures
+subtract_call = usage_ledger.subtract_call
+usage_settings = load_python_file(Path(__file__).resolve().parent / "usage_settings.py", once=True)
+LEDGER_FOLDER_KEY = usage_settings.LEDGER_FOLDER_KEY
+PROFILE_KEY = usage_settings.PROFILE_KEY
+PROJECT_KEY = usage_settings.PROJECT_KEY
+STATE_FOLDER_KEY = usage_settings.STATE_FOLDER_KEY
+TRANSCRIPT_READER_KEY = usage_settings.TRANSCRIPT_READER_KEY
+PROMPT_KEY = usage_state.PROMPT_KEY
+TranscriptState = usage_state.TranscriptState
 
 # TYPES ---------------------------------------------------------------- #
 

@@ -20,8 +20,11 @@ from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
 from baseline.scripts.script_session import ScriptSessionError, script_entry_name
 from baseline.wired_folder.places import PlacesError, read_places
+from lib.files.python_file import load_python_file
 
-from definitions_file import definitions_path, read_definitions
+definitions_file = load_python_file(Path(__file__).resolve().parent / "definitions_file.py", once=True)
+definitions_path = definitions_file.definitions_path
+read_definitions = definitions_file.read_definitions
 
 # CONSTANTS ---------------------------------------------------------------- #
 

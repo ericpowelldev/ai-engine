@@ -1,6 +1,6 @@
 """inventory.py: list the files of one module and the audit items that judge it, split into areas that one reader each can read in full.
 
-`<module>` is a folder that holds a `module.json`, or the entry name of a module that the session's profile loads. The items are the module's own `audit/items.json`, then the `audit/items.json` of each loaded module that handles a content-type whose place the module has a folder for, each source once. With `--items`, the items are those of the given file, in the form of `audit/items.json`, in their place: the source of each is the name in the `module.json` beside the file's `audit/` folder, else that folder's name. The files are those that the library's inventory lists for a folder, tests included and fixtures left out. Each area holds at most the option `area_chars` of characters: a file that fits is never split, a larger one is split between lines, and one line over the limit is an area of its own. Every item is copied to every area.
+`<module>` is a folder that holds a `module.json`. The items are the module's own `audit/items.json`, then the `audit/items.json` of each loaded module that handles a content-type whose place the module has a folder for, each source once. With `--items`, the items are those of the given file, in the form of `audit/items.json`, in their place: the source of each is the name in the `module.json` beside the file's `audit/` folder, else that folder's name. The files are those that the library's inventory lists for a folder, tests included and fixtures left out. Each area holds at most the option `area_chars` of characters: a file that fits is never split, a larger one is split between lines, and one line over the limit is an area of its own. Every item is copied to every area.
 
 It writes one JSON object (to `--out`, or to standard output) with the module's name and folder, `area_chars`, and `areas`, each with an `id`, its `chars`, its `files` (a `path`, a `first_line`, a `last_line`, and `chars` for each run of lines), and its `items` (an `id`, a `name`, a `question`, an `evidence`, and the `source` module). Exit 0, and 2 for an unknown module, an `area_chars` that is not a whole number above zero, or an `--items` file that does not hold a list.
 
@@ -20,9 +20,18 @@ from typing import Mapping, Optional, Sequence
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from lib.audits.inventory import folder_inventory, write_inventory
 from lib.audits.runner_settings import count_problems
+from lib.files.python_file import load_python_file
 
-from audit_runner import AREA_CHARS_OPTION, file_items, module_items
-from audit_session import add_wired_option, own_settings, read_session, resolve_target, unknown_module_problem
+audit_runner = load_python_file(Path(__file__).resolve().parent / "audit_runner.py", once=True)
+AREA_CHARS_OPTION = audit_runner.AREA_CHARS_OPTION
+file_items = audit_runner.file_items
+module_items = audit_runner.module_items
+audit_session = load_python_file(Path(__file__).resolve().parents[1] / "audits" / "audit_session.py", once=True)
+add_wired_option = audit_session.add_wired_option
+own_settings = audit_session.own_settings
+read_session = audit_session.read_session
+resolve_target = audit_session.resolve_target
+unknown_module_problem = audit_session.unknown_module_problem
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -34,7 +43,7 @@ SCRIPT_NAME = "inventory"
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line of `inventory`."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="List a module's files split into areas, with the audit items that judge it.")
-    parser.add_argument("module", help="a folder of a module, or the entry name of a loaded module")
+    parser.add_argument("module", help="the folder of the module to audit")
     parser.add_argument("--out", help="write the inventory to this file instead of printing it")
     parser.add_argument("--items", help="a file in the form of audit/items.json, whose items replace the module's")
     add_wired_option(parser)
@@ -49,7 +58,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
     session, problem = read_session(arguments.wired, environ)
-    target = resolve_target(arguments.module, session)
+    target = resolve_target(arguments.module)
     if target is None:
         say(SCRIPT_NAME, unknown_module_problem(arguments.module, problem))
         return USAGE_EXIT_CODE

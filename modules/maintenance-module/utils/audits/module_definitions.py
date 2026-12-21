@@ -11,8 +11,12 @@ from typing import List, Sequence, Tuple
 from baseline.content.gather import ContentType, handled_content_types, handler_limits
 from baseline.content.validator import load_validator, run_validator
 from baseline.contributions.procedures import DOCUMENT_SUFFIX, PROCEDURES_FOLDER_NAME
+from lib.files.python_file import load_python_file
 
-from audit_session import AuditTarget, ModuleSession, module_folders
+audit_session = load_python_file(Path(__file__).resolve().parent / "audit_session.py", once=True)
+AuditTarget = audit_session.AuditTarget
+ModuleSession = audit_session.ModuleSession
+module_folders = audit_session.module_folders
 
 # TYPES ---------------------------------------------------------------- #
 

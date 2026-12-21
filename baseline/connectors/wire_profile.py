@@ -294,7 +294,7 @@ def wire_profile(
 
     # Profile, Wiring, And Content //
 
-    resolved = resolve_profile(os.path.abspath(profile_folder), project_profile_folder, stock_profile_folder, home_folder, read_engine_version(engine_root), issues)
+    resolved = resolve_profile(os.path.abspath(profile_folder), project_profile_folder, stock_profile_folder, home_folder, engine_root, read_engine_version(engine_root), issues)
     name_problem = wired_name_problem(resolved)
     if name_problem is not None:
         raise ValueError(name_problem)

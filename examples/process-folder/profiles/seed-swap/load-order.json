@@ -1,6 +1,7 @@
 {
   "modules": [
-    { "name": "seed-library", "path": "../../modules/seed-library" },
-    { "name": "project-atlas", "enabled": false }
+    { "path": "../../modules/seed-library", "options": { "label_style": "dated" } },
+    { "path": "engine:modules/project-atlas", "enabled": false },
+    { "path": "engine:modules/session-hang-check", "options": { "hang_seconds": 900 } }
   ]
 }

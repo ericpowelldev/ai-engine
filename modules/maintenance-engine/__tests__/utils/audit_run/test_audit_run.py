@@ -6,35 +6,34 @@ import contextlib
 import io
 import json
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Callable, List, Tuple
 
 from baseline.__tests__.engine_test_helpers import link_engine_parts, write_json, write_stock_profile
-from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, LIB_FOLDER_NAME, MODULE_CONFIG_FILE_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, LIB_FOLDER_NAME, LOAD_ORDER_FILE_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE, ENTRY_NAME_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.wired_folder.places import places_of
 from lib.files.files import render_json_object
+from lib.files.python_file import load_python_file
 from lib.forms.audit_items import read_audit_items
+from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 RUN_FOLDER = MODULE_FOLDER / "utils" / "audit_run"
-if str(RUN_FOLDER) not in sys.path:
-    sys.path.insert(0, str(RUN_FOLDER))
 
-import gate  # noqa: E402
-import inventory  # noqa: E402
-import run_folder  # noqa: E402
-import settings  # noqa: E402
+gate = load_python_file(RUN_FOLDER / "gate.py", once=True)
+inventory = load_python_file(RUN_FOLDER / "inventory.py", once=True)
+run_folder = load_python_file(RUN_FOLDER / "run_folder.py", once=True)
+settings = load_python_file(RUN_FOLDER / "settings.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_NAME = MODULE_FOLDER.name
 DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
-ENTRY_NAME = "engine-care"
+ENTRY_NAME = path_key(MODULE_FOLDER)
 AREA_CHARS = 200
 
 # HELPERS ---------------------------------------------------------------- #
@@ -65,7 +64,7 @@ class SessionScriptsTest(unittest.TestCase):
         home = root / "home"
         home.mkdir()
         engine = link_engine_parts(root / "engine", (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME))
-        write_stock_profile(engine, [(ENTRY_NAME, str(MODULE_FOLDER))])
+        write_stock_profile(engine, [str(MODULE_FOLDER)])
         self.profile = root / "profiles" / "workshop"
         write_json(self.profile / PROFILE_FILE_NAME, {"name": "workshop"})
         places = places_of(self.profile, engine, {ENTRY_NAME: MODULE_FOLDER})
@@ -83,7 +82,7 @@ class SessionScriptsTest(unittest.TestCase):
 
     def set_tiers(self, tiers: dict) -> None:
         """Set this module's tiers in the profile's settings."""
-        write_json(self.profile / MODULE_CONFIG_FILE_NAME, {"modules": {ENTRY_NAME: {"tiers": tiers}}})
+        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(MODULE_FOLDER), "options": {"tiers": tiers}}]})
 
     def test_the_settings_in_effect_are_printed_with_the_profile_laid_over_the_defaults(self) -> None:
         self.set_tiers({"reader": "lg"})

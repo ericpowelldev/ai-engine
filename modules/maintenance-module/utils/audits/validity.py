@@ -15,9 +15,14 @@ from baseline.file_names import LOAD_ORDER_FILE_NAME, PROFILE_FILE_NAME, stock_p
 from baseline.launching.path_entry import machine_platform
 from lib.audits.findings import Finding
 from lib.files.files import render_json_object, write_whole
+from lib.files.python_file import load_python_file
 
-from audit_context import AuditContext, no_session_findings
-from audit_session import ModuleSession, loaded_module_at
+audit_context = load_python_file(Path(__file__).resolve().parent / "audit_context.py", once=True)
+AuditContext = audit_context.AuditContext
+no_session_findings = audit_context.no_session_findings
+audit_session = load_python_file(Path(__file__).resolve().parent / "audit_session.py", once=True)
+ModuleSession = audit_session.ModuleSession
+loaded_module_at = audit_session.loaded_module_at
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -38,7 +43,7 @@ def write_audit_profile(folder: Path, context: AuditContext, brands: List[str]) 
     session = context.session
     write_whole(folder / PROFILE_FILE_NAME, render_json_object({"name": PROFILE_NAME, "extends": session.places.profile_folder, "brands": brands}))
     if loaded_module_at(session, context.target.folder) is None:
-        entry = {"name": context.target.name, "path": str(context.target.folder)}
+        entry = {"path": str(context.target.folder)}
         write_whole(folder / LOAD_ORDER_FILE_NAME, render_json_object({"modules": [entry]}))
 
 

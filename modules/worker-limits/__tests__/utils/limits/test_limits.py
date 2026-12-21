@@ -2,14 +2,13 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib
 import json
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from lib.files.python_file import load_python_file
 from lib.forms.worker_tiers import WORKER_TIERS
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -27,15 +26,8 @@ ENTRY_NAME = "limits-entry"
 
 
 def limits_file(name: str):
-    """Import a file of the limits as the scripts do, with its folder first on the import path and no bytecode written."""
-    if str(LIMITS_FOLDER) not in sys.path:
-        sys.path.insert(0, str(LIMITS_FOLDER))
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        return importlib.import_module(name)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
+    """Load a file of the limits by its path, as the scripts load it."""
+    return load_python_file(LIMITS_FOLDER / f"{name}.py", once=True)
 
 
 def options_with(**changes) -> dict:

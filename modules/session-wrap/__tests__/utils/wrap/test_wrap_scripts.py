@@ -5,7 +5,6 @@
 import contextlib
 import io
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,15 +13,14 @@ from baseline.file_names import PLACES_FILE_NAME, PROJECT_MODULE_FOLDER_NAME, WI
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.wired_folder.places import places_of
 from lib.files.files import render_json_object
+from lib.files.python_file import load_python_file
 from lib.sessions.values import SESSION_ID_VARIABLE, set_value
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 WRAP_FOLDER = MODULE_FOLDER / "utils" / "wrap"
-if str(WRAP_FOLDER) not in sys.path:
-    sys.path.insert(0, str(WRAP_FOLDER))
 
-import notes  # noqa: E402
-import wrap_state  # noqa: E402
+notes = load_python_file(WRAP_FOLDER / "notes.py", once=True)
+wrap_state = load_python_file(WRAP_FOLDER / "wrap_state.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
