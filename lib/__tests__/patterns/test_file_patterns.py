@@ -2,9 +2,11 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 
-from lib.patterns.file_patterns import pattern_expression
+from lib.patterns.file_patterns import pattern_expression, relative_path
 
 # CORE - FILE PATTERNS TESTS ---------------------------------------------------------------- #
 
@@ -34,6 +36,21 @@ class PatternExpressionTest(unittest.TestCase):
     def test_case_matters_unless_it_is_ignored(self) -> None:
         self.assertFalse(pattern_expression("docs/*.md").match("Docs/A.MD"))
         self.assertTrue(pattern_expression("docs/*.md", ignore_case=True).match("Docs/A.MD"))
+
+
+class RelativePathTest(unittest.TestCase):
+    def test_the_path_is_taken_relative_to_the_folder_with_both_names_of_a_private_folder_alike(self) -> None:
+        self.assertEqual(relative_path("/private/tmp/work/a/b.csv", "/tmp/work/", False), "a/b.csv")
+        self.assertEqual(relative_path("/tmp/work/a/b.csv", "/private/tmp/work", False), "a/b.csv")
+        self.assertEqual(relative_path("/elsewhere/a.csv", "/tmp/work", False), "elsewhere/a.csv")
+
+    def test_a_bare_private_folder_is_dropped_too(self) -> None:
+        self.assertEqual(relative_path("/private/a.csv", "/private", False), "a.csv")
+        self.assertEqual(relative_path("/a.csv", "/private", False), "a.csv")
+
+    def test_case_matters_unless_it_is_ignored(self) -> None:
+        self.assertEqual(relative_path("/TMP/Work/a.csv", "/tmp/work", True), "a.csv")
+        self.assertEqual(relative_path("/TMP/Work/a.csv", "/tmp/work", False), "TMP/Work/a.csv")
 
 
 if __name__ == "__main__":

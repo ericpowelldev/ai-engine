@@ -1,9 +1,8 @@
-"""Tests of the atlas module: a wiring run of a temporary profile that loads it and the agent module of a brand, on a temporary engine root and a temporary home; an atlas created through the entry script as the agent creates it; the part for the orientation report run as a session's start runs it; and each action of the atlas script."""
+"""Tests of the atlas module: a wiring run of a temporary profile that loads it and the agent module of a brand, on a temporary engine root and a temporary home; an atlas created through the entry script as the agent creates it; and each action of the atlas script."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -11,18 +10,19 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import List, Optional, Tuple
+from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import WIRING_ENGINE_PARTS, LoadedModule, agent_module_folder, files_under, stock_brand, wire_temporary_profile, write_json
 from baseline.file_names import (
-    BASELINE_FOLDER_NAME,
+    ENVS_FILE_NAME,
     KNOWN_PROFILES_FILE_NAME,
     LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
-    MODULE_CONFIG_FILE_NAME,
     MODULE_FILE_NAME,
     PROFILE_FILE_NAME,
     PROJECT_MODULE_FOLDER_NAME,
@@ -30,12 +30,12 @@ from baseline.file_names import (
     TEMPLATES_FOLDER_NAME,
 )
 from baseline.issues.issues import Issues
-from baseline.launching.variables import BRAND_VARIABLE, ENGINE_ROOT_VARIABLE, ENTRY_NAME_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
+from baseline.launching.variables import BRAND_VARIABLE, ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.profiles.profile_file import resolve_path
 from baseline.profiles.resolve import resolve_profile_folder
 from lib.files.python_file import load_python_file
-from lib.forms.orientation_report_part import build_script_part, script_part_line
-from lib.names.names import path_key, real_path
+from lib.names.names import real_path
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 UTILS_FOLDER = MODULE_FOLDER / "utils" / "atlas"
@@ -43,7 +43,6 @@ atlas = load_python_file(UTILS_FOLDER / "atlas.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-MODULE_NAME = path_key(MODULE_FOLDER)
 BRAND = stock_brand()
 FIXTURE_TOOLING = MODULE_FOLDER / "__fixtures__" / "utils" / "atlas" / "bakery"
 DEFAULTS = json.loads((MODULE_FOLDER / MODULE_FILE_NAME).read_text(encoding="utf-8"))["options"]
@@ -51,22 +50,9 @@ TIMEOUT_SECONDS = 60
 ATLAS_NAME = "shop-atlas"
 PROJECT = "The shop"
 PROCEDURES = ("create-atlas", "atlas-tasks", "atlas-log", "atlas-map")
-# The handed form that no loaded module of this profile reads (this module's part for the orientation report), and this module's content that no loaded module handles (its amendment).
-LISTED_ISSUES = [
-    {"source": "handoff orientation_report_part", "message": f"handed by {MODULE_NAME}, and no loaded module reads it"},
-    {"source": "content-type amendments", "message": f"no loaded module handles it, so the content of {MODULE_NAME} is ignored"},
-]
 LOG_ENTRY = re.compile(r"^- \d{4}-\d{2}-\d{2} \d{2}:\d{2} ", re.MULTILINE)
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def load_connectors():
-    """Load this module's connectors file of every brand, for the constants of the part it hands."""
-    spec = importlib.util.spec_from_file_location("project_atlas_connectors", MODULE_FOLDER / "wiring" / "shared" / "connectors.py")
-    connectors = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(connectors)
-    return connectors
 
 
 def read_json(path: Path) -> dict:
@@ -83,7 +69,7 @@ class AtlasTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
         cls.root = Path(os.path.realpath(temporary.name))
-        modules = [LoadedModule(MODULE_FOLDER), LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False})]
+        modules = [LoadedModule(MODULE_FOLDER), LoadedModule(agent_module_folder(BRAND))]
         wiring = wire_temporary_profile(cls.root, BRAND, modules, engine_parts=(*WIRING_ENGINE_PARTS, TEMPLATES_FOLDER_NAME))
         cls.home, cls.engine, cls.profile, cls.wiring = wiring.home, wiring.engine, wiring.profile, wiring.result
 
@@ -97,9 +83,9 @@ class AtlasTest(unittest.TestCase):
             known.unlink()
 
     def environment(self) -> dict:
-        """Give the environment of the atlas script in a session of the wired profile, with the temporary home and engine root, started under its entry name."""
+        """Give the environment of the atlas script in a session of the wired profile, with the temporary home and engine root, started for this module's folder."""
         return {
-            ENTRY_NAME_VARIABLE: MODULE_NAME,
+            MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER),
             "HOME": str(self.home),
             "PATH": os.environ.get("PATH", ""),
             "PYTHONDONTWRITEBYTECODE": "1",
@@ -126,7 +112,7 @@ class AtlasTest(unittest.TestCase):
 
     def create(self, *extra: str) -> None:
         """Create the test's atlas in this process."""
-        code, _out, err = self.act("create", ATLAS_NAME, "--folder", str(self.projects), "--project", PROJECT, *extra)
+        code, _out, err = self.act("create", "--folder", str(self.atlas), "--name", ATLAS_NAME, "--project", PROJECT, *extra)
         self.assertEqual(code, 0, err)
 
     def set_atlas_profile(self, records: dict, modules: Optional[List[dict]] = None) -> None:
@@ -146,26 +132,27 @@ class AtlasTest(unittest.TestCase):
 
     # The Wiring //
 
-    def test_a_wiring_run_writes_the_procedures_with_only_the_listed_issues(self) -> None:
-        self.assertCountEqual(self.wiring.issues.as_dicts(), LISTED_ISSUES)
+    def test_a_wiring_run_writes_the_procedures_with_no_issue(self) -> None:
+        self.assertEqual(self.wiring.issues.as_dicts(), [])
         written = files_under(self.wiring.wired_folder)
         for procedure in PROCEDURES:
             self.assertTrue(any(f"/{procedure}/" in f"/{path}" or f"/{procedure}." in f"/{path}" for path in written), procedure)
 
     # Creating //
 
-    def test_creating_through_the_entry_script_writes_the_profile_and_the_records_and_no_module(self) -> None:
-        entry_script = self.engine / BASELINE_FOLDER_NAME / "scripts" / "run.sh"
-        line = shlex.join([str(entry_script), "run", MODULE_NAME, "atlas", "create", ATLAS_NAME, "--folder", str(self.projects), "--project", PROJECT])
+    def test_creating_through_the_entry_script_writes_the_atlas_in_the_given_folder_with_no_module(self) -> None:
+        entry_script = self.engine / ENTRY_SCRIPT_FILE_NAME
+        line = shlex.join([sys.executable, str(entry_script), "run", str(MODULE_FOLDER), "atlas", "create", "--folder", str(self.atlas), "--name", ATLAS_NAME, "--project", PROJECT])
         result = self.run_line(line)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(os.listdir(self.projects), [ATLAS_NAME])
         profile = self.atlas / PROJECT_PROFILE_FOLDER_NAME
         self.assertEqual(read_json(profile / PROFILE_FILE_NAME)["name"], ATLAS_NAME)
         entries = read_json(profile / LOAD_ORDER_FILE_NAME)["modules"]
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["options"], {"project": PROJECT})
         self.assertEqual(real_path(resolve_path(entries[0]["path"], str(profile), str(self.home), str(self.engine))), real_path(MODULE_FOLDER))
-        self.assertFalse((profile / MODULE_CONFIG_FILE_NAME).exists())
+        self.assertFalse((profile / ENVS_FILE_NAME).exists())
         self.assertFalse((self.atlas / PROJECT_MODULE_FOLDER_NAME).exists())
         self.assertEqual(self.known_paths(), [str(profile)])
         for name in ("README.md", "AGENTS.md", "work/README.md", "notes/log.md", "notes/agent-reminders.md"):
@@ -177,48 +164,51 @@ class AtlasTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn(f"Project: {PROJECT}", out)
 
-    def test_the_orientation_part_prints_the_status_in_an_atlas_and_nothing_elsewhere(self) -> None:
-        self.create()
-        connectors = load_connectors()
-        part = build_script_part(connectors.PART_NAME, MODULE_NAME, connectors.SCRIPT_NAME, connectors.SCRIPT_ARGUMENTS)
-        wired = self.wiring.wired_folder
-        in_atlas = self.run_line(script_part_line(self.engine, wired, part, self.atlas))
-        self.assertEqual(in_atlas.returncode, 0, in_atlas.stderr)
-        self.assertIn(f"Atlas: {ATLAS_NAME}", in_atlas.stdout)
-        elsewhere = self.run_line(script_part_line(self.engine, wired, part, self.projects))
-        self.assertEqual((elsewhere.returncode, elsewhere.stdout), (0, ""), elsewhere.stderr)
-
     def test_creating_with_a_module_introduces_it_in_the_load_order_of_the_atlas_profile(self) -> None:
         self.create("--module")
         profile = self.atlas / PROJECT_PROFILE_FOLDER_NAME
         self.assertEqual(read_json(self.atlas / PROJECT_MODULE_FOLDER_NAME / MODULE_FILE_NAME)["name"], ATLAS_NAME)
         self.assertEqual(read_json(profile / LOAD_ORDER_FILE_NAME)["modules"][1], {"path": f"../{PROJECT_MODULE_FOLDER_NAME}"})
-        resolved = resolve_profile_folder(str(self.profile), str(profile), str(self.engine), str(self.home), Issues())
+        resolved = resolve_profile_folder(str(self.profile), str(profile), str(self.engine), str(self.home), Issues(), environ={})
         self.assertIn(ATLAS_NAME, [module.label for module in resolved.modules])
 
-    def test_creating_without_the_folder_flag_fails_and_names_it(self) -> None:
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
-            atlas.main(["create", ATLAS_NAME], self.environment())
-        self.assertNotEqual(raised.exception.code, 0)
-        self.assertRegex(err.getvalue(), r"required:.*--folder")
+    def test_creating_without_the_folder_the_name_or_the_project_fails_and_names_it(self) -> None:
+        given = {"--folder": str(self.atlas), "--name": ATLAS_NAME, "--project": PROJECT}
+        for missing in given:
+            with self.subTest(missing=missing):
+                argv = ["create", *[word for option, value in given.items() if option != missing for word in (option, value)]]
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+                    atlas.main(argv, self.environment())
+                self.assertNotEqual(raised.exception.code, 0)
+                self.assertRegex(err.getvalue(), rf"required:.*{re.escape(missing)}")
+                self.assertFalse(self.atlas.exists())
+
+    def test_creating_refuses_a_folder_with_files_a_missing_parent_and_an_empty_project(self) -> None:
+        full = self.projects / "full"
+        full.mkdir()
+        (full / "notes.md").write_text("kept", encoding="utf-8")
+        code, _out, _err = self.act("create", "--folder", str(full), "--name", ATLAS_NAME, "--project", PROJECT)
+        self.assertEqual(code, atlas.REFUSAL_EXIT_CODE)
+        self.assertEqual(os.listdir(full), ["notes.md"])
+        orphan = self.projects / "missing" / ATLAS_NAME
+        code, _out, _err = self.act("create", "--folder", str(orphan), "--name", ATLAS_NAME, "--project", PROJECT)
+        self.assertEqual(code, atlas.REFUSAL_EXIT_CODE)
+        self.assertFalse((self.projects / "missing").exists())
+        code, _out, _err = self.act("create", "--folder", str(self.atlas), "--name", ATLAS_NAME, "--project", "  ")
+        self.assertEqual(code, atlas.REFUSAL_EXIT_CODE)
         self.assertFalse(self.atlas.exists())
 
-    def test_creating_refuses_a_bad_name_a_folder_with_files_and_a_name_another_profile_has(self) -> None:
-        code, _out, err = self.act("create", "Shop Atlas", "--folder", str(self.projects))
-        self.assertEqual(code, atlas.REFUSAL_EXIT_CODE)
-        self.assertIn("lowercase", err)
-        (self.projects / "full").mkdir()
-        (self.projects / "full" / "notes.md").write_text("kept", encoding="utf-8")
-        code, _out, err = self.act("create", "full", "--folder", str(self.projects))
-        self.assertEqual(code, atlas.REFUSAL_EXIT_CODE)
-        self.assertEqual(os.listdir(self.projects / "full"), ["notes.md"])
-        self.create()
-        other = self.projects / "other"
-        code, _out, err = self.act("create", ATLAS_NAME, "--folder", str(other))
-        self.assertEqual(code, atlas.REFUSAL_EXIT_CODE)
-        self.assertIn("has the name", err)
-        self.assertFalse((other / ATLAS_NAME).exists())
+    def test_two_atlases_with_one_name_in_any_form_are_both_created(self) -> None:
+        label = "The Shop Atlas"
+        first, second = self.projects / "first", self.projects / "second"
+        second.mkdir()
+        for folder in (first, second):
+            code, _out, err = self.act("create", "--folder", str(folder), "--name", label, "--project", PROJECT)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(read_json(folder / PROJECT_PROFILE_FOLDER_NAME / PROFILE_FILE_NAME)["name"], label)
+        self.assertCountEqual(self.known_paths(), [str(first / PROJECT_PROFILE_FOLDER_NAME), str(second / PROJECT_PROFILE_FOLDER_NAME)])
+        self.assertEqual(self.folder_names(self.projects), ["first", "second"])
 
     # Tasks, Log, And Status //
 
@@ -292,6 +282,15 @@ class AtlasTest(unittest.TestCase):
         self.assertEqual(code, 0, err + out)
         self.assertIn("Board: 4 cards open", out)
 
+    def test_a_tooling_that_does_not_start_is_reported_with_the_problems_code(self) -> None:
+        self.create()
+        outside = {"store": "outside", "where": "The shop's board", "form": "One card per task", "tooling": {"module": str(FIXTURE_TOOLING), "script": "drive"}}
+        self.set_atlas_profile({"tasks": outside}, [{"path": str(FIXTURE_TOOLING)}])
+        with mock.patch.object(atlas.subprocess, "run", side_effect=PermissionError("not executable")):
+            code, out, _err = self.on_atlas("show")
+        self.assertEqual(code, atlas.PROBLEMS_EXIT_CODE)
+        self.assertIn("did not start: not executable", out)
+
     def test_a_tooling_written_as_a_text_is_refused(self) -> None:
         self.create()
         self.set_atlas_profile({"tasks": {"store": "outside", "where": "A board", "form": "Cards", "tooling": "bakery/drive"}})
@@ -314,7 +313,7 @@ class AtlasTest(unittest.TestCase):
         code, out, _err = self.on_atlas("verify")
         self.assertEqual(code, atlas.PROBLEMS_EXIT_CODE)
         self.assertIn("its form is missing", out)
-        self.assertIn("names no loaded module", out)
+        self.assertIn("holds no module.json", out)
 
     def test_verify_finds_a_sound_atlas_and_then_a_stray_folder_and_a_stale_list(self) -> None:
         self.create()
@@ -332,6 +331,16 @@ class AtlasTest(unittest.TestCase):
         self.assertIn("out of date", out)
 
     # Where The Script Works //
+
+    def test_an_action_without_the_atlas_flag_works_in_the_atlas_and_is_refused_in_a_subfolder(self) -> None:
+        self.create()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.atlas)
+        code, out, err = self.act("show")
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"Project: {PROJECT}", out)
+        os.chdir(self.atlas / DEFAULTS["records"]["tasks"]["path"])
+        self.assertEqual(self.act("show")[0], atlas.REFUSAL_EXIT_CODE)
 
     def test_the_script_refuses_with_no_profile_and_outside_an_atlas(self) -> None:
         environ = {key: value for key, value in self.environment().items() if key != PROFILE_FOLDER_VARIABLE}

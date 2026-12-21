@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from typing import Optional
 
+from baseline.content.steps import DOCUMENTS_FIELD
 from baseline.content.validator import load_validator, run_validator
 from lib.documents.frontmatter import split_document
 
@@ -44,12 +45,11 @@ class ValidFlowTest(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual([entry["name"] for entry in entries], ["order"])
         fields = entries[0]["fields"]
-        self.assertEqual(sorted(fields), ["background", "description", "end", "guides", "metadata", "readme", "start", "wiring"])
+        self.assertEqual(sorted(fields), sorted([DOCUMENTS_FIELD, "description", "guides", "metadata", "readme", "wiring"]))
         group, readme, _problem = split_document((flow / "README.md").read_text(encoding="utf-8"))
         self.assertEqual((fields["description"], fields["wiring"], fields["metadata"]), (group["description"], group["wiring"], group["metadata"]))
         self.assertEqual(fields["readme"], readme)
-        self.assertEqual((fields["start"], fields["end"]), (body_of(flow / "start.md"), body_of(flow / "end.md")))
-        self.assertEqual(fields["background"], [{"file": "pricing-notes.md", "body": body_of(flow / "pricing-notes.md")}])
+        self.assertEqual(fields[DOCUMENTS_FIELD], {path.stem: body_of(path) for path in (flow / "end.md", flow / "pricing-notes.md", flow / "start.md")})
 
     def test_each_document_with_frontmatter_is_a_guide_with_the_plain_case_for_each_missing_field(self) -> None:
         entries, _problems = run_on(FIXTURES / "order")
@@ -79,20 +79,39 @@ class InvalidFlowTest(unittest.TestCase):
         entries, problems = run_on(self.flow)
         self.assertEqual(problems, [])
         fields = entries[0]["fields"]
-        self.assertEqual((fields["guides"], fields["background"], fields["start"], fields["end"]), ([], [], "", ""))
+        self.assertEqual((fields["guides"], fields[DOCUMENTS_FIELD]), ([], {}))
         self.assertEqual((fields["wiring"], fields["metadata"]), ({}, {}))
 
     def test_a_flow_that_is_not_a_folder_is_a_problem(self) -> None:
         self.write("solo.md", README_TEXT)
         self.assertEqual(run_on(self.flow / "solo.md"), ([], ["solo.md: a flow is a folder"]))
 
-    def test_a_flow_named_by_the_word_for_no_flow_is_a_problem(self) -> None:
+    def test_a_flow_named_none_is_a_flow(self) -> None:
         folder = self.flow.parent / "none"
         folder.mkdir()
         (folder / "README.md").write_text(README_TEXT, encoding="utf-8")
         entries, problems = run_on(folder)
-        self.assertEqual(entries, [])
-        self.assertEqual(len(problems), 1)
+        self.assertEqual(problems, [])
+        self.assertEqual([entry["name"] for entry in entries], [folder.name])
+
+    def test_a_flow_whose_name_holds_the_separator_is_left_out_whole(self) -> None:
+        folder = self.flow.parent / "a--b"
+        folder.mkdir()
+        (folder / "README.md").write_text(README_TEXT, encoding="utf-8")
+        entries, problems = run_on(folder)
+        self.assertEqual((entries, len(problems)), ([], 1))
+        self.assertIn("may not hold --", problems[0])
+
+    def test_a_guide_or_a_document_whose_name_holds_the_separator_is_left_out_alone(self) -> None:
+        self.write("README.md", README_TEXT)
+        self.write("good.md", GUIDE_TEXT)
+        self.write("a--b.md", GUIDE_TEXT)
+        self.write("c--d.md", "plain\n")
+        entries, problems = run_on(self.flow)
+        fields = entries[0]["fields"]
+        self.assertEqual(([guide["name"] for guide in fields["guides"]], fields[DOCUMENTS_FIELD]), (["good"], {}))
+        self.assertEqual(len(problems), 2)
+        self.assertTrue(all("may not hold --" in problem for problem in problems))
 
     def test_a_flow_without_a_readme_is_left_out(self) -> None:
         self.write("take.md", GUIDE_TEXT)
@@ -120,11 +139,11 @@ class InvalidFlowTest(unittest.TestCase):
 
     def test_a_description_over_its_limit_is_a_problem_and_a_missing_limit_means_none(self) -> None:
         self.write("README.md", "---\ndescription: " + "x" * 20 + "\n---\n")
-        self.assertEqual(run_on(self.flow, {"description_chars": 10}), ([], ["README.md: description is over the limit of description_chars"]))
+        self.assertEqual(run_on(self.flow, {"description_chars": 10}), ([], ["README.md: the description is over the limit of description_chars"]))
         self.write("README.md", README_TEXT)
         self.write("take.md", "---\ndescription: " + "x" * 20 + "\n---\n")
         entries, problems = run_on(self.flow, {"description_chars": 10})
-        self.assertEqual(problems, ["take.md: description is over the limit of description_chars"])
+        self.assertEqual(problems, ["take.md: the description is over the limit of description_chars"])
         self.assertEqual((len(entries), entries[0]["fields"]["guides"]), (1, []))
         entries, problems = run_on(self.flow, {"description_chars": True})
         self.assertEqual((len(entries[0]["fields"]["guides"]), problems), (1, []))
@@ -133,7 +152,7 @@ class InvalidFlowTest(unittest.TestCase):
         self.write("README.md", README_TEXT)
         self.write("start.md", GUIDE_TEXT)
         self.write("end.md", "plain\n")
-        self.assertEqual(run_on(self.flow), ([], ["start.md: a document with this name has no frontmatter"]))
+        self.assertEqual(run_on(self.flow), ([], ["start.md: start.md and end.md take no frontmatter"]))
 
     def test_a_guide_with_a_problem_is_left_out_and_the_others_stay(self) -> None:
         self.write("README.md", README_TEXT)

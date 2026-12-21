@@ -8,23 +8,25 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import MappingProxyType
+from typing import Optional
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.connectors.wire_profile import Contributions
 from baseline.connectors.wiring_load import PHASE_WRITE
 from baseline.content.steps import TextFacts
-from baseline.contributions.procedures import Procedure
+from baseline.contributions.procedures import Procedure, read_handed_procedure
 from baseline.issues.issues import Issues
 from baseline.wired_folder.mark import has_mark
 from baseline.wired_folder.writer import Writer
 from lib.documents.frontmatter import split_document
-from lib.forms.procedure import STARTED_BY_AGENT, STARTED_BY_BOTH, STARTED_BY_USER
+from lib.forms.procedure import STARTED_BY_ARCHITECT
 
-from .wiring_test_kit import BRAND, PROFILE_NAME, connector_context, wiring_file
+from .wiring_test_kit import BRAND, MODULE_FOLDER, PROFILE_NAME, connector_context
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def procedure(name: str, started_by: str, description: str = "Close the till at the end of the day.", body: str = "Count the till.") -> Procedure:
+def procedure(name: str, started_by: Optional[str], description: str = "Close the till at the end of the day.", body: str = "Count the till.") -> Procedure:
     """Build a procedure brought by a module of the profile."""
     return Procedure(name, "kitchen", description, started_by, body)
 
@@ -35,7 +37,7 @@ def procedure(name: str, started_by: str, description: str = "Close the till at 
 class ProcedureFilesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.files = wiring_file("procedure_files")
+        cls.files = wiring_file(MODULE_FOLDER, BRAND, "procedure_files")
 
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
@@ -61,30 +63,31 @@ class ProcedureFilesTest(unittest.TestCase):
         self.assertIsNone(problem)
         return group, body
 
+    def test_a_handed_procedure_whose_name_holds_a_colon_is_refused_by_the_form(self) -> None:
+        issues = Issues()
+        handed = {"name": "order:README", "description": "D", "body": "B"}
+        self.assertIsNone(read_handed_procedure("kitchen", handed, issues))
+        self.assertEqual(len(issues), 1)
+
     def test_who_may_start_a_procedure_decides_its_file_and_its_frontmatter(self) -> None:
-        self.write(procedure("close-till", STARTED_BY_BOTH), procedure("audit-till", STARTED_BY_AGENT), procedure("open-till", STARTED_BY_USER))
-        both, both_body = self.read(self.files.SKILL_PATH.format(name="close-till"))
-        self.assertEqual(both, {self.files.NAME_KEY: "close-till", self.files.DESCRIPTION_KEY: "Close the till at the end of the day."})
-        self.assertTrue(both_body.endswith("Count the till."))
-        agent, _body = self.read(self.files.SKILL_PATH.format(name="audit-till"))
-        self.assertEqual(agent[self.files.NAME_KEY], "audit-till")
-        self.assertEqual(agent[self.files.USER_INVOCABLE_KEY], json.dumps(False))
-        self.assertNotIn(self.files.USER_ONLY_KEY, agent)
+        self.write(procedure("close-till", None), procedure("open-till", STARTED_BY_ARCHITECT))
+        anyone, anyone_body = self.read(self.files.SKILL_PATH.format(name="close-till"))
+        self.assertEqual(anyone, {self.files.NAME_KEY: "close-till", self.files.DESCRIPTION_KEY: "Close the till at the end of the day."})
+        self.assertTrue(anyone_body.endswith("Count the till."))
         user, _body = self.read(self.files.COMMAND_PATH.format(name="open-till"))
         self.assertNotIn(self.files.NAME_KEY, user)
         self.assertEqual(user[self.files.USER_ONLY_KEY], json.dumps(True))
-        self.assertNotIn(self.files.USER_INVOCABLE_KEY, user)
         self.assertFalse((self.wired / self.files.SKILL_PATH.format(name="open-till")).exists())
 
     def test_a_description_with_quotes_and_colons_reads_back_whole(self) -> None:
         description = 'Report "the difference": over or short, and why.'
-        self.write(procedure("close-till", STARTED_BY_BOTH, description=description))
+        self.write(procedure("close-till", None, description=description))
         group, _body = self.read(self.files.SKILL_PATH.format(name="close-till"))
         self.assertEqual(group[self.files.DESCRIPTION_KEY], description)
 
     def test_the_input_is_the_argument_hint_and_only_the_keys_for_claude_are_written_with_hyphens(self) -> None:
         brand_keys = {BRAND: {"model": "small", "allowed_tools": ["Read", "Bash(git:*)"]}, "other-brand": {"tools": "all"}}
-        self.write(Procedure("close-till", "kitchen", "Close the till.", STARTED_BY_BOTH, "Count the till.", "[day]", brand_keys))
+        self.write(Procedure("close-till", "kitchen", "Close the till.", None, "Count the till.", "[day]", brand_keys))
         group, _body = self.read(self.files.SKILL_PATH.format(name="close-till"))
         self.assertEqual(group[self.files.INPUT_KEY], "[day]")
         self.assertEqual(group["allowed-tools"], ["Read", "Bash(git:*)"])

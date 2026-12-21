@@ -25,9 +25,9 @@ def _parts_file_module():
     return load_python_file(PARTS_FILE_MODULE, "session_status_line_parts_file")
 
 
-def status_line_command(engine_root: str, wired_folder: str, entry_name: str, parts_file: str) -> str:
+def status_line_command(engine_root: str, wired_folder: str, module_folder: str, parts_file: str) -> str:
     """Build the line that runs the script `status-line` of the wired folder on the parts file through the entry script."""
-    return run_line(engine_root, wired_folder, entry_name, STATUS_LINE_SCRIPT, [parts_file])
+    return run_line(engine_root, wired_folder, module_folder, STATUS_LINE_SCRIPT, [parts_file])
 
 
 def status_line_settings(command: str) -> dict:
@@ -39,8 +39,8 @@ def status_line_settings(command: str) -> dict:
 
 
 def hand_status_line(context) -> None:
-    """Hand the status line setting, built from the session's places, the run's wired folder, and the module's entry name."""
+    """Hand the status line setting, built from the session's places, the run's wired folder, and the module's key and folder."""
     wired_folder = context.writer.wired_folder
-    parts_file = str(wired_folder / _parts_file_module().parts_file_path(context.module))
-    command = status_line_command(context.places.engine_root, str(wired_folder), context.module, parts_file)
+    parts_file = str(wired_folder / _parts_file_module().parts_file_path(context.module_key))
+    command = status_line_command(context.places.engine_root, str(wired_folder), context.module_folder, parts_file)
     context.handoffs.hand(SETTINGS_HANDOFF, {"settings": status_line_settings(command)})

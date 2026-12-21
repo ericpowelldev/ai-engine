@@ -5,8 +5,8 @@
     "evidence": "The question in the README of each check and the decision lines of its script, quoted"
   },
   {
-    "name": "check-moment-fits-question",
-    "question": "Is the moment of each check the earliest one at which its question can be answered, and does on_finding match how serious a finding is?",
+    "name": "check-when-fits-question",
+    "question": "Is the `when` of each check the earliest time at which its question can be answered, and does on_finding match how serious a finding is?",
     "evidence": "The when and on_finding of each check.json, quoted, with the question it answers"
   },
   {

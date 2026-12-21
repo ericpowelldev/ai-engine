@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 
 from baseline.launching.launch_facts import (

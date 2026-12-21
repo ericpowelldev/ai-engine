@@ -1,10 +1,10 @@
 """inventory.py: list the files of one module and the audit items that judge it, split into areas that one reader each can read in full.
 
-`<module>` is a folder that holds a `module.json`. The items are the module's own `audit/items.json`, then the `audit/items.json` of each loaded module that handles a content-type whose place the module has a folder for, each source once. With `--items`, the items are those of the given file, in the form of `audit/items.json`, in their place: the source of each is the name in the `module.json` beside the file's `audit/` folder, else that folder's name. The files are those that the library's inventory lists for a folder, tests included and fixtures left out. Each area holds at most the option `area_chars` of characters: a file that fits is never split, a larger one is split between lines, and one line over the limit is an area of its own. Every item is copied to every area.
+`<module>` is a folder that holds a `module.json`. The items are the module's own `audit/items.json`, then the `audit/items.json` of each loaded module that handles a content-type whose place the module has a folder for, each source once. With `--items`, the items are those of the given file, in the form of `audit/items.json`, in their place: the source of each is the module key of the folder that holds the file's `audit/` folder. The files are those that the library's inventory lists for a folder, tests included and fixtures left out. Each area holds at most the option `area_chars` of characters: a file that fits is never split, a larger one is split between lines, and one line over the limit is an area of its own. Every item is copied to every area.
 
 It writes one JSON object (to `--out`, or to standard output) with the module's name and folder, `area_chars`, and `areas`, each with an `id`, its `chars`, its `files` (a `path`, a `first_line`, a `last_line`, and `chars` for each run of lines), and its `items` (an `id`, a `name`, a `question`, an `evidence`, and the `source` module). Exit 0, and 2 for an unknown module, an `area_chars` that is not a whole number above zero, or an `--items` file that does not hold a list.
 
-Usage: run.sh run <entry name> inventory <module> [--out <file>] [--items <file>] [--wired <folder>]
+Usage: engine.py run <module path> inventory <module folder> [--out <file>] [--items <file>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -27,7 +27,6 @@ AREA_CHARS_OPTION = audit_runner.AREA_CHARS_OPTION
 file_items = audit_runner.file_items
 module_items = audit_runner.module_items
 audit_session = load_python_file(Path(__file__).resolve().parents[1] / "audits" / "audit_session.py", once=True)
-add_wired_option = audit_session.add_wired_option
 own_settings = audit_session.own_settings
 read_session = audit_session.read_session
 resolve_target = audit_session.resolve_target
@@ -46,7 +45,6 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("module", help="the folder of the module to audit")
     parser.add_argument("--out", help="write the inventory to this file instead of printing it")
     parser.add_argument("--items", help="a file in the form of audit/items.json, whose items replace the module's")
-    add_wired_option(parser)
     return parser.parse_args(list(argv))
 
 
@@ -57,7 +55,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     """Build the inventory of the module and write or print it."""
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
-    session, problem = read_session(arguments.wired, environ)
+    session, problem = read_session(environ)
     target = resolve_target(arguments.module)
     if target is None:
         say(SCRIPT_NAME, unknown_module_problem(arguments.module, problem))
@@ -74,7 +72,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
             return USAGE_EXIT_CODE
     else:
         items = module_items(session, target)
-    write_inventory(folder_inventory(target.folder, target.name, items, settings[AREA_CHARS_OPTION]), Path(arguments.out) if arguments.out else None)
+    write_inventory(folder_inventory(target.folder, target.key, items, settings[AREA_CHARS_OPTION]), Path(arguments.out) if arguments.out else None)
     return 0
 
 

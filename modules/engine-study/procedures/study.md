@@ -1,7 +1,6 @@
 ---
 name: study
 description: Study how the engine and its modules work before judging them or proposing a change to them, in lite mode (everything around one place) or in full mode (the whole engine as the profile loads it).
-started_by: both
 input: lite or full
 ---
 
@@ -20,7 +19,7 @@ Run `{{SCRIPT:places}}`. It prints the engine's root with its README, the README
 The place is where a problem sits or where a proposal would land: a document, an entry, a procedure, or a script.
 
 1. Read the place in full, never only the lines in question.
-2. Read the README of its module, and the README of the module that declares its content-type.
+2. Read the README of its module, and the README of the module that handles its content-type.
 3. Read its neighbors: the files beside it in its folder.
 4. Search the engine, the loaded modules, and the profile for its name, and read around each mention. These are the places that point to it.
 5. When what you read raises a question about how the engine works, follow it before you go on.

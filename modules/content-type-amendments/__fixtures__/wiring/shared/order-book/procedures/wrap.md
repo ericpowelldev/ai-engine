@@ -1,6 +1,5 @@
 ---
 description: Wrap the day of the bakery.
-started_by: both
 ---
 
 # Wrap

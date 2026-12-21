@@ -10,7 +10,7 @@ from typing import Dict, Optional
 
 from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME, PLACES_FILE_NAME, STATE_FOLDER_NAME
 from baseline.wired_folder.writer import ConnectorWriter
-from lib.files.files import NotAnObjectError, read_json_object, render_json_object
+from lib.files.files import read_json_object_or_problem, render_json_object
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -55,7 +55,7 @@ def places_of(
     module_folders: Dict[str, Path],
     project_profile_folder: Optional[Path] = None,
 ) -> Places:
-    """Give the places of a run: the `.local/` folders come from the profile's folder, and each module's folder is named by its entry's name."""
+    """Give the places of a run: the `.local/` folders come from the profile's folder, and each module's folder is named by its module key."""
     local = Path(profile_folder) / LOCAL_FOLDER_NAME
     return Places(
         profile_folder=str(profile_folder),
@@ -75,12 +75,9 @@ def write_places(writer: ConnectorWriter, places: Places) -> bool:
 def read_places(wired_folder: Path) -> Places:
     """Read the places file of a wired folder, raising PlacesError when it is missing or does not hold the places."""
     path = Path(wired_folder) / PLACES_FILE_NAME
-    try:
-        data = read_json_object(path)
-    except NotAnObjectError as error:
-        raise PlacesError(f"{path} does not hold an object") from error
-    except (OSError, ValueError) as error:
-        raise PlacesError(f"{path} cannot be read: {error}") from error
+    data, problem = read_json_object_or_problem(path)
+    if data is None:
+        raise PlacesError(f"{path}: {problem}")
     for name in TEXT_FIELDS:
         if not isinstance(data.get(name), str):
             raise PlacesError(f"{path} has no text for {name!r}")

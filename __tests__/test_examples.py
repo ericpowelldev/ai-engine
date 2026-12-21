@@ -1,4 +1,4 @@
-"""Test of the examples: on a temporary engine root and a temporary home, each example profile wires for each brand of the engine with no issue, the example modules' procedure with its setting, always-on text, and handed part reach the wired folder, each content-type that the examples show (flows, activities, guides, checks, amendments) and each settings document reaches it too, and the project's profile laid over `seed-swap` brings its module's content and its setting. Also that the example atlas is an atlas to the atlas module's script, that its generated task list is what the script renders from its tasks, and that its profile laid over the engine's stock profile wires with no issue and brings the atlas module's content and its own module's content, which `seed-swap` alone does not bring. Also that every example module states the engine's version, that no example profile lists a brand, and that the example script's test passes."""
+"""Test of the examples: on a temporary engine root and a temporary home, each example profile wires for each brand of the engine with no issue, the example modules' procedure with its setting, always-on text, and handed part reach the wired folder, each content-type that the examples show (flows, activities, guides, checks, amendments) and each agent settings document reaches it too, and the project's profile laid over `seed-swap` brings its module's content and its setting. Also that the example atlas is an atlas to the atlas module's script, that its generated task list is what the script renders from its tasks, and that its profile laid over the engine's stock profile wires with no issue and brings the atlas module's content and its own module's content, which `seed-swap` alone does not bring. Also that every example module states the engine's version, that no example profile lists a brand, and that the example script's test passes."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -22,9 +22,9 @@ from baseline.connectors.wire_profile import wire_profile
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
+    ENVS_FILE_NAME,
     LIB_FOLDER_NAME,
     LOAD_ORDER_FILE_NAME,
-    MODULE_CONFIG_FILE_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
@@ -34,22 +34,20 @@ from baseline.file_names import (
     STOCK_PROFILE_FOLDER_NAME,
     TEMPLATES_FOLDER_NAME,
 )
-from baseline.launching.path_entry import machine_platform
+from baseline.launching.machine import machine_platform
 from baseline.modules.engine_version import read_engine_version
 from baseline.scripts.script_session import ScriptProfile
 from lib.audits.inventory import TESTS_FOLDER
 from lib.audits.neutral_parts import SHARED_WIRING_FOLDER, WIRING_FOLDER, brands_of
 from lib.files.python_file import load_python_file
-from lib.names.names import path_key
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 ATLAS_MODULE = "project-atlas"
 ATLAS_SCRIPT_FOLDER = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / ATLAS_MODULE / "utils" / "atlas"
 EXAMPLES_FOLDER = ENGINE_SOURCE_ROOT / "examples"
-LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, TEMPLATES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
-# The programs that the example script's test calls, the whole path while the test runs.
-SHELL_TOOLS = ("bash", "sort")
+LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, TEMPLATES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
 
 PROCESS_FOLDER = "process-folder"
 PROJECT_FOLDER = "project"
@@ -75,6 +73,12 @@ CHECK_FOLDER = CONTENT_FOLDER / "checks" / "label-year"
 FLOW_FOLDER = CONTENT_FOLDER / "flows" / "swap-day"
 AMENDMENT_FILE = CONTENT_FOLDER / "amendments" / "seed-label-print.md"
 SETTINGS_FILE_NAME = "settings.json"
+VARIETIES_FOLDER = CONTENT_FOLDER / "varieties"
+TABLES_SCRIPT = "tables"
+TABLES_FILE_NAME = "tables.json"
+REMOVED_MODULE = "engine-study"
+REMOVED_PROCEDURE_FILE = Path("procedures") / "study.md"
+SECRET_ENV_NAME = "SEED_LIBRARY_TOKEN"
 CHECK_DECLARATIONS_FOLDER = "checks"
 
 WHEN_STRETCH = re.compile(r"<!-- when: (\w+)=(\w+) -->\n(.*?)\n<!-- /when -->", re.DOTALL)
@@ -174,13 +178,11 @@ class ExamplesTest(unittest.TestCase):
 
     @classmethod
     def make_machine(cls) -> None:
-        """Make the temporary home and a folder of the shell tools only, and set them as the home and the whole path."""
+        """Make the temporary home and an empty folder of programs, and set them as the home and the whole path."""
         cls.home = cls.base / "home"
         programs = cls.base / "programs"
         for folder in (cls.home, programs):
             folder.mkdir()
-        for tool in SHELL_TOOLS:
-            (programs / tool).symlink_to(shutil.which(tool))
         patcher = mock.patch.dict(os.environ, {"HOME": str(cls.home), "USERPROFILE": str(cls.home), "PATH": str(programs)})
         patcher.start()
         cls.addClassCleanup(patcher.stop)
@@ -195,6 +197,7 @@ class ExamplesTest(unittest.TestCase):
             stock_profile_folder=str(cls.engine / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME),
             home_folder=str(cls.home),
             platform=machine_platform(platform.system()),
+            environ={},
             project_profile_folder=str(project_profile) if project_profile is not None else None,
         )
 
@@ -231,7 +234,7 @@ class ExamplesTest(unittest.TestCase):
 
     def atlas_under_stock(self) -> atlas.Atlas:
         """Read the example atlas the way the atlas script does, with its profile laid over the stock profile."""
-        places = ScriptProfile(str(self.engine), str(self.home), str(self.stock_profile), path_key(self.engine / MODULES_FOLDER_NAME / ATLAS_MODULE))
+        places = ScriptProfile(str(self.engine), str(self.home), str(self.stock_profile), str(self.engine / MODULES_FOLDER_NAME / ATLAS_MODULE))
         return atlas.Atlas(self.atlas_folder, atlas_settings.read_settings(places, self.atlas_folder), places)
 
     # Tests //
@@ -260,7 +263,7 @@ class ExamplesTest(unittest.TestCase):
 
     def test_the_always_on_text_reaches_the_wired_folder_with_the_env_filled(self) -> None:
         paragraph = first_paragraph_of_body((self.library / INSTRUCTIONS_FILE).read_text(encoding="utf-8"))
-        site = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / MODULE_CONFIG_FILE_NAME)["envs"][ENV_NAME]
+        site = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / ENVS_FILE_NAME)["envs"][ENV_NAME]
         for brand in self.brands:
             with self.subTest(brand=brand):
                 self.assertTrue(any(paragraph in text and site in text for text in self.wired_texts(brand, BASE_PROFILE)))
@@ -345,7 +348,7 @@ class ExamplesTest(unittest.TestCase):
                     self.assertTrue(any(expected in text for text in written))
 
     def test_the_settings_document_reaches_the_wired_folder_for_the_brand_it_is_written_in(self) -> None:
-        site = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / MODULE_CONFIG_FILE_NAME)["envs"][ENV_NAME]
+        site = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / ENVS_FILE_NAME)["envs"][ENV_NAME]
         documented = [brand for brand in self.brands if (self.library / WIRING_FOLDER / brand / SETTINGS_FILE_NAME).is_file()]
         self.assertTrue(documented)
         for brand in documented:
@@ -377,6 +380,40 @@ class ExamplesTest(unittest.TestCase):
                 self.assertTrue(any(description in text for text in self.wired_texts(brand, ATLAS_FOLDER)))
                 self.assertTrue(any(paragraph in text for text in self.wired_texts(brand, ATLAS_FOLDER)))
                 self.assertFalse(any(description in text for text in self.wired_texts(brand, BASE_PROFILE)))
+
+    def test_the_varieties_reach_the_wired_folder_of_both_profiles(self) -> None:
+        documents = sorted((self.library / VARIETIES_FOLDER).glob("*.md"))
+        self.assertEqual(len(documents), 2)
+        for brand in self.brands:
+            for label in (BASE_PROFILE, EXTENDING_PROFILE):
+                with self.subTest(brand=brand, profile=label):
+                    joined = "\n".join(self.wired_texts(brand, label))
+                    for document in documents:
+                        self.assertIn(frontmatter_value(document.read_text(encoding="utf-8"), "description"), joined)
+
+    def test_the_status_line_part_and_the_tables_file_reach_only_the_profile_that_loads_the_organizer(self) -> None:
+        script = read_json(self.example_module(ORGANIZER_MODULE) / MODULE_FILE_NAME)["scripts"][TABLES_SCRIPT]
+        for brand in self.brands:
+            with self.subTest(brand=brand):
+                self.assertEqual(len(self.wired_files_ending(brand, EXTENDING_PROFILE, Path(TABLES_FILE_NAME))), 1)
+                self.assertEqual(self.wired_files_ending(brand, BASE_PROFILE, Path(TABLES_FILE_NAME)), [])
+                self.assertTrue(any(TABLES_FILE_NAME in text and f" {TABLES_SCRIPT} " in text for text in self.wired_texts(brand, EXTENDING_PROFILE)), script)
+                self.assertFalse(any(TABLES_FILE_NAME in text for text in self.wired_texts(brand, BASE_PROFILE)))
+
+    def test_a_removed_stock_module_is_absent_from_the_extending_profile_only(self) -> None:
+        description = frontmatter_value((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / REMOVED_MODULE / REMOVED_PROCEDURE_FILE).read_text(encoding="utf-8"), "description")
+        for brand in self.brands:
+            with self.subTest(brand=brand):
+                self.assertTrue(any(description in text for text in self.wired_texts(brand, BASE_PROFILE)))
+                self.assertFalse(any(description in text for text in self.wired_texts(brand, EXTENDING_PROFILE)))
+
+    def test_a_secret_env_reaches_no_wired_folder(self) -> None:
+        secrets = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / ENVS_FILE_NAME)["secret_envs"]
+        self.assertEqual(secrets, [SECRET_ENV_NAME])
+        for brand in self.brands:
+            for label in (BASE_PROFILE, EXTENDING_PROFILE):
+                with self.subTest(brand=brand, profile=label):
+                    self.assertFalse(any(SECRET_ENV_NAME in text for text in self.wired_texts(brand, label)))
 
     def test_every_example_module_states_the_engines_version(self) -> None:
         version = str(read_engine_version(str(ENGINE_SOURCE_ROOT)))

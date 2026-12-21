@@ -10,10 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from baseline.file_names import ENGINE_ROOT, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, TEMPLATES_FOLDER_NAME
+from baseline.file_names import ENGINE_ROOT, LOAD_ORDER_FILE_NAME, LOAD_ORDER_MODULES_KEY, MODULE_FILE_NAME, TEMPLATES_FOLDER_NAME
 from baseline.modules.engine_version import read_engine_version
 from baseline.profiles.profile_file import path_text, resolve_path
-from lib.files.files import NotAnObjectError, read_json_object, render_json_object, write_whole
+from lib.files.files import read_json_object, read_json_object_or_problem, render_json_object, write_whole
 from lib.names.names import real_path
 
 # TYPES ---------------------------------------------------------------- #
@@ -46,14 +46,6 @@ def folder_problem(folder: Path) -> Optional[str]:
     return None
 
 
-def relative_path(folder: Path, base_folder: Path) -> str:
-    """Write a folder relative to a base folder with forward slashes, or absolute when no relative path exists (as on another drive)."""
-    try:
-        return Path(os.path.relpath(folder, base_folder)).as_posix()
-    except ValueError:
-        return str(folder)
-
-
 def remove_written(folder: Path, existed: bool) -> None:
     """Take back a profile or module that was being written: the folder when it was new, else only its contents."""
     if not existed:
@@ -66,21 +58,18 @@ def remove_written(folder: Path, existed: bool) -> None:
             child.unlink()
 
 
-def _read_load_order(load_order_file: Path, folder: Path, engine_root: Path) -> Tuple[Optional[dict], Optional[str]]:
+def _read_load_order(load_order_file: Path, folder: Path, home_folder: str, engine_root: Path) -> Tuple[Optional[dict], Optional[str]]:
     """Read the load order file (an empty one when it is missing), or give a problem when it is unusable or already has an entry whose path reaches the folder."""
     if not load_order_file.exists():
-        return {"modules": []}, None
-    try:
-        data = read_json_object(load_order_file)
-    except NotAnObjectError:
-        return None, f"{load_order_file} does not hold an object"
-    except (OSError, ValueError) as error:
-        return None, f"cannot read {load_order_file}: {error}"
-    modules = data.get("modules", [])
+        return {LOAD_ORDER_MODULES_KEY: []}, None
+    data, problem = read_json_object_or_problem(load_order_file)
+    if data is None:
+        return None, problem
+    modules = data.get(LOAD_ORDER_MODULES_KEY, [])
     if not isinstance(modules, list):
         return None, f"modules in {load_order_file} is not a list"
     stated = [item["path"] for item in modules if isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].strip()]
-    reached = {real_path(resolve_path(text.strip(), str(load_order_file.parent), os.path.expanduser("~"), str(engine_root))) for text in stated}
+    reached = {real_path(resolve_path(text.strip(), str(load_order_file.parent), home_folder, str(engine_root))) for text in stated}
     if real_path(folder) in reached:
         return None, f"{load_order_file} already has an entry for {folder}"
     return data, None
@@ -110,6 +99,8 @@ def create_module(
     name: str,
     profile_folder: Optional[str] = None,
     engine_root: str = ENGINE_ROOT,
+    *,
+    home_folder: str,
 ) -> CreatedModule:
     """Create a module in a folder with the label given, and add an entry for it to the load order of a profile when one is named. Problems come back as texts with nothing written."""
     result = CreatedModule()
@@ -130,7 +121,7 @@ def create_module(
         if not profile.is_dir():
             result.problems.append(f"{profile} is not a folder")
         else:
-            load_order, load_order_problem = _read_load_order(load_order_file, target, engine_root)
+            load_order, load_order_problem = _read_load_order(load_order_file, target, home_folder, engine_root)
             if load_order_problem:
                 result.problems.append(load_order_problem)
     if result.problems:
@@ -141,7 +132,7 @@ def create_module(
         _write_module(engine_root, target, _render_module_file(engine_root, name, engine_version))
         if load_order_file is not None and load_order is not None:
             entry = {"path": path_text(str(target), str(load_order_file.parent), str(engine_root))}
-            load_order.setdefault("modules", []).append(entry)
+            load_order.setdefault(LOAD_ORDER_MODULES_KEY, []).append(entry)
             write_whole(load_order_file, render_json_object(load_order))
             result.entry = entry
     except (OSError, ValueError) as error:

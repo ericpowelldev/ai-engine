@@ -10,27 +10,28 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Optional
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import link_engine_parts, refuse_windows_shell, write_json, write_stock_profile
+from baseline.__tests__.engine_test_helpers import link_engine_parts, write_json, write_stock_profile
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
     LIB_FOLDER_NAME,
-    LOCAL_FOLDER_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
     TEMPLATES_FOLDER_NAME,
-    WIRED_FOLDER_NAME,
 )
-from baseline.launching.path_entry import MAC, Machine
+from baseline.launching.machine import MAC, Machine
+from baseline.wired_folder.location import wired_folder_of
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 BRAND = "brandx"
 BRAND_WITHOUT_FACTS = "brandy"
 FIXTURE_MODULE = Path(__file__).resolve().parents[2] / "__fixtures__" / "scripts" / "launch" / "brandx-launch"
-LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
+LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -70,13 +71,13 @@ class TemporaryEngineTestCase(unittest.TestCase):
 
     def machine(self) -> Machine:
         """Describe the temporary machine."""
-        return Machine(MAC, self.home, "/bin/zsh", refuse_windows_shell)
+        return Machine(MAC, self.home)
 
     def make_profile(self, folder: Path, data: dict) -> Path:
         """Write a profile file into a folder."""
         write_json(folder / PROFILE_FILE_NAME, data)
         return folder
 
-    def wired_folder(self, profile: Path, name: str, brand: str = BRAND) -> Path:
-        """Give a wired folder of a profile."""
-        return profile / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME / brand / name
+    def wired_folder(self, profile: Path, brand: str = BRAND, project_profile: Optional[Path] = None) -> Path:
+        """Give a wired folder of a profile for a brand: its own, or the one of a project's profile laid over it."""
+        return wired_folder_of(profile, brand, str(project_profile) if project_profile is not None else None)

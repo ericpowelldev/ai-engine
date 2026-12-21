@@ -1,7 +1,6 @@
 ---
 name: cold-wrap
 description: Capture what a compaction of this session would lose, and clean up. Run it when a message names it, after the session sat idle with unwrapped work.
-started_by: both
 ---
 
 # Cold wrap
@@ -21,8 +20,10 @@ Read the folder the session works in. The first case that fits decides the place
 
 ## 3. Write
 
+<!-- amendable: Records -->
 - **Records of a project:** write only what the architect confirmed in this session, and put every other item in the session's notes.
 - **The session's notes:** run `{{SCRIPT:notes}} append "<text>"` once, with the text as short entries: what was decided, found, and left open, what was made, and the next step. The script adds a dated entry to the notes of the session. When it finds no session, put the text in the report instead.
+<!-- /amendable -->
 
 ## 4. Report
 

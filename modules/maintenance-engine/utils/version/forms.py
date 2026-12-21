@@ -1,25 +1,26 @@
-"""forms.py: compute the forms of the engine's modules, and compare them with the forms recorded with the engine's version.
+"""forms.py: compute the forms of the engine, and compare them with the forms recorded with the engine's version.
 
-The form of a value is its type name, and the form of an object is the form of each of its keys. The computed forms are the `options` and the `content_types` of each module in the engine's `modules/`. The file `version-forms.json` at the engine's root records them with the version.
-Without `--write` it prints one line for each difference, as `added <path>: <type>`, `removed <path>`, or `changed <path>: <old type> to <new type>`, and exits 1 when the forms differ while the breaking and added numbers of the version are the recorded ones, and 0 otherwise. With `--write` it records the computed forms with the current version. The engine is the folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script. Exit 2 when a file cannot be read.
+The form of a value is its type name, and the form of an object is the form of each of its keys. The computed forms are the `options` and the `content_types` of each module in the engine's `modules/`, and each code form of `CODE_FORMS`: the fields of a class of the engine's code, each with the text of its type, or the texts that a constant of the engine's code is built from. The code is read as text and never run. The file `version-forms.json` at the engine's root records the forms with the version.
+Without `--write` it prints one line for each difference, as `added <path>: <type>`, `removed <path>`, or `changed <path>: <old type> to <new type>`, and exits 1 when the forms differ while the breaking and added numbers of the version are the recorded ones, and 0 otherwise. With `--write` it records the computed forms with the current version. The engine is the folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script. Exit 2 when a file cannot be read, or when a code form is not in its file in the form that `CODE_FORMS` names.
 
-Usage: run.sh run <entry name> forms [--root <engine folder>] [--write]
+Usage: engine.py run engine:modules/maintenance-engine forms [--root <engine folder>] [--write]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
+import ast
 import argparse
 import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, MODULES_FOLDER_NAME
-from baseline.launching.variables import ENGINE_ROOT_VARIABLE
+from baseline.file_names import MODULE_FILE_NAME, MODULES_FOLDER_NAME
 from baseline.modules.engine_version import parse_version, read_engine_version
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
+from baseline.scripts.script_session import script_engine_root
 from lib.files.files import read_json_object, render_json_object, write_whole
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -29,6 +30,19 @@ FORMS_FILE_NAME = "version-forms.json"
 OPTIONS_KEY = "options"
 CONTENT_TYPES_KEY = "content_types"
 EMPTY_OBJECT_FORM = "object"
+CLASS_FIELDS = "class_fields"
+CONSTANT_TEXTS = "constant_texts"
+TEXT_FORM = "text"
+CODE_FORMS = (
+    ("context", "baseline/connectors/session_context.py", CLASS_FIELDS, "SessionContext"),
+    ("entry_documents", "baseline/content/steps.py", CONSTANT_TEXTS, "DOCUMENTS_FIELD"),
+    ("handed", "lib/forms/handed.py", CONSTANT_TEXTS, "MODULE_FOLDER_FIELD"),
+    ("load_order", "baseline/profiles/load_order.py", CONSTANT_TEXTS, "ENTRY_FIELDS"),
+    ("module", "baseline/modules/declaration.py", CLASS_FIELDS, "ModuleDeclaration"),
+    ("procedure", "baseline/contributions/procedures.py", CLASS_FIELDS, "Procedure"),
+    ("profile", "baseline/profiles/profile_file.py", CLASS_FIELDS, "ProfileFile"),
+    ("started_by", "lib/forms/procedure.py", CONSTANT_TEXTS, "STARTED_BY_VALUES"),
+)
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -68,23 +82,77 @@ def flatten(form: Any, prefix: str = "") -> Dict[str, str]:
     return {prefix: EMPTY_OBJECT_FORM if isinstance(form, dict) else form}
 
 
+def module_level_values(tree: ast.Module) -> Dict[str, ast.expr]:
+    """Give the value of each assignment to one name at the top of a file, by the name."""
+    values: Dict[str, ast.expr] = {}
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and len(statement.targets) == 1 and isinstance(statement.targets[0], ast.Name):
+            values[statement.targets[0].id] = statement.value
+        elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name) and statement.value is not None:
+            values[statement.target.id] = statement.value
+    return values
+
+
+def texts_of(node: ast.expr, values: Mapping[str, ast.expr], where: str) -> List[str]:
+    """Give the texts that a constant is built from, following each name to its value in the same file."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        return [text for member in node.elts for text in texts_of(member, values, where)]
+    if isinstance(node, ast.Name) and node.id in values:
+        return texts_of(values[node.id], values, where)
+    raise ValueError(f"{where} is not built from texts of its own file")
+
+
+def class_fields(tree: ast.Module, symbol: str, where: str) -> Dict[str, str]:
+    """Give each annotated field of a class at the top of a file with the text of its type, in name order."""
+    for statement in tree.body:
+        if isinstance(statement, ast.ClassDef) and statement.name == symbol:
+            fields = {member.target.id: ast.unparse(member.annotation) for member in statement.body if isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name)}
+            return dict(sorted(fields.items()))
+    raise ValueError(f"{where} is not a class of the file")
+
+
+def code_form(root: Path, relative_path: str, kind: str, symbol: str) -> Optional[Dict[str, str]]:
+    """Read one code form from its file under the engine's root: None when the file is missing."""
+    path = Path(root) / relative_path
+    if not path.is_file():
+        return None
+    where = f"{relative_path}: {symbol}"
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except SyntaxError as error:
+        raise ValueError(f"{where} cannot be read: {error.msg}") from error
+    if kind == CLASS_FIELDS:
+        return class_fields(tree, symbol, where)
+    values = module_level_values(tree)
+    if symbol not in values:
+        raise ValueError(f"{where} is not a constant of the file")
+    return {text: TEXT_FORM for text in sorted(texts_of(values[symbol], values, where))}
+
+
 # CORE - VERSION FORMS ---------------------------------------------------------------- #
 
 
 def engine_root_of(given: Optional[str], environ: Mapping[str, str]) -> Path:
     """Give the engine to work on: the one given, else the session's engine root, else the engine that runs the script."""
-    return Path(given or environ.get(ENGINE_ROOT_VARIABLE) or ENGINE_ROOT)
+    return Path(script_engine_root(environ, given))
 
 
 def compute_forms(root: Path) -> Dict[str, Any]:
-    """Compute the forms of the options and of the content-types of each module, leaving out a module with none."""
+    """Compute the forms of the options and of the content-types of each module, leaving out a module with none, and each code form whose file is there."""
     declarations = module_declarations(root)
     options = {name: describe(declaration.get(OPTIONS_KEY, {})) for name, declaration in declarations.items()}
     content_types = {name: content_type_forms(declaration) for name, declaration in declarations.items()}
-    return {
+    computed: Dict[str, Any] = {
         OPTIONS_KEY: {name: form for name, form in options.items() if form},
         CONTENT_TYPES_KEY: {name: form for name, form in content_types.items() if form},
     }
+    for name, relative_path, kind, symbol in CODE_FORMS:
+        form = code_form(root, relative_path, kind, symbol)
+        if form is not None:
+            computed[name] = form
+    return computed
 
 
 def read_recorded(root: Path) -> Optional[Dict[str, Any]]:
@@ -136,17 +204,17 @@ def unreleased_differences(root: Path) -> List[str]:
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
+def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Compare the engine's forms with the recorded forms, or record them.")
     parser.add_argument("--root", default=None, help="the engine's folder, by default the session's engine root, else the engine that runs this script")
     parser.add_argument("--write", action="store_true", help="record the computed forms with the current version")
-    return parser.parse_args(argv)
+    return parser.parse_args(list(argv))
 
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
     """Check the forms, or record them with `--write`, and give the exit code."""
-    arguments = parse_arguments(argv)
+    arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     root = engine_root_of(arguments.root, os.environ if environ is None else environ)
     try:
         if arguments.write:
@@ -164,4 +232,4 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
 # EXECUTE ---------------------------------------------------------------- #
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

@@ -1,10 +1,10 @@
 """launch.py: wire a profile for a brand and start that brand's agent on the wired folder. A launcher calls it.
 
-The agent's environment holds the resolved envs of the profile, secret ones included, as written, beside the session's variables, which win over an env of the same name.
+The agent's environment holds the session's variables and the variable of the brand's configuration folder, and none of the profile's envs, which reach only the scripts that the engine runs. When the wiring fails, or no loaded module hands launch facts for the brand, the program that the launcher names starts with nothing wired, after one line that says why.
 
 A project's profile in the folder the launch starts in (`.profile/profile.json`, never in a folder above) is laid over the launched profile when this machine knows it, and is otherwise named in one line with the call that adds it.
 
-Usage: run.sh launch --profile <folder> --brand <brand> -- [the agent's own arguments...]
+Usage: engine.py launch --profile <folder> --brand <brand> --program <program> -- [the agent's own arguments...]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -19,14 +19,15 @@ import shutil
 import signal
 import subprocess
 import sys
-from typing import Callable, List, Mapping, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.connectors.wire_profile import WireProfileResult, wire_profile
 from baseline.file_names import ENGINE_ROOT, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_FILE_NAME, stock_profile_folder_of
-from baseline.launching.path_entry import WINDOWS, Machine, this_machine
-from baseline.launching.variables import LAUNCHED_WIRED_FOLDER_VARIABLE, env_variables, session_environment, session_variables
+from baseline.launching.machine import WINDOWS, Machine, this_machine
+from baseline.launching.variables import LAUNCHED_WIRED_FOLDER_VARIABLE, session_environment, session_variables
 from baseline.profiles.known import is_known_folder, list_known_profiles
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, say
+from lib.runs.runs import entry_script_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -41,8 +42,8 @@ SCRIPT_NAME = "launch"
 # The wiring issues shown at a start; the rest are in the wiring's log.
 SHOWN_ISSUES = 5
 
-# The words of the call that adds a folder's profiles to the known profiles, before the folder.
-REGISTER_CALL = ("{engine}/baseline/scripts/run.sh", "register")
+# The word of the entry script that adds a folder's profiles to the known profiles.
+REGISTER_WORD = "register"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -58,15 +59,16 @@ def split_arguments(argv: Sequence[str]) -> Tuple[List[str], List[str]]:
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the launch's own arguments."""
-    parser = argparse.ArgumentParser(prog="run.sh launch", description="Wire a profile for a brand and start that brand's agent.", allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}", description="Wire a profile for a brand and start that brand's agent.", allow_abbrev=False)
     parser.add_argument("--profile", required=True, help="the launched profile's folder")
     parser.add_argument("--brand", required=True, help="the brand of agent to start")
+    parser.add_argument("--program", required=True, help="the program that starts the brand's agent, as the launch facts named it when the launcher was written")
     return parser.parse_args(list(argv))
 
 
 def register_call(engine_root: str, folder: str) -> str:
-    """Give the call that adds the profile of a folder to the known profiles."""
-    words = [word.format(engine=engine_root) for word in REGISTER_CALL] + [folder]
+    """Give the call that adds the profile of a folder to the known profiles, with the Python that runs the engine."""
+    words = [sys.executable, entry_script_path(engine_root), REGISTER_WORD, folder]
     return " ".join(shlex.quote(word) for word in words)
 
 
@@ -89,6 +91,18 @@ def issue_lines(result: WireProfileResult) -> List[str]:
     if len(issues) > SHOWN_ISSUES:
         lines.append(f"and {len(issues) - SHOWN_ISSUES} more, in {result.wired_folder / WIRING_LOG_FILE_NAME}")
     return lines
+
+
+def agent_environment(environ: Mapping[str, str], result: Optional[WireProfileResult], profile_folder: str, project_folder: Optional[str], engine_root: str, brand: str) -> Dict[str, str]:
+    """Give the agent's environment: without the variables of an earlier session, with the session's variables when the wiring ran, and with the brand's configuration-folder variable when its launch facts are known."""
+    if result is None:
+        return session_environment(environ, {})
+    wired_folder = str(result.wired_folder)
+    variables = session_variables(profile_folder, project_folder, wired_folder, engine_root, brand)
+    variables[LAUNCHED_WIRED_FOLDER_VARIABLE] = wired_folder
+    if result.launch_facts is not None:
+        variables[result.launch_facts.config_folder_variable] = wired_folder
+    return session_environment(environ, variables)
 
 
 def start_with_exec(program: str, arguments: List[str], environment: Mapping[str, str]) -> None:
@@ -122,7 +136,7 @@ def main(
     machine: Optional[Machine] = None,
     start_program: Optional[StartProgram] = None,
 ) -> int:
-    """Wire the profile, set the session's variables and the profile's envs, and start the agent, in place of this process where the platform allows. Gives 1 when nothing can be started, and the agent's exit code when the launch waited for it."""
+    """Wire the profile, set the session's variables, and start the agent, in place of this process where the platform allows. Gives 1 when the folder is no profile or the program cannot be started, and the agent's exit code when the launch waited for it."""
     own_arguments, agent_arguments = split_arguments(sys.argv[1:] if argv is None else argv)
     arguments = parse_arguments(own_arguments)
     environ = os.environ if environ is None else environ
@@ -147,6 +161,7 @@ def main(
 
     # Wiring //
 
+    result: Optional[WireProfileResult] = None
     try:
         result = wire_profile(
             profile_folder,
@@ -155,31 +170,25 @@ def main(
             stock_profile_folder=stock_profile_folder_of(engine_root),
             home_folder=str(machine.home),
             platform=machine.platform,
+            environ=environ,
             project_profile_folder=project_folder,
         )
     except (OSError, ValueError) as error:
-        say(SCRIPT_NAME, f"the wiring failed, so the agent is not started: {error}")
-        return FAILURE_EXIT_CODE
-    for line in issue_lines(result):
-        say(SCRIPT_NAME, line)
-    facts = result.launch_facts
-    if facts is None:
-        say(SCRIPT_NAME, f"no loaded module hands launch facts for the brand {arguments.brand!r}, so there is no program to start")
-        return FAILURE_EXIT_CODE
+        say(SCRIPT_NAME, f"the wiring failed, so {arguments.program} starts with nothing wired: {error}")
+    if result is not None:
+        for line in issue_lines(result):
+            say(SCRIPT_NAME, line)
+        if result.launch_facts is None:
+            say(SCRIPT_NAME, f"no loaded module hands launch facts for the brand {arguments.brand!r}, so {arguments.program} starts with nothing wired")
 
     # Start //
 
-    wired_folder = str(result.wired_folder)
-    variables = session_variables(profile_folder, project_folder, wired_folder, engine_root, arguments.brand)
-    variables[facts.config_folder_variable] = wired_folder
-    variables[LAUNCHED_WIRED_FOLDER_VARIABLE] = wired_folder
-    envs, lines = env_variables(result.resolved.envs.values, variables)
-    for line in lines:
-        say(SCRIPT_NAME, line)
+    program = result.launch_facts.program if result is not None and result.launch_facts is not None else arguments.program
+    environment = agent_environment(environ, result, profile_folder, project_folder, engine_root, arguments.brand)
     try:
-        exit_code = start_program(facts.program, [facts.program, *agent_arguments], session_environment(environ, {**envs, **variables}))
+        exit_code = start_program(program, [program, *agent_arguments], environment)
     except OSError as error:
-        say(SCRIPT_NAME, f"cannot start {facts.program}: {error}")
+        say(SCRIPT_NAME, f"cannot start {program}: {error}")
         return FAILURE_EXIT_CODE
     return 0 if exit_code is None else exit_code
 

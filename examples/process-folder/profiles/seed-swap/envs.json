@@ -1,0 +1,6 @@
+{
+  "envs": {
+    "SEED_LIBRARY_SITE": "https://seed-library.example"
+  },
+  "secret_envs": ["SEED_LIBRARY_TOKEN"]
+}

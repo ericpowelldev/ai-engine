@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 
 from lib.documents.pointers import rewrite_pointers

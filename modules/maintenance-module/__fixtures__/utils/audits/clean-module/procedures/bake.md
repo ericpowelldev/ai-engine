@@ -1,7 +1,7 @@
 ---
 name: bake
 description: Bake one loaf from start to finish.
-started_by: user
+started_by: architect
 ---
 
 1. Follow {{PROCEDURE:knead}} first.

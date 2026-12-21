@@ -1,7 +1,7 @@
 """usage_report.py: report where the tokens of the sessions in the usage ledger went.
 
-Usage: run.sh run <entry name> usage-report [--ledger <folder>] [--wired <folder>] [--by session|prompt|procedure|flow|file|worker|trend] [--session <id or its start>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--top <n>]
-The ledger is the folder given with `--ledger`, else the one that the usage settings file of the wired folder names: the folder given with `--wired`, else the session's.
+Usage: engine.py run <module path> usage-report [--ledger <folder>] [--by session|prompt|procedure|flow|file|worker|trend] [--session <id or its start>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--top <n>]
+The ledger is the folder given with `--ledger`, else the one that the usage settings file of the wired folder names: the session's.
 It reads only the ledger, never a transcript, joins the lines of one prompt or one worker, and prints a header line and one table. It changes nothing. Weighted tokens are an estimate.
 Tables, chosen with `--by`: session (the default), prompt (of one session, so it needs `--session`), procedure, flow (the flow each line was made under), file, worker, and trend (per week).
 Exit codes: 0 when it ran, also with no lines in the range, and 2 when it cannot run: an option that does not parse, `--by prompt` without `--session`, or no ledger known.
@@ -29,7 +29,7 @@ whole = report_format.whole
 usage_settings = load_python_file(Path(__file__).resolve().parent / "usage_settings.py", once=True)
 LEDGER_FOLDER_KEY = usage_settings.LEDGER_FOLDER_KEY
 script_usage_settings = usage_settings.script_usage_settings
-wired_folder_of = usage_settings.wired_folder_of
+session_wired_folder = usage_settings.session_wired_folder
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -148,11 +148,6 @@ def by_session(lines: List[dict]) -> Dict[str, List[dict]]:
 def worker_share(lines: List[dict]) -> str:
     """Give the share of the lines' weighted tokens that worker lines hold."""
     return share(total_weighted([line for line in lines if is_worker(line)]), total_weighted(lines))
-
-
-def percent(part: float, total: float) -> str:
-    """Give a share as a whole percentage, `0%` when the total is zero."""
-    return f"{round(100 * part / total) if total else 0}%"
 
 
 def week_of(line: dict) -> str:
@@ -325,7 +320,7 @@ def header_lines(lines: List[dict], skipped: int) -> List[str]:
     header = (
         f"Usage ledger, {days[0] if days else '-'} to {days[-1] if days else '-'}: "
         f"{session_count(lines)} sessions, {prompt_count(lines)} prompts, {len(workers)} worker runs, "
-        f"{whole(total)} weighted tokens, workers {percent(total_weighted(workers), total)} of them."
+        f"{whole(total)} weighted tokens, workers {share(total_weighted(workers), total)} of them."
     )
     return [header] + skipped_lines(skipped)
 
@@ -337,7 +332,6 @@ def parse_arguments(argv: Optional[List[str]]) -> argparse.Namespace:
     """Read the command line."""
     parser = ReportParser(prog="usage-report", description="Report where the tokens of the sessions in the usage ledger went, from the ledger alone.")
     parser.add_argument("--ledger", help="the ledger's folder, in place of the one the usage settings name")
-    parser.add_argument("--wired", help="the wired folder whose usage settings name the ledger, in place of the session's")
     parser.add_argument("--by", choices=BY_CHOICES, default="session", help="the table to print")
     parser.add_argument("--session", help="one session, by its id or the start of it")
     parser.add_argument("--since", type=date.fromisoformat, help="the first day, as YYYY-MM-DD")
@@ -350,7 +344,7 @@ def ledger_folder(args: argparse.Namespace, environ: Mapping[str, str]) -> Path:
     """Give the ledger's folder: the one given, else the one that the usage settings of the wired folder name."""
     if args.ledger:
         return Path(args.ledger)
-    wired = wired_folder_of(args.wired, environ)
+    wired = session_wired_folder(environ)
     settings = script_usage_settings(wired, environ) if wired is not None else None
     if settings is None:
         raise ReportError("No ledger is given, and no wired folder with a usable usage settings file is known.")

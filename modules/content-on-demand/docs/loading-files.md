@@ -4,7 +4,7 @@ Loading on demand works through three files: two that a wiring writes into the w
 
 ## In the wired folder
 
-Both files sit under the folder named after the module's entry name in the load order. `wiring/shared/loading_files.py` names their paths (`prompt_line_path` and `pieces_path`), and the brand's wiring passes each script the full path of its file.
+Both files sit under the folder named after the module's key. `wiring/shared/loading_files.py` names their paths (`prompt_line_path` and `pieces_path`), and the brand's wiring passes each script the full path of its file.
 
 - **The line added to each prompt:** a text file that holds `prompt_line_text`, trimmed, with one line end. It is written while `prompt_line` is on. It is read by the script `prompt-line`, never loaded as content, so the wiring measures no load for it.
 - **The pieces file:** written while `guard` is on, a JSON object whose key `pieces` maps each piece's name to its list of file patterns:

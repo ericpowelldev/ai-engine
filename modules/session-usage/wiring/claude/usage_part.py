@@ -18,5 +18,5 @@ STATUS_LINE_SCRIPT = "status-line"
 
 def hand_usage_part(context) -> None:
     """Hand the part, whose command starts this module's script of the wired folder."""
-    command = run_line(context.places.engine_root, context.writer.wired_folder, context.module, STATUS_LINE_SCRIPT)
+    command = run_line(context.places.engine_root, context.writer.wired_folder, context.module_folder, STATUS_LINE_SCRIPT)
     context.handoffs.hand(STATUS_LINE_PART, build_status_line_part(PART_NAME, command))

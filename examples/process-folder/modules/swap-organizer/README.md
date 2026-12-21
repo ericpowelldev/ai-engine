@@ -1,17 +1,22 @@
 # swap-organizer
 
-The seed library's spring swap day: the term of the swap host, the flow that prepares and runs the day, an amendment that adds the table sign to the label guide, and a reminder of the swap day's order at the start of every session.
+The seed library's spring swap day: the term of the swap host, the flow that prepares and runs the day, an amendment that adds the table sign to the label guide, a reminder of the swap day's order at the start of every session, and a count of the swap tables in the status line.
 
-- `module.json` declares the module.
+- `module.json` declares the module and its script.
 - `content/` holds the module's content of the content-types `glossary`, `flows`, and `amendments`.
-- `wiring/shared/` holds the connector that hands the reminder, for every brand.
+- `utils/` holds the module's script code.
+- `wiring/shared/` holds the connectors that hand the reminder and the status line part and write the tables file, for every brand.
 - `MAINTENANCE.md` says how the module is maintained.
+- `__tests__/` holds the module's tests, in the module's own folder structure.
 
-## Options
+## Scripts
 
-This module has no options.
+| Script | What it does |
+|---|---|
+| `tables <tables file>` | Prints one line with the number of tables that the tables file lists. It exits with an error when the file is missing or has no list of tables |
 
 ## Forms handed and read
 
 - It hands the part `swap day` of the orientation report, a text, in the form `orientation_report_part` of the engine's library (`lib/forms/forms.md`).
-- Its amendment `seed-label-print` changes the part `Checks` of a procedure of that name, so a profile that loads this module also loads a module that brings that procedure.
+- It hands the part `tables` of the status line in the form `status_line_part`, whose command runs the script `tables` on `tables.json`, the file that the module writes in its folder of the wired folder.
+- Its amendment `seed-label-print` changes the part `Checks` of a procedure of that name. When no loaded module brings that procedure, the amendment passes silently.

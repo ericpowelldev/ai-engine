@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 
 from baseline.profiles.merge import is_empty_value, lay_over

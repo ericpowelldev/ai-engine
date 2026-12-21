@@ -4,6 +4,7 @@ A reader fills the neutral model of a session's transcript and has each function
 - `read_increment(path, cursor)` gives the thread of what a read from a cursor added, and the new cursor.
 - `read_session(path)` gives the session with its workers' threads, and raises `ValueError` when the session made no model call.
 - `read_thread(path)` gives one whole transcript as a thread.
+- `read_worker_meta(path)` gives the metadata of a worker's transcript as an object, empty when it has none.
 - `worker_transcript(path, worker_id)` gives the path of a worker's transcript beside its session's transcript.
 
 A reader may also state `TOKEN_WEIGHTS`, a `TokenWeights` of the model with a number of 0 or more for each kind: the weights of its brand's tokens in the weighted figure. A reader that states none gets `TokenWeights()`, which counts every kind alike.
@@ -23,7 +24,7 @@ from lib.transcripts.model import TokenWeights
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-READER_FUNCTIONS = ("read_increment", "read_session", "read_thread", "worker_transcript")
+READER_FUNCTIONS = ("read_increment", "read_session", "read_thread", "read_worker_meta", "worker_transcript")
 READER_WEIGHTS = "TOKEN_WEIGHTS"
 READER_MODULE_PREFIX = "lib_transcript_reader_"
 

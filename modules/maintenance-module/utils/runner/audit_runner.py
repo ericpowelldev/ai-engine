@@ -1,4 +1,4 @@
-"""The audit items that judge a module, read from its own `audit/items.json` and from the items of each module that handles a content-type it brings, or from an items file given."""
+"""The audit items that judge a module: those of this module, which judge every module, the target's own `audit/items.json`, and the items of each module that handles a content-type the target brings, or the items of an items file given."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -12,17 +12,18 @@ from lib.audits.inventory import inventory_items
 from lib.documents.documents import read_json_document
 from lib.files.python_file import load_python_file
 from lib.forms.audit_items import audit_items_of, read_audit_items
+from lib.names.names import path_key
 
 AUDITS_FOLDER = Path(__file__).resolve().parents[1] / "audits"
 audit_session = load_python_file(AUDITS_FOLDER / "audit_session.py", once=True)
 AuditTarget = audit_session.AuditTarget
 ModuleSession = audit_session.ModuleSession
-declared_object = audit_session.declared_object
-
 # CONSTANTS ---------------------------------------------------------------- #
 
 CONTENT_FOLDER = "content"
 AREA_CHARS_OPTION = "area_chars"
+MODULE_FOLDER = Path(__file__).resolve().parents[2]
+MODULE_KEY = path_key(MODULE_FOLDER)
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -36,7 +37,7 @@ def content_type_folders(folder: Path) -> List[str]:
 
 
 def handler_sources(session: Optional[ModuleSession], folder: Path) -> List[Tuple[str, Path]]:
-    """List, by entry name and folder, the loaded modules that handle the content-types whose place the module has a folder for."""
+    """List, by module key and folder, the loaded modules that handle the content-types whose place the module has a folder for."""
     if session is None:
         return []
     places = {f"{CONTENT_FOLDER}/{name}" for name in content_type_folders(folder)}
@@ -51,19 +52,21 @@ def handler_sources(session: Optional[ModuleSession], folder: Path) -> List[Tupl
 
 
 def module_items(session: Optional[ModuleSession], target: AuditTarget) -> List[dict]:
-    """Give the items that judge a module, as the inventory lists them: its own, then those of each module that handles a content-type it brings, each source once. An item not in the form is left out."""
-    items = inventory_items(read_audit_items(target.folder)[0], target.name)
-    for name, folder in handler_sources(session, target.folder):
-        if name != target.name:
+    """Give the items that judge a module, as the inventory lists them: those of this module, which judge every module, then the target's own, then those of each module that handles a content-type it brings, each source once. An item not in the form is left out."""
+    sources = [(MODULE_KEY, MODULE_FOLDER), (target.key, target.folder), *handler_sources(session, target.folder)]
+    items: List[dict] = []
+    listed: List[str] = []
+    for name, folder in sources:
+        if name not in listed:
+            listed.append(name)
             items.extend(inventory_items(read_audit_items(folder)[0], name))
     return items
 
 
 def items_file_source(path: Path) -> str:
-    """Name the source of an items file: the name in the `module.json` of the folder that holds its `audit/` folder, else that folder's name."""
+    """Name the source of an items file: the module key of the folder that holds its audit/ folder."""
     folder = Path(path).resolve().parent.parent
-    name = declared_object(folder).get("name")
-    return name if isinstance(name, str) and name else folder.name
+    return path_key(folder)
 
 
 def file_items(path: Path) -> Tuple[Optional[List[dict]], str]:

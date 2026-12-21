@@ -1,4 +1,4 @@
-"""The documents of a flow (`start.md`, `end.md`, and its background documents): their paths in the wired folder, the map from each document's file name to its path, and the write connector that writes them after the content steps."""
+"""The documents of a flow: their names, which the content steps know each document's text by as `<flow>--<document>`, the paths in the wired folder of those written (`start.md`, `end.md`, and the background documents), the map from each written document's file name to its path, and the write connector that writes them after the content steps."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,17 +8,23 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from baseline.content.entry import Entry
+from baseline.content.steps import DOCUMENTS_FIELD
 from baseline.wired_folder.writer import PART_BODY, Load
 from lib.documents.pointers import rewrite_pointers
 
-from .flow_selection import CONTENT_TYPE, flow_procedure_name, main_flows
+from .flow_selection import CONTENT_TYPE, flow_procedure_name, flows_in_name_order
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 DOCUMENTS_FOLDER = "documents"
-END_FILE = "end.md"
-START_FILE = "start.md"
-# The documents that the agent reads as a flow starts and ends, so each is measured as a load.
+DOCUMENT_SUFFIX = ".md"
+# The names of a flow's documents: each file's name without `.md`, the second half of the name `<flow>--<document>` that the content steps know its text by.
+README_DOCUMENT = "README"
+START_DOCUMENT = "start"
+END_DOCUMENT = "end"
+START_FILE = START_DOCUMENT + DOCUMENT_SUFFIX
+END_FILE = END_DOCUMENT + DOCUMENT_SUFFIX
+# The documents that the agent reads as a flow starts and ends, so each is measured as a load, and each is written only when it holds text.
 LOADED_DOCUMENTS = (START_FILE, END_FILE)
 DOCUMENT_LOAD_NAME = "{procedure}/{file}"
 
@@ -31,17 +37,18 @@ def document_path(entry: Entry, file: str) -> str:
 
 
 def documents_of(entry: Entry) -> Dict[str, str]:
-    """Give the documents of a flow that are written, by file name: `start.md` and `end.md` when they hold text, then each background document."""
-    fields = entry.fields
-    found = {file: text for file, text in ((START_FILE, fields["start"]), (END_FILE, fields["end"])) if text.strip()}
-    found.update({document["file"]: document["body"] for document in fields["background"]})
+    """Give the documents of a flow that are written, by file name: `start.md` and `end.md` when they hold text, and every background document."""
+    found = {}
+    for document, text in entry.fields[DOCUMENTS_FIELD].items():
+        file = document + DOCUMENT_SUFFIX
+        if file not in LOADED_DOCUMENTS or text.strip():
+            found[file] = text
     return found
 
 
 def pointers_of(entry: Entry, wired_folder: Path) -> Dict[str, str]:
     """Map the file's name of each written document of a flow to the absolute path of its copy."""
     return {file: str(Path(wired_folder) / document_path(entry, file)) for file in documents_of(entry)}
-
 
 
 def document_load(entry: Entry, file: str) -> Optional[Load]:
@@ -54,7 +61,7 @@ def document_load(entry: Entry, file: str) -> Optional[Load]:
 def documents_to_write(entries: List[Entry], wired_folder: Path) -> List[tuple]:
     """Give each document of the routed flows as its path, its text with its pointers rewritten, and its load or None."""
     written = []
-    for entry in main_flows(entries):
+    for entry in flows_in_name_order(entries):
         pointers = pointers_of(entry, wired_folder)
         for file, text in documents_of(entry).items():
             written.append((document_path(entry, file), rewrite_pointers(text, pointers), document_load(entry, file)))

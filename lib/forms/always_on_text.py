@@ -1,4 +1,4 @@
-"""The form of a handed piece of the always-on text: its text, its place, and an optional content-type and entry name of the module that brought it."""
+"""The form of a handed piece of the always-on text: its text, its place, and an optional content-type and folder of the module that brought it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from lib.forms.handed import add_brought_by, brought_by_problem, content_type_problem
+from lib.forms.handed import add_module_folder, content_type_problem, module_folder_problem
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -15,12 +15,12 @@ ALWAYS_ON_TEXT = "always_on_text"
 # CORE - ALWAYS-ON TEXT FORM ---------------------------------------------------------------- #
 
 
-def build_always_on_text(text: str, place: int, content_type: Optional[str] = None, brought_by: Optional[str] = None) -> dict:
+def build_always_on_text(text: str, place: int, content_type: Optional[str] = None, module_folder: Optional[str] = None) -> dict:
     """Build a handed piece of the always-on text, leaving out a content-type or a bringing module that is not given."""
     value = {"text": text, "place": place}
     if content_type is not None:
         value["content_type"] = content_type
-    return add_brought_by(value, brought_by)
+    return add_module_folder(value, module_folder)
 
 
 def always_on_text_problem(value: Any) -> Optional[str]:
@@ -36,4 +36,4 @@ def always_on_text_problem(value: Any) -> Optional[str]:
         problem = content_type_problem(value)
         if problem:
             return problem
-    return brought_by_problem(value)
+    return module_folder_problem(value)

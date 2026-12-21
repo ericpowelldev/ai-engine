@@ -9,33 +9,29 @@ from typing import List, Tuple
 
 from lib.files.python_file import load_python_file
 from lib.forms.on_demand_pointers import ON_DEMAND_POINTERS, build_on_demand_pointers
+from lib.names.names import module_file_path
 
 from .loading_options import FILE_POINTERS, GUARD, POINTER_LINE, PROMPT_LINE, PROMPT_LINE_TEXT, context_options
 
+pieces = load_python_file(Path(__file__).resolve().parents[2] / "utils" / "loading" / "pieces.py", once=True)
+
 # CONSTANTS ---------------------------------------------------------------- #
 
-PIECES_MODULE_FILE = Path(__file__).resolve().parents[2] / "utils" / "loading" / "pieces.py"
-
-# The files of the wired folder, under a folder named for this module's entry.
+# The files of the wired folder, under a folder named for this module's key.
 PIECES_FILE_NAME = "pieces.json"
 PROMPT_LINE_FILE_NAME = "prompt-line.txt"
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _pieces_module():
-    """Load the script folder's pieces file module, which owns the form of the pieces file."""
-    return load_python_file(PIECES_MODULE_FILE, "content_on_demand_pieces")
-
-
 def pieces_path(module: str) -> str:
     """Give the path of the pieces file in the wired folder."""
-    return f"{module}/{PIECES_FILE_NAME}"
+    return module_file_path(module, PIECES_FILE_NAME)
 
 
 def prompt_line_path(module: str) -> str:
     """Give the path of the file of the line added to each prompt in the wired folder."""
-    return f"{module}/{PROMPT_LINE_FILE_NAME}"
+    return module_file_path(module, PROMPT_LINE_FILE_NAME)
 
 
 def guarded_pieces(on_demand) -> List[Tuple[str, Tuple[str, ...]]]:
@@ -63,6 +59,6 @@ def write_loading_files(context) -> None:
     """Write the line added to each prompt while it is on, and the pieces file while the guard is on. The line is read by a script, never loaded as content, so it states no load."""
     options = context_options(context)
     if options[PROMPT_LINE]:
-        context.writer.write(prompt_line_path(context.module), options[PROMPT_LINE_TEXT].strip() + "\n")
+        context.writer.write(prompt_line_path(context.module_key), options[PROMPT_LINE_TEXT].strip() + "\n")
     if options[GUARD]:
-        context.writer.write(pieces_path(context.module), _pieces_module().render_pieces(guarded_pieces(context.contributions.on_demand)))
+        context.writer.write(pieces_path(context.module_key), pieces.render_pieces(guarded_pieces(context.contributions.on_demand)))

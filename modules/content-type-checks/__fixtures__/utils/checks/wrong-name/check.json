@@ -2,5 +2,5 @@
   "name": "other-name",
   "when": "prompt",
   "on_finding": "warns",
-  "script": "check.sh"
+  "script": "check.py"
 }

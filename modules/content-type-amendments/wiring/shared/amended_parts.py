@@ -4,30 +4,36 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Mapping, Sequence, Set, Tuple
 
 from lib.documents.markers import amendable_parts, replace_amendable
+from lib.files.python_file import load_python_file
+
+validate = load_python_file(Path(__file__).resolve().parents[2] / "utils" / "amendments" / "validate.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-ACTION_ADDS = "adds"
-ACTION_REMOVES = "removes"
-ACTION_REPLACES = "replaces"
-ACTIONS = (ACTION_ADDS, ACTION_REMOVES, ACTION_REPLACES)
+ACTION_ADDS = validate.ACTION_ADDS
+ACTION_REMOVES = validate.ACTION_REMOVES
+ACTION_REPLACES = validate.ACTION_REPLACES
 PART_SEPARATOR = "\n\n"
 
 # CORE - AMENDED PARTS ---------------------------------------------------------------- #
 
 
 def final_text(original: str, actions: Sequence[Mapping[str, str]]) -> str:
-    """Work out a part's final text from its actions in load order: the last replacement or the original, then every addition, or nothing after a last removal that follows every addition."""
-    kinds = [item["action"] for item in actions]
-    last = {kind: max((index for index, value in enumerate(kinds) if value == kind), default=-1) for kind in ACTIONS}
-    if last[ACTION_REMOVES] > last[ACTION_ADDS]:
-        return ""
-    base = actions[last[ACTION_REPLACES]]["text"] if last[ACTION_REPLACES] >= 0 else original
-    additions = [item["text"] for item in actions if item["action"] == ACTION_ADDS]
-    return PART_SEPARATOR.join(text.strip() for text in [base, *additions] if text.strip())
+    """Work out a part's final text by taking its actions in load order from the part's own text: a replacement sets it, a removal empties it, and an addition appends to it."""
+    text = original.strip()
+    for item in actions:
+        action = item["action"]
+        if action == ACTION_REPLACES:
+            text = item["text"].strip()
+        elif action == ACTION_REMOVES:
+            text = ""
+        elif action == ACTION_ADDS:
+            text = PART_SEPARATOR.join(part for part in (text, item["text"].strip()) if part)
+    return text
 
 
 def amend_parts(text: str, parts: Mapping[str, Sequence[Mapping[str, str]]]) -> Tuple[str, Set[str]]:

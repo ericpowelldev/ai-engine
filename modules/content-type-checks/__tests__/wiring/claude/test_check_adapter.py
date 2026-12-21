@@ -3,58 +3,42 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import wiring_file
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
-WIRING_FOLDER = MODULE_FOLDER / "wiring" / "claude"
+BRAND = Path(__file__).resolve().parent.name
 SCRIPTS = MODULE_FOLDER / "__fixtures__" / "utils" / "checks" / "scripts"
 MESSAGE = "The label has no year."
 
-# HELPERS ---------------------------------------------------------------- #
-
-
-def wiring_file(name: str):
-    """Load one file of this wiring by its path, writing no bytecode into the module's folder."""
-    spec = importlib.util.spec_from_file_location(f"content_type_checks_claude_{name}", WIRING_FOLDER / f"{name}.py")
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
-
-
 # VARIABLES ---------------------------------------------------------------- #
 
-ADAPTER = wiring_file("check_adapter")
-CHECK_RUN = ADAPTER.load_python_file(ADAPTER.CHECK_RUN_FILE, "content_type_checks_check_run_of_test")
+ADAPTER = wiring_file(MODULE_FOLDER, BRAND, "check_adapter")
+CHECK_RUN = ADAPTER.check_run
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
 
 class ActionTest(unittest.TestCase):
     def test_the_file_of_a_write_or_a_notebook_the_command_and_the_session_come_from_the_input(self) -> None:
-        write = ADAPTER.action_of({"session_id": "s1", "cwd": "/w", "tool_input": {"file_path": "/w/a.txt"}}, {}, CHECK_RUN)
+        write = ADAPTER.action_of({"session_id": "s1", "cwd": "/w", "tool_input": {"file_path": "/w/a.txt"}}, {})
         self.assertEqual(write, CHECK_RUN.Action(file="/w/a.txt", project_folder="/w", session_id="s1"))
-        notebook = ADAPTER.action_of({"tool_input": {"notebook_path": "/w/a.ipynb"}}, {}, CHECK_RUN)
+        notebook = ADAPTER.action_of({"tool_input": {"notebook_path": "/w/a.ipynb"}}, {})
         self.assertEqual(notebook.file, "/w/a.ipynb")
-        command = ADAPTER.action_of({"tool_input": {"command": "ls"}, "prompt": "hello"}, {}, CHECK_RUN)
+        command = ADAPTER.action_of({"tool_input": {"command": "ls"}, "prompt": "hello"}, {})
         self.assertEqual((command.file, command.command), ("", "ls"))
 
     def test_the_project_folder_of_the_environment_wins_over_the_working_folder_of_the_input(self) -> None:
         hook_input = {"cwd": "/work/project/labels"}
-        self.assertEqual(ADAPTER.action_of(hook_input, {}, CHECK_RUN).project_folder, "/work/project/labels")
-        self.assertEqual(ADAPTER.action_of(hook_input, {ADAPTER.PROJECT_FOLDER_VARIABLE: "/work/project"}, CHECK_RUN).project_folder, "/work/project")
+        self.assertEqual(ADAPTER.action_of(hook_input, {}).project_folder, "/work/project/labels")
+        self.assertEqual(ADAPTER.action_of(hook_input, {ADAPTER.PROJECT_FOLDER_VARIABLE: "/work/project"}).project_folder, "/work/project")
 
 
 class FindingAnswerTest(unittest.TestCase):
@@ -91,9 +75,9 @@ class AdapterRunTest(unittest.TestCase):
             code = ADAPTER.main([str(declaration_file)], {}, input_text)
         return code, out.getvalue(), err.getvalue()
 
-    def declare(self, script: str, moment: str = "before_write") -> Path:
+    def declare(self, script: str, when: str = "before_write") -> Path:
         """Write a declaration of a blocking check that runs a fixture script, giving its path."""
-        declaration = {"name": "label-year", "moment": moment, "on_finding": "blocks", "script": str(SCRIPTS / script), "patterns": [], "timeout_seconds": 20}
+        declaration = {"name": "label-year", "when": when, "on_finding": "blocks", "script": str(SCRIPTS / script), "patterns": [], "timeout_seconds": 20}
         path = self.root / "label-year.json"
         path.write_text(json.dumps(declaration), encoding="utf-8")
         return path

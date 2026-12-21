@@ -5,6 +5,7 @@
     "give_up_seconds": 21600,
     "idle_seconds": 3300
   },
+  "content_types": [],
   "scripts": {
     "notes": "utils/wrap/notes.py",
     "wrap-state": "utils/wrap/wrap_state.py"

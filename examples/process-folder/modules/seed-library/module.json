@@ -2,10 +2,14 @@
   "name": "seed-library",
   "engine_version": "1.0.0",
   "options": {
-    "label_style": "plain"
+    "label_style": "plain",
+    "limits": {}
   },
-  "content_types": [],
+  "content_types": [
+    { "name": "varieties", "path": "content/varieties", "on_demand": true, "validator": "utils/varieties/validate.py" }
+  ],
   "scripts": {
-    "catalogue": "utils/catalogue/list.sh"
+    "catalogue": "utils/catalogue/list.py",
+    "status": "wiring/{brand}/status.py"
   }
 }

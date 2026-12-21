@@ -2,7 +2,7 @@
 
 ## Tests
 
-Run each `test_*.py` file under `__tests__/` alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 - `__tests__/utils/report/` tests the report's own logic: the part `issues`, the choice and the cut of the parts, the parts file, and the part `entry documents`.
 - `__tests__/wiring/shared/` wires a temporary profile that loads a fixture module handing parts and this module, in a temporary engine root and a temporary home, and runs the script `report` through the entry script of that engine root.
@@ -10,7 +10,7 @@ Run each `test_*.py` file under `__tests__/` alone from the engine's root, with 
 
 ## Generated files
 
-The parts file of the report, `<entry name>/report-parts.json` in the wired folder, written by the shared wiring. Its form belongs to `utils/report/parts_file.py`.
+- The parts file of the report, `<module key>/report-parts.json` in the wired folder, written by the shared wiring. Its form belongs to `utils/report/parts_file.py`.
 
 ## Forms that others rely on
 

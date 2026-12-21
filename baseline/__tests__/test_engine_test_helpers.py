@@ -1,6 +1,8 @@
-"""Tests of the wiring helpers shared by the engine's tests: the agent module's folder of a brand, the files of a temporary profile, and a wiring run of a temporary profile on a temporary engine root and home."""
+"""Tests of the wiring helpers shared by the engine's tests: the clock that a test moves, the agent module's folder of a brand, the files of a temporary profile, and a wiring run of a temporary profile on a temporary engine root and home."""
 
 # IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
 
 import json
 import os
@@ -13,6 +15,7 @@ from unittest import mock
 from baseline.__tests__.engine_test_helpers import (
     ENGINE_SOURCE_ROOT,
     WIRING_ENGINE_PARTS,
+    FakeClock,
     LoadedModule,
     agent_module_folder,
     amendment_added_text,
@@ -21,15 +24,17 @@ from baseline.__tests__.engine_test_helpers import (
     module_source,
     wire_temporary_profile,
     wired_procedure_text,
+    wiring_file,
     write_json,
     write_temporary_profile,
     write_text,
 )
 from baseline.connectors.wire_profile import wire_profile
+from baseline.issues.issues import module_text
 from baseline.file_names import (
+    ENVS_FILE_NAME,
     LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
-    MODULE_CONFIG_FILE_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
@@ -84,6 +89,33 @@ class EngineTestHelpersTest(unittest.TestCase):
         self.assertTrue(folder.name.endswith(BRAND))
         self.assertNotEqual(agent_module_folder("brandy"), folder)
 
+    # Wiring File //
+
+    def write_wiring_module(self) -> Path:
+        """Write a module whose wiring has a connectors file and a file that imports its sibling by a relative import, in the brand folder and in the shared folder."""
+        module = self.root / "modules" / "pantry"
+        for folder in (BRAND, "shared"):
+            write_text(module / "wiring" / folder / "connectors.py", "def hand(context):\n    pass\n\nHAND = [hand]\n")
+            write_text(module / "wiring" / folder / "sibling.py", f"VALUE = {folder!r}\n")
+            write_text(module / "wiring" / folder / "user.py", "from . import sibling\n\nSEEN = sibling.VALUE\n")
+        return module
+
+    def test_a_wiring_file_imports_its_relative_siblings_from_the_brand_folder_and_the_shared_folder(self) -> None:
+        module = self.write_wiring_module()
+        self.assertEqual(wiring_file(module, BRAND, "user").SEEN, BRAND)
+        self.assertEqual(wiring_file(module, "shared", "user").SEEN, "shared")
+
+    def test_a_wiring_file_of_a_module_with_content_steps_and_no_connectors_imports(self) -> None:
+        module = self.root / "modules" / "pantry"
+        write_text(module / "wiring" / "shared" / "connectors.py", "def step(text):\n    return text\n\nCONTENT_STEPS = [('after', step)]\n")
+        write_text(module / "wiring" / "shared" / "sibling.py", "VALUE = 'shared'\n")
+        self.assertEqual(wiring_file(module, "shared", "sibling").VALUE, "shared")
+
+    def test_a_wiring_file_that_does_not_exist_fails_to_import(self) -> None:
+        module = self.write_wiring_module()
+        with self.assertRaises(ImportError):
+            wiring_file(module, BRAND, "absent")
+
     # Wrap Procedure Helpers //
 
     def test_the_added_text_of_an_amendment_is_the_text_under_its_first_heading(self) -> None:
@@ -107,23 +139,36 @@ class EngineTestHelpersTest(unittest.TestCase):
     def test_the_profile_lists_each_module_by_its_path_with_options_and_enabled_only_where_given(self) -> None:
         profile = self.root / "pantry"
         first, second = self.root / "first", self.root / "second"
-        write_temporary_profile(profile, BRAND, [LoadedModule(first, settings={"a": 1}), LoadedModule(second, enabled=False)])
+        write_temporary_profile(profile, BRAND, [LoadedModule(first, options={"a": 1}), LoadedModule(second, enabled=False)])
         self.assertEqual(read_json(profile / PROFILE_FILE_NAME), {"name": "pantry", "brands": [BRAND]})
         entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
         self.assertEqual(entries, [{"path": str(first), "options": {"a": 1}}, {"path": str(second), "enabled": False}])
-        self.assertFalse((profile / MODULE_CONFIG_FILE_NAME).exists())
+        self.assertFalse((profile / ENVS_FILE_NAME).exists())
 
-    def test_a_profile_never_has_a_module_config(self) -> None:
+    def test_a_profile_never_has_an_envs_file(self) -> None:
         profile = self.root / "pantry"
-        write_json(profile / MODULE_CONFIG_FILE_NAME, {"envs": {}})
-        write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first", settings={})])
-        self.assertFalse((profile / MODULE_CONFIG_FILE_NAME).exists())
+        write_json(profile / ENVS_FILE_NAME, {"envs": {}})
+        write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first", options={})])
+        self.assertFalse((profile / ENVS_FILE_NAME).exists())
         entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
         self.assertEqual(entries[0]["options"], {})
 
+    def test_the_agent_module_gets_install_plugins_off_unless_its_options_state_it(self) -> None:
+        profile = self.root / "pantry"
+        agent = agent_module_folder(BRAND)
+        write_temporary_profile(profile, BRAND, [LoadedModule(agent), LoadedModule(agent, options={"x": 1}), LoadedModule(agent, options={"install_plugins": True})])
+        entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
+        self.assertEqual([entry["options"] for entry in entries], [{"install_plugins": False}, {"x": 1, "install_plugins": False}, {"install_plugins": True}])
+
+    def test_a_module_that_is_not_the_agent_module_gets_no_install_option(self) -> None:
+        profile = self.root / "pantry"
+        write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first")])
+        entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
+        self.assertNotIn("options", entries[0])
+
     def test_the_key_of_a_loaded_module_is_made_from_its_folder_path(self) -> None:
         self.assertEqual(LoadedModule(self.root / "first").key, path_key(self.root / "first"))
-        self.assertEqual(module_source(self.root / "first"), f"module {path_key(self.root / 'first')}")
+        self.assertEqual(module_source(self.root / "first"), f"module {os.path.abspath(self.root / 'first')}")
 
     # Wiring Run //
 
@@ -149,11 +194,16 @@ class EngineTestHelpersTest(unittest.TestCase):
             folder.mkdir()
         stock = engine / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME
         with mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home), "PATH": str(programs)}):
-            result = wire_profile(str(stock), BRAND, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform="linux")
+            result = wire_profile(str(stock), BRAND, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform="linux", environ=dict(os.environ))
         self.assertTrue(result.wired_folder.is_relative_to(self.root))
         self.assertTrue((stock / LOCAL_FOLDER_NAME).is_dir())
         self.assertFalse((real_profile / LOCAL_FOLDER_NAME).exists())
         self.assertEqual(files_under(real_profile.parent), before)
+
+    def test_the_module_source_names_the_folder_and_the_label(self) -> None:
+        folder = self.root / "bakery"
+        write_json(folder / MODULE_FILE_NAME, {"name": "Bakery"})
+        self.assertEqual(module_source(folder), f"module {module_text(os.path.abspath(folder), 'Bakery')}")
 
     def test_a_wiring_run_finds_no_program_of_the_machine_on_its_path(self) -> None:
         module = self.root / "probe"
@@ -166,6 +216,21 @@ class EngineTestHelpersTest(unittest.TestCase):
         seen = read_json(wiring.home / PROBE_FILE_NAME)
         self.assertEqual(seen, {"path": str(self.root / "programs"), "programs": []})
         self.assertEqual(os.listdir(self.root / "programs"), [])
+
+    def test_a_fake_clock_moves_only_on_a_sleep_and_runs_the_hook_of_each_sleep(self) -> None:
+        sleeps = []
+        fake = FakeClock(100.0, on_sleep=lambda: sleeps.append(fake.now()))
+        clock = fake.clock()
+        self.assertEqual(clock.now(), 100.0)
+        clock.sleep(5)
+        clock.sleep(2.5)
+        self.assertEqual(clock.now(), 107.5)
+        self.assertEqual(sleeps, [105.0, 107.5])
+
+    def test_a_fake_clock_with_no_hook_sleeps_without_one(self) -> None:
+        fake = FakeClock(0.0)
+        fake.sleep(3)
+        self.assertEqual(fake.now(), 3.0)
 
 
 if __name__ == "__main__":

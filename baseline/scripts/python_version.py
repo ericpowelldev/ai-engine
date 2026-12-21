@@ -2,5 +2,5 @@
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# `run.sh` states the same version, since it checks it before any Python is found.
+# `engine.py` reads this file by its path before it imports any part of the engine, so it holds no syntax newer than Python 2.7.
 MINIMUM_PYTHON_VERSION = (3, 9)

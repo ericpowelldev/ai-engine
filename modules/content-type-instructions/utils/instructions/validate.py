@@ -5,26 +5,22 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, List, Tuple
+from typing import List, Tuple
 
 from lib.documents.documents import read_document
+from lib.documents.routing import count_limit
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 DOCUMENT_SUFFIX = ".md"
 DESCRIPTION_KEY = "description"
-MAX_CHARS_LIMIT = "max_chars"
+BODY_CHARS_LIMIT = "body_chars"
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _is_whole_number(value: Any) -> bool:
-    """Tell whether a value is a whole number, a true or false value left out."""
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
 def _problems_of(frontmatter, body: str, limits: dict) -> List[str]:
-    """List what is wrong with a document's frontmatter and body, the body checked against the limit `max_chars` when it is a whole number."""
+    """List what is wrong with a document's frontmatter and body, the body checked against the limit `body_chars` when it is a whole number."""
     if frontmatter is None:
         return ["the document has no frontmatter"]
     problems: List[str] = []
@@ -33,8 +29,8 @@ def _problems_of(frontmatter, body: str, limits: dict) -> List[str]:
         problems.append(f"the frontmatter has no {DESCRIPTION_KEY}")
     if not body:
         problems.append("the body is empty")
-    maximum = limits.get(MAX_CHARS_LIMIT)
-    if _is_whole_number(maximum) and len(body) > maximum:
+    maximum = count_limit(limits, BODY_CHARS_LIMIT)
+    if maximum is not None and len(body) > maximum:
         problems.append(f"the body is over the limit of {maximum} characters")
     return problems
 

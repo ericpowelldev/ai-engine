@@ -2,33 +2,33 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import json
 import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from types import MappingProxyType
 from typing import Optional
 
 from baseline.__tests__.engine_test_helpers import files_under, write_json, write_stock_profile
-from baseline.connectors.session_context import NotedContent
-from baseline.connectors.wire_profile import Contributions, ReadContributions, WireProfileResult, report_unread_contributions, wire_profile
-from baseline.content.entry import Entry
-from baseline.content.gather import ContentType
+from baseline.connectors.wire_profile import IGNORE_ALL_TEXT, WireProfileResult, wire_profile
 from baseline.file_names import (
     ENGINE_VERSION_FILE_NAME,
+    IGNORE_FILE_NAME,
     LAUNCH_FACTS_FILE_NAME,
     LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
     PROFILE_FILE_NAME,
-    WIRED_FOLDER_NAME,
     WIRING_LOG_FILE_NAME,
 )
 from baseline.issues.issues import Issues
 from baseline.launching.launch_facts import read_launch_facts
+from baseline.wired_folder.location import wired_folder_of
 from baseline.wired_folder.log import read_log
 from baseline.wired_folder.places import read_places
+from baseline.wired_folder.unwire import unwire_folder
 from baseline.wired_folder.writer import ACTION_REMOVE, PART_ALWAYS_ON, PART_BODY
 from lib.names.names import path_key
 
@@ -72,13 +72,14 @@ class WireProfileTest(unittest.TestCase):
             stock_profile_folder=str(self.stock),
             home_folder=str(self.home),
             platform=PLATFORM,
+            environ={},
             project_profile_folder=str(project) if project is not None else None,
             dry_run=dry_run,
         )
 
-    def wired_folder(self, name: str = "bakery") -> Path:
-        """Give a wired folder of the profile for the brand."""
-        return self.profile / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME / BRAND / name
+    def wired_folder(self, project: Optional[Path] = None) -> Path:
+        """Give the profile's wired folder for the brand, or the one of a project's profile laid over it."""
+        return wired_folder_of(self.profile, BRAND, str(project) if project is not None else None)
 
     def assert_no_issue(self, result: WireProfileResult) -> None:
         """Fail with the issues when the run has any."""
@@ -91,7 +92,7 @@ class WireProfileTest(unittest.TestCase):
         self.assertEqual(result.wired_folder, folder)
         self.assertEqual(
             files_under(folder),
-            sorted(["ALWAYS.txt", "commands/close-till.txt", "on-demand/notes/bread.txt", "pointers.txt", "loads.json", "places.json", LAUNCH_FACTS_FILE_NAME, WIRING_LOG_FILE_NAME]),
+            sorted([IGNORE_FILE_NAME, "ALWAYS.txt", "commands/close-till.txt", "on-demand/notes/bread.txt", "pointers.txt", "loads.json", "places.json", LAUNCH_FACTS_FILE_NAME, WIRING_LOG_FILE_NAME]),
         )
         always_on = (folder / "ALWAYS.txt").read_text(encoding="utf-8")
         self.assertIn(SHOP_NAME, always_on)
@@ -135,7 +136,7 @@ class WireProfileTest(unittest.TestCase):
         before = files_under(self.project)
         result = self.wire(project=self.project / ".profile")
         self.assert_no_issue(result)
-        folder = self.wired_folder("shop")
+        folder = self.wired_folder(self.project / ".profile")
         self.assertEqual(result.wired_folder, folder)
         self.assertTrue((folder / "commands" / "open-shop.txt").is_file())
         self.assertEqual(read_places(folder).project_profile_folder, str(self.project / ".profile"))
@@ -168,48 +169,37 @@ class WireProfileTest(unittest.TestCase):
             with self.subTest(brand=brand), self.assertRaises(ValueError):
                 self.wire(brand=brand)
 
-    def test_contributions_that_no_module_reads_are_one_warning_each(self) -> None:
-        result = self.wire(brand="brandy")
-        sources = [issue.source for issue in result.issues if issue.source.startswith("contribution")]
-        self.assertEqual(sorted(sources), ["contribution always_on", "contribution on_demand", "contribution procedures"])
+    def test_contributions_that_no_module_reads_give_no_issue(self) -> None:
+        self.assert_no_issue(self.wire(brand="brandy"))
 
-    def test_a_profile_name_that_cannot_name_a_wired_folder_is_refused(self) -> None:
-        cases = ((self.profile, "../outside"), (self.project / ".profile", "Two Words"))
-        for folder, name in cases:
-            with self.subTest(name=name):
-                write_json(folder / PROFILE_FILE_NAME, {"name": name})
-                with self.assertRaises(ValueError):
-                    self.wire(project=self.project / ".profile")
-                write_json(folder / PROFILE_FILE_NAME, {"name": "bakery" if folder == self.profile else "shop"})
-        self.assertFalse((self.profile / LOCAL_FOLDER_NAME).exists())
+    def test_a_profile_name_of_any_form_wires_and_names_no_folder(self) -> None:
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "../outside", "brands": [BRAND]})
+        write_json(self.project / ".profile" / PROFILE_FILE_NAME, {"name": "Two Words"})
+        result = self.wire(project=self.project / ".profile")
+        self.assertEqual(result.wired_folder, self.wired_folder(self.project / ".profile"))
+        self.assertTrue((result.wired_folder / WIRING_LOG_FILE_NAME).is_file())
         self.assertFalse((self.root / "profiles" / "outside").exists())
 
-    def test_two_project_profiles_with_one_name_are_one_warning_that_names_both_folders(self) -> None:
+    def test_two_projects_whose_profiles_share_a_name_get_two_wired_folders_with_no_issue(self) -> None:
         other = self.root / "elsewhere" / "shop" / ".profile"
         write_json(other / PROFILE_FILE_NAME, {"name": "shop"})
         first = self.wire(project=self.project / ".profile")
-        self.assert_no_issue(first)
-        self.assertEqual(read_log(first.wired_folder / WIRING_LOG_FILE_NAME).project_profile_folder, str(self.project / ".profile"))
         second = self.wire(project=other)
-        messages = [issue.message for issue in second.issues]
-        self.assertEqual(len(messages), 1)
-        self.assertIn(str(self.project / ".profile"), messages[0])
-        self.assertIn(str(other), messages[0])
-        self.assert_no_issue(self.wire(project=other))
+        self.assert_no_issue(first)
+        self.assert_no_issue(second)
+        self.assertNotEqual(first.wired_folder, second.wired_folder)
+        self.assertEqual(read_log(first.wired_folder / WIRING_LOG_FILE_NAME).project_profile_folder, str(self.project / ".profile"))
+        self.assertEqual(read_log(second.wired_folder / WIRING_LOG_FILE_NAME).project_profile_folder, str(other))
 
-
-class UnreadContentTest(unittest.TestCase):
-    def test_the_warning_names_only_the_content_types_that_nothing_read_in_any_phase(self) -> None:
-        routed = {name: (Entry("bread", "kitchen", {}),) for name in ("read-in-hand", "read-in-write", "unread", "on-demand")}
-        content = NotedContent(routed)
-        content["read-in-hand"]
-        contributions = Contributions(MappingProxyType({}), "", (), content.sharing_reads(routed))
-        read = ReadContributions(contributions)
-        read.content["read-in-write"]
-        content_types = {name: ContentType(name, "kitchen", Path("kitchen"), f"content/{name}", "validate.py", name == "on-demand") for name in routed}
-        issues = Issues()
-        report_unread_contributions(read, content, content_types, issues)
-        self.assertEqual([(issue.source, issue.message) for issue in issues], [("contribution content", "no loaded module reads the content of unread, so it is ignored")])
+    def test_each_wired_folder_holds_an_ignore_file_of_everything_that_unwiring_removes(self) -> None:
+        own = self.wire().wired_folder
+        project = self.wire(project=self.project / ".profile").wired_folder
+        for folder in (own, project):
+            text = (folder / IGNORE_FILE_NAME).read_text(encoding="utf-8")
+            self.assertIn(IGNORE_ALL_TEXT.strip(), text.splitlines())
+            self.assertIn(IGNORE_FILE_NAME, read_log(folder / WIRING_LOG_FILE_NAME).file_paths())
+        unwire_folder(own / WIRING_LOG_FILE_NAME, self.profile / LOCAL_FOLDER_NAME, Issues(), [])
+        self.assertFalse((own / IGNORE_FILE_NAME).exists())
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ from typing import List, Optional
 
 from baseline.file_names import PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
 from baseline.issues.issues import Issues
-from lib.files.files import NotAnObjectError, read_json_object
+from lib.files.files import read_json_object_or_problem
 from lib.names.names import real_path
 
 # TYPES ---------------------------------------------------------------- #
@@ -110,13 +110,9 @@ def read_profile_file(folder: str, home_folder: str, engine_root: str, issues: I
     if not os.path.isfile(path):
         issues.add(path, f"{PROFILE_FILE_NAME} is missing, so the folder is not a profile")
         return None
-    try:
-        data = read_json_object(path)
-    except NotAnObjectError:
-        issues.add(path, f"{PROFILE_FILE_NAME} does not hold an object")
-        return None
-    except (OSError, ValueError) as error:
-        issues.add(path, f"cannot read {PROFILE_FILE_NAME}: {error}")
+    data, problem = read_json_object_or_problem(Path(path))
+    if data is None:
+        issues.add(path, problem)
         return None
     name = _text_part(data, "name", path, issues).strip() or default_profile_name(folder)
     extends_text = _text_part(data, "extends", path, issues).strip()

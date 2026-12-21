@@ -10,23 +10,27 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Optional
+from typing import List, Optional, Tuple
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import write_program
+from baseline.__tests__.engine_test_helpers import wiring_file, write_program
 from baseline.connectors.session_context import Handoffs
 from baseline.connectors.wiring_load import PHASE_LAST, load_wiring
+from baseline.file_names import WIRING_LOG_FILE_NAME
 from baseline.issues.issues import Issues
-from baseline.wired_folder.places import places_of
-from baseline.wired_folder.writer import Writer
+from baseline.wired_folder.location import wired_folder_of
+from baseline.wired_folder.log import read_log
+from baseline.wired_folder.unwire import unwire_wired_folders
+from baseline.wired_folder.writer import ACTION_CREATE, ACTION_REMOVE, Change, Writer
 
-from .wiring_test_kit import BRAND, MODULE_FOLDER, MODULE_NAME, PROFILE_NAME, connector_context, wiring_file
+from .wiring_test_kit import BRAND, MODULE_FOLDER, MODULE_KEY, PROFILE_NAME, connector_context
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 DAY = datetime.date(2030, 6, 15)
 NEXT_DAY = DAY + datetime.timedelta(days=1)
 OPTIONS = {"install_plugins": True, "plugin_install_seconds": 30}
+DEFAULT_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
 
 # A fake of the agent's program: it logs its configuration folder and its arguments, sleeps when its arguments hold the slow text, and fails when they hold the failing text.
 FAKE_PROGRAM = """#!/bin/sh
@@ -61,19 +65,20 @@ def written_settings(plugins: dict, marketplaces: Optional[dict] = None) -> dict
 class PluginsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.plugins = wiring_file("plugins")
-        cls.settings_file = wiring_file("settings_file")
-        cls.launch_facts = wiring_file("launch_facts")
+        cls.plugins = wiring_file(MODULE_FOLDER, BRAND, "plugins")
+        cls.settings_file = wiring_file(MODULE_FOLDER, BRAND, "settings_file")
+        cls.launch_facts = wiring_file(MODULE_FOLDER, BRAND, "launch_facts")
 
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(os.path.abspath(temp.name))
-        self.wired = self.root / "wired"
         self.profile = self.root / PROFILE_NAME
+        self.wired = wired_folder_of(self.profile, BRAND)
         self.home = self.root / "home"
         self.bin = self.root / "bin"
-        for folder in (self.wired, self.home, self.bin):
+        self.wired.mkdir(parents=True)
+        for folder in (self.home, self.bin):
             folder.mkdir()
         self.calls = self.root / "calls.txt"
         program = self.bin / self.launch_facts.PROGRAM
@@ -94,15 +99,19 @@ class PluginsTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def run_connector(self, settings: Optional[dict], options: Optional[dict] = None, dry_run: bool = False) -> Issues:
-        """Run the connector in a last-phase context, with the written settings handed when given."""
+    def wire(self, settings: Optional[dict], options: Optional[dict] = None, dry_run: bool = False) -> Tuple[Issues, List[Change]]:
+        """Run the connector in a last-phase context, with the written settings handed when given, then finish the writer, giving the issues and the writer's changes."""
         issues = Issues()
         handoffs = Handoffs()
         if settings is not None:
-            handoffs.hand(self.settings_file.SETTINGS_WRITTEN_HANDOFF, {"path": self.settings_file.SETTINGS_FILE, "settings": settings}, MODULE_NAME)
+            handoffs.hand(self.settings_file.SETTINGS_WRITTEN_HANDOFF, {"path": self.settings_file.SETTINGS_FILE, "settings": settings}, MODULE_KEY)
         writer = Writer(self.wired, dry_run=dry_run, brand=BRAND, profile=PROFILE_NAME)
         self.plugins.install_plugins(connector_context(self.root, "install_plugins", PHASE_LAST, writer, issues, handoffs=handoffs, settings=OPTIONS if options is None else options))
-        return issues
+        return issues, writer.finish(issues)
+
+    def run_connector(self, settings: Optional[dict], options: Optional[dict] = None, dry_run: bool = False) -> Issues:
+        """Run the connector and finish the writer, giving the issues."""
+        return self.wire(settings, options, dry_run)[0]
 
     def recorded_calls(self) -> list:
         """Give each call of the fake program as its configuration folder and its arguments."""
@@ -115,9 +124,8 @@ class PluginsTest(unittest.TestCase):
         return [arguments for _folder, arguments in self.recorded_calls()]
 
     def recorded_failures(self) -> dict:
-        """Give the failed attempts on file as plugin to date, or none when there is no file."""
-        path = self.profile / ".local" / "modules" / MODULE_NAME / self.plugins.FAILURES_FILE
-        self.assertEqual(path, self.plugins.failures_file_of(SimpleNamespace(places=places_of(self.profile, self.root, {}), module=MODULE_NAME)))
+        """Give the failed attempts on file in the wired folder as plugin to date, or none when there is no file."""
+        path = self.wired / self.plugins.failures_path(MODULE_KEY)
         return json.loads(path.read_text())[self.plugins.FAILURES_KEY] if path.exists() else {}
 
     def mark_installed(self, plugins: list) -> None:
@@ -135,7 +143,7 @@ class PluginsTest(unittest.TestCase):
         handoffs = Handoffs()
         handoffs.hand(self.settings_file.SETTINGS_HANDOFF, {"settings": written_settings({"a@m": True})}, "kitchen")
         writer = Writer(self.wired, brand=BRAND, profile=PROFILE_NAME)
-        (wiring,) = load_wiring([SimpleNamespace(name=MODULE_NAME, folder=str(MODULE_FOLDER))], BRAND, issues)
+        (wiring,) = load_wiring([SimpleNamespace(key=MODULE_KEY, folder=str(MODULE_FOLDER))], BRAND, issues)
         for connector in wiring.connectors[PHASE_LAST]:
             connector.function(connector_context(self.root, connector.name, PHASE_LAST, writer, issues, handoffs=handoffs, settings=OPTIONS))
         self.assertEqual(self.recorded_arguments(), ["plugin install a@m"])
@@ -157,7 +165,7 @@ class PluginsTest(unittest.TestCase):
         self.assertEqual(len(self.recorded_calls()), 2)
         (found,) = issues.as_dicts()
         self.assertIn("a@m", found["message"])
-        self.assertEqual(found["source"], f"module {MODULE_NAME}, connector install_plugins")
+        self.assertEqual(found["source"], f"module {MODULE_KEY}, connector install_plugins")
 
     def test_a_failed_marketplace_add_skips_its_plugins_with_one_issue_each(self) -> None:
         self.set_environment(FAKE_PROGRAM_FAIL="marketplace add")
@@ -177,10 +185,13 @@ class PluginsTest(unittest.TestCase):
         self.assertEqual(len(issues), 0)
         self.assertEqual(self.recorded_failures(), {})
 
-    def test_the_option_set_to_false_runs_nothing_and_a_value_that_is_no_boolean_is_an_issue(self) -> None:
+    def test_the_option_set_to_false_runs_nothing_and_a_value_that_is_no_boolean_takes_its_default_with_one_issue(self) -> None:
         self.assertEqual(len(self.run_connector(written_settings({"a@m": True}), {**OPTIONS, "install_plugins": False})), 0)
-        self.assertEqual(len(self.run_connector(written_settings({"a@m": True}), {**OPTIONS, "install_plugins": "no"})), 1)
         self.assertEqual(self.recorded_calls(), [])
+        issues = self.run_connector(written_settings({"a@m": True}), {**OPTIONS, "install_plugins": "no"})
+        self.assertEqual(len(issues), 1)
+        self.assertIn("so its default applies", issues.as_dicts()[0]["message"])
+        self.assertEqual(self.recorded_arguments(), ["plugin install a@m"] if DEFAULT_OPTIONS["install_plugins"] else [])
 
     def test_a_plugin_that_is_installed_already_runs_nothing(self) -> None:
         self.mark_installed(["a@m"])
@@ -204,13 +215,15 @@ class PluginsTest(unittest.TestCase):
         self.assertNotIn("a@m", messages[1])
         self.assertEqual(self.recorded_failures(), {"a@m": DAY.isoformat(), "b@m": DAY.isoformat(), "c@m": DAY.isoformat()})
 
-    def test_the_budget_option_must_be_a_number_above_zero(self) -> None:
+    def test_a_budget_option_that_is_no_number_above_zero_takes_its_default_with_one_issue(self) -> None:
         for value in (0, -1, "30", True, None):
             with self.subTest(value=value):
                 issues = self.run_connector(written_settings({"a@m": True}), {**OPTIONS, "plugin_install_seconds": value})
                 self.assertEqual(len(issues), 1)
                 self.assertIn(self.plugins.BUDGET_OPTION, issues.as_dicts()[0]["message"])
-        self.assertEqual(self.recorded_calls(), [])
+                self.assertIn("so its default applies", issues.as_dicts()[0]["message"])
+                self.assertEqual(self.recorded_arguments(), ["plugin install a@m"])
+                self.calls.unlink()
 
     def test_a_failed_plugin_is_not_tried_again_the_same_day_but_is_the_next_day(self) -> None:
         self.set_environment(FAKE_PROGRAM_FAIL="install a@m")
@@ -228,6 +241,34 @@ class PluginsTest(unittest.TestCase):
         self.assertEqual(self.recorded_arguments(), ["plugin install a@m"])
         self.assertEqual(self.recorded_failures(), {"a@m": NEXT_DAY.isoformat()})
 
+    def test_a_failed_install_is_recorded_in_the_wired_folder_and_listed_in_the_wiring_log(self) -> None:
+        self.set_environment(FAKE_PROGRAM_FAIL="install a@m")
+        _issues, changes = self.wire(written_settings({"a@m": True}))
+        path = self.plugins.failures_path(MODULE_KEY)
+        self.assertEqual(self.recorded_failures(), {"a@m": DAY.isoformat()})
+        self.assertIn(Change(ACTION_CREATE, path), changes)
+        self.assertIn(path, read_log(self.wired / WIRING_LOG_FILE_NAME).file_paths())
+
+    def test_unwiring_removes_the_record_of_failed_installs(self) -> None:
+        self.set_environment(FAKE_PROGRAM_FAIL="install a@m")
+        self.wire(written_settings({"a@m": True}))
+        record = self.wired / self.plugins.failures_path(MODULE_KEY)
+        self.assertTrue(record.exists())
+        issues = Issues()
+        unwire_wired_folders(self.profile, BRAND, issues)
+        self.assertFalse(record.exists())
+        self.assertEqual(issues.as_dicts(), [])
+
+    def test_a_dry_run_keeps_the_record_as_it_is(self) -> None:
+        self.set_environment(FAKE_PROGRAM_FAIL="install a@m")
+        self.wire(written_settings({"a@m": True}))
+        self.calls.unlink()
+        self.set_day(NEXT_DAY)
+        _issues, changes = self.wire(written_settings({"a@m": True}), dry_run=True)
+        self.assertEqual(self.recorded_calls(), [])
+        self.assertEqual([change for change in changes if change.path == self.plugins.failures_path(MODULE_KEY)], [])
+        self.assertEqual(self.recorded_failures(), {"a@m": DAY.isoformat()})
+
     def test_a_record_is_dropped_when_the_plugin_installs_is_installed_or_is_no_longer_enabled(self) -> None:
         self.set_environment(FAKE_PROGRAM_FAIL="install")
         self.run_connector(written_settings({"a@m": True, "b@m": True, "c@m": True}))
@@ -235,9 +276,11 @@ class PluginsTest(unittest.TestCase):
         self.set_environment(FAKE_PROGRAM_FAIL="")
         self.set_day(NEXT_DAY)
         self.mark_installed(["b@m"])
-        issues = self.run_connector(written_settings({"a@m": True, "b@m": True}))
+        issues, changes = self.wire(written_settings({"a@m": True, "b@m": True}))
         self.assertEqual(len(issues), 0)
         self.assertEqual(self.recorded_failures(), {})
+        self.assertFalse((self.wired / self.plugins.failures_path(MODULE_KEY)).exists())
+        self.assertIn(Change(ACTION_REMOVE, self.plugins.failures_path(MODULE_KEY)), changes)
 
 
 if __name__ == "__main__":

@@ -2,11 +2,14 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import json
 import unittest
 from pathlib import Path
 
-from baseline.file_names import LOAD_ORDER_FILE_NAME, MODULE_CONFIG_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
+from baseline.file_names import ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
+from lib.options.options_table import END_LINE, START_LINE
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -36,8 +39,8 @@ class ProfileTemplateTest(unittest.TestCase):
     def test_load_order_is_an_empty_list_of_modules(self):
         self.assertEqual(read_object(PROFILE / LOAD_ORDER_FILE_NAME)["modules"], [])
 
-    def test_module_config_has_empty_envs_no_settings_and_no_list_that_would_replace_an_inherited_one(self):
-        config = read_object(PROFILE / MODULE_CONFIG_FILE_NAME)
+    def test_the_envs_file_has_empty_envs_no_settings_and_no_list_that_would_replace_an_inherited_one(self):
+        config = read_object(PROFILE / ENVS_FILE_NAME)
         self.assertNotIn("modules", config)
         self.assertEqual(config["envs"], {})
         self.assertNotIn("secret_envs", config)
@@ -58,10 +61,13 @@ class ModuleTemplateTest(unittest.TestCase):
         headings = [line for line in text.splitlines() if line.startswith("## ")]
         self.assertEqual(len(headings), 4)
 
-    def test_the_readme_has_a_title_and_its_sections(self):
+    def test_the_readme_has_a_title_options_and_the_table_markers(self):
         lines = (MODULE / "README.md").read_text(encoding="utf-8").splitlines()
         self.assertTrue(lines[0].startswith("# "))
-        self.assertGreater(len([line for line in lines if line.startswith("## ")]), 1)
+        self.assertEqual([line for line in lines if line.startswith("## ")], ["## Options"])
+        self.assertEqual(lines.count(START_LINE), 1)
+        self.assertEqual(lines.count(END_LINE), 1)
+        self.assertLess(lines.index(START_LINE), lines.index(END_LINE))
 
 
 if __name__ == "__main__":

@@ -3,22 +3,21 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, write_json, write_stock_profile, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, module_text_of, write_json, write_stock_profile, write_text
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULES_FOLDER_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
 from baseline.wired_folder.places import places_of
 from lib.files.files import render_json_object
+from lib.files.python_file import load_python_file
 from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -33,25 +32,9 @@ ENGINE_MODULE = "shelf"
 CONTENT_TYPE = "notes"
 CLASHING_NAME = "Packet"
 
-# HELPERS ---------------------------------------------------------------- #
-
-
-def load_script():
-    """Import the script by its path, writing no bytecode into the module's folder."""
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location("content_entry_context", SCRIPT)
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-
-
 # VARIABLES ---------------------------------------------------------------- #
 
-CONTEXT = load_script()
+CONTEXT = load_python_file(SCRIPT, once=True)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -80,8 +63,8 @@ class EntryContextTest(unittest.TestCase):
         write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(folder)} for folder in folders.values()]})
         self.wired = self.root / "wired"
         write_text(self.wired / PLACES_FILE_NAME, render_json_object(places_of(self.profile, self.engine, {path_key(folder): folder for folder in folders.values()}).to_dict()))
-        self.handler_key = path_key(folders[HANDLER])
-        self.bringer_key = path_key(folders[BRINGER])
+        self.handler_text = module_text_of(folders[HANDLER])
+        self.bringer_text = module_text_of(folders[BRINGER])
         self.environ = {"HOME": str(home), WIRED_FOLDER_VARIABLE: str(self.wired)}
 
     def run_script(self, *arguments: str, environ: Optional[Dict[str, str]] = None) -> Tuple[int, str, str]:
@@ -106,11 +89,11 @@ class EntryContextTest(unittest.TestCase):
         before = self.written_files()
         code, output, errors = self.run_script(CONTENT_TYPE)
         self.assertEqual(code, 0, errors)
-        self.assertIn(f"handled by {self.handler_key}", self.section(output, "Content-type")[0])
+        self.assertIn(f"handled by {self.handler_text}", self.section(output, "Content-type")[0])
         places = self.section(output, "Places")
         self.assertEqual(places, [
-            f"- {self.handler_key}: {self.modules / HANDLER / 'content' / CONTENT_TYPE} (exists)",
-            f"- {self.bringer_key}: {self.modules / BRINGER / 'content' / CONTENT_TYPE} (exists)",
+            f"- {self.handler_text}: {self.modules / HANDLER / 'content' / CONTENT_TYPE} (exists)",
+            f"- {self.bringer_text}: {self.modules / BRINGER / 'content' / CONTENT_TYPE} (exists)",
         ])
         self.assertEqual(self.written_files(), before)
 
@@ -121,18 +104,27 @@ class EntryContextTest(unittest.TestCase):
         self.assertEqual(self.section(self.run_script(CONTENT_TYPE)[1], "Limits"), ["- text_chars: 77"])
 
     def test_the_entries_that_hold_every_word_of_the_keyword_show_whether_each_is_in_effect(self) -> None:
-        self.assertEqual(self.section(self.run_script(CONTENT_TYPE, "dough")[1], "Entries that hold"), [f"- Proofing: module {self.handler_key}, in effect"])
+        self.assertEqual(self.section(self.run_script(CONTENT_TYPE, "dough")[1], "Entries that hold"), [f"- Proofing: module {self.handler_text}, in effect"])
         self.assertEqual(
             self.section(self.run_script(CONTENT_TYPE, "paper", "bag")[1], "Entries that hold"),
-            [f"- {CLASHING_NAME}: module {self.handler_key}, not in effect", f"- {CLASHING_NAME}: module {self.bringer_key}, in effect"],
+            [f"- {CLASHING_NAME}: module {self.handler_text}, not in effect", f"- {CLASHING_NAME}: module {self.bringer_text}, in effect"],
         )
         for keyword in (("doug",), ("dough", "oven")):
             with self.subTest(keyword=keyword):
                 self.assertEqual(self.section(self.run_script(CONTENT_TYPE, *keyword)[1], "Entries that hold"), ["(none)"])
 
+    def test_a_validator_that_cannot_load_has_its_problem_printed_under_the_entries(self) -> None:
+        write_text(self.folders[HANDLER] / "utils" / "notes" / "validate.py", "raise RuntimeError('broken validator')\n")
+        code, output, errors = self.run_script(CONTENT_TYPE)
+        self.assertEqual(code, 0, errors)
+        shown = self.section(output, "Entries that hold")
+        self.assertEqual(len(shown), 1)
+        self.assertIn("validator failed to load", shown[0])
+        self.assertIn("broken validator", shown[0])
+
     def test_a_name_that_two_modules_define_is_listed_with_the_later_module_in_effect(self) -> None:
         clashes = self.section(self.run_script(CONTENT_TYPE)[1], "Names that two modules define")
-        self.assertEqual(clashes, [f"- {CLASHING_NAME}: modules {self.handler_key}, {self.bringer_key}; in effect: {self.bringer_key}"])
+        self.assertEqual(clashes, [f"- {CLASHING_NAME}: modules {self.handler_text}, {self.bringer_text}; in effect: {self.bringer_text}"])
 
     def test_a_missing_or_unknown_content_type_lists_the_content_types_and_exits_with_a_usage_error(self) -> None:
         for arguments in ((), ("no-such-type",)):
@@ -145,7 +137,7 @@ class EntryContextTest(unittest.TestCase):
     def test_no_wired_folder_or_no_places_file_is_a_usage_error(self) -> None:
         cases: Sequence[Tuple[List[str], Dict[str, str]]] = (
             ([CONTENT_TYPE], {"HOME": self.environ["HOME"]}),
-            ([CONTENT_TYPE, "--wired", str(self.root / "elsewhere")], self.environ),
+            ([CONTENT_TYPE], {**self.environ, WIRED_FOLDER_VARIABLE: str(self.root / "elsewhere")}),
         )
         for arguments, environ in cases:
             with self.subTest(arguments=arguments):

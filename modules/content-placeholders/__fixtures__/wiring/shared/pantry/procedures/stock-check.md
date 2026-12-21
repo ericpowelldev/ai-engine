@@ -1,7 +1,6 @@
 ---
 name: stock-check
 description: Check the stock of the pantry.
-started_by: both
 ---
 
 {{INCLUDE:docs/shelf.md#Labels}}

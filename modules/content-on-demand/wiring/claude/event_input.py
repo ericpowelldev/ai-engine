@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Mapping, Optional
 
+from lib.forms.handed import text_of
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 # The folder of the project that Claude sets for a hook; the event's `cwd` stands in when it is unset.
@@ -32,12 +34,6 @@ def read_event(event_text: Optional[str] = None) -> dict:
     return event if isinstance(event, dict) else {}
 
 
-def text_field(values: Mapping, key: str) -> str:
-    """Give a field that is a text, or an empty text."""
-    value = values.get(key)
-    return value if isinstance(value, str) else ""
-
-
 def tool_input(event: Mapping) -> dict:
     """Give the input of the tool that the event is about, empty when it has none."""
     found = event.get("tool_input")
@@ -46,30 +42,30 @@ def tool_input(event: Mapping) -> dict:
 
 def is_workers_call(event: Mapping) -> bool:
     """Tell whether the event comes from a worker's call, which loading on demand leaves alone."""
-    return bool(text_field(event, "agent_id"))
+    return bool(text_of(event, "agent_id"))
 
 
 def session_id(event: Mapping) -> str:
     """Give the session's identifier of the event."""
-    return text_field(event, "session_id")
+    return text_of(event, "session_id")
 
 
 def written_file(event: Mapping) -> str:
     """Give the path of the file that a write tool writes, or empty."""
     values = tool_input(event)
-    return next((text_field(values, key) for key in FILE_KEYS if text_field(values, key)), "")
+    return next((text_of(values, key) for key in FILE_KEYS if text_of(values, key)), "")
 
 
 def loaded_name(event: Mapping) -> str:
     """Give the name of the skill that a tool loaded, or of the command that a prompt expanded, or empty."""
-    return text_field(tool_input(event), "skill") or text_field(event, "command_name")
+    return text_of(tool_input(event), "skill") or text_of(event, "command_name")
 
 
 def base_folder(event: Mapping, environ: Mapping[str, str]) -> str:
     """Give the folder that a written file's path is taken relative to: the project's folder, else the event's working folder."""
-    return environ.get(PROJECT_FOLDER_VARIABLE, "") or text_field(event, "cwd")
+    return environ.get(PROJECT_FOLDER_VARIABLE, "") or text_of(event, "cwd")
 
 
 def start_source(event: Mapping) -> str:
     """Give how the session started: `startup`, `resume`, `clear`, or `compact`."""
-    return text_field(event, "source")
+    return text_of(event, "source")

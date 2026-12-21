@@ -2,7 +2,7 @@
 
 It exits 2 with a message when the name, the session, or the session's wired folder cannot be used, and 1 when the value cannot be written.
 
-Usage: run.sh run <entry name> set <name> <value> [--session <id>]
+Usage: engine.py run <module path> set <name> <value> [--session <id>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #

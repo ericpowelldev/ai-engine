@@ -1,19 +1,21 @@
-"""The audit `layout`: what breaks the form of a module: its `module.json`, its root, its `wiring/` folder, the tests of its `utils/` topics, the place of its tests and fixtures, and its audit items."""
+"""The audit `layout`: what breaks the form of a module: its `module.json`, its root, its `wiring/` folder, the tests of its `utils/` topics, the place of its tests and fixtures, its two documents, and its audit items."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
+from baseline.creating.module import TEMPLATE_PARTS
 from baseline.file_names import MODULE_FILE_NAME
 from baseline.issues.issues import Issues
 from baseline.modules.declaration import read_declaration
 from baseline.modules.engine_version import read_engine_version
 from lib.audits.findings import Finding
-from lib.audits.inventory import CACHE_FOLDER, FIXTURES_FOLDER, TESTS_FOLDER
+from lib.audits.inventory import CACHE_FOLDER, FIXTURES_FOLDER, TESTS_FOLDER, read_lines
 from lib.audits.neutral_parts import WIRING_FOLDER
 from lib.files.python_file import load_python_file
 from lib.forms.audit_items import AUDIT_ITEMS_FILE, read_audit_items
@@ -26,9 +28,16 @@ declared_object = audit_session.declared_object
 # CONSTANTS ---------------------------------------------------------------- #
 
 AUDIT_NAME = "layout"
-DECLARED_FIELDS = ("content_types", "engine_version", "name", "options", "scripts")
+DOCS_FOLDER = "docs"
+
+# The sentence in quotes that the template's `README.md` gives for a module that has a `docs/` folder.
+DOCS_LINE = re.compile(r'"(`docs/`[^"]*)"')
+DECLARED_FIELDS =("content_types", "engine_version", "name", "options", "scripts")
 KNOWN_ENTRIES = (FIXTURES_FOLDER, TESTS_FOLDER, "audit", "content", "docs", "MAINTENANCE.md", MODULE_FILE_NAME, "procedures", "README.md", "utils", WIRING_FOLDER)
-REQUIRED_FILES = (MODULE_FILE_NAME, "README.md", "MAINTENANCE.md")
+MAINTENANCE_FILE = "MAINTENANCE.md"
+README_FILE = "README.md"
+REQUIRED_FILES = (MODULE_FILE_NAME, README_FILE, MAINTENANCE_FILE)
+SECTION_MARK = "## "
 SCRIPT_SUFFIXES = (".py", ".sh")
 TEST_FILE_PATTERN = "test_*.py"
 UTILS_FOLDER = "utils"
@@ -135,6 +144,35 @@ def misplaced_findings(folder: Path) -> List[Finding]:
     return findings
 
 
+def read_template(engine_root: Path, name: str) -> Optional[str]:
+    """Read a file of the engine's module template, giving None when it cannot be read."""
+    try:
+        return engine_root.joinpath(*TEMPLATE_PARTS, name).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+
+
+def document_findings(folder: Path, engine_root: Path) -> List[Finding]:
+    """Report each heading of the template's `MAINTENANCE.md` that the module's lacks, and a `README.md` without the line that says `docs/` holds one document per concept when the module has a `docs/` folder."""
+    findings: List[Finding] = []
+    maintenance_template = read_template(engine_root, MAINTENANCE_FILE)
+    readme_template = read_template(engine_root, README_FILE)
+    if maintenance_template is None or readme_template is None:
+        return [Finding(AUDIT_NAME, "", 0, f"the module template cannot be read from {engine_root.joinpath(*TEMPLATE_PARTS)}")]
+    if (folder / MAINTENANCE_FILE).is_file():
+        written = {line.strip() for line in read_lines(folder / MAINTENANCE_FILE)}
+        findings += [
+            Finding(AUDIT_NAME, MAINTENANCE_FILE, 0, f"the document lacks the heading {heading}")
+            for heading in (line.strip() for line in maintenance_template.splitlines() if line.startswith(SECTION_MARK))
+            if heading not in written
+        ]
+    docs_line = DOCS_LINE.search(readme_template)
+    if docs_line and (folder / DOCS_FOLDER).is_dir() and (folder / README_FILE).is_file():
+        if docs_line.group(1) not in "\n".join(read_lines(folder / README_FILE)):
+            findings.append(Finding(AUDIT_NAME, README_FILE, 0, f"the module has a {DOCS_FOLDER}/ folder and the document lacks the line {docs_line.group(1)}"))
+    return findings
+
+
 def items_findings(folder: Path) -> List[Finding]:
     """Report each problem of the module's audit items."""
     _items, problems = read_audit_items(folder)
@@ -154,5 +192,6 @@ def run(context: AuditContext) -> List[Finding]:
         + wiring_findings(folder)
         + topic_findings(folder)
         + misplaced_findings(folder)
+        + document_findings(folder, context.engine_root)
         + items_findings(folder)
     )

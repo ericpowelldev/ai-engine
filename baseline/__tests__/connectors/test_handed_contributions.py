@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import json
 import os
 import shutil
@@ -15,8 +17,9 @@ from baseline.connectors.wire_profile import WireProfileResult, check_named_proc
 from baseline.content.entry import Entry
 from baseline.contributions.collect import AlwaysOnPiece, HandedContributions, OnDemandPiece
 from baseline.contributions.procedures import Procedure
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, WIRED_FOLDER_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, PROFILE_FILE_NAME
 from baseline.issues.issues import Issues
+from baseline.wired_folder.location import wired_folder_of
 from lib.forms.procedure import PROCEDURE
 from lib.names.names import path_key
 
@@ -47,11 +50,11 @@ class HandedContributionsWiringTest(unittest.TestCase):
         modules = [{"path": f"../../engine/modules/{name}"} for name in ("kitchen", "pantry")]
         write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": modules})
         cls.result: WireProfileResult = wire_profile(
-            str(profile), BRAND, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform="linux"
+            str(profile), BRAND, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform="linux", environ={}
         )
         cls.pantry_key = path_key(engine / "modules" / "pantry")
         cls.kitchen_key = path_key(engine / "modules" / "kitchen")
-        folder = profile / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME / BRAND / "bakery"
+        folder = wired_folder_of(profile, BRAND)
         cls.seen = json.loads((folder / "seen.json").read_text(encoding="utf-8"))
 
     @classmethod
@@ -100,7 +103,7 @@ class LateAndNamedTest(unittest.TestCase):
         self.assertEqual([issue.source for issue in issues], ["module two"])
 
     def test_the_check_of_named_procedures_covers_handed_procedures_and_pieces(self) -> None:
-        procedures = {"wrap": Procedure("wrap", "one", "Wrap.", "both", "Then {{PROCEDURE:gone}}.")}
+        procedures = {"wrap": Procedure("wrap", "one", "Wrap.", None, "Then {{PROCEDURE:gone}}.")}
         handed = HandedContributions(
             procedures=(),
             on_demand=(OnDemandPiece("tidy", "notes", "two", "", "Run {{PROCEDURE:wrap}} and {{PROCEDURE:lost}}.", ()),),

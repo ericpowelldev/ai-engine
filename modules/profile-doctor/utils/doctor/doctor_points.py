@@ -11,15 +11,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from baseline.connectors.wire_profile import wire_profile
-from baseline.file_names import LOCAL_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_FILE_NAME, stock_profile_folder_of
+from baseline.file_names import WIRING_LOG_FILE_NAME, stock_profile_folder_of
 from baseline.issues.issues import Issues
-from baseline.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY
-from baseline.launching.path_entry import bin_folder_of, load_record
+from baseline.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY, load_record
+from baseline.launching.machine import bin_folder_of
 from baseline.profiles.known import is_known_folder, read_known_profiles
 from baseline.profiles.resolve import ResolvedProfile
 from baseline.scripts.python_version import MINIMUM_PYTHON_VERSION
-from baseline.wired_folder.location import wired_folder_of
+from baseline.wired_folder.location import wired_folder_of, wired_folders_in
 from baseline.wired_folder.log import read_log
+from lib.names.names import same_folder
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -44,14 +45,15 @@ class DoctorMachine:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-RUN_SCRIPT = '"$ENGINE_ROOT/baseline/scripts/run.sh"'
+RUN_SCRIPT = 'python3 "$ENGINE_ROOT/engine.py"'
+
+# The names of the points that are not one per wired folder
+PYTHON_POINT = "Python"
+PROFILE_POINT = "profile"
+KNOWN_POINT = "known"
+LAUNCHERS_POINT = "launchers"
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def _same_folder(first: str, second: str) -> bool:
-    """Tell whether two paths name one folder, however each is reached."""
-    return os.path.realpath(first) == os.path.realpath(second)
 
 
 def _first_issue(issues: Issues) -> str:
@@ -81,23 +83,14 @@ def recorded_launchers(engine_root: str, profile_folder: str) -> Tuple[Optional[
     entries = record.get(LAUNCHERS_KEY)
     found: Dict[str, List[str]] = {}
     for file_name, entry in sorted(entries.items() if isinstance(entries, dict) else ()):
-        if isinstance(entry, dict) and isinstance(entry.get(PROFILE_KEY), str) and _same_folder(entry[PROFILE_KEY], profile_folder):
+        if isinstance(entry, dict) and isinstance(entry.get(PROFILE_KEY), str) and same_folder(entry[PROFILE_KEY], profile_folder):
             found.setdefault(str(entry.get(BRAND_KEY, "")), []).append(file_name)
     return found, None
 
 
-def wired_folders_of(profile_folder: str) -> List[Path]:
-    """List each wired folder of a profile, `.local/wired/<brand>/<name>/`, that holds a wiring's log, in name order."""
-    root = Path(profile_folder) / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME
-    if not root.is_dir():
-        return []
-    return [
-        folder
-        for brand in sorted(root.iterdir())
-        if brand.is_dir()
-        for folder in sorted(brand.iterdir())
-        if (folder / WIRING_LOG_FILE_NAME).is_file()
-    ]
+def wired_point_name(brand: str, project_folder: Optional[str]) -> str:
+    """Name the point of one wired folder: by its brand, and by the project's profile that its log names when it names one."""
+    return f"wired {brand} with {project_folder}" if project_folder else f"wired {brand}"
 
 
 def dry_run_issues(profile_folder: str, brand: str, project_folder: Optional[str], machine: DoctorMachine) -> Issues:
@@ -110,6 +103,7 @@ def dry_run_issues(profile_folder: str, brand: str, project_folder: Optional[str
             stock_profile_folder=stock_profile_folder_of(machine.engine_root),
             home_folder=machine.home_folder,
             platform=machine.platform,
+            environ=os.environ,
             project_profile_folder=project_folder,
             dry_run=True,
         )
@@ -128,33 +122,33 @@ def python_point(version_info: Sequence[Any] = sys.version_info) -> Point:
     version = ".".join(str(part) for part in version_info[:3])
     needed = ".".join(str(part) for part in MINIMUM_PYTHON_VERSION)
     if tuple(version_info[:2]) >= MINIMUM_PYTHON_VERSION:
-        return Point("Python", True, f"Python {version} runs the engine")
-    return Point("Python", False, f"Python {version} is older than {needed}: install Python {needed} or newer")
+        return Point(PYTHON_POINT, True, f"Python {version} runs the engine")
+    return Point(PYTHON_POINT, False, f"Python {version} is older than {needed}: install Python {needed} or newer")
 
 
 def profile_point(resolved: ResolvedProfile, issues: Issues) -> Point:
     """Check that the profile resolves with no issue: its chain, its load order, its modules, and its settings."""
     repair = f"Repair that file, then check the load order with {RUN_SCRIPT} load-order --profile {resolved.profile.folder}."
-    return issues_point("profile", issues, f"the profile {resolved.profile.name} resolves with no issue", repair)
+    return issues_point(PROFILE_POINT, issues, f"the profile {resolved.profile.name} resolves with no issue", repair)
 
 
 def known_point(engine_root: str, profile_folder: str) -> Point:
     """Check that the profile is one of the engine's known profiles."""
     known, lines = read_known_profiles(Path(engine_root))
     if lines:
-        return Point("known", False, f"{'; '.join(lines)}. Repair or remove that file, then add the profile with {RUN_SCRIPT} register {profile_folder}.")
+        return Point(KNOWN_POINT, False, f"{'; '.join(lines)}. Repair or remove that file, then add the profile with {RUN_SCRIPT} register {profile_folder}.")
     if is_known_folder(known, profile_folder):
-        return Point("known", True, "the profile is one of the engine's known profiles")
-    return Point("known", False, f"the profile is not one of the engine's known profiles. Add it with {RUN_SCRIPT} register {profile_folder}.")
+        return Point(KNOWN_POINT, True, "the profile is one of the engine's known profiles")
+    return Point(KNOWN_POINT, False, f"the profile is not one of the engine's known profiles. Add it with {RUN_SCRIPT} register {profile_folder}.")
 
 
 def launchers_point(engine_root: str, profile_folder: str, brands: Sequence[str]) -> Point:
     """Check that each brand the profile lists has its recorded launcher, and that each recorded launcher file is in the engine's launcher folder."""
     if not brands:
-        return Point("launchers", True, "the profile lists no brand, so it has no launcher")
+        return Point(LAUNCHERS_POINT, True, "the profile lists no brand, so it has no launcher")
     launchers, problem = recorded_launchers(engine_root, profile_folder)
     if launchers is None:
-        return Point("launchers", False, f"{problem}. Repair that file, then wire the profile again.")
+        return Point(LAUNCHERS_POINT, False, f"{problem}. Repair that file, then wire the profile again.")
     bin_folder = bin_folder_of(Path(engine_root))
     missing = [
         brand
@@ -162,17 +156,17 @@ def launchers_point(engine_root: str, profile_folder: str, brands: Sequence[str]
         if not launchers.get(brand) or not all((bin_folder / name).is_file() for name in launchers[brand])
     ]
     if not missing:
-        return Point("launchers", True, f"each brand of the profile has its launcher in {bin_folder}")
+        return Point(LAUNCHERS_POINT, True, f"each brand of the profile has its launcher in {bin_folder}")
     repairs = "; ".join(wire_command(profile_folder, brand) for brand in missing)
-    return Point("launchers", False, f"no launcher for the brand(s) {', '.join(missing)}. Wire the profile for each: {repairs}.")
+    return Point(LAUNCHERS_POINT, False, f"no launcher for the brand(s) {', '.join(missing)}. Wire the profile for each: {repairs}.")
 
 
 def wired_point(folder: Path, profile_folder: str, machine: DoctorMachine) -> Point:
     """Check one wired folder of the profile by a dry run of its wiring, with the project's profile that its log names."""
-    brand = folder.parent.name
-    name = f"wired {brand}/{folder.name}"
+    brand = folder.name
     log = read_log(folder / WIRING_LOG_FILE_NAME)
     project_folder = log.project_profile_folder if log is not None else None
+    name = wired_point_name(brand, project_folder)
     if project_folder and not os.path.isdir(project_folder):
         return Point(name, False, f"the project's profile {project_folder} of this wired folder is gone. Remove the folder {folder}, which no launch uses.")
     repair = f"Repair it, then wire again with {wire_command(profile_folder, brand, project_folder)}."
@@ -183,9 +177,9 @@ def unwired_brand_points(resolved: ResolvedProfile) -> List[Point]:
     """Give a failing point for each brand the profile lists whose own wired folder has no wiring's log."""
     profile = resolved.profile
     return [
-        Point(f"wired {brand}/{profile.name}", False, f"the profile is not wired for the brand {brand}. Wire it with {wire_command(profile.folder, brand)}.")
+        Point(wired_point_name(brand, None), False, f"the profile is not wired for the brand {brand}. Wire it with {wire_command(profile.folder, brand)}.")
         for brand in profile.brands
-        if not (wired_folder_of(Path(profile.folder), brand, profile.name) / WIRING_LOG_FILE_NAME).is_file()
+        if not (wired_folder_of(Path(profile.folder), brand) / WIRING_LOG_FILE_NAME).is_file()
     ]
 
 
@@ -217,6 +211,6 @@ def check_points(resolved: ResolvedProfile, resolve_issues: Issues, machine: Doc
         known_point(machine.engine_root, profile.folder),
         launchers_point(machine.engine_root, profile.folder, profile.brands),
     ]
-    points += [wired_point(folder, profile.folder, machine) for folder in wired_folders_of(profile.folder)]
+    points += [wired_point(folder, profile.folder, machine) for folder in wired_folders_in(Path(profile.folder))]
     points += unwired_brand_points(resolved)
     return points

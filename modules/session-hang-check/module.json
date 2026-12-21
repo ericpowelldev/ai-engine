@@ -6,5 +6,6 @@
     "hang_seconds": 600,
     "repeat_seconds": 1800
   },
+  "content_types": [],
   "scripts": {}
 }

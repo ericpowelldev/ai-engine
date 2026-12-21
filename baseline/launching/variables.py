@@ -1,4 +1,4 @@
-"""The variables of a session that launching sets, by name, for the agent and every script it starts, and the envs of a profile that a launch sets beside them."""
+"""The variables of a session that launching sets, by name, for the agent and every script it starts, and the envs of a profile that a script receives beside them."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -13,6 +13,9 @@ from lib.sessions.values import SESSION_ID_VARIABLE
 
 # The form of a variable's name: letters, digits, and underscores, not starting with a digit.
 VARIABLE_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+# The machine's own variables, in capitals, which no env of a profile and no launch fact replaces.
+MACHINE_VARIABLES = frozenset({"HOME", "PATH", "PYTHONPATH", "USERPROFILE"})
 
 # The folder of the launched profile.
 PROFILE_FOLDER_VARIABLE = "ENGINE_PROFILE_FOLDER"
@@ -32,8 +35,8 @@ BRAND_VARIABLE = "ENGINE_BRAND"
 # The wired folder that a launcher wired and started the session's agent on, unset in a session that no launcher started. Only a launch sets it, so a script that states its wired folder leaves it as it is.
 LAUNCHED_WIRED_FOLDER_VARIABLE = "ENGINE_LAUNCHED_WIRED_FOLDER"
 
-# The name of the entry of the module whose script `run.sh run` starts, set for each script it starts and never by a launch.
-ENTRY_NAME_VARIABLE = "ENGINE_ENTRY_NAME"
+# The real folder of the module whose script `engine.py run` starts, set for each script it starts and never by a launch.
+MODULE_FOLDER_VARIABLE = "ENGINE_MODULE_FOLDER"
 
 # Every variable of a session, so that a launch clears the ones an earlier session left before it sets its own. The session's identifier is set at the start of a session, never by a launch.
 SESSION_VARIABLES = (
@@ -43,7 +46,7 @@ SESSION_VARIABLES = (
     ENGINE_ROOT_VARIABLE,
     BRAND_VARIABLE,
     LAUNCHED_WIRED_FOLDER_VARIABLE,
-    ENTRY_NAME_VARIABLE,
+    MODULE_FOLDER_VARIABLE,
     SESSION_ID_VARIABLE,
 )
 
@@ -63,16 +66,16 @@ def session_variables(profile_folder: str, project_profile_folder: Optional[str]
     return variables
 
 
-def env_variables(envs: Mapping[str, str], variables: Mapping[str, str]) -> Tuple[Dict[str, str], List[str]]:
-    """Give the envs of a profile that a launch sets, as written, and a line for each one it skips: a name that is no variable's name, a value with a null character, or a name of a variable of the session or of the given variables, which win. Names are compared without case, as Windows reads them."""
-    taken = {name.upper() for name in (*SESSION_VARIABLES, *variables)}
+def env_variables(envs: Mapping[str, str]) -> Tuple[Dict[str, str], List[str]]:
+    """Give the envs of a profile that a script receives, as written, and a line for each one it skips: a name that is no variable's name, a value with a null character, or the name of a variable of the machine or of a session. Names are compared without case, as Windows reads them."""
+    taken = {*MACHINE_VARIABLES, *(name.upper() for name in SESSION_VARIABLES)}
     kept: Dict[str, str] = {}
     lines: List[str] = []
     for name, value in envs.items():
         if VARIABLE_NAME_PATTERN.match(name) is None:
             lines.append(f"env {name!r} is no variable's name (letters, digits, and underscores, not starting with a digit), so it is not set")
         elif name.upper() in taken:
-            lines.append(f"env {name} has the name of a variable that the launch sets for the session, so the launch's value wins and the env is not set")
+            lines.append(f"env {name} has the name of a variable of the machine or of the session, so it is not set")
         elif "\0" in value:
             lines.append(f"env {name} holds a null character, which no variable can hold, so it is not set")
         else:

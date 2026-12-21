@@ -1,14 +1,13 @@
-"""The amendments of one wiring run: the hand connector gathers them by target and part, the content step of the amend stage applies them to each text whose name is a target, and the read connector reports each target that no text has and each part that a target does not mark."""
+"""The content step of the amend stage: it applies the amendments of the routed content whose target is the text's name to the parts the text marks, and reports each amended part that a marked text does not mark. An amendment whose target no text has is passed over silently."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-import weakref
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Set, Tuple
+from typing import Dict, List
 
 from baseline.content.entry import Entry, entry_source
+from lib.documents.markers import amendable_parts
 
 from .amended_parts import amend_parts
 
@@ -17,24 +16,9 @@ from .amended_parts import amend_parts
 # The actions on each part of each target, in load order: target, then part, then a list of `{"action", "text", "module"}`.
 TargetParts = Dict[str, Dict[str, List[dict]]]
 
-
-@dataclass
-class RunAmendments:
-    """The amendments of one run, the targets that a text of the run has, and the parts that those texts mark, as (target, part)."""
-
-    by_target: TargetParts
-    seen_targets: Set[str] = field(default_factory=set)
-    marked_parts: Set[Tuple[str, str]] = field(default_factory=set)
-
-
 # CONSTANTS ---------------------------------------------------------------- #
 
 CONTENT_TYPE = "amendments"
-
-# VARIABLES ---------------------------------------------------------------- #
-
-# The amendments of each run, by the run's issues, which the connectors and the content steps of one run share: the read connector reports what the content step saw of the run's texts.
-runs: "weakref.WeakKeyDictionary[Any, RunAmendments]" = weakref.WeakKeyDictionary()
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -55,42 +39,27 @@ def amending_modules(actions: List[dict]) -> List[str]:
     return list(dict.fromkeys(action["module"] for action in actions))
 
 
-# CORE - HAND CONNECTOR ---------------------------------------------------------------- #
-
-
-def prepare_amendments(context) -> None:
-    """Gather the routed amendments of the run for the content step."""
-    runs[context.issues] = RunAmendments(target_parts(list(context.content.get(CONTENT_TYPE, ()))))
+def report_unmarked_parts(text: str, facts, issues, parts: Dict[str, List[dict]]) -> None:
+    """Add an issue for each amended part that the text does not mark, once per amending module. A text with no marker at all is not judged: a target's other texts, such as a description beside a body, may carry the markers."""
+    marked = {part.name for part in amendable_parts(text)[0]}
+    if not marked:
+        return
+    for part, actions in parts.items():
+        if part in marked:
+            continue
+        for module in amending_modules(actions):
+            source = entry_source(issues.module_source(module), CONTENT_TYPE, facts.name)
+            issues.add(source, f"amends the part {part}, which {facts.name} does not mark as amendable")
 
 
 # CORE - CONTENT STEP ---------------------------------------------------------------- #
 
 
 def amend_text(text: str, facts, issues) -> str:
-    """Content step of the amend stage: apply the amendments whose target is the text's name to the parts the text marks, the markers staying."""
-    run = runs.get(issues)
-    parts = run.by_target.get(facts.name) if run is not None else None
+    """Content step of the amend stage: apply the amendments whose target is the text's name to the parts the text marks, the markers staying, and report each amended part that the text does not mark."""
+    parts = target_parts(list(facts.context.content.get(CONTENT_TYPE, ()))).get(facts.name)
     if not parts:
         return text
-    run.seen_targets.add(facts.name)
-    amended, marked = amend_parts(text, parts)
-    run.marked_parts.update((facts.name, part) for part in marked)
+    amended, _marked = amend_parts(text, parts)
+    report_unmarked_parts(text, facts, issues, parts)
     return amended
-
-
-# CORE - READ CONNECTOR ---------------------------------------------------------------- #
-
-
-def report_amendments(context) -> None:
-    """Warn about each amended text that is absent from the run, and each amended part that its text does not mark, once per amending module."""
-    run = runs.pop(context.issues, None)
-    if run is None:
-        return
-    for target, parts in run.by_target.items():
-        for part, actions in parts.items():
-            for module in amending_modules(actions):
-                source = entry_source(module, CONTENT_TYPE, target)
-                if target not in run.seen_targets:
-                    context.issues.add(source, f"amends the part {part} of {target}, and no loaded module brings a text named {target}")
-                elif (target, part) not in run.marked_parts:
-                    context.issues.add(source, f"amends the part {part}, which {target} does not mark as amendable")

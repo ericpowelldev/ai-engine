@@ -1,10 +1,10 @@
 # How the orientation report is made
 
-The orientation report is made in two moments. At each wiring, the shared wiring settles which parts the report has and writes them to the parts file. At the start of a session, and each time the script `report` runs, the report is built from that file: the part `issues` first, then each part of the file, chosen and cut as the file says. The document `session-start.md` gives the steps of a session's start, and the README gives the options; this document gives the detail of each moment.
+The orientation report is made in two moments. At each wiring, the shared wiring settles which parts the report has and writes them to the parts file. At the start of a session, and each time the script `report` runs, the report is built from that file: the part `issues` first, then each part of the file, chosen and cut as the file says. The README gives the options; this document gives the detail of each moment.
 
 ## The parts file
 
-The last connector of `wiring/shared/report_parts.py` writes the parts file, `<entry name>/report-parts.json` in the wired folder, where `<entry name>` is the module's entry name in the load order. Its form belongs to `utils/report/parts_file.py`:
+The last connector of `wiring/shared/report_parts.py` writes the parts file, `<module key>/report-parts.json` in the wired folder. Its form belongs to `utils/report/parts_file.py`:
 
 ```json
 {
@@ -14,18 +14,15 @@ The last connector of `wiring/shared/report_parts.py` writes the parts file, `<e
 }
 ```
 
-- `parts` holds each part handed in the form `orientation_report_part` of the engine's library, in the order handed, then the part `entry documents`. A part is a text, or a module's script with the arguments that come before the folder; `lib/forms/forms.md` gives the form.
+- `parts` holds each part handed in the form `orientation_report_part` of the engine's library, in the order handed, then the part `entry documents`. A part is a text, or a module's script with its arguments; `lib/forms/forms.md` gives the form.
 - The part `entry documents` is a script part of this module's script `entry-documents`, whose arguments are each instruction file of a project handed under `instruction_files`, each once and in the order handed, then `README.md`. A value under `instruction_files` that is no object with a file name, or whose name holds a slash, is a wiring issue and is left out.
-- `shown_parts` and `part_chars` are the module's options as the profile's settings resolve them. An option of the wrong form is a wiring issue, and the file then holds an empty list (every part shows) or zero (no part is cut).
+- `shown_parts` and `part_chars` are the module's options as the profile's settings resolve them. An option of the wrong form is a wiring issue. A `shown_parts` of the wrong form is written as an empty list (every part shows), and a `part_chars` of the wrong form is written as its default.
 
 When the file is read, a part that is not in the form of a part is left out, a `shown_parts` that is no list of texts reads as an empty list, and a `part_chars` that is no whole number reads as zero. A file that is missing, cannot be read, or holds no list `parts` stops the report.
 
 ## The issues of the report
 
-The report states the issues of one wiring of the session's profile:
-
-- **From the wiring's log:** when the session starts right after its launcher wired the profile, the issues are those that the wiring's log of the wired folder holds. A logged issue without a text source and a text message is left out.
-- **From a wiring run again:** otherwise, the profile named in the wired folder's places file is wired again for the brand of the wiring's log, with the project's profile of the places file laid over it, and the issues are those of that run. A run that fails is one issue, with the source `wiring`.
+The report states the issues of the last wiring of the session's profile: those that the wiring's log of the wired folder holds. Every launch wires the profile before the session starts, so the log is that launch's. A logged issue without a text source and a text message is left out. Making the report wires nothing and writes nothing, so a resumed, cleared, or compacted session sees the issues of its launch.
 
 A wired folder without a wiring's log that names a brand, or without a usable places file, stops the report.
 
@@ -33,13 +30,13 @@ The part `issues` lists each distinct issue once, as `- <source>: <message>`, in
 
 ## Script parts
 
-Each script part runs at the moment the report is built, through the engine's entry script with `--wired` and the session's wired folder, by the entry name and the script that the part names. Its arguments are those of the part, then the folder the session started in. It runs in that folder when the folder exists, with no input, and with the session's environment, in which the wired folder, the brand, and the session's identifier are set to the session's. An identifier that is not valid is left out of the environment.
+Each script part runs at the moment the report is built, through the engine's entry script with `--wired` and the session's wired folder, by the module folder and the script that the part names. Its arguments are those of the part alone, and it reads the folder the session started in as its working folder. It runs in that folder when it exists, with no input, and with the session's environment, in which the wired folder, the brand, and the session's identifier are set to the session's. An identifier that is not valid is left out of the environment.
 
 The part's text is the script's output. A script that runs over `SCRIPT_PART_TIMEOUT_SECONDS` of `utils/report/start_report.py`, does not start, or exits with a code other than zero gives in place of its output one line that says why, with the first line of its error output when there is one. A script that prints nothing gives an empty part.
 
 ## The printed report
 
-The report opens with the title `# Orientation report`, and each part follows under the heading `## <part name>`, in the order of the parts. A part shows when `shown_parts` is empty or names it. A part whose text is empty or only blank lines is left out.
+The report opens with its header: the title, the line that names the working folder, and the fixed line that says what it is (the constants `REPORT_TITLE`, `WORKING_FOLDER_LINE`, and `WORKING_FOLDER_NOTE` of `utils/report/report_text.py`). Each part follows under the heading `## <part name>`, in the order of the parts. A part shows when `shown_parts` is empty or names it. A part whose text is empty or only blank lines is left out.
 
 Each part is cut to `part_chars`:
 
@@ -48,9 +45,11 @@ Each part is cut to `part_chars`:
 
 ## Starting the report
 
+At the start of a session, the brand's action reads the folder and the session's identifier from the event's input, then builds and prints the report.
+
 | Start | The issues | When the report cannot be made |
 |---|---|---|
-| The brand's action at the start of a session | From the wiring's log, or from a run again, as the brand's wiring decides | One line in place of the report, and the session starts |
-| The script `report` | Always from a run again | A message, and the exit code `FAILURE_EXIT_CODE` of `baseline/scripts/script_output.py` |
+| The brand's action at the start of a session | From the wiring's log | One line in place of the report, and the session starts |
+| The script `report` | From the wiring's log | A message, and the exit code `FAILURE_EXIT_CODE` of `baseline/scripts/script_output.py` |
 
-The script `report` reads the session's wired folder from the variable of the wired folder that the engine sets in a session, and the session's identifier from the variable of the identifier when it is set. Without a wired folder it gives a message and the exit code `USAGE_EXIT_CODE` of the same file, since the engine did not start the session. The procedure `orient` runs it with the folder the session works in.
+The script `report` reads the session's wired folder from the variable of the wired folder that the engine sets in a session, and the session's identifier from the variable of the identifier when it is set. Without a wired folder it gives a message and the exit code `USAGE_EXIT_CODE` of the same file, since the engine did not start the session. The procedure `orient` runs it with the working folder.

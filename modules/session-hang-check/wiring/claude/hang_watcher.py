@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import List, Optional
 
 from lib.files.python_file import load_python_file
-from lib.sessions.watching import Clock, text_of
+from lib.forms.handed import text_of
+from lib.sessions.watching import Clock
 
 HANG_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "hang"
 
@@ -51,6 +52,6 @@ def session_event(event: dict) -> SessionEvent:
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def watch(event: dict, wired_folder: Path, entry_name: str, clock: Clock) -> Optional[str]:
-    """Watch the session of the hook's input with the settings of the module's entry, and give the wake message, or None."""
-    return hang_check.watch_session(session_event(event), wired_folder, entry_name, clock)
+def watch(event: dict, wired_folder: Path, module_key: str, clock: Clock) -> Optional[str]:
+    """Watch the session of the hook's input with the settings of the module, and give the wake message, or None."""
+    return hang_check.watch_session(session_event(event), wired_folder, module_key, clock)

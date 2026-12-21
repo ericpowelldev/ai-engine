@@ -1,14 +1,15 @@
 """entry_documents.py: print the part of the orientation report that lists the entry documents at the root of the folder a session started in.
 
-The arguments are the file names of the entry documents, then the folder. It prints the introduction line and the absolute path of each named file that exists at the folder's root, in the order named, and prints nothing when none exists.
+The arguments are the file names of the entry documents. It prints the introduction line and the absolute path of each named file that exists at the root of the working folder, in the order named, and prints nothing when none exists.
 
-Usage: run.sh run <entry name> entry-documents <file name>... <folder>
+Usage: engine.py run <module path> entry-documents <file name>...
 """
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import List, Optional, Sequence
@@ -36,11 +37,11 @@ def entry_documents_text(folder: str, names: Sequence[str]) -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    """Print the part for the folder, the last argument, and give 0."""
+    """Print the part for the working folder and give 0."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     if not arguments:
         return 0
-    text = entry_documents_text(arguments[-1], arguments[:-1])
+    text = entry_documents_text(os.getcwd(), arguments)
     if text:
         print(text)
     return 0

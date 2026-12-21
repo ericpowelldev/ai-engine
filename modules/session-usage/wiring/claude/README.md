@@ -7,7 +7,7 @@ This wiring runs the collector on the Claude events that end a turn, a subagent,
 `connectors.py` runs two connectors:
 
 - **`hand_usage_part` of `usage_part.py`**, a hand connector, hands the part `usage` in the form `status_line_part` of the engine's library, whose command starts the script `status-line` of this module through the engine's entry script with `--wired` and the wired folder.
-- **`hand_usage_hooks` of `usage_hooks.py`**, a read connector, hands under `claude_settings`, the handoff that the settings file of Claude's wiring reads, the hooks that start the script `collect` with the wired folder and a wait for the ledger's lock. It hands them only when a transcript reader is handed for the brand `claude`; the shared wiring reports a missing one.
+- **`hand_usage_hooks` of `usage_hooks.py`**, a read connector, hands under `claude_settings`, the handoff that the settings file of Claude's wiring reads, the hooks that start the script `collect` with a wait for the ledger's lock. It hands them only when a transcript reader is handed for the brand `claude`; the shared wiring reports a missing one.
 
 | Event | How it runs | Its time limit | Its wait for the lock |
 |---|---|---|---|
@@ -21,7 +21,7 @@ The constants are those of `usage_hooks.py`. The hook of `SessionEnd` is waited 
 `collect_event.py` is the script `collect` for Claude. It reads the hook's JSON input on standard input:
 
 - `Stop` and `SessionEnd` give the end of a turn, from `session_id` and `transcript_path`.
-- `SubagentStop` with `agent_transcript_path` gives a worker that ended: its transcript, `agent_id`, and its type from `agent_type`, else from the subagent's metadata beside its transcript. The metadata's `toolUseId` names the call that launched the subagent. The metadata is read through the Claude transcript reader's own `read_worker_meta`, beyond the functions that the engine's library names for a reader.
+- `SubagentStop` with `agent_transcript_path` gives a worker that ended: its transcript, `agent_id`, and its type from `agent_type`, else from the subagent's metadata beside its transcript. The metadata's `toolUseId` names the call that launched the subagent. The metadata is read through the transcript reader's `read_worker_meta`, one of the functions that the engine's library names for a reader: `load_reader` refuses a reader that lacks it.
 
 It prints nothing and always exits 0, so it never holds a session up or blocks it.
 

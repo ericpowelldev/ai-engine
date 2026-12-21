@@ -8,7 +8,7 @@ import hashlib
 import os
 import re
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterable, Optional
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -17,18 +17,6 @@ PATH_NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 # The count of hexadecimal digits of a path hash.
 PATH_HASH_DIGITS = 12
-
-# HELPERS ---------------------------------------------------------------- #
-
-
-def _is_inside(path: Path, folder: Path) -> bool:
-    """Tell whether a path lies inside a folder."""
-    try:
-        Path(path).resolve().relative_to(Path(folder).resolve())
-    except ValueError:
-        return False
-    return True
-
 
 # CORE - PATH AND LAUNCHER NAMES ---------------------------------------------------------------- #
 
@@ -52,7 +40,7 @@ def launcher_name_issue(brand: str, profile_name: str, exempt_folders: Iterable[
     found = shutil.which(name)
     if found is None:
         return None
-    if any(_is_inside(Path(found), folder) for folder in exempt_folders):
+    if any(is_inside(found, folder) for folder in exempt_folders):
         return None
     return f"the launcher name {name!r} is already a program of this machine ({found}), so the launcher would never run"
 
@@ -63,6 +51,28 @@ def launcher_name_issue(brand: str, profile_name: str, exempt_folders: Iterable[
 def real_path(path) -> str:
     """The path with `~` expanded, symlinks resolved, and case folded where the system folds it."""
     return os.path.normcase(os.path.realpath(os.path.expanduser(str(path))))
+
+
+def is_inside(path, folder, *, same_counts: bool = True) -> bool:
+    """Tell whether a path lies inside a folder once links are followed, and whether the folder itself counts when `same_counts` is true."""
+    real, root = real_path(path), real_path(folder)
+    return (same_counts and real == root) or real.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def stays_inside(relative: str) -> bool:
+    """Tell whether a relative path names a place inside its folder: it is neither absolute nor leads up through `..`."""
+    pure = PurePosixPath(relative.replace("\\", "/"))
+    return not pure.is_absolute() and ".." not in pure.parts
+
+
+def same_folder(first, second) -> bool:
+    """Tell whether two paths name one folder, however each is reached."""
+    return real_path(first) == real_path(second)
+
+
+def module_file_path(module_key: str, file_name: str) -> str:
+    """Give the path, in a wired folder, of a module's own file: the folder named for the module's key, and the file's name."""
+    return f"{module_key}/{file_name}"
 
 
 def path_hash(path) -> str:

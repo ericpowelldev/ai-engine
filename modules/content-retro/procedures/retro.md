@@ -1,7 +1,6 @@
 ---
 name: retro
 description: Trace one problem from the work to its cause in the content of the loaded modules, and propose the smallest fix, or none. Use after a mistake that cost work, tokens, or trust.
-started_by: both
 input: the problem
 ---
 
@@ -21,10 +20,10 @@ Say what went wrong and what it cost: work redone, tokens spent, an instruction 
 
 Read around each place the trace reaches, and change nothing:
 
-1. Read the place in full: the document, the entry, the procedure, or the script, never only the lines in question.
+1. Read the place in full, never only the lines in question.
 2. Read the README of its module, and the README of the module that handles its content-type.
-3. Read the files beside it in its folder.
-4. Search the profile's loaded modules for its name, and read around each mention.
+3. Read its neighbors: the files beside it in its folder.
+4. Search the engine, the loaded modules, and the profile for its name, and read around each mention. These are the places that point to it.
 
 The variables `ENGINE_PROFILE_FOLDER` and `ENGINE_PROJECT_PROFILE_FOLDER` name the session's profile and the project's profile laid over it. Their load orders name the loaded modules by path.
 
@@ -48,7 +47,7 @@ For each piece that covers the problem, say whether the agent had it in context 
 | Nothing covers it, and the agent would get it wrong again | Add an entry. |
 | Nothing covers it, and it will not happen again | Add nothing, and say why. |
 
-When in doubt, add nothing. A fix that holds for one project goes in that project's `.module/`, and a fix that holds wider goes in a module of the architect's own, never in a module inside the engine's root.
+When in doubt, add nothing. A fix that holds for one project goes in a module of that project (the recommended place is its `.module/`), and a fix that holds wider goes in a module of the architect's own, never in a module inside the engine's root.
 
 ## 6. Report
 

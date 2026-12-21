@@ -29,9 +29,9 @@ class Connector:
 
 @dataclass
 class ModuleWiring:
-    """One loaded module's wiring for a brand: its connectors per phase, its amendments as (part, function), its content steps as (stage, function), the connectors files that loaded, and those that failed to load."""
+    """One loaded module's wiring for a brand: its connectors per phase, its amendments as (part, function), its content steps as (stage, function), the connectors files that loaded, and those that failed to load. It is named by its module key."""
 
-    name: str
+    key: str
     folder: str
     connectors: Dict[str, List[Connector]] = field(default_factory=dict)
     amendments: List[Tuple[str, Callable]] = field(default_factory=list)
@@ -154,7 +154,7 @@ def _read_file(wiring: ModuleWiring, key: str, folder: str, issues: Issues) -> N
     path = connectors_file_of(wiring.folder, folder)
     if not os.path.isfile(path):
         return
-    source = f"module {wiring.name}, {path}"
+    source = f"{issues.module_source(wiring.key)}, {path}"
     try:
         loaded = load_connectors_file(wiring.folder, key, folder)
     except Exception as error:  # a connectors file is a module's code, and any failure is reported
@@ -169,7 +169,7 @@ def _read_file(wiring: ModuleWiring, key: str, folder: str, issues: Issues) -> N
 
 
 def load_wiring(modules: Sequence, brand: str, issues: Issues) -> List[ModuleWiring]:
-    """Load, for a brand, each module's `wiring/shared/` file and then its `wiring/<brand>/` file, in load order. Each module has a `name` (its module key) and a `folder`. A brand that cannot be one loads nothing, with an issue."""
+    """Load, for a brand, each module's `wiring/shared/` file and then its `wiring/<brand>/` file, in load order. Each module has a `key` (its module key) and a `folder`. A brand that cannot be one loads nothing, with an issue."""
     problem = brand_problem(brand)
     if problem is not None:
         issues.add(f"brand {brand}", problem)
@@ -178,8 +178,8 @@ def load_wiring(modules: Sequence, brand: str, issues: Issues) -> List[ModuleWir
     _namespace_package(NAMESPACE_ROOT, [])
     loaded: List[ModuleWiring] = []
     for module in modules:
-        wiring = ModuleWiring(name=module.name, folder=str(module.folder), connectors={phase: [] for phase in PHASES})
-        key = _package_name(module.name)
+        wiring = ModuleWiring(key=module.key, folder=str(module.folder), connectors={phase: [] for phase in PHASES})
+        key = _package_name(module.key)
         for folder in (SHARED_FOLDER_NAME, brand):
             _read_file(wiring, key, folder, issues)
         loaded.append(wiring)
@@ -187,10 +187,10 @@ def load_wiring(modules: Sequence, brand: str, issues: Issues) -> List[ModuleWir
 
 
 def stated_amendments(wirings: Sequence[ModuleWiring]) -> List[Tuple[str, Callable, str]]:
-    """List every module's amendments in load order as (part, function, entry name)."""
-    return [(part, function, wiring.name) for wiring in wirings for part, function in wiring.amendments]
+    """List every module's amendments in load order as (part, function, module key)."""
+    return [(part, function, wiring.key) for wiring in wirings for part, function in wiring.amendments]
 
 
 def stated_content_steps(wirings: Sequence[ModuleWiring]) -> List[Tuple[str, str, Callable]]:
-    """List every module's content steps in load order as (entry name, stage, function), the form that ordering the steps reads."""
-    return [(wiring.name, stage, function) for wiring in wirings for stage, function in wiring.content_steps]
+    """List every module's content steps in load order as (module key, stage, function), the form that ordering the steps reads."""
+    return [(wiring.key, stage, function) for wiring in wirings for stage, function in wiring.content_steps]

@@ -3,7 +3,7 @@
 The entry has the heading `## <version> (<date>)`, a comment line where an agent writes the brief description, and the list `Changes of form:` of what changed in form since the recorded forms, which is `none` when nothing changed or nothing was recorded yet. The date is today unless `--date` gives one. The entry goes first in `changelog.md` at the engine's root, and the computed forms are then recorded in `version-forms.json` beside it. When the changelog already has an entry of the current version, nothing changes. The engine is the folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script.
 It prints the path of the changelog it wrote, or that the entry exists. Exit 2 when a file cannot be read.
 
-Usage: run.sh run <entry name> changelog [--root <engine folder>] [--date <YYYY-MM-DD>]
+Usage: engine.py run <module path> changelog [--root <engine folder>] [--date <YYYY-MM-DD>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
+from baseline.file_names import CHANGELOG_FILE_NAME
 from baseline.modules.engine_version import read_engine_version
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from lib.files.files import write_whole
@@ -27,7 +28,6 @@ forms = load_python_file(Path(__file__).resolve().parent / "forms.py", once=True
 # CONSTANTS ---------------------------------------------------------------- #
 
 SCRIPT_NAME = "changelog"
-CHANGELOG_FILE_NAME = "changelog.md"
 CHANGELOG_TITLE = "# Changelog"
 ENTRY_PREFIX = "## "
 DESCRIPTION_PLACEHOLDER = "<!-- Brief description of this version, written by an agent. -->"
@@ -36,12 +36,12 @@ NO_CHANGE_TEXT = "none"
 # HELPERS ---------------------------------------------------------------- #
 
 
-def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
+def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Write the changelog entry of the current version and record the forms.")
     parser.add_argument("--root", default=None, help="the engine's folder, by default the session's engine root, else the engine that runs this script")
     parser.add_argument("--date", default=None, help="the date of the entry, by default today")
-    return parser.parse_args(argv)
+    return parser.parse_args(list(argv))
 
 
 def has_entry(text: str, version: str) -> bool:
@@ -79,7 +79,7 @@ def write_entry(root: Path, date: str) -> Optional[Path]:
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
     """Write the entry and give the exit code."""
-    arguments = parse_arguments(argv)
+    arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     root = forms.engine_root_of(arguments.root, os.environ if environ is None else environ)
     date = arguments.date or datetime.date.today().isoformat()
     try:
@@ -94,4 +94,4 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
 # EXECUTE ---------------------------------------------------------------- #
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

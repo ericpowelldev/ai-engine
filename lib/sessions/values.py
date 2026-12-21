@@ -64,6 +64,16 @@ def session_id_of(environ: Mapping[str, str]) -> Optional[str]:
     return session_id if is_valid_session_id(session_id) else None
 
 
+def given_session_id(given: Optional[str], environ: Mapping[str, str]) -> Optional[str]:
+    """Give the identifier given with `--session`, else the session's own, or None when there is none. Raises ValueError for one that is not valid."""
+    session_id = given or environ.get(SESSION_ID_VARIABLE, "")
+    if not session_id:
+        return None
+    if not is_valid_session_id(session_id):
+        raise ValueError(f"{session_id!r} is not a session identifier (letters, digits, hyphens, and underscores)")
+    return session_id
+
+
 def session_folder(state_folder: Path, session_id: str) -> Optional[Path]:
     """Give the folder of one session in the state folder, or None for an identifier that is not safe as a folder name."""
     if not is_valid_session_id(session_id):

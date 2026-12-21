@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional
@@ -28,11 +29,17 @@ class CheckedOptions:
     problems: List[str]
 
 
+# CONSTANTS ---------------------------------------------------------------- #
+
+# The keys that a watcher's settings file holds beside the options: the state folder, and the path of the transcript reader.
+STATE_FOLDER_KEY = "state_folder"
+TRANSCRIPT_READER_KEY = "transcript_reader"
+
 # CORE - OPTION SETTINGS FILE ---------------------------------------------------------------- #
 
 
-def check_options(options: Mapping[str, Any], checks: Mapping[str, OptionCheck]) -> CheckedOptions:
-    """Check each option named in the checks: give the values that pass, and for each that fails or is absent the problem "the option <name> is not <wanted>"."""
+def check_options(options: Mapping[str, Any], checks: Mapping[str, OptionCheck], defaults: Mapping[str, Any]) -> CheckedOptions:
+    """Check each option named in the checks: give the values, where one that fails or is absent takes its default, and for each of those the problem "the option <name> is not <wanted>, so its default applies"."""
     values: Dict[str, Any] = {}
     problems: List[str] = []
     for name, check in checks.items():
@@ -40,7 +47,8 @@ def check_options(options: Mapping[str, Any], checks: Mapping[str, OptionCheck])
         if check.passes(value):
             values[name] = value
         else:
-            problems.append(f"the option {name} is not {check.wanted}")
+            values[name] = copy.deepcopy(defaults.get(name))
+            problems.append(f"the option {name} is not {check.wanted}, so its default applies")
     return CheckedOptions(values, problems)
 
 

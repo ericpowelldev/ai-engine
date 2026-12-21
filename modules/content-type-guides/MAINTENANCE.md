@@ -2,14 +2,14 @@
 
 ## Tests
 
-Run each `test_*.py` file of the module alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 - `__tests__/utils/guides/test_validate.py` runs the validator through the baseline's validator runner on the fixtures of `__fixtures__/utils/guides/`.
 - `__tests__/wiring/shared/test_guides_wiring.py` wires a temporary profile that loads this module, the fixture module of `__fixtures__/wiring/<brand>/` (its guides hold the settings of that brand), and a brand's agent module, on a temporary engine root and a temporary home, and lists the issues that wiring may have exactly.
 
 ## Generated files
 
-None in the module. A wiring writes the background documents into the wired folder at `documents/<module>/<folder>/<file>`.
+None in the module. A wiring writes the background documents into the wired folder at `documents/<module key>/<folder>/<file>`.
 
 ## Forms that others rely on
 

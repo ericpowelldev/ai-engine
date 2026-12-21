@@ -48,6 +48,7 @@ class LaunchFactsTest(unittest.TestCase):
             stock_profile_folder=str(self.stock),
             home_folder=str(self.home),
             platform=PLATFORM,
+            environ={},
         )
         self.assertEqual(result.issues.as_dicts(), [])
         facts = result.launch_facts

@@ -1,7 +1,7 @@
 ---
 name: study
 description: Study the bakery before changing it.
-started_by: user
+started_by: architect
 ---
 
 1. Follow {{PROCEDURE:nowhere}} first.

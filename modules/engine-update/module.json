@@ -2,6 +2,7 @@
   "name": "engine-update",
   "engine_version": "1.0.0",
   "options": {},
+  "content_types": [],
   "scripts": {
     "pull": "utils/update/pull.py"
   }

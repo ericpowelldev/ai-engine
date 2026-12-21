@@ -2,7 +2,7 @@
 
 An unknown name prints nothing. It exits 2 with a message when the name, the session, or the session's wired folder cannot be used.
 
-Usage: run.sh run <entry name> get [<name>] [--session <id>]
+Usage: engine.py run <module path> get [<name>] [--session <id>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #

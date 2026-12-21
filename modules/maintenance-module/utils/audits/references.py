@@ -1,6 +1,6 @@
 """The audit `references`: a placeholder or a content link of the module's texts that names nothing that exists.
 
-An include must name a document of the module and a heading it has, and a script a script of the module's own `module.json`. With the session's profile, a procedure link must name a procedure document or an entry of a loaded module or of the module itself, a `see` an entry of either, and an env one that the profile has and that is no secret.
+An include must name a document of the module and a heading it has, a script a script of the module's own `module.json`, and a util a file under the module's `utils/`. With the session's profile, a procedure link must name a procedure document or an entry of a loaded module or of the module itself, a `see` an entry of either, and an env one that the profile has and that is no secret.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -30,6 +30,7 @@ content_links = load_python_file(LINKS_FOLDER / "content_links.py", once=True)
 
 AUDIT_NAME = "references"
 SCRIPTS_FIELD = "scripts"
+UTILS_FOLDER_NAME = "utils"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -56,6 +57,14 @@ def script_problem(name: str, folder: Path) -> str:
     return "" if isinstance(scripts, dict) and name in scripts else f"script {name} is not a script of the module's module.json"
 
 
+def util_problem(name: str, folder: Path) -> str:
+    """Say what is wrong with a util placeholder: a path that leads outside the module's `utils/`, or one that names no file there."""
+    pure = PurePosixPath(name)
+    if pure.is_absolute() or ".." in pure.parts:
+        return f"the util {name} leads outside the module's {UTILS_FOLDER_NAME}/"
+    return "" if (folder / UTILS_FOLDER_NAME / name).is_file() else f"the util {name} is not a file of the module's {UTILS_FOLDER_NAME}/"
+
+
 def env_problem(name: str, context: AuditContext) -> str:
     """Say what is wrong with an env placeholder: a secret, which is never filled in, or an env the profile does not have."""
     envs = context.session.resolved.envs
@@ -71,6 +80,8 @@ def link_problem(reference: content_links.Reference, context: AuditContext, proc
         return include_problem(reference, folder)
     if reference.form == content_links.FORM_SCRIPT:
         return script_problem(reference.name, folder)
+    if reference.form == content_links.FORM_UTIL:
+        return util_problem(reference.name, folder)
     if context.session is None:
         return None
     if reference.form == content_links.FORM_ENV:
@@ -93,7 +104,7 @@ def run(context: AuditContext) -> List[Finding]:
         entries = {item.name for item in listed if item.kind != PROCEDURE_KIND}
     findings: List[Finding] = []
     unchecked = False
-    for reference in content_links.scan_module(context.target.folder, context.target.name):
+    for reference in content_links.scan_module(context.target.folder, context.target.key):
         problem = link_problem(reference, context, procedures, entries)
         if problem is None:
             unchecked = True

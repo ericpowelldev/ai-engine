@@ -2,13 +2,14 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from lib.audits.inventory import build_inventory, folder_inventory, inventory_items, item_id, list_audited_files, read_audited_files, read_lines, write_inventory
-from lib.forms.audit_items import build_audit_item
+from lib.audits.inventory import build_inventory, folder_inventory, inventory_items, item_id, list_audited_files, list_text_files, read_audited_files, read_lines, write_inventory
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -21,7 +22,7 @@ MODULE_FILES = (
     "utils/__fixtures__/planted.md",
     "utils/__pycache__/tool.md",
     ".hidden/secret.md",
-    "wiring/run.sh",
+    "wiring/start.sh",
 )
 
 # CORE - INVENTORY TESTS ---------------------------------------------------------------- #
@@ -47,15 +48,30 @@ class InventoryTest(unittest.TestCase):
 
     def test_the_audited_files_leave_out_caches_fixtures_hidden_folders_and_other_suffixes(self) -> None:
         listed = self.relative(list_audited_files(self.folder))
-        self.assertEqual(listed, ["README.md", "module.json", "utils/tool.py", "utils/__tests__/test_tool.py", "wiring/run.sh"])
+        self.assertEqual(listed, ["README.md", "module.json", "utils/tool.py", "utils/__tests__/test_tool.py", "wiring/start.sh"])
 
     def test_tests_are_left_out_when_asked(self) -> None:
         self.assertNotIn("utils/__tests__/test_tool.py", self.relative(list_audited_files(self.folder, skip_tests=True)))
         self.assertEqual(self.relative(list_audited_files(self.folder, suffixes=(".txt",))), ["notes.txt"])
         self.assertIn("notes.txt", self.relative(list_audited_files(self.folder, suffixes=None)))
 
+    def test_a_folder_left_out_is_never_entered_by_either_listing(self) -> None:
+        left_out = [self.folder / "utils"]
+        self.assertEqual(self.relative(list_audited_files(self.folder, left_out=left_out)), ["README.md", "module.json", "wiring/start.sh"])
+        self.assertEqual(self.relative(list_text_files(self.folder, left_out=left_out)), ["README.md", "module.json", "notes.txt", "wiring/start.sh"])
+        inventory = folder_inventory(self.folder, "shop", [], 1000, left_out=left_out)
+        self.assertEqual([entry["path"] for area in inventory["areas"] for entry in area["files"]], ["README.md", "module.json", "wiring/start.sh"])
+
+    def test_the_text_listing_enters_tests_and_fixtures_only_when_asked(self) -> None:
+        default = self.relative(list_text_files(self.folder))
+        self.assertIn("utils/__tests__/test_tool.py", default)
+        self.assertNotIn("utils/__fixtures__/planted.md", default)
+        self.assertIn("utils/__fixtures__/planted.md", self.relative(list_text_files(self.folder, with_fixtures=True)))
+        self.assertNotIn("utils/__tests__/test_tool.py", self.relative(list_text_files(self.folder, with_tests=False)))
+        self.assertNotIn("utils/__pycache__/tool.md", self.relative(list_text_files(self.folder, with_fixtures=True)))
+
     def test_a_folder_inventory_covers_its_audited_files_and_is_written_to_the_file_given(self) -> None:
-        items = inventory_items([build_audit_item("n", "q?", "e")], "shop")
+        items = inventory_items([{"name": "n", "question": "q?", "evidence": "e"}], "shop")
         inventory = folder_inventory(self.folder, "shop", items, 1000)
         listed = [entry["path"] for area in inventory["areas"] for entry in area["files"]]
         self.assertEqual(listed, self.relative(list_audited_files(self.folder)))
@@ -71,11 +87,11 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(read_lines(self.folder / "missing.md"), [])
 
     def test_items_carry_their_id_and_source(self) -> None:
-        items = inventory_items([build_audit_item("n", "q?", "e")], "shop")
+        items = inventory_items([{"name": "n", "question": "q?", "evidence": "e"}], "shop")
         self.assertEqual(items, [{"id": item_id("shop", "n"), "name": "n", "question": "q?", "evidence": "e", "source": "shop"}])
 
     def test_every_area_gets_every_item_and_its_size(self) -> None:
-        items = inventory_items([build_audit_item("n", "q?", "e")], "shop")
+        items = inventory_items([{"name": "n", "question": "q?", "evidence": "e"}], "shop")
         inventory = build_inventory(self.folder, "shop", [("a.md", "12345\n"), ("b.md", "1234567\n")], items, 8)
         self.assertEqual(inventory["module"], "shop")
         self.assertEqual(inventory["folder"], str(self.folder))

@@ -3,9 +3,9 @@
 The fixes file is JSON: `{"fixes": [{"file": <path of the file, relative to the engine folder>, "old": <text to replace>, "new": <replacement text>, "proof_test": <one test file, relative to the engine folder>, "proof_seconds": <whole number of seconds>}]}`. A fix with any other field is refused.
 The proof is the test file run by the Python that runs this script, as `-m unittest <file>`, from the engine folder and within the seconds given, which lie between the bounds this script sets: one test file and a time limit, never a suite.
 The fixes are handled in order, each on its own. A fix is applied only when its old text occurs exactly once in its file. It is then proven, and when the proof fails, runs past its time limit, or cannot start, the file is put back byte for byte. A fix with a file outside the engine folder, a missing file, an empty old text, the same old and new text, or a proof of another form is refused and changes nothing.
-The engine is the folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script. It prints one line for each fix as `fix <number> <file>: applied`, `refused, <reason>`, or `restored, the proof failed: <last lines of its output>`, then a line with the counts. Exit 0 when every fix is applied, 1 when any is refused or restored, and 2 for a fixes file or an engine folder it cannot read.
+The engine is the folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script. It prints one line for each fix as `fix <number> <file>: applied`, `refused, <reason>`, or `restored, the proof failed: <last line of its output>`, then a line with the counts. Exit 0 when every fix is applied, 1 when any is refused or restored, and 2 for a fixes file or an engine folder it cannot read.
 
-Usage: run.sh run <entry name> fixes <fixes file> [--root <engine folder>]
+Usage: engine.py run <module path> fixes <fixes file> [--root <engine folder>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -15,15 +15,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
-from baseline.file_names import ENGINE_ROOT
-from baseline.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
+from baseline.scripts.script_session import script_engine_root
+from lib.runs.test_file_run import run_test_file
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -47,18 +47,17 @@ TEXT_FIELDS = ("file", "old", "new")
 PROOF_FIELDS = ("proof_test", "proof_seconds")
 PROOF_MIN_SECONDS = 1
 PROOF_MAX_SECONDS = 300
-PROOF_OUTPUT_LINES = 3
 APPLIED = "applied"
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
+def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Apply the accepted fixes of an audit, each proven by one test file within a time limit.")
     parser.add_argument("fixes_file", help="the JSON file that lists the fixes")
     parser.add_argument("--root", default=None, help="the engine's folder, by default the session's engine root, else the engine that runs this script")
-    return parser.parse_args(argv)
+    return parser.parse_args(list(argv))
 
 
 def read_fixes(path: Path) -> List[Fix]:
@@ -112,18 +111,12 @@ def occurrence_problem(text: str, fix: Fix) -> str:
 
 
 def run_proof(root: Path, fix: Fix) -> str:
-    """Run the proof from the engine folder, giving an empty text when it passes or what went wrong: the last lines of its output, a timeout, or a failure to start."""
-    command = [sys.executable, "-m", "unittest", fix.proof_test]
+    """Run the proof from the engine folder in a temporary home, giving an empty text when it passes or what went wrong: the last line of its output, a timeout, or a failure to start."""
     try:
-        result = subprocess.run(command, cwd=str(root), capture_output=True, text=True, timeout=fix.proof_seconds)
-    except subprocess.TimeoutExpired:
-        return "the proof ran past its time limit"
+        with tempfile.TemporaryDirectory(prefix="fix-proof-home-") as home:
+            return run_test_file(root, root / fix.proof_test, fix.proof_seconds, Path(home)) or ""
     except OSError as error:
         return f"the proof could not start: {error}"
-    if result.returncode == 0:
-        return ""
-    lines = [line.strip() for line in (result.stderr + result.stdout).splitlines() if line.strip()]
-    return " | ".join(lines[-PROOF_OUTPUT_LINES:]) or f"the proof exited with {result.returncode}"
 
 
 # CORE - FIXES ---------------------------------------------------------------- #
@@ -165,9 +158,9 @@ def counts_line(outcomes: List[str]) -> str:
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
     """Apply each fix of the fixes file in order and print what happened to each."""
-    arguments = parse_arguments(argv)
+    arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
-    root = Path(arguments.root or environ.get(ENGINE_ROOT_VARIABLE) or ENGINE_ROOT).resolve()
+    root = Path(script_engine_root(environ, arguments.root)).resolve()
     if not root.is_dir():
         say(SCRIPT_NAME, f"{root} is not a folder")
         return USAGE_EXIT_CODE
@@ -187,4 +180,4 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
 # EXECUTE ---------------------------------------------------------------- #
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

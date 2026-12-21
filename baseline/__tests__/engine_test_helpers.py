@@ -1,9 +1,10 @@
-"""Helpers shared by the engine's tests: writing files and programs, listing files, the stand-in that refuses the Windows shell, a temporary engine root of links to the real engine, a wiring run of a temporary profile that loads given modules, and the wiring of a procedure that a module amends."""
+"""Helpers shared by the engine's tests: writing files and programs, listing files, the stand-in that refuses the Windows shell, a clock that a test moves, a temporary engine root of links to the real engine, a wiring run of a temporary profile that loads given modules, and the wiring of a procedure that a module amends."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import os
@@ -11,26 +12,31 @@ import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Sequence, Union
+from types import ModuleType, SimpleNamespace
+from typing import Callable, List, Optional, Sequence, Union
 from unittest import mock
 
 from baseline.connectors.wire_profile import WireProfileResult, wire_profile
+from baseline.connectors.wiring_load import SHARED_FOLDER_NAME, load_wiring
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
+    ENVS_FILE_NAME,
     LIB_FOLDER_NAME,
     LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
-    MODULE_CONFIG_FILE_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
     PROFILES_FOLDER_NAME,
     STOCK_PROFILE_FOLDER_NAME,
 )
+from baseline.issues.issues import Issues, module_text
 from lib.audits.brand_words import BRAND_MODULE_PREFIX
 from lib.audits.neutral_parts import WIRING_FOLDER, brands_of
 from lib.names.names import path_key
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
+from lib.sessions.watching import Clock
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -43,7 +49,7 @@ class LoadedModule:
     """A module that a temporary profile loads: its folder, its options in the load order (none written when None), and its enabled flag (none written when None)."""
 
     folder: Path
-    settings: Optional[dict] = None
+    options: Optional[dict] = None
     enabled: Optional[bool] = None
 
     @property
@@ -63,6 +69,28 @@ class TemporaryWiring:
     home: Path
 
 
+class FakeClock:
+    """A clock that a test moves: a sleep advances it, so no test waits. Each sleep calls the test's `on_sleep`, when there is one."""
+
+    def __init__(self, start: float, on_sleep: Optional[Callable[[], None]] = None) -> None:
+        self.time = start
+        self.on_sleep = on_sleep
+
+    def now(self) -> float:
+        """Give the fake time."""
+        return self.time
+
+    def sleep(self, seconds: float) -> None:
+        """Move the fake time forward without waiting, and run the test's `on_sleep`."""
+        self.time += seconds
+        if self.on_sleep:
+            self.on_sleep()
+
+    def clock(self) -> Clock:
+        """Give a clock that runs on the fake time."""
+        return Clock(now=self.now, sleep=self.sleep)
+
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 # The real engine's root, with every link followed.
@@ -71,12 +99,15 @@ ENGINE_SOURCE_ROOT = Path(__file__).resolve().parents[2]
 PROGRAM_MODE = 0o755
 
 # The parts of the real engine that a temporary engine root of a wiring run links by default.
-WIRING_ENGINE_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
+WIRING_ENGINE_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
 
 # The parts of the real engine that a temporary engine root copies and never links, because a wiring writes a profile's `.local/` inside the profile's folder.
 WRITTEN_ENGINE_PARTS = (PROFILES_FOLDER_NAME,)
 DEFAULT_PROFILE_NAME = "notebook"
 DEFAULT_PLATFORM = "linux"
+
+# The option of a brand's agent module that turns the install of add-ons on or off.
+INSTALL_PLUGINS_OPTION = "install_plugins"
 
 # The text inside the amendable part of the procedure that `wire_with_wrap_procedure` writes.
 WRAP_PROCEDURE_BODY = "Bring the till sheet up to date."
@@ -106,14 +137,6 @@ def files_under(folder: Path) -> List[str]:
     return sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
 
 
-# CORE - WINDOWS SHELL ---------------------------------------------------------------- #
-
-
-def refuse_windows_shell(script: str) -> str:
-    """Stand in for the Windows shell, which no test on a temporary Mac may reach."""
-    raise AssertionError("the Windows shell was called")
-
-
 # CORE - TEMPORARY ENGINE ---------------------------------------------------------------- #
 
 
@@ -140,9 +163,16 @@ def write_stock_profile(engine: Path, modules: Optional[Sequence[str]] = None) -
 # CORE - TEMPORARY WIRING ---------------------------------------------------------------- #
 
 
+def module_text_of(folder: GivenPath) -> str:
+    """Give a module as the engine's messages show it: the folder that the load order reaches, and the label of its module.json, or the folder alone when it has none."""
+    declaration = Path(folder) / MODULE_FILE_NAME
+    label = json.loads(declaration.read_text(encoding="utf-8")).get("name") or None if declaration.is_file() else None
+    return module_text(os.path.abspath(folder), label)
+
+
 def module_source(folder: GivenPath) -> str:
     """Give the source that the engine names a module's issues by."""
-    return f"module {path_key(folder)}"
+    return f"module {module_text_of(folder)}"
 
 
 def agent_module_folder(brand: str) -> Path:
@@ -175,21 +205,34 @@ def session_env_file_variable(brand: str) -> str:
     return _constant_of_wiring_file("session-values", brand, "session_start.py", "ENV_FILE_VARIABLE")
 
 
-def _load_order_entry(module: LoadedModule) -> dict:
-    """Give a module's entry in a profile's load order."""
+def wiring_file(module_folder: GivenPath, brand_folder: str, file_name: str) -> ModuleType:
+    """Import a file of a module's `wiring/<brand_folder>/` as the loader imports a connectors file, so that its relative imports work. The folder `shared` loads with the stock brand."""
+    brand = stock_brand() if brand_folder == SHARED_FOLDER_NAME else brand_folder
+    module = SimpleNamespace(key=path_key(module_folder), folder=str(module_folder))
+    wiring = load_wiring([module], brand, Issues())[0]
+    functions = [connector.function for connectors in wiring.connectors.values() for connector in connectors] + [function for _, function in wiring.content_steps]
+    root = functions[0].__module__.rsplit(".", 2)[0]
+    return importlib.import_module(f"{root}.{brand_folder}.{file_name}")
+
+
+def _load_order_entry(module: LoadedModule, brand: str) -> dict:
+    """Give a module's entry in a profile's load order. The brand's agent module gets `install_plugins: false` unless its options state that option."""
     entry: dict = {"path": str(module.folder)}
     if module.enabled is not None:
         entry["enabled"] = module.enabled
-    if module.settings is not None:
-        entry["options"] = module.settings
+    options = module.options
+    if module.folder.name == agent_module_folder(brand).name and INSTALL_PLUGINS_OPTION not in (options or {}):
+        options = {**(options or {}), INSTALL_PLUGINS_OPTION: False}
+    if options is not None:
+        entry["options"] = options
     return entry
 
 
 def write_temporary_profile(profile: Path, brand: str, modules: Sequence[LoadedModule]) -> None:
     """Write a profile that names a brand, and its local load order of the modules with their options."""
     write_json(profile / PROFILE_FILE_NAME, {"name": profile.name, "brands": [brand]})
-    (profile / MODULE_CONFIG_FILE_NAME).unlink(missing_ok=True)
-    write_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": [_load_order_entry(module) for module in modules]})
+    (profile / ENVS_FILE_NAME).unlink(missing_ok=True)
+    write_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": [_load_order_entry(module, brand) for module in modules]})
 
 
 def wire_temporary_profile(
@@ -213,7 +256,7 @@ def wire_temporary_profile(
     programs = root / "programs"
     programs.mkdir(exist_ok=True)
     with mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home), "PATH": str(programs)}):
-        result = wire_profile(str(profile), brand, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform=platform)
+        result = wire_profile(str(profile), brand, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform=platform, environ=dict(os.environ))
     return TemporaryWiring(result, result.wired_folder, profile, engine, home)
 
 
@@ -236,12 +279,12 @@ def wire_with_wrap_procedure(
     (fixture / "procedures").mkdir(parents=True)
     write_json(fixture / MODULE_FILE_NAME, {"name": fixture.name, "engine_version": "1.0.0", "options": {}, "content_types": [], "scripts": {}})
     if brings_wrap:
-        procedure = f"---\ndescription: Wrap the day of the bakery.\nstarted_by: both\n---\n\n# Wrap\n\n<!-- amendable: {part} -->\n{WRAP_PROCEDURE_BODY}\n<!-- /amendable -->\n"
+        procedure = f"---\ndescription: Wrap the day of the bakery.\n---\n\n# Wrap\n\n<!-- amendable: {part} -->\n{WRAP_PROCEDURE_BODY}\n<!-- /amendable -->\n"
         write_text(fixture / "procedures" / f"{target}.md", procedure)
     modules = [LoadedModule(module_folder), LoadedModule(fixture)]
     if with_amendments_module:
         modules.append(LoadedModule(amendments_module_folder))
-    modules.append(LoadedModule(agent_module_folder(brand), settings={"install_plugins": False}))
+    modules.append(LoadedModule(agent_module_folder(brand)))
     return wire_temporary_profile(root / "profile", brand, modules).result
 
 

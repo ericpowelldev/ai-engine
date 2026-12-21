@@ -1,10 +1,16 @@
 # How a pull runs
 
-The script `pull` moves the engine's folder to the newest stable version of its remote `origin`. It works on the engine's root only, which is the folder that `ENGINE_ROOT` names, else the engine that the script runs in.
+The script `pull` moves the engine's folder to the newest stable version of its remote `origin`:
+
+```
+engine.py run engine:modules/engine-update pull
+```
+
+It works on the engine's root only, which is the folder that the variable `ENGINE_ROOT_VARIABLE` of `baseline/launching/variables.py` names, else the engine that the script runs in.
 
 ## Versions and tags
 
-A version has three whole numbers, `<breaking>.<added>.<fixed>`. The engine's version is the one in its version file, `version.json` at the engine's root. A release is a git tag `v<breaking>.<added>.<fixed>`, and that tag is a stable version. A tag of any other form is not a version to the script and is passed over.
+The engine's version is in `version.json` (`docs/upkeep.md`). A release is a git tag `v<breaking>.<added>.<fixed>`, and that tag is a stable version. A tag of any other form is not a version to the script and is passed over.
 
 Versions compare by their numbers, the breaking number first, then the added number, then the fixed number, so `1.10.0` is newer than `1.9.3`.
 

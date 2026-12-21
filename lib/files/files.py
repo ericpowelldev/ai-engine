@@ -9,6 +9,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Optional, Tuple
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -41,6 +42,17 @@ def read_json_object(path: Path) -> dict:
     if not isinstance(data, dict):
         raise NotAnObjectError(f"{Path(path).name} does not hold an object")
     return data
+
+
+def read_json_object_or_problem(path: Path) -> Tuple[Optional[dict], Optional[str]]:
+    """Read a JSON file as an object, giving the object, or a problem text when the file is unreadable or holds another value."""
+    name = Path(path).name
+    try:
+        return read_json_object(path), None
+    except NotAnObjectError:
+        return None, f"{name} does not hold an object"
+    except (OSError, ValueError) as error:
+        return None, f"cannot read {name}: {error}"
 
 
 def remove_empty_parents(start: Path, root: Path) -> None:

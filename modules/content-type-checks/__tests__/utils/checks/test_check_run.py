@@ -2,7 +2,6 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib.util
 import json
 import os
 import re
@@ -13,33 +12,19 @@ import time
 import unittest
 from pathlib import Path
 
+from lib.files.python_file import load_python_file
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 UTILS_FOLDER = MODULE_FOLDER / "utils" / "checks"
 SCRIPTS = MODULE_FOLDER / "__fixtures__" / "utils" / "checks" / "scripts"
-README = MODULE_FOLDER / "README.md"
+FORMS_DOCUMENT = MODULE_FOLDER / "docs" / "forms.md"
 BASE_ENVIRONMENT = {"PATH": os.environ.get("PATH", "")}
-
-# HELPERS ---------------------------------------------------------------- #
-
-
-def load_check_run():
-    """Load the runner's file by its path, writing no bytecode into the module's folder."""
-    spec = importlib.util.spec_from_file_location("check_run_under_test", UTILS_FOLDER / "check_run.py")
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
-
 
 # VARIABLES ---------------------------------------------------------------- #
 
-CHECK_RUN = load_check_run()
+CHECK_RUN = load_python_file(UTILS_FOLDER / "check_run.py", once=True)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -52,7 +37,7 @@ class CheckRunTest(unittest.TestCase):
 
     def declaration(self, script: str, **given) -> dict:
         """Build a declaration of a check that runs a fixture script."""
-        return {"name": "label-year", "moment": "before_write", "on_finding": "blocks", "script": str(SCRIPTS / script), "patterns": [], "timeout_seconds": 20, **given}
+        return {"name": "label-year", "when": "before_write", "on_finding": "blocks", "script": str(SCRIPTS / script), "patterns": [], "timeout_seconds": 20, **given}
 
     def write_action(self, file: str = "/work/project/labels/tomato.txt", project_folder: str = "/work/project"):
         """Build an action that writes a file."""
@@ -72,19 +57,19 @@ class CheckRunTest(unittest.TestCase):
 
     def test_the_script_receives_the_variables_of_the_action(self) -> None:
         seen = self.show({}, self.write_action(), [name for name, _meaning in CHECK_RUN.VARIABLES])
-        self.assertEqual(seen[CHECK_RUN.MOMENT_VARIABLE], "before_write")
+        self.assertEqual(seen[CHECK_RUN.WHEN_VARIABLE], "before_write")
         self.assertEqual(seen[CHECK_RUN.FILE_VARIABLE], "/work/project/labels/tomato.txt")
         self.assertEqual(seen[CHECK_RUN.COMMAND_VARIABLE], "")
         self.assertEqual(seen[CHECK_RUN.VARIABLES[3][0]], "session-1")
 
     def test_the_script_receives_the_command_and_the_sessions_environment(self) -> None:
         action = CHECK_RUN.Action(command="ls labels", project_folder="/w")
-        seen = self.show({"moment": "before_command"}, action, [CHECK_RUN.COMMAND_VARIABLE, CHECK_RUN.FILE_VARIABLE, "SHOP_NOTE"], {"SHOP_NOTE": "open"})
+        seen = self.show({"when": "before_shell"}, action, [CHECK_RUN.COMMAND_VARIABLE, CHECK_RUN.FILE_VARIABLE, "SHOP_NOTE"], {"SHOP_NOTE": "open"})
         self.assertEqual(seen, {CHECK_RUN.COMMAND_VARIABLE: "ls labels", CHECK_RUN.FILE_VARIABLE: "", "SHOP_NOTE": "open"})
 
     def test_a_variable_of_the_check_wins_over_one_of_the_same_name(self) -> None:
-        seen = self.show({}, self.write_action(), [CHECK_RUN.MOMENT_VARIABLE], {CHECK_RUN.MOMENT_VARIABLE: "forged"})
-        self.assertEqual(seen[CHECK_RUN.MOMENT_VARIABLE], "before_write")
+        seen = self.show({}, self.write_action(), [CHECK_RUN.WHEN_VARIABLE], {CHECK_RUN.WHEN_VARIABLE: "forged"})
+        self.assertEqual(seen[CHECK_RUN.WHEN_VARIABLE], "before_write")
 
     # File Patterns //
 
@@ -122,9 +107,6 @@ class CheckRunTest(unittest.TestCase):
     def test_a_finding_without_a_message_gets_one_that_names_the_check(self) -> None:
         self.assertIn("label-year", self.outcome(self.declaration("finds_quietly.py"), self.write_action()).message)
 
-    def test_a_script_that_is_not_python_runs_with_bash(self) -> None:
-        self.assertEqual(self.outcome(self.declaration("finds_in_bash.sh"), self.write_action()), CHECK_RUN.Outcome(CHECK_RUN.OUTCOME_FINDING, "The tray has no label."))
-
     def test_a_crash_a_missing_script_and_a_run_over_the_time_limit_are_failures_of_one_line(self) -> None:
         for script, given, words in (("crashes.py", {}, "code 1"), ("absent.py", {}, "could not run"), ("runs_long.py", {"timeout_seconds": 1}, "time limit")):
             with self.subTest(script=script):
@@ -147,6 +129,14 @@ class CheckRunTest(unittest.TestCase):
         os.kill(pid, signal.SIGKILL)
         self.fail("the child of the script outlived the time limit")
 
+    def test_a_script_over_its_time_limit_is_stopped_where_the_system_has_no_process_groups(self) -> None:
+        original = os.killpg
+        self.addCleanup(setattr, os, "killpg", original)
+        del os.killpg
+        found = self.outcome(self.declaration("runs_long.py", timeout_seconds=1), self.write_action())
+        self.assertEqual(found.kind, CHECK_RUN.OUTCOME_FAILED)
+        self.assertIn("time limit", found.message)
+
     # Declaration //
 
     def test_a_declaration_that_lacks_a_field_or_is_no_object_is_refused(self) -> None:
@@ -159,8 +149,8 @@ class CheckRunTest(unittest.TestCase):
 
 
 class VariablesSectionTest(unittest.TestCase):
-    def test_the_readmes_section_equals_the_one_built_from_the_runners_variables(self) -> None:
-        text = README.read_text(encoding="utf-8")
+    def test_the_forms_documents_section_equals_the_one_built_from_the_runners_variables(self) -> None:
+        text = FORMS_DOCUMENT.read_text(encoding="utf-8")
         found = re.search(rf"^(#+) {re.escape(CHECK_RUN.VARIABLES_HEADING)}$", text, re.MULTILINE)
         self.assertIsNotNone(found)
         start = found.start()

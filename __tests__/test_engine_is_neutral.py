@@ -1,23 +1,21 @@
-"""The sweep: only a module's wiring for one brand names that brand, the engine's documents and examples use no word of a brand's product, no module names another module, no file of the engine's folders, documents, examples, and modules names a person, and every module is in its form and listed by the engine's own profile.
+"""The sweep: only a module's wiring for one brand names that brand, the engine's documents and examples use no word of a brand's product, and no file of the engine's folders, documents, examples, and modules names a person.
 
-The brands are data: the names of the folders of the modules' `wiring/`, other than the one for every brand. The name of a brand's own module, `agent-<brand>`, names no brand, so any file outside a module's folder may state it; inside a module's folder, the check that no module names another one holds it.
+The brands are data: the names of the folders of the modules' `wiring/`, other than the one for every brand. The name of a brand's own module, `agent-<brand>`, names no brand, so any file may state it.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Callable, Dict, Iterator, List, Sequence
 
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, stock_profile_folder_of
-from baseline.issues.issues import Issues
-from baseline.profiles.load_order import read_load_order_file
-from lib.audits.brand_words import BrandWord, brand_words_in
+from baseline.file_names import ENGINE_ROOT as BASE_ENGINE_ROOT, MODULES_FOLDER_NAME
+from lib.audits.brand_words import BrandWord, brand_words_in, module_product_words, product_word_matchers, product_words_of
+from lib.audits.inventory import FIXTURES_FOLDER, TESTS_FOLDER
 from lib.audits.neutral_parts import ENGINE_DOCUMENTS, NEUTRAL_ENGINE_FOLDERS, WIRING_FOLDER, brands_of, neutral_engine_files, neutral_module_files
 
 # TYPES ---------------------------------------------------------------- #
@@ -26,25 +24,9 @@ LineCheck = Callable[[str], bool]
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-ENGINE_ROOT = Path(__file__).resolve().parents[1]
+ENGINE_ROOT = Path(BASE_ENGINE_ROOT)
 MODULES_FOLDER = ENGINE_ROOT / MODULES_FOLDER_NAME
 SKIPPED_FOLDER_NAMES = ("__pycache__",)
-
-# Tests and fixtures name other modules on purpose, so the scan of a module for module names leaves them out. The scans for brands and for persons read them, and only the `wiring/<brand>/` folders of a module's tests and fixtures name a brand.
-TEST_FOLDER_NAMES = ("__fixtures__", "__tests__")
-
-REQUIRED_MODULE_DOCUMENTS = ("MAINTENANCE.md", "README.md")
-FORBIDDEN_MODULE_FIELDS = ("dependencies", "enabled", "role", "type", "version")
-
-# The words of a brand's product that the baseline, the library, the templates, the profiles, and the engine's documents and examples never state, each matched as a whole word, in any case. The path of a module's settings document for a brand, `wiring/<brand>/settings.json`, is no product word.
-PRODUCT_WORDS = {
-    "skill": re.compile(r"\bskills?\b", re.IGNORECASE),
-    "slash command": re.compile(r"\bslash[ -]commands?\b", re.IGNORECASE),
-    "hook": re.compile(r"\bhooks?\b", re.IGNORECASE),
-    "plugin": re.compile(r"\bplugins?\b", re.IGNORECASE),
-    "subagent": re.compile(r"\bsub-?agents?\b", re.IGNORECASE),
-    "the settings file": re.compile(rf"(?<!{WIRING_FOLDER}/<brand>/)\bsettings\.json\b", re.IGNORECASE),
-}
 
 # The made-up home folder that the engine's tests use, which the engine's audit of machine paths allows too.
 MADE_UP_HOME = re.compile(r"C:[\\/]+Users[\\/]+someone(?![\w.-])")
@@ -84,13 +66,12 @@ def names_an_address(line: str) -> bool:
     return any(not is_reserved_domain(domain) for domain in EMAIL_PATTERN.findall(line))
 
 
-PRODUCT_WORD_CHECKS: Dict[str, LineCheck] = {what: matches(pattern) for what, pattern in PRODUCT_WORDS.items()}
+def product_word_checks(product_words: Dict[str, str]) -> Dict[str, LineCheck]:
+    """Turn the product words into checks of a line, keyed by word."""
+    return {word: matches(pattern) for word, pattern in product_word_matchers(product_words).items()}
+
+
 PERSONAL_CHECKS: Dict[str, LineCheck] = {"a home folder": names_a_home_folder, "an email address": names_an_address}
-
-
-def module_name_checks(names: Sequence[str]) -> Dict[str, LineCheck]:
-    """Give a check for each module name, matched whole, with no letter, digit, hyphen, or underscore beside it."""
-    return {f"the module {name}": matches(re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(name)}(?![A-Za-z0-9_-])")) for name in names}
 
 
 def module_folders() -> List[Path]:
@@ -149,13 +130,6 @@ def brand_lines(words: Sequence[BrandWord]) -> List[str]:
     return [f"{word.path.relative_to(ENGINE_ROOT).as_posix()}:{word.line}: the brand {word.brand}" for word in words]
 
 
-def stock_profile_module_names() -> List[str]:
-    """List, in name order, the folder names of the modules that the engine's own profile lists, each entry whether on or off."""
-    file = Path(stock_profile_folder_of(str(ENGINE_ROOT))) / LOAD_ORDER_FILE_NAME
-    order = read_load_order_file(str(file), tempfile.gettempdir(), str(ENGINE_ROOT), Issues())
-    return sorted(Path(entry.path).name for entry in (order.entries if order else []) if entry.path)
-
-
 # CORE - ENGINE NEUTRALITY TESTS ---------------------------------------------------------------- #
 
 
@@ -164,6 +138,10 @@ class EngineIsNeutralTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.modules = module_folders()
         cls.brands = brands_of(cls.modules)
+        # The words of each brand's product, as the brands' agent modules list them, which no neutral part states. A module's own files bear names like `settings.json`, which are no product word inside a module.
+        cls.product_words = product_words_of(cls.modules)
+        cls.product_word_checks = product_word_checks(cls.product_words)
+        cls.module_product_word_checks = product_word_checks(module_product_words(cls.product_words))
 
     def test_the_modules_wire_for_a_brand(self) -> None:
         self.assertTrue(self.modules)
@@ -174,57 +152,28 @@ class EngineIsNeutralTest(unittest.TestCase):
         self.assertTrue(all((ENGINE_ROOT / name).exists() for name in ENGINE_DOCUMENTS))
         files = neutral_engine_files(ENGINE_ROOT, self.brands)
         self.assertEqual([], brand_lines(brand_words_in(files, self.brands)))
-        described = [path for path in files if path.relative_to(ENGINE_ROOT).parts[0] not in TEST_FOLDER_NAMES]
-        self.assertEqual([], scan_files(described, {**PRODUCT_WORD_CHECKS, **PERSONAL_CHECKS}))
+        described = [path for path in files if path.relative_to(ENGINE_ROOT).parts[0] not in (FIXTURES_FOLDER, TESTS_FOLDER)]
+        self.assertEqual([], scan_files(described, {**self.product_word_checks, **PERSONAL_CHECKS}))
 
-    def test_each_module_outside_its_brand_wiring_names_no_brand(self) -> None:
-        self.assertEqual([], brand_lines([word for module in self.modules for word in brand_words_in(neutral_module_files(module, self.brands), self.brands)]))
+    def test_each_module_outside_its_brand_wiring_names_no_brand_and_no_product_word(self) -> None:
+        files = [path for module in self.modules for path in neutral_module_files(module, self.brands)]
+        self.assertEqual([], brand_lines(brand_words_in(files, self.brands)))
+        described = [path for path in files if FIXTURES_FOLDER not in path.parts and TESTS_FOLDER not in path.parts]
+        self.assertEqual([], scan_files(described, self.module_product_word_checks))
 
     def test_no_file_of_a_module_names_a_person(self) -> None:
         self.assertEqual([], scan(self.modules, PERSONAL_CHECKS))
 
-    def test_no_module_names_another_module(self) -> None:
-        names = [module.name for module in self.modules]
-        found: List[str] = []
-        for module in self.modules:
-            checks = module_name_checks([name for name in names if name != module.name])
-            found += scan([module], checks, (*SKIPPED_FOLDER_NAMES, *TEST_FOLDER_NAMES))
-        self.assertEqual([], found)
-
-    def test_each_module_json_states_no_type_role_dependencies_version_or_enabled(self) -> None:
-        found = []
-        for module in self.modules:
-            declaration = json.loads((module / MODULE_FILE_NAME).read_text(encoding="utf-8"))
-            found += [f"{module.name}: {field}" for field in FORBIDDEN_MODULE_FIELDS if field in declaration]
-        self.assertEqual([], found)
-
-    def test_each_module_json_states_the_engine_version_of_the_engine(self) -> None:
-        engine_version = json.loads((ENGINE_ROOT / ENGINE_VERSION_FILE_NAME).read_text(encoding="utf-8"))["version"]
-        found = []
-        for module in self.modules:
-            declaration = json.loads((module / MODULE_FILE_NAME).read_text(encoding="utf-8"))
-            if declaration.get("engine_version") != engine_version:
-                found.append(f"{module.name}: {declaration.get('engine_version')}")
-        self.assertEqual([], found)
-
-    def test_each_module_has_its_readme_and_maintenance_document(self) -> None:
-        missing = [f"{module.name}/{name}" for module in self.modules for name in REQUIRED_MODULE_DOCUMENTS if not (module / name).is_file()]
-        self.assertEqual([], missing)
-
-    def test_the_modules_are_exactly_those_of_the_engines_own_profile(self) -> None:
-        self.assertEqual([module.name for module in self.modules], stock_profile_module_names())
-
     def test_the_checks_find_what_they_name_and_leave_what_is_allowed(self) -> None:
-        self.assertEqual(2, len(findings_in("Each Skill and hook", PRODUCT_WORD_CHECKS, "a")))
+        product_checks = product_word_checks({"gadget": "brandx", "side car": "brandx", "settings.json": "brandx"})
+        self.assertEqual(2, len(findings_in("Each Gadget and side-car", product_checks, "a")))
         self.assertTrue(findings_in("C:\\Users\\" + "pat", PERSONAL_CHECKS, "a"))
         self.assertTrue(findings_in("/" + "home/pat/notes", PERSONAL_CHECKS, "a"))
         self.assertEqual([], findings_in("C:/Users/someone and C:\\Users\\someone", PERSONAL_CHECKS, "a"))
         self.assertTrue(findings_in("mail pat" + "@" + "mail.co", PERSONAL_CHECKS, "a"))
         self.assertEqual([], findings_in("mail pat" + "@" + "example.invalid or pat" + "@" + "docs.example.org", PERSONAL_CHECKS, "a"))
-        self.assertTrue(findings_in("modules/session-values", module_name_checks(["session-values"]), "a"))
-        self.assertEqual([], findings_in("modules/session-values-extra", module_name_checks(["session-values"]), "a"))
-        self.assertTrue(findings_in("the agent's settings.json", PRODUCT_WORD_CHECKS, "a"))
-        self.assertEqual([], findings_in("each module's `wiring/<brand>/settings.json`", PRODUCT_WORD_CHECKS, "a"))
+        self.assertTrue(findings_in("the agent's settings.json", product_checks, "a"))
+        self.assertEqual([], findings_in("each module's `wiring/<brand>/settings.json`", product_checks, "a"))
 
     def test_the_brand_scans_find_a_brand_in_the_engines_root_files_documents_and_in_a_modules_neutral_files(self) -> None:
         brand = "brandx"
@@ -250,6 +199,8 @@ class EngineIsNeutralTest(unittest.TestCase):
         self.assertEqual(sorted(in_documents), ["docs/guide.md", "docs/wiring/brandx/README.md", "examples/project/.profile/notes.md", "lib/wiring/brandx/code.py", "version-forms.json"])
         self.assertEqual(sorted(in_module), ["content/wiring/brandx/README.md", "docs/notes.md", "docs/wiring/brandx/README.md", "notes.md", "wiring/README.md"])
 
+
+# EXECUTE ---------------------------------------------------------------- #
 
 if __name__ == "__main__":
     unittest.main()

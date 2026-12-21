@@ -8,15 +8,16 @@ import unittest
 from pathlib import Path
 from types import MappingProxyType
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.connectors.wire_profile import Contributions
 from baseline.connectors.wiring_load import PHASE_WRITE
 from baseline.contributions.collect import ALWAYS_ON_TEXT_TYPE, PROCEDURES_TEXT_TYPE, AlwaysOnPiece, OnDemandPiece, join_always_on
 from baseline.contributions.procedures import Procedure
 from baseline.issues.issues import Issues
 from baseline.wired_folder.writer import PART_ALWAYS_ON, PART_BODY, PART_DESCRIPTION, Writer
-from lib.forms.procedure import STARTED_BY_BOTH, STARTED_BY_USER
+from lib.forms.procedure import STARTED_BY_ARCHITECT
 
-from .wiring_test_kit import BRAND, PROFILE_NAME, connector_context, wiring_file
+from .wiring_test_kit import BRAND, MODULE_FOLDER, PROFILE_NAME, connector_context
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -29,9 +30,9 @@ BODY = "Count the till.\n\nWrite the total in the book."
 class MeasuredLoadsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.procedure_files = wiring_file("procedure_files")
-        cls.on_demand_files = wiring_file("on_demand_files")
-        cls.always_on_file = wiring_file("always_on_file")
+        cls.procedure_files = wiring_file(MODULE_FOLDER, BRAND, "procedure_files")
+        cls.on_demand_files = wiring_file(MODULE_FOLDER, BRAND, "on_demand_files")
+        cls.always_on_file = wiring_file(MODULE_FOLDER, BRAND, "always_on_file")
 
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
@@ -48,8 +49,8 @@ class MeasuredLoadsTest(unittest.TestCase):
 
     def test_a_procedure_is_measured_as_its_description_and_its_body_counted_to_the_module_that_brought_it(self) -> None:
         procedures = {
-            "close-till": Procedure("close-till", "kitchen", DESCRIPTION, STARTED_BY_BOTH, f"\n{BODY}\n"),
-            "open-till": Procedure("open-till", "counter", "Open the till.", STARTED_BY_USER, "Count the float."),
+            "close-till": Procedure("close-till", "kitchen", DESCRIPTION, None, f"\n{BODY}\n"),
+            "open-till": Procedure("open-till", "counter", "Open the till.", STARTED_BY_ARCHITECT, "Count the float."),
         }
         contributions = Contributions(MappingProxyType(procedures), "", (), MappingProxyType({}))
         loads = self.run_connector(self.procedure_files.write_procedures, contributions)

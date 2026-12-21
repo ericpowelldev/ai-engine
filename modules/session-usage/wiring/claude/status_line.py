@@ -2,7 +2,7 @@
 
 The status line's input, a JSON object, arrives on standard input. The context counts toward the auto-compact window when the environment sets one, else toward the model's context window. Input that is not an object prints nothing, and the script always exits 0.
 
-Usage: run.sh run --wired <wired folder> <entry name> status-line
+Usage: engine.py run --wired <wired folder> <module path> status-line
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
 from lib.files.python_file import load_python_file
+from lib.options.number_checks import is_number
 
 USAGE_LINE_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "usage_line"
 
@@ -35,7 +36,7 @@ def number_at(data: Any, *path: str) -> Optional[float]:
     """Give the number at a path of keys, or None when the path is missing or holds no number."""
     for key in path:
         data = data.get(key) if isinstance(data, dict) else None
-    return data if isinstance(data, (int, float)) and not isinstance(data, bool) else None
+    return data if is_number(data) else None
 
 
 # CORE - FIGURES ---------------------------------------------------------------- #

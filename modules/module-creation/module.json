@@ -2,5 +2,8 @@
   "name": "module-creation",
   "engine_version": "1.0.0",
   "options": {},
-  "scripts": {}
+  "content_types": [],
+  "scripts": {
+    "engine-word": "utils/engine_word/engine_word.py"
+  }
 }

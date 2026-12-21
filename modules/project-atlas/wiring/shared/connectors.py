@@ -1,4 +1,4 @@
-"""Connectors file of project-atlas for every brand: hands the part `atlas` of the orientation report, which runs the atlas script on the folder the session starts in."""
+"""Connectors file of project-atlas for every brand: hands the part `atlas` of the orientation report, which runs the atlas script in the folder the session starts in, its working folder."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -16,7 +16,7 @@ SCRIPT_ARGUMENTS = ("orientation",)
 
 def hand_atlas_part(context) -> None:
     """Hand the part for the orientation report that prints the status of the atlas a session starts in."""
-    context.handoffs.hand(ORIENTATION_REPORT_PART, build_script_part(PART_NAME, context.module, SCRIPT_NAME, SCRIPT_ARGUMENTS))
+    context.handoffs.hand(ORIENTATION_REPORT_PART, build_script_part(PART_NAME, context.module_folder, SCRIPT_NAME, SCRIPT_ARGUMENTS))
 
 
 # EXPORTS ---------------------------------------------------------------- #

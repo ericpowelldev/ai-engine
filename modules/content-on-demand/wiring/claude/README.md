@@ -4,7 +4,7 @@ For Claude, loading on demand runs through Claude Code's hooks: commands that Cl
 
 ## The hooks it hands
 
-In the hand phase, `loading_hooks.py` hands one value under the handoff `claude_settings`, in the form `{"settings": {"hooks": <hooks by event>}}`, which the wiring that writes Claude's settings file merges into that file. It hands nothing when every option below is off. Each hook is a `command` hook with the time limit `HOOK_TIMEOUT_SECONDS` of `loading_hooks.py`, and its command runs one of this module's scripts through the engine's entry script, `run.sh run --wired <wired folder> <entry name> <script> <arguments>`, so that it works in a session that no launcher started.
+In the hand phase, `loading_hooks.py` hands one value under the handoff `claude_settings`, in the form `{"settings": {"hooks": <hooks by event>}}`, which the wiring that writes Claude's settings file merges into that file. It hands nothing when every option below is off. Each hook is a `command` hook with the time limit `HOOK_TIMEOUT_SECONDS` of `loading_hooks.py`, and its command runs one of this module's scripts through the engine's entry script, `engine.py run --wired <wired folder> <module path> <script> [arguments...]`, so that it works in a session that no launcher started.
 
 | Event | Matcher | Script | Turned on by |
 |---|---|---|---|

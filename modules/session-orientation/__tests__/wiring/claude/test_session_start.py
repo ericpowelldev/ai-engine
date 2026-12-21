@@ -1,23 +1,21 @@
-"""Tests of the start of a Claude session: a wiring run of a temporary profile that loads a fixture module handing parts, this module, and the brand's agent module, on a temporary engine root and a temporary home, then the handed hook run as the agent runs it, through the entry script of that engine root, with a sample of the event's input."""
+"""Tests of the start of a Claude session: a wiring run of a temporary profile that loads a fixture module handing parts, this module, and the brand's agent module, on a temporary engine root and a temporary home, then the handed hook run as the agent runs it, through the entry script of that engine root, with a sample of the event's input, reading the issues from the wiring's log and writing nothing."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
 import platform
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Dict
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, wire_temporary_profile, write_text
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, module_source, wire_temporary_profile, wiring_file, write_text
 from baseline.file_names import WIRING_LOG_FILE_NAME
-from baseline.launching.path_entry import machine_platform
+from baseline.launching.machine import machine_platform
 from baseline.launching.variables import LAUNCHED_WIRED_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, orientation_report_part_problem
 from lib.names.names import path_key
@@ -39,19 +37,6 @@ MARKER_ISSUE = {"source": "marker", "message": "read from the log"}
 # HELPERS ---------------------------------------------------------------- #
 
 
-def load_file(path: Path, name: str):
-    """Import a file by its path, writing no bytecode into the module's folder."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
-
-
 def issue_line(issue: Dict[str, str]) -> str:
     """Give the line of an issue in the report."""
     return f"- {issue['source']}: {issue['message']}"
@@ -59,14 +44,14 @@ def issue_line(issue: Dict[str, str]) -> str:
 
 # VARIABLES ---------------------------------------------------------------- #
 
-SESSION_START = load_file(WIRING_FOLDER / "session_start.py", "session_orientation_session_start")
-SESSION_START_HOOK = load_file(WIRING_FOLDER / "session_start_hook.py", "session_orientation_session_start_hook")
-FIXTURE_CONNECTORS = load_file(FIXTURE_MODULE / "wiring" / "shared" / "connectors.py", "report_notes_connectors")
+SESSION_START = wiring_file(MODULE_FOLDER, BRAND, "session_start")
+SESSION_START_HOOK = wiring_file(MODULE_FOLDER, BRAND, "session_start_hook")
+FIXTURE_CONNECTORS = wiring_file(FIXTURE_MODULE, "shared", "connectors")
 
 # The issues of the wiring: the value of the fixture module that is no part.
 EXPECTED_ISSUES = [
     {
-        "source": f"module {MODULE_NAME}",
+        "source": module_source(MODULE_FOLDER),
         "message": f"the handoff {ORIENTATION_REPORT_PART}: {orientation_report_part_problem(FIXTURE_CONNECTORS.NOT_A_PART)}, so it is left out",
     }
 ]
@@ -95,7 +80,7 @@ class SessionStartTest(unittest.TestCase):
 
     def run_hook(self, source: str, launched: bool) -> str:
         """Run the handed hook as the agent runs it, in a session that a launcher started on the wired folder or in one with no session variable, and give its output."""
-        hook = SESSION_START_HOOK.session_start_hook(str(self.engine), MODULE_NAME, str(self.wired))
+        hook = SESSION_START_HOOK.session_start_hook(str(self.engine), str(self.wired), str(MODULE_FOLDER))
         self.assertIn(hook, self.settings()["hooks"][SESSION_START_HOOK.SESSION_START_EVENT])
         environment = {"HOME": str(self.home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
         if launched:
@@ -116,50 +101,41 @@ class SessionStartTest(unittest.TestCase):
         """Read the issues of the wiring's log."""
         return json.loads(self.log_path.read_text(encoding="utf-8"))["issues"]
 
+    def wired_files(self) -> dict:
+        """Read every file of the wired folder by its relative path."""
+        return {path: (self.wired / path).read_bytes() for path in files_under(self.wired)}
+
     # The Wiring Run //
 
-    def test_the_wiring_has_only_the_listed_issues_and_writes_the_allow_rules_of_the_report(self) -> None:
+    def test_the_wiring_has_only_the_listed_issues(self) -> None:
         self.assertEqual(self.result.issues.as_dicts(), EXPECTED_ISSUES)
-        rules = SESSION_START_HOOK.report_allow_rules(str(self.engine), str(self.wired), MODULE_NAME)
-        self.assertTrue(set(rules) <= set(self.settings()["permissions"]["allow"]))
 
     # The Hook //
 
-    def test_a_launched_start_reads_the_log_and_a_start_with_no_launcher_wires_again(self) -> None:
+    def test_every_start_reads_the_log_and_leaves_the_wired_folder_unchanged(self) -> None:
         log = json.loads(self.log_path.read_text(encoding="utf-8"))
         log["issues"] = [MARKER_ISSUE]
         write_text(self.log_path, json.dumps(log))
-
-        started = self.run_hook("startup", launched=True)
-        self.assertIn(issue_line(MARKER_ISSUE), started)
-        self.assertEqual(self.logged_issues(), [MARKER_ISSUE])
-        self.assertIn(f"given {' '.join(FIXTURE_CONNECTORS.GREET_ARGUMENTS)}; folder {self.project}; session {SESSION_ID}", started)
-        documents = [line for line in started.splitlines() if line.startswith(f"- {self.project}")]
-        self.assertEqual(documents, [f"- {self.project / SESSION_START_HOOK.INSTRUCTION_FILE_NAME}", f"- {self.project / README_NAME}"])
-
-        unlaunched = self.run_hook("startup", launched=False)
-        self.assertNotIn(issue_line(MARKER_ISSUE), unlaunched)
-        for issue in EXPECTED_ISSUES:
-            self.assertIn(issue_line(issue), unlaunched)
-        self.assertEqual(self.logged_issues(), EXPECTED_ISSUES)
+        before = self.wired_files()
+        for source, launched in (("startup", True), ("resume", False), ("compact", True)):
+            with self.subTest(source=source, launched=launched):
+                printed = self.run_hook(source, launched)
+                self.assertIn(issue_line(MARKER_ISSUE), printed)
+                for issue in EXPECTED_ISSUES:
+                    self.assertNotIn(issue_line(issue), printed)
+                self.assertIn(f"given {' '.join(FIXTURE_CONNECTORS.GREET_ARGUMENTS)}; folder {self.project}; session {SESSION_ID}", printed)
+                documents = [line for line in printed.splitlines() if line.startswith(f"- {self.project}")]
+                self.assertEqual(documents, [f"- {self.project / SESSION_START_HOOK.INSTRUCTION_FILE_NAME}", f"- {self.project / README_NAME}"])
+                self.assertEqual(self.wired_files(), before)
 
     # The Script's Edge Cases //
-
-    def test_the_profile_is_wired_again_unless_a_launcher_started_the_session_on_this_folder_a_moment_ago(self) -> None:
-        launched = {LAUNCHED_WIRED_FOLDER_VARIABLE: str(self.wired)}
-        self.assertFalse(SESSION_START.wires_again("startup", str(self.wired), launched))
-        self.assertFalse(SESSION_START.wires_again("resume", str(self.wired), launched))
-        self.assertTrue(SESSION_START.wires_again("compact", str(self.wired), launched))
-        self.assertTrue(SESSION_START.wires_again("startup", str(self.wired), {}))
-        self.assertTrue(SESSION_START.wires_again("startup", str(self.wired), {LAUNCHED_WIRED_FOLDER_VARIABLE: str(self.root)}))
-        self.assertTrue(SESSION_START.wires_again("startup", str(self.wired), {WIRED_FOLDER_VARIABLE: str(self.wired)}))
 
     def test_an_event_without_a_folder_prints_one_line_in_place_of_the_report_and_exits_zero(self) -> None:
         for event_text in ("not json", json.dumps({"session_id": SESSION_ID})):
             with self.subTest(event_text=event_text):
                 printed = io.StringIO()
                 with contextlib.redirect_stdout(printed):
-                    self.assertEqual(SESSION_START.main([str(self.wired)], {}, event_text), 0)
+                    self.assertEqual(SESSION_START.main({WIRED_FOLDER_VARIABLE: str(self.wired)}, event_text), 0)
                 self.assertEqual(printed.getvalue(), SESSION_START.failure_line("the event gives no cwd") + "\n")
 
 

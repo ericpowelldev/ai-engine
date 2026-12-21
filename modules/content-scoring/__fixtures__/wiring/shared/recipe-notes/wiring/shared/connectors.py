@@ -16,9 +16,9 @@ NOT_IN_FORM = {"content_type": "recipes", "name": "salt-early"}
 
 
 def hand_metadata(context) -> None:
-    """Hand, as offers, the metadata of the three entries."""
+    """Hand the metadata of the three entries."""
     for value in (LOW_AND_ENDED, CONFIRMED, NOT_IN_FORM):
-        context.handoffs.hand(ENTRY_METADATA, dict(value), offer=True)
+        context.handoffs.hand(ENTRY_METADATA, dict(value))
 
 
 HAND = [hand_metadata]

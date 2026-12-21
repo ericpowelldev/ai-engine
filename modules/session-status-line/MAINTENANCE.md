@@ -2,7 +2,7 @@
 
 ## Tests
 
-Run each `test_*.py` file under `__tests__/` alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 - `__tests__/utils/status/` tests the renderer: the built-in groups, the handed groups' commands, fitting the groups to the width, and the parts file.
 - `__tests__/wiring/shared/` tests the choice of the groups from the handed parts and the option.
@@ -10,7 +10,7 @@ Run each `test_*.py` file under `__tests__/` alone from the engine's root, with 
 
 ## Generated files
 
-The parts file of the status line, `<entry name>/status-line.json` in the wired folder, written by the shared wiring. Its form belongs to `utils/status/status_parts_file.py`.
+The parts file of the status line, `<module key>/status-line.json` in the wired folder, written by the shared wiring. Its form is set in `utils/status/status_parts_file.py`.
 
 ## Forms that others rely on
 

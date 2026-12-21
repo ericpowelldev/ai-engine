@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 from pathlib import Path
 from typing import Iterable, Optional
@@ -67,16 +69,16 @@ class GatherTest(unittest.TestCase):
         self.assertEqual(list(self.stones.entries), ["beta", "alpha", "gamma"])
         self.assertEqual(self.stones.entries["alpha"].module, "stones")
 
+    def test_the_entry_a_later_module_replaces_is_kept_in_replaced(self) -> None:
+        self.assertEqual([entry.name for entry in self.stones.replaced], ["alpha"])
+        self.assertEqual(self.stones.replaced[0].module, self.stones.entries["beta"].module)
+
     def test_invalid_entries_are_issues_and_hidden_items_are_not_read(self) -> None:
         listed = sources(self.issues)
         self.assertIn("module stones stones/alpha.json delta", listed)
         self.assertIn("module stones stones/alpha.json epsilon", listed)
         self.assertIn("module stones stones/alpha.json", listed)
         self.assertNotIn("hidden", self.stones.entries)
-
-    def test_content_that_no_module_handles_is_one_warning(self) -> None:
-        self.assertEqual(sources(self.issues).count("content-type pebbles"), 1)
-
 
 class GatherProblemsTest(unittest.TestCase):
     def test_a_validator_that_does_not_load_is_an_issue_and_gathers_nothing(self) -> None:
@@ -87,29 +89,15 @@ class GatherProblemsTest(unittest.TestCase):
 
     def test_the_limits_of_a_type_reach_its_validator(self) -> None:
         issues = Issues()
-        limits = {"stones": {"max_text": 1}}
-        gathered = gather_content([loaded("stones", STONES, [DECLARATION])], KNOWN_BRANDS, issues, limits.get)
-        self.assertEqual(gathered["stones"].entries, {})
-        self.assertTrue(any("over the limit" in issue.message for issue in issues))
-
-    def test_the_limits_option_of_the_handling_module_reaches_its_validator(self) -> None:
-        issues = Issues()
         modules = [loaded("stones", STONES, [DECLARATION], {LIMITS_OPTION: {"max_text": 1}})]
-        gathered = gather_content(modules, KNOWN_BRANDS, issues, handler_limits(modules))
+        gathered = gather_content(modules, KNOWN_BRANDS, issues)
         self.assertEqual(gathered["stones"].entries, {})
         self.assertTrue(any("over the limit" in issue.message for issue in issues))
 
-    def test_two_modules_with_unhandled_content_give_one_warning_naming_both(self) -> None:
+    def test_content_that_no_module_handles_gives_no_issue(self) -> None:
         issues = Issues()
         gather_content([loaded("one", BRINGER), loaded("two", BRINGER)], KNOWN_BRANDS, issues)
-        warnings = [issue for issue in issues if issue.source == "content-type pebbles"]
-        self.assertEqual(len(warnings), 1)
-        self.assertIn("one, two", warnings[0].message)
-
-    def test_a_folder_at_a_declared_path_is_handled_whatever_the_type_is_named(self) -> None:
-        issues = Issues()
-        gather_content([loaded("stones", STONES, [dict(DECLARATION, name="rocks")])], KNOWN_BRANDS, issues)
-        self.assertNotIn("content-type stones", sources(issues))
+        self.assertEqual(list(issues), [])
 
 
 class HandlerLimitsTest(unittest.TestCase):

@@ -4,13 +4,13 @@ An atlas is a folder with a profile of its own, its entry documents, and the pla
 
 ## The folder
 
-`create` writes the atlas's folder in this form, each place of a record at the `path` that the map gives its type. The tree below follows the map of `module.json`'s defaults:
+`create` writes into the folder that `--folder` names, which is new or an existing empty folder whose parent exists, and makes no other folder. It writes it in this form, each place of a record at the `path` that the map gives its type. The tree below follows the map of `module.json`'s defaults:
 
 ```
 <atlas>/
   .profile/
     profile.json            the atlas's name, and a description that names its project
-    module-config.json      the option `project` under this module's entry name
+    load-order.json         the entry of this module, whose options name the project
   .module/                  only with `--module`: a module of its own, from the engine's template
   README.md                 an overview of the project, to fill in
   AGENTS.md                 the short entry document for the agent
@@ -24,15 +24,15 @@ An atlas is a folder with a profile of its own, its entry documents, and the pla
   assets/
 ```
 
-A local type gets its folder, except the log, whose `path` is a file. The reminders are written into the place of the type `notes`, the log into the place of `log`, and the task list into the place of `tasks`, each only when the map keeps that type in the atlas. `README.md` and `AGENTS.md` are filled from the files of `utils/atlas/template/`, with the project, the atlas's name, and this module's entry name. The project is the one that `--project` gives, else the option `project`, else the atlas's name.
+A local type gets its folder, except the log, whose `path` is a file. The reminders are written into the place of the type `notes`, the log into the place of `log`, and the task list into the place of `tasks`, each only when the map keeps that type in the atlas. `README.md` and `AGENTS.md` are filled from the files of `utils/atlas/template/`, with the project and the atlas's name. The project is the one that `--project` gives, and the name is the one that `--name` gives: a label, which is never compared with the name of another atlas or profile.
 
-A folder is an atlas when its `.profile/` has a `profile.json` and its `module-config.json` names a project, a text with something in it, under this module's entry name. With `--module`, the atlas's profile introduces `.module/` in its load order.
+A folder is an atlas when its `.profile/` has a `profile.json` and its `load-order.json` has an entry for this module's folder whose options name a project, a text with something in it. With `--module`, the atlas's profile adds `.module/` to the same load order. The atlas script works on the folder that `--atlas` names, else on the working folder, and refuses when that folder is not an atlas.
 
 When writing fails, what `create` wrote is removed, and nothing of the atlas is left.
 
 ## An entry of the map
 
-The map is the option `records`: one entry per type of record, by the type's name. It resolves like every option, with the atlas's own profile laid over the launched profile, so an atlas adds or changes entries in its `.profile/module-config.json`. Objects merge key by key there: an entry that the atlas names keeps each key it does not state, so an entry moved from `local` to `outside` still carries its `path`, which the script then leaves unused.
+The map is the option `records`: one entry per type of record, by the type's name. It resolves like every option, with the atlas's own profile laid over the launched profile, so an atlas adds or changes entries in the options of this module's entry in its `.profile/load-order.json`. Objects merge key by key there: an entry that the atlas names keeps each key it does not state, so an entry moved from `local` to `outside` still carries its `path`, which the script then leaves unused.
 
 | Key | Meaning |
 |---|---|
@@ -40,11 +40,11 @@ The map is the option `records`: one entry per type of record, by the type's nam
 | `path` | Where a local type sits in the atlas, relative to the atlas's folder. It stays inside the atlas |
 | `where` | Where an outside type lives, a text with something in it |
 | `form` | How an outside type is stored there, a text with something in it |
-| `tooling` | Optional, for an outside type: the script that reaches the outside store, written `<entry name>/<script name>`, a script of a loaded module |
+| `tooling` | Optional, for an outside type: the script that reaches the outside store, written `{"module": <path>, "script": <script name>}`: the folder of a module, its path resolved from the atlas's `.profile/` folder, and a script that the module's `module.json` names |
 
 The script acts on three types by their names: `tasks` (the actions `task`, `status`, and `show`), `log` (the action `log`), and `notes` (the place of the reminders). Every other type is a place where the agent keeps or finds records by the map, and the script checks only its entry.
 
-When the type of an action is stored outside, the action goes to its tooling: the script is started with the same action and arguments, and the atlas's folder in `--atlas`. Its output is printed, and it exits 3 when it lacks the action. A tooling that does not finish within `TOOLING_TIMEOUT_SECONDS` of `utils/atlas/atlas.py` counts as failed.
+When the type of an action is stored outside, the action goes to its tooling: the script is started with the same action and arguments, and the atlas's folder in `--atlas`. Its output is printed, and it exits with `LACKS_EXIT_CODE` of `utils/atlas/atlas.py` when it lacks the action. A tooling that does not finish within `TOOLING_TIMEOUT_SECONDS` of `utils/atlas/atlas.py` counts as failed.
 
 ## Tasks, epics, and cards
 

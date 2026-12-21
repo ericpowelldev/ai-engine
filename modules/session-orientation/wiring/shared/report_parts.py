@@ -11,6 +11,7 @@ from lib.files.python_file import load_python_file
 from lib.forms.handed import handed_forms, is_text
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, build_script_part, orientation_report_part_problem
 from lib.options.number_checks import is_count
+from lib.options.settings_file import OptionCheck, check_options
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -28,6 +29,9 @@ ENTRY_DOCUMENTS_SCRIPT = "entry-documents"
 SHOWN_PARTS_OPTION = "shown_parts"
 PART_CHARS_OPTION = "part_chars"
 
+# The option checked by `check_options`, by its check.
+OPTION_CHECKS = {PART_CHARS_OPTION: OptionCheck(is_count, "a whole number of zero or more")}
+
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -38,7 +42,7 @@ def _parts_file_module():
 
 def _source(context) -> str:
     """Name this module in an issue."""
-    return f"module {context.module}"
+    return context.issues.module_source(context.module_key)
 
 
 def instruction_file_names(context) -> List[str]:
@@ -71,12 +75,11 @@ def shown_parts_option(context) -> List[str]:
 
 
 def part_chars_option(context) -> int:
-    """Give the option of the size limit of a part. A value that is no whole number of zero or more is an issue, and then no part is cut."""
-    value: Any = context.options.get(PART_CHARS_OPTION)
-    if is_count(value):
-        return value
-    context.issues.add(_source(context), f"the option {PART_CHARS_OPTION} is not a whole number of zero or more, so no part is cut")
-    return 0
+    """Give the option of the size limit of a part. A value that is no whole number of zero or more is an issue, and then the default applies."""
+    checked = check_options(context.options, OPTION_CHECKS, context.option_defaults)
+    for problem in checked.problems:
+        context.issues.add(_source(context), problem)
+    return checked.values[PART_CHARS_OPTION]
 
 
 # CORE - LAST CONNECTOR ---------------------------------------------------------------- #
@@ -85,6 +88,6 @@ def part_chars_option(context) -> int:
 def write_report_parts(context) -> None:
     """Write the parts file: the handed parts in order, then the part of the entry documents, with the chosen parts and the size limit."""
     parts_file = _parts_file_module()
-    entry_documents = build_script_part(ENTRY_DOCUMENTS_PART_NAME, context.module, ENTRY_DOCUMENTS_SCRIPT, instruction_file_names(context) + [README_NAME])
+    entry_documents = build_script_part(ENTRY_DOCUMENTS_PART_NAME, context.module_folder, ENTRY_DOCUMENTS_SCRIPT, instruction_file_names(context) + [README_NAME])
     report_parts = parts_file.ReportParts(handed_parts(context) + [entry_documents], shown_parts_option(context), part_chars_option(context))
-    context.writer.write(parts_file.parts_file_path(context.module), parts_file.render_parts(report_parts))
+    context.writer.write(parts_file.parts_file_path(context.module_key), parts_file.render_parts(report_parts))

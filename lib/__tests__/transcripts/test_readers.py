@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import shutil
 import tempfile
 import unittest
@@ -57,6 +59,13 @@ class LoadReaderTest(unittest.TestCase):
         with self.assertRaises(ImportError) as raised:
             load_reader(path)
         self.assertIn(READER_FUNCTIONS[-1], str(raised.exception))
+
+    def test_a_reader_without_read_worker_meta_is_refused_naming_it(self) -> None:
+        others = [name for name in READER_FUNCTIONS if name != "read_worker_meta"]
+        path = self.write("no_meta.py", "".join(f"def {name}(*arguments):\n    return None\n" for name in others))
+        with self.assertRaises(ImportError) as raised:
+            load_reader(path)
+        self.assertIn("read_worker_meta", str(raised.exception))
 
     def test_a_reader_that_fails_to_run_raises_its_error_and_can_load_once_fixed(self) -> None:
         path = self.write("broken.py", "raise RuntimeError('broken')\n")

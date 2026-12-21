@@ -19,6 +19,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from lib.files.files import write_whole
 from lib.files.python_file import load_python_file
+from lib.options.number_checks import is_number
+from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
 from lib.sessions import watching
 from lib.sessions.values import is_valid_session_id, session_folder
 from lib.sessions.watching import Clock
@@ -29,8 +31,6 @@ hang_settings = load_python_file(Path(__file__).resolve().parent / "hang_setting
 GIVE_UP_SECONDS = hang_settings.GIVE_UP_SECONDS
 HANG_SECONDS = hang_settings.HANG_SECONDS
 REPEAT_SECONDS = hang_settings.REPEAT_SECONDS
-STATE_FOLDER = hang_settings.STATE_FOLDER
-TRANSCRIPT_READER = hang_settings.TRANSCRIPT_READER
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -109,11 +109,6 @@ def read_json(path: Path) -> dict:
 def write_json(path: Path, value: dict) -> None:
     """Write a JSON object to a file of the check in one step, so that a reader never sees a half-written file. The temporary file does not end in the record suffix."""
     write_whole(path, json.dumps(value))
-
-
-def is_number(value: object) -> bool:
-    """Tell whether a value is a number, not a true or false value."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def worker_records(folder: Path) -> Dict[str, dict]:
@@ -311,16 +306,16 @@ def stop_beating(files: HangFiles, name: str) -> None:
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def watch_session(event: SessionEvent, wired_folder: Path, entry_name: str, clock: Clock) -> Optional[str]:
-    """Keep what the event tells, and watch the session unless a watcher already does, with the settings of the module's entry in the wired folder. Give the wake message, or None."""
-    settings = hang_settings.read_hang_settings(wired_folder, entry_name)
-    files = check_files(settings[STATE_FOLDER], event.session_id) if settings else None
+def watch_session(event: SessionEvent, wired_folder: Path, module_key: str, clock: Clock) -> Optional[str]:
+    """Keep what the event tells, and watch the session unless a watcher already does, with the settings of the module in the wired folder. Give the wake message, or None."""
+    settings = hang_settings.read_hang_settings(wired_folder, module_key)
+    files = check_files(settings[STATE_FOLDER_KEY], event.session_id) if settings else None
     if settings is None or files is None or not event.transcript:
         return None
     now = clock.now()
     note_event(files, event, now)
     try:
-        reader = load_reader(settings[TRANSCRIPT_READER])
+        reader = load_reader(settings[TRANSCRIPT_READER_KEY])
     except ImportError:
         return None
     if has_live_watcher(files, now, watching.step_seconds(settings[HANG_SECONDS], STEP_SECONDS)):

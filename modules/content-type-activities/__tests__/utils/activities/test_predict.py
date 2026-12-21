@@ -5,6 +5,7 @@
 import contextlib
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,8 +48,13 @@ class PredictTest(unittest.TestCase):
         patterns = self.root / "patterns.json"
         patterns.write_text(patterns_text, encoding="utf-8")
         output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            self.assertEqual(predict.main([str(patterns), str(self.folder)]), 0)
+        previous = os.getcwd()
+        os.chdir(self.folder)
+        try:
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(predict.main([str(patterns)]), 0)
+        finally:
+            os.chdir(previous)
         return output.getvalue()
 
     def test_a_matching_activity_is_printed_after_the_lead_line_and_one_that_matches_nothing_is_left_out(self) -> None:

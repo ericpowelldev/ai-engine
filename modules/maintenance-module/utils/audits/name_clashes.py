@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List
 
+from baseline.issues.issues import module_texts
 from lib.audits.findings import Finding
 from lib.files.python_file import load_python_file
 
@@ -25,15 +26,16 @@ AUDIT_NAME = "name_clashes"
 
 
 def run(context: AuditContext) -> List[Finding]:
-    """Report each name the module defines that another module defines too, with the other modules by name."""
+    """Report each name the module defines that another module defines too, with the other modules by folder and label."""
     missing = no_session_findings(AUDIT_NAME, context)
     if missing:
         return missing
     listed = list_definitions(context.session, audited_modules(context.session, context.target))
-    own_names = sorted({(item.kind, item.name) for item in listed if item.module == context.target.name})
+    texts = module_texts(context.session.resolved.modules)
+    own_names = sorted({(item.kind, item.name) for item in listed if item.module == context.target.key})
     findings: List[Finding] = []
     for kind, name in own_names:
-        others = sorted({item.module for item in listed if item.module != context.target.name and (item.kind, item.name) == (kind, name)})
+        others = sorted({item.module for item in listed if item.module != context.target.key and (item.kind, item.name) == (kind, name)})
         if others:
-            findings.append(Finding(AUDIT_NAME, "", 0, f"the {kind} entry {name} is also defined by {', '.join(others)}"))
+            findings.append(Finding(AUDIT_NAME, "", 0, f"the {kind} entry {name} is also defined by {', '.join(texts[key] for key in others)}"))
     return findings

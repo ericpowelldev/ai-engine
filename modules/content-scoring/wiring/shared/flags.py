@@ -7,7 +7,8 @@ from __future__ import annotations
 import datetime
 from typing import Any, List, Mapping
 
-from lib.options.number_checks import is_count
+from lib.options.number_checks import is_count, is_number
+from lib.options.settings_file import OptionCheck
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -15,12 +16,13 @@ CONFIRMED_FIELD = "confirmed"
 DATE_FIELD = "date"
 IMPACT_FIELD = "impact"
 
+# The options of the module, each by its check.
+OPTION_CHECKS = {
+    "probation_days": OptionCheck(is_count, "a whole number from zero"),
+    "admit_from_impact": OptionCheck(lambda value: is_number(value) and value >= 0, "a number from zero"),
+}
+
 # HELPERS ---------------------------------------------------------------- #
-
-
-def _is_number(value: Any) -> bool:
-    """Tell whether a value is a number that is not true or false."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def _is_confirmed(metadata: Mapping[str, Any]) -> bool:
@@ -40,7 +42,7 @@ def entry_label(entry: Mapping[str, Any]) -> str:
 def _impact_flags(label: str, metadata: Mapping[str, Any], admit_from_impact: float) -> List[str]:
     """Flag an entry whose numeric impact is below the score it is admitted from."""
     impact = metadata.get(IMPACT_FIELD)
-    if _is_number(impact) and impact < admit_from_impact:
+    if is_number(impact) and impact < admit_from_impact:
         return [f"{label}: impact {impact} is below {admit_from_impact}, so it is a candidate for removal"]
     return []
 
@@ -60,17 +62,6 @@ def _probation_flags(label: str, metadata: Mapping[str, Any], probation_days: in
 
 
 # CORE - FLAGS ---------------------------------------------------------------- #
-
-
-def option_problems(options: Mapping[str, Any]) -> List[str]:
-    """List every problem of the options of the module, or none when they can be used."""
-    problems: List[str] = []
-    if not is_count(options.get("probation_days")):
-        problems.append("probation_days must be a whole number of days from zero")
-    score = options.get("admit_from_impact")
-    if not (_is_number(score) and score >= 0):
-        problems.append("admit_from_impact must be a number from zero")
-    return problems
 
 
 def flags_of(entry: Mapping[str, Any], options: Mapping[str, Any], today: datetime.date) -> List[str]:

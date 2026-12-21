@@ -14,7 +14,7 @@ GROUP_NAME = "oven"
 
 def hand_gauge(context) -> None:
     """Hand the part of the gauge."""
-    context.handoffs.hand(STATUS_LINE_PART, build_status_line_part(GROUP_NAME, run_line(context.places.engine_root, context.writer.wired_folder, context.module, "gauge")))
+    context.handoffs.hand(STATUS_LINE_PART, build_status_line_part(GROUP_NAME, run_line(context.places.engine_root, context.writer.wired_folder, context.module_folder, "gauge")))
 
 
 HAND = [hand_gauge]

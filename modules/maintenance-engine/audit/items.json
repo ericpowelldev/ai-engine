@@ -1,8 +1,8 @@
 [
   {
     "name": "brand-in-its-wiring-only",
-    "question": "Does any code, document, or test outside a folder wiring/<brand>/ name a brand of agent or use a word of one brand's product, or treat one brand as the default?",
-    "evidence": "Each place outside a brand's wiring that names a brand or a word of its product, quoted, or the line that makes a brand a default"
+    "question": "Does any code, document, or test of the engine outside modules/ name a brand of agent or use a word of one brand's product, or treat one brand as the default? A brand may be named only in the name of a module agent-<brand> and in a folder wiring/<brand>/ of a module.",
+    "evidence": "Each place outside modules/ that names a brand or a word of its product, quoted, or the line that makes a brand a default"
   },
   {
     "name": "baseline-names-no-content-type",
@@ -10,13 +10,23 @@
     "evidence": "The lines of the baseline that name a content-type, a brand, or a module, quoted, or the statement that it names none"
   },
   {
-    "name": "module-names-no-module",
-    "question": "Does any module name another module in its code, its defaults, or its documents, or import another module's code, instead of meeting it through a neutral form or the library?",
-    "evidence": "The lines that name or import another module, quoted, and the neutral form or library function that carries what is shared"
+    "name": "modules-known-by-path",
+    "question": "Does any code of the engine outside modules/ find, load, key, order, or name a folder, file, or id from a module's name, and does any load order, document, example, or template give a load order entry a name?",
+    "evidence": "The line that reads the name for anything but a label, or the entry with a name, quoted"
+  },
+  {
+    "name": "no-warning-ties-modules",
+    "question": "Does any wiring issue or warning of the engine outside modules/ arise only because a module that another module names, hands to, reads from, or amends is absent or not loaded?",
+    "evidence": "The code that adds the issue and the case that raises it, quoted"
+  },
+  {
+    "name": "project-known-by-its-profile",
+    "question": "Does any code of the engine outside modules/ read, list, write, or make reachable a part of a project other than its .profile/ and the modules that .profile/ lists?",
+    "evidence": "The line that reaches into the project, quoted"
   },
   {
     "name": "form-stated-once",
-    "question": "Is each neutral form that modules hand each other stated once in the library's forms, and does each module that hands or reads it use the library's functions for it?",
+    "question": "Is each neutral form that modules hand each other stated once in the library's forms, and does each part of the engine outside modules/ that hands or reads it use the library's functions for it?",
     "evidence": "The library's statement of the form, quoted, and each line that hands or reads it"
   },
   {
@@ -25,63 +35,93 @@
     "evidence": "Each part of the library that wires, holds content, or runs a job, quoted, or the statement that there is none"
   },
   {
-    "name": "default-stated-once",
-    "question": "Is each default value stated once, in the module.json of its module, and read from there by code, documents, and tests?",
-    "evidence": "The default in module.json and each other place that states a value equal to it, quoted"
-  },
-  {
     "name": "document-matches-code",
-    "question": "Does each document describe what its code does now, and name only scripts, options, procedures, and forms that exist?",
+    "question": "Does each document of the engine outside modules/ describe what its code does now, and name only scripts, options, procedures, and forms that exist?",
     "evidence": "The statement of the document and the lines of the code that show it holds or fails, quoted"
   },
   {
     "name": "statements-agree",
-    "question": "Do any two statements of the engine's documents contradict each other, and does each claim about another document match that document?",
-    "evidence": "The two statements, quoted, or the claim and the line of the document it is about"
+    "question": "Do any two statements of the engine's documents outside modules/ contradict each other, and does each claim about another document match that document?",
+    "evidence": "The two statements, quoted, or the claim and the line of the document it is about, and each pointer that says what another document names or holds"
   },
   {
-    "name": "terms-defined-once",
-    "question": "Is each term or mechanism that a document relies on defined in one document of the engine, and does one concept have one name everywhere?",
-    "evidence": "The definition, quoted, and any place that uses a different name for the same concept"
+    "name": "one-name-per-concept",
+    "question": "Is each term or mechanism that the engine's documents outside modules/ rely on defined in one document, does one concept carry one name everywhere, and do two concepts that differ carry two names?",
+    "evidence": "The definition, quoted, and each place that gives the concept another name or gives the name to another concept"
+  },
+  {
+    "name": "engine-words",
+    "question": "Do the texts of the engine outside modules/ use the engine's own words: the architect for a person who uses the engine, the owner for the one who maintains it, wire and wired for wiring, procedure for what a session follows, content-type, connector, profile, module, stock module, baseline, flow, atlas, process folder, and no other word for any of them?",
+    "evidence": "Each place that uses another word for one of these concepts, quoted"
   },
   {
     "name": "readme-own-level",
-    "question": "Does each README name only what sits directly beneath it and leave the contents of those folders to their own documents?",
+    "question": "Does each README of the engine outside modules/ name only what sits directly beneath it and leave the contents of those folders to their own documents?",
     "evidence": "The lines of the README that name a thing deeper than its own level, quoted, or the statement that there are none"
   },
   {
     "name": "says-what-it-does",
-    "question": "Does each document and comment say what a thing does, and not what it does not do, or how it was before?",
-    "evidence": "Each sentence that states an absence, a history, a plan, or a progress, quoted"
+    "question": "Does each document and comment of the engine outside modules/ define what a thing is and what it does, saying what it does not do only where clarity needs it, with no history?",
+    "evidence": "Each sentence that states an absence that clarity does not need, a history, a plan, or a progress, quoted"
+  },
+  {
+    "name": "plain-writing",
+    "question": "Is each document of the engine outside modules/ as short as its job allows, written plainly: no sentence that restates another, explains what the reader already knows, or hedges, and no section that its reader does not need?",
+    "evidence": "Each sentence or section that could go, quoted, with why"
+  },
+  {
+    "name": "fact-stated-once",
+    "question": "Is each fact stated in one place of the engine, with every other place pointing to it, and where a fact is repeated, does the repeat serve a reader who cannot follow the pointer?",
+    "evidence": "The fact in each place that states it, quoted, and the place that should hold it"
   },
   {
     "name": "no-legacy-support",
-    "question": "Does any code or document keep support for an older name or form, such as a shim, an alias, a fallback, or a migration?",
-    "evidence": "The lines that keep an older name or form, quoted, and the thing that still needs it, if any"
+    "question": "Does any code or document of the engine outside modules/ keep support for an older name or form, such as a shim, an alias, a fallback, or a migration, or does any text name a system, process, or version that the engine came from?",
+    "evidence": "The lines that keep an older name or form, quoted, and the thing that still needs it, if any, or the text that names it"
   },
   {
     "name": "examples-are-invented",
-    "question": "Does each example, fixture, and test use invented data, and do the example's contents follow the rules they show?",
+    "question": "Does each example, fixture, and test of the engine outside modules/ use invented data, and do the example's contents follow the rules they show?",
     "evidence": "The names, paths, and addresses of the examples and fixtures, quoted, with the rule each one shows"
   },
   {
+    "name": "examples-show-the-engine",
+    "question": "Do the examples together show each content-type, an agent settings document in a brand's wiring, a profile that extends another, a project's profile and its optional module, an atlas, options in a load order, an env and a secret env, an amendment, and a handed part, each reaching a wired folder in a test, and does each example feed no engine default?",
+    "evidence": "Each feature and the example and test that show it, quoted, or the feature that no example shows"
+  },
+  {
+    "name": "templates-are-the-base",
+    "question": "Does each template hold exactly what every new profile or module needs, as a blank to fill in, with no example content to delete and no part that every created copy would have to add?",
+    "evidence": "The files of each template, quoted, and each part that is missing or extra"
+  },
+  {
     "name": "no-dead-code",
-    "question": "Is each function, method, option, and file used by something other than itself?",
+    "question": "Is each function, method, option, and file of the engine outside modules/ used by something other than itself?",
     "evidence": "The definition, quoted, and the line that uses it"
   },
   {
-    "name": "wiring-test-per-brand",
-    "question": "Does each module that wires for a brand have a test of that wiring, and does each script that a module names have a test of its own?",
-    "evidence": "The wiring file or script, and the test file that covers it, quoted by its first lines"
+    "name": "code-as-simple-as-its-job",
+    "question": "Does each part of the code of the engine outside modules/ do only what the engine needs, in the plainest form: no layer, parameter, option, or branch that no behavior needs, no wrapper that only passes a call on, and no flow that a straighter one would replace?",
+    "evidence": "The function or file, quoted, and the plainer form that does the same job"
+  },
+  {
+    "name": "each-piece-in-its-place",
+    "question": "Is each function, file, and document of the engine outside modules/ in the part and folder whose job it serves: what two parts need in the library, a document beside what it describes, and no two pieces doing one job?",
+    "evidence": "The piece, its place, quoted, and the place where its job is, or the other piece that does the same job"
   },
   {
     "name": "test-can-fail",
-    "question": "Can each test fail, does it test behavior and not a pinned value, and does it swap out only what is unpredictable?",
+    "question": "Can each test of the engine outside modules/ fail, does it test behavior and not a pinned value, and does it swap out only what is unpredictable?",
     "evidence": "The assertions of the test, quoted, and what would make each one fail"
   },
   {
+    "name": "tests-follow-one-form",
+    "question": "Do the tests of the engine outside modules/ follow one form: a file named test_<what it tests>.py in the place that mirrors what it tests, test names that state the behavior, the shared helpers of baseline/__tests__/ for a temporary home and engine root, and no helper copied between test files?",
+    "evidence": "Each test file or helper that differs from the form, quoted, and the form it should follow"
+  },
+  {
     "name": "tests-under-temporary-folders",
-    "question": "Does every test that wires, launches, or writes a home folder use a temporary home and a temporary engine root, write nothing outside the folders it made, and find or start no real agent?",
+    "question": "Does every test of the engine outside modules/ that wires, launches, or writes a home folder use a temporary home and a temporary engine root, write nothing outside the folders it made, and find or start no real agent?",
     "evidence": "The setup of the test, quoted, where it sets the home, the engine root, and the path of programs"
   },
   {
@@ -90,13 +130,13 @@
     "evidence": "The code that handles each failure of the wiring, quoted, and the issue it adds"
   },
   {
-    "name": "version-follows-form",
-    "question": "Does a change in the form of a module's options or content-types come with a new version and a changelog entry?",
-    "evidence": "The changed form, the version in version.json, and the entry of changelog.md, quoted"
+    "name": "nothing-outside-managed",
+    "question": "Does any code of the engine write, change, expect, or look for a file or folder outside the engine's folder and the places the architect gave it (a profile and its .local/, a folder named in a call)? Does any text require a place outside the engine where it should only recommend one, and is each recommended place stated once?",
+    "evidence": "The line that writes, expects, or requires the place, quoted, or each statement of a recommended place"
   },
   {
-    "name": "maintenance-document-complete",
-    "question": "Does each module's MAINTENANCE.md say how its tests run, which of its files are generated, which forms it hands or reads that others rely on, and which parts of the engine's maintenance apply to it?",
-    "evidence": "The four sections of the document, quoted, or the part that is missing"
+    "name": "version-follows-form",
+    "question": "Does a change of a form that version-forms.json records come with a new version and a changelog entry?",
+    "evidence": "The changed form, the version in version.json, and the entry of changelog.md, quoted"
   }
 ]

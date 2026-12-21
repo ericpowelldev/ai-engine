@@ -2,5 +2,5 @@
   "name": "tidy-desk",
   "when": "prompt",
   "on_finding": "warns",
-  "script": "check.sh"
+  "script": "check.py"
 }

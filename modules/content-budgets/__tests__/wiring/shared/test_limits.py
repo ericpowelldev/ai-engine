@@ -2,65 +2,68 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib.util
-import sys
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.wired_folder.writer import MeasuredLoad
+from lib.options.headroom import with_headroom
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-LIMITS_FILE = Path(__file__).resolve().parents[3] / "wiring" / "shared" / "limits.py"
+MODULE_FOLDER = Path(__file__).resolve().parents[3]
 OPTIONS = {
     "load_limits": {"always_on_chars": 100, "description_chars": 10, "body_chars": 50},
     "content_type_limits": {"notes": {"body_chars": 80}},
     "headroom_percent": 0,
     "exempt_procedures": ["close-till"],
 }
-
-# HELPERS ---------------------------------------------------------------- #
-
-
-def load_limits():
-    """Import the limits file by its path, writing no bytecode beside it."""
-    spec = importlib.util.spec_from_file_location("content_budgets_limits", LIMITS_FILE)
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
-
+# The options a wrong one takes, which differ from OPTIONS in each value.
+DEFAULTS = {
+    "load_limits": {"always_on_chars": 1000, "description_chars": 100, "body_chars": 500},
+    "content_type_limits": {},
+    "headroom_percent": 10,
+    "exempt_procedures": [],
+}
 
 # VARIABLES ---------------------------------------------------------------- #
 
-limits = load_limits()
+limits = wiring_file(MODULE_FOLDER, "shared", "limits")
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
 
-class OptionProblemsTest(unittest.TestCase):
-    def test_usable_options_have_no_problem(self) -> None:
-        self.assertEqual(limits.option_problems(OPTIONS), [])
+class CheckedOptionsTest(unittest.TestCase):
+    def test_options_of_the_right_form_have_no_problem(self) -> None:
+        checked = limits.checked_options(OPTIONS, DEFAULTS)
+        self.assertEqual((checked.values, checked.problems), (OPTIONS, []))
 
-    def test_a_missing_general_limit_an_unknown_key_and_a_wrong_content_type_limit_are_each_a_problem(self) -> None:
-        options = {
-            **OPTIONS,
-            "load_limits": {"always_on_chars": 100, "body_chars": 50, "title_chars": 5},
-            "content_type_limits": {"notes": {"body_chars": 0}},
+    def test_each_wrong_option_takes_its_whole_default_with_one_problem(self) -> None:
+        cases = {
+            "load_limits": [{"always_on_chars": 100, "body_chars": 50}, {**OPTIONS["load_limits"], "title_chars": 5}, "wrong"],
+            "content_type_limits": [{"notes": {"body_chars": 0}}, {"notes": "wrong"}, []],
+            "headroom_percent": [100, 5.5, None],
+            "exempt_procedures": [["close-till", 3], ["close-till", ""], "close-till"],
         }
-        problems = limits.option_problems(options)
-        self.assertEqual(len(problems), 3)
-        self.assertTrue(any("description_chars" in problem for problem in problems))
-        self.assertTrue(any("title_chars" in problem for problem in problems))
-        self.assertTrue(any("content_type_limits.notes.body_chars" in problem for problem in problems))
+        for name, values in cases.items():
+            for value in values:
+                with self.subTest(name=name, value=value):
+                    checked = limits.checked_options({**OPTIONS, name: value}, DEFAULTS)
+                    self.assertEqual(len(checked.problems), 1)
+                    self.assertIn(name, checked.problems[0])
+                    self.assertEqual(checked.values, {**OPTIONS, name: DEFAULTS[name]})
 
-    def test_a_missing_option_is_a_problem(self) -> None:
+    def test_a_missing_option_takes_its_default_with_one_problem(self) -> None:
         options = {key: value for key, value in OPTIONS.items() if key != "exempt_procedures"}
-        self.assertEqual(limits.option_problems(options), ["exempt_procedures is missing"])
+        checked = limits.checked_options(options, DEFAULTS)
+        self.assertEqual(len(checked.problems), 1)
+        self.assertIn("exempt_procedures", checked.problems[0])
+        self.assertEqual(checked.values["exempt_procedures"], DEFAULTS["exempt_procedures"])
+
+    def test_a_content_type_with_its_own_limit_still_judges_after_a_wrong_headroom(self) -> None:
+        checked = limits.checked_options({**OPTIONS, "headroom_percent": None}, DEFAULTS)
+        body = limits.judge_load(MeasuredLoad("notes/a.md", "m", "notes", "body", 60), checked.values)
+        self.assertEqual(body["limit"], OPTIONS["content_type_limits"]["notes"]["body_chars"])
 
 
 class JudgeLoadTest(unittest.TestCase):
@@ -91,6 +94,13 @@ class JudgeLoadTest(unittest.TestCase):
         self.assertFalse(limits.judge_load(load, OPTIONS)["over"])
         self.assertTrue(limits.judge_load(load, {**OPTIONS, "headroom_percent": 50})["over"])
 
+    def test_a_load_is_over_from_one_above_its_limit_less_the_headroom(self) -> None:
+        limit = OPTIONS["load_limits"]["description_chars"]
+        options = {**OPTIONS, "headroom_percent": 10}
+        lowered = with_headroom(limit, 10)
+        self.assertFalse(limits.judge_load(MeasuredLoad("a.md", "m", "notes", "description", lowered), options)["over"])
+        self.assertTrue(limits.judge_load(MeasuredLoad("a.md", "m", "notes", "description", lowered + 1), options)["over"])
+
 
 class AlwaysOnTotalsTest(unittest.TestCase):
     def test_the_pieces_of_one_file_are_summed_and_judged_by_the_general_limit(self) -> None:
@@ -103,6 +113,10 @@ class AlwaysOnTotalsTest(unittest.TestCase):
         ]
         totals = limits.judge_always_on_totals(loads, OPTIONS)
         self.assertEqual([(total["path"], total["chars"], total["over"]) for total in totals], [("main.md", 2 * half, True), ("other.md", half, False)])
+
+    def test_with_no_general_always_on_limit_no_total_is_judged(self) -> None:
+        options = {**OPTIONS, "load_limits": {"description_chars": 10, "body_chars": 50}}
+        self.assertEqual(limits.judge_always_on_totals([MeasuredLoad("main.md", "a", "rules", "always_on", 10_000)], options), [])
 
 
 if __name__ == "__main__":

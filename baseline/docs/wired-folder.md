@@ -4,13 +4,29 @@ A wired folder is the folder an agent is pointed to: everything that a wiring ru
 
 ## Where it is
 
-`wired_folder_of` of `baseline/wired_folder/location.py` gives the wired folder of a run:
+`wired_folder_of` of `baseline/wired_folder/location.py` gives the wired folder of a run. A profile launched alone is wired into its own:
 
 ```
-<launched profile>/.local/wired/<brand>/<name>/
+<launched profile>/.local/wired/<brand>/
 ```
 
-`<name>` is the launched profile's name, or the project's profile's name when one is laid over. Nothing is written into a project. When one wired folder is wired for one project's profile folder and then for another with the same name, the run warns once that the two share it.
+A profile launched with a project's profile laid over it is wired into the project's:
+
+```
+<launched profile>/.local/projects/<project key>/wired/<brand>/
+```
+
+The project key (`project_key` of the same file) is made from the project's folder by `path_key` of `lib/names/names.py`, so two projects never share a wired folder, whatever their profiles are named. No wired folder sits inside another, and nothing is written into a project. `wired_folders_in` lists the wired folders of a profile, its own and its projects', for one brand or all.
+
+Every wired folder holds an ignore file (`IGNORE_FILE_NAME` of `baseline/file_names.py`) that ignores everything in it.
+
+## Places by module key
+
+A module is placed by its module key (`profiles.md`), never by its label:
+
+- Its files in a wired folder are under `<wired folder>/<module key>/`.
+- Its data folder is `<launched profile>/.local/modules/<module key>/`.
+- The import package of its wiring is made from its key (`connectors.md`), so two folders never share one.
 
 ## The writer
 
@@ -42,7 +58,7 @@ A dry run writes nothing, removes nothing, and writes no log, and still lists ev
 
 ### The mark
 
-`baseline/wired_folder/mark.py` adds one line to each written file whose format allows a comment: a sentence that starts with `MARK_OPENING`, names the module and the connector that wrote the file, and asks that it not be edited. It is a `#` comment in a file whose suffix is in `HASH_COMMENT_SUFFIXES` or whose name is in `HASH_COMMENT_NAMES`, and an HTML comment in a file whose suffix is in `HTML_COMMENT_SUFFIXES`. It goes first, after a `#!` line, or after the frontmatter of a markdown file. A file of another format gets no mark. `has_mark` tells whether a text carries it.
+`baseline/wired_folder/mark.py` adds one line to each written file whose format allows a comment: a sentence that starts with `MARK_OPENING`, names the module that wrote the file as its folder with its label (`module_text`, `issues.md`) and the connector, and asks that it not be edited. It is a `#` comment in a file whose suffix is in `HASH_COMMENT_SUFFIXES` or whose name is in `HASH_COMMENT_NAMES`, and an HTML comment in a file whose suffix is in `HTML_COMMENT_SUFFIXES`. It goes first, after a `#!` line, or after the frontmatter of a markdown file. A file of another format gets no mark. `has_mark` tells whether a text carries it.
 
 ### Measured loads
 
@@ -52,7 +68,7 @@ A load is a text that the agent carries. A write states its loads, so that the s
 |---|---|
 | `content_type` | The content-type the text comes from |
 | `part` | `always_on`, `description`, or `body` (`LOAD_PARTS` of `baseline/wired_folder/writer.py`) |
-| `module` | Optional: the entry name of the module that brought the text, when another module wrote it. Without it, the writing module |
+| `module` | Optional: the module key of the module that brought the text, when another module wrote it. Without it, the writing module |
 | `text` or `size` | Optional, one or neither: the text whose length is measured, or the size in characters. With neither, the whole written text is measured |
 | `name` | Optional: the name of the item it measures, such as a procedure's or a piece's name, or the content-type of a piece of the always-on text |
 
@@ -72,14 +88,14 @@ Beside the files that connectors write, the baseline writes, through the same wr
   "profile": "<launched profile's name>",
   "project_profile": "<project's profile's name, or null>",
   "project_profile_folder": "<project's profile's folder, or null>",
-  "files": [{"path": "<path>", "module": "<module>", "connector": "<connector>", "sha256": "<fingerprint>"}],
+  "files": [{"path": "<path>", "module": "<module key>", "connector": "<connector>", "sha256": "<fingerprint>"}],
   "issues": [{"source": "<source>", "message": "<message>"}]
 }
 ```
 
 - `files` lists each wired file by its path relative to the wired folder, with the module and the connector that wrote it, and `sha256`, the fingerprint of the text written.
 - `issues` lists every wiring issue of the run.
-- `brand` lets a script start from the wired folder alone: `run.sh run --wired` reads the brand from it (`scripts.md`).
+- `brand` lets a script start from the wired folder alone: `engine.py run --wired` reads the brand from it (`scripts.md`).
 
 `read_log` gives None for a log that is missing or unusable. A connector reads the previous run's log through its writer's `previous_log`.
 
@@ -90,6 +106,6 @@ Beside the files that connectors write, the baseline writes, through the same wr
 `unwire_folder` of `baseline/wired_folder/unwire.py` unwires one wired folder from its log:
 
 1. It removes each logged file or link that lies inside the folder. A link is removed, never the file it points to.
-2. It removes the log, then each folder left empty, up to the profile's `.local/wired/`.
+2. It removes the log, then each folder left empty, inside the profile's `.local/`.
 
-A path that leads outside the folder, or that cannot be removed, is a wiring issue and is left alone. A log that cannot be read is left alone with its folder. Every file that no log lists stays as it is. `unwire_all` unwires every wired folder found as `<brand>/<name>/wiring-log.json` under a profile's `.local/wired/`. The script `unwire` calls them (`scripts.md`).
+A path that leads outside the folder, or that cannot be removed, is a wiring issue and is left alone. A log that cannot be read is left alone with its folder. Every file that no log lists stays as it is. `unwire_wired_folders` unwires every wired folder that `wired_folders_in` lists for a profile, for one brand or all. The script `unwire` calls them (`scripts.md`).

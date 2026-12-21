@@ -11,6 +11,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Sequence
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.connectors.session_context import Handoffs
 from baseline.connectors.wire_profile import Contributions
 from baseline.connectors.wiring_load import PHASE_WRITE
@@ -21,7 +22,7 @@ from baseline.wired_folder.writer import Writer
 from lib.documents.frontmatter import split_document
 from lib.forms.on_demand_pointers import ON_DEMAND_POINTERS, build_on_demand_pointers
 
-from .wiring_test_kit import BRAND, PROFILE_NAME, connector_context, wiring_file
+from .wiring_test_kit import BRAND, MODULE_FOLDER, PROFILE_NAME, connector_context
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -41,7 +42,7 @@ def piece(name: str, filetypes: tuple = ("**/*.dough",), description: str = "Bak
 class OnDemandFilesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.files = wiring_file("on_demand_files")
+        cls.files = wiring_file(MODULE_FOLDER, BRAND, "on_demand_files")
 
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
@@ -134,9 +135,9 @@ class OnDemandFilesTest(unittest.TestCase):
         self.assertEqual(self.issues.as_dicts(), [])
         self.assertEqual(self.written_paths(), self.skill_paths("bread"))
 
-    def test_a_bad_name_a_bad_pattern_and_a_repeated_name_are_issues_and_not_written(self) -> None:
-        self.write(piece("bread"), piece("../oven"), piece("rolls", ("a\tb",)), piece("bread", ("*.cake",)))
-        self.assertEqual(len(self.issues), 3)
+    def test_a_bad_pattern_and_a_repeated_name_are_issues_and_not_written(self) -> None:
+        self.write(piece("bread"), piece("rolls", ("a\tb",)), piece("bread", ("*.cake",)))
+        self.assertEqual(len(self.issues), 2)
         self.assertEqual(self.written_paths(), sorted([self.files.SKILL_PATH.format(name="bread"), self.files.RULE_PATH.format(name="bread")]))
         patterns, _pointer = self.read_rule(self.files.RULE_PATH.format(name="bread"))
         self.assertEqual(patterns, ["**/*.dough"])

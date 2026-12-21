@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
 from lib.documents.documents import read_json_document
-from lib.documents.routing import filetype_problem, wiring_problem
+from lib.documents.routing import count_limit, filetypes_problem, wiring_problem
+from lib.forms.handed import is_text
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -40,21 +41,10 @@ KINDS = {
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _limit(group: dict, key: str) -> Optional[int]:
-    """Return a limit of a group, or None when it is missing or no whole number: such a limit means none."""
-    value = group.get(key)
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
 def _over(group: dict, key: str, size: int) -> bool:
     """Tell whether a size is over the limit under a key."""
-    limit = _limit(group, key)
+    limit = count_limit(group, key)
     return limit is not None and size > limit
-
-
-def _is_text(value: Any) -> bool:
-    """Tell whether a value is a text with something in it."""
-    return isinstance(value, str) and bool(value.strip())
 
 
 def _limits_group(limits: dict, key: str) -> dict:
@@ -65,7 +55,7 @@ def _limits_group(limits: dict, key: str) -> dict:
 
 def _text_problem(entry: dict, field: str, group: dict) -> Optional[str]:
     """Return what is wrong with one text field of an entry, or None."""
-    if not _is_text(entry.get(field)):
+    if not is_text(entry.get(field)):
         return f"{field} must be a text with something in it"
     if _over(group, f"{field}_chars", len(entry[field])):
         return f"{field} is over the limit of {field}_chars"
@@ -79,7 +69,7 @@ def _parts_problem(parts: Any, group: dict) -> Optional[str]:
     if _over(group, "max_parts", len(parts)):
         return "parts are over the limit of max_parts"
     for part in parts:
-        if not isinstance(part, dict) or not _is_text(part.get("label")) or not _is_text(part.get("text")):
+        if not isinstance(part, dict) or not is_text(part.get("label")) or not is_text(part.get("text")):
             return "each part needs a label and a text"
         if _over(group, "part_chars", len(part["text"])):
             return "a part is over the limit of part_chars"
@@ -88,7 +78,7 @@ def _parts_problem(parts: Any, group: dict) -> Optional[str]:
 
 def _example_problem(name: str, example: Any, group: dict) -> Optional[str]:
     """Return what is wrong with a `prefer` or an `avoid`, or None."""
-    if not isinstance(example, dict) or not _is_text(example.get("type")):
+    if not isinstance(example, dict) or not is_text(example.get("type")):
         return f"{name} needs a type"
     lines = example.get("lines")
     if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
@@ -193,33 +183,21 @@ def _entry_fields(kind: str, entry: dict, activity: dict) -> dict:
     return fields
 
 
-def _filetypes_problem(document: dict) -> Optional[str]:
-    """Return what is wrong with the file patterns of an activity, or None."""
-    filetypes = document.get("filetypes", [])
-    if not isinstance(filetypes, list) or not all(_is_text(item) for item in filetypes):
-        return "filetypes must be a list of text"
-    for item in filetypes:
-        problem = filetype_problem(item)
-        if problem:
-            return problem
-    return None
-
-
 def _document_problem(document: Any, file_name: str) -> Optional[str]:
     """Return what is wrong with the activity itself, or None."""
     if not isinstance(document, dict):
         return "the document must be an object"
-    if not _is_text(document.get("name")):
+    if not is_text(document.get("name")):
         return "name is missing"
     if document["name"] != Path(file_name).stem:
         return f"name {document['name']} differs from the name of its file"
     if "always_on" in document and not isinstance(document["always_on"], bool):
         return "always_on must be true or false"
-    if document.get("always_on") is not True and not _is_text(document.get("load_when")):
+    if document.get("always_on") is not True and not is_text(document.get("load_when")):
         return "load_when is missing"
     if "load_when" in document and not isinstance(document["load_when"], str):
         return "load_when must be a text"
-    problem = _filetypes_problem(document)
+    problem = filetypes_problem(document.get("filetypes", []))
     if problem:
         return problem
     for shape in KINDS.values():
@@ -241,8 +219,8 @@ def _kind_entries(kind: str, document: dict, activity: dict, group: dict, taken:
     problems: List[str] = []
     for index, entry in enumerate(document.get(KINDS[kind]["list"], [])):
         name = entry.get("name") if isinstance(entry, dict) else None
-        label = f"{kind} {name}" if _is_text(name) else f"{kind} at position {index + 1}"
-        found = None if _is_text(name) else "name is missing"
+        label = f"{kind} {name}" if is_text(name) else f"{kind} at position {index + 1}"
+        found = None if is_text(name) else "name is missing"
         found = found or ("the name is used twice in the activity" if name in taken else None)
         found = found or _entry_problem(kind, entry, group)
         if found:

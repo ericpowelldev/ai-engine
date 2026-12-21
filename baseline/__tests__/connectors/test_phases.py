@@ -2,16 +2,19 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable, Dict, List, Sequence, Tuple
 
 from baseline.connectors.phases import PhaseRunner
 from baseline.connectors.session_context import Amender, Handoffs, ProfileFacts, SessionEnvs, SessionFacts
 from baseline.connectors.wiring_load import PHASE_HAND, PHASE_LAST, PHASE_READ, PHASE_WRITE, PHASES, SHARED_FOLDER_NAME, Connector, ModuleWiring
-from baseline.issues.issues import Issues
+from baseline.issues.issues import Issues, module_text
 from baseline.launching.launch_facts import LAUNCH_FACTS_HANDOFF
 from baseline.modules.declaration import ModuleDeclaration
 from baseline.profiles.load_order import LoadOrderEntry
@@ -23,6 +26,7 @@ from baseline.wired_folder.writer import PART_BODY, Load, Writer
 
 BRAND = "brandx"
 PLATFORM = "a-platform"
+LABEL = "The first oven"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -87,7 +91,7 @@ class PhasesTest(unittest.TestCase):
 
         def recorder(name: str) -> Callable:
             def connector(context) -> None:
-                calls.append((context.phase, context.module, name))
+                calls.append((context.phase, context.module_key, name))
 
             connector.__name__ = name
             return connector
@@ -116,16 +120,26 @@ class PhasesTest(unittest.TestCase):
             raise RuntimeError("no oven")
 
         def goes_on(context) -> None:
-            ran.append(context.module)
+            ran.append(context.module_key)
 
         runner, facts, _writer = self.runner({"first": [(BRAND, PHASE_READ, breaks)], "second": [(BRAND, PHASE_READ, goes_on)]})
         self.run_all(runner)
         self.assertEqual(ran, ["second"])
         self.assertEqual([(issue.source, "no oven" in issue.message) for issue in facts.issues], [("module first, connector breaks", True)])
 
+    def test_a_failing_connector_names_its_module_by_folder_and_label_once_the_modules_are_named(self) -> None:
+        def breaks(context) -> None:
+            raise RuntimeError("no oven")
+
+        runner, facts, _writer = self.runner({"first": [(BRAND, PHASE_READ, breaks)]})
+        folder = os.path.join(self.root, "modules", "first")
+        facts.issues.name_modules([SimpleNamespace(key="first", folder=folder, label=LABEL)])
+        self.run_all(runner)
+        self.assertEqual([issue.source for issue in facts.issues], [f"module {module_text(folder, LABEL)}, connector breaks"])
+
     def test_the_files_of_a_failing_connector_and_of_a_wiring_that_failed_to_load_are_kept(self) -> None:
         def writes(context) -> None:
-            context.writer.write(f"{context.module}.txt", "text\n")
+            context.writer.write(f"{context.module_key}.txt", "text\n")
 
         def breaks(context) -> None:
             raise RuntimeError("no oven")
@@ -149,7 +163,7 @@ class PhasesTest(unittest.TestCase):
         runner, facts, _writer = self.runner({"first": [], "second": [(BRAND, PHASE_READ, declares)], "third": []}, amendments)
         self.run_all(runner)
         self.assertEqual(results, ["hello from after"])
-        self.assertEqual([issue.source for issue in facts.issues], ["module first"])
+        self.assertEqual(list(facts.issues), [])
 
     def test_the_contributions_reach_only_the_write_phase_and_the_measured_loads_only_the_last(self) -> None:
         seen: Dict[str, tuple] = {}
@@ -166,9 +180,9 @@ class PhasesTest(unittest.TestCase):
         self.assertIsNone(seen[PHASE_WRITE][1])
         self.assertEqual([(load.path, load.module, load.content_type) for load in seen[PHASE_LAST][1]], [("piece.md", "first", "notes")])
 
-    def test_a_handed_form_that_nothing_reads_is_one_warning_and_the_launch_facts_are_none(self) -> None:
+    def test_a_handed_form_that_nothing_reads_gives_no_issue(self) -> None:
         def hands(context) -> None:
-            context.handoffs.hand("parts", {"text": context.module})
+            context.handoffs.hand("parts", {"text": context.module_key})
             context.handoffs.hand("seen", 1)
             context.handoffs.hand(LAUNCH_FACTS_HANDOFF, {})
 
@@ -177,8 +191,7 @@ class PhasesTest(unittest.TestCase):
 
         runner, facts, _writer = self.runner({"first": [(BRAND, PHASE_HAND, hands)], "second": [(BRAND, PHASE_HAND, hands), (BRAND, PHASE_READ, reads)]})
         self.run_all(runner)
-        self.assertEqual([issue.source for issue in facts.issues], ["handoff parts"])
-        self.assertIn("first, second", list(facts.issues)[0].message)
+        self.assertEqual(list(facts.issues), [])
 
     def test_an_unknown_phase_is_refused(self) -> None:
         runner, _facts, _writer = self.runner({"first": []})

@@ -8,13 +8,14 @@ import unittest
 from pathlib import Path
 from types import MappingProxyType
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.connectors.wire_profile import Contributions
 from baseline.connectors.wiring_load import PHASE_WRITE
 from baseline.issues.issues import Issues
 from baseline.wired_folder.mark import has_mark
 from baseline.wired_folder.writer import Writer
 
-from .wiring_test_kit import BRAND, PROFILE_NAME, connector_context, wiring_file
+from .wiring_test_kit import BRAND, MODULE_FOLDER, PROFILE_NAME, connector_context
 
 # CORE - ALWAYS ON FILE TESTS ---------------------------------------------------------------- #
 
@@ -22,7 +23,7 @@ from .wiring_test_kit import BRAND, PROFILE_NAME, connector_context, wiring_file
 class AlwaysOnFileTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.files = wiring_file("always_on_file")
+        cls.files = wiring_file(MODULE_FOLDER, BRAND, "always_on_file")
 
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()

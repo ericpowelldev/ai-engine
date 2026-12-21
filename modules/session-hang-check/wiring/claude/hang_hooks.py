@@ -4,12 +4,11 @@
 
 from __future__ import annotations
 
-import math
-import shlex
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List
 
-from ..shared.watcher_settings import report, write_watcher_settings
+from lib.files.python_file import load_python_file
+from lib.sessions.watchers import last_handed_wake, report_missing_wake, watcher_handler, write_watcher_settings
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,25 +19,10 @@ WAKE_HANDOFF = "claude_wake"
 # The events whose input tells of the session's process, its subagents, and its background tasks.
 HOOK_EVENTS = ("SessionStart", "Stop", "SubagentStart", "SubagentStop")
 WATCHER_FILE = Path(__file__).resolve().with_name("hang_watcher.py")
-# Claude stops a background handler at its timeout, which is set this far above the watcher's own end.
-TIMEOUT_MARGIN_SECONDS = 60
+SETTINGS_MODULE_FILE = Path(__file__).resolve().parents[2] / "utils" / "hang" / "hang_settings.py"
+WHAT = "hang check"
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def handed_wake(context) -> Optional[dict]:
-    """Give the last value handed under `claude_wake` that holds a command and a handler, or None after reporting that none does."""
-    for value in reversed(context.handoffs.get(WAKE_HANDOFF) or []):
-        if isinstance(value, dict) and isinstance(value.get("command"), str) and value["command"] and isinstance(value.get("handler"), dict):
-            return value
-    report(context, f"no loaded module hands {WAKE_HANDOFF} with a command and a handler, so no hang check is wired")
-    return None
-
-
-def watcher_handler(wake: dict, wired_folder: Path, entry_name: str, give_up_seconds: float) -> dict:
-    """Build the hook handler that runs the watcher through the wake adapter for the module's entry name, with a timeout above the watcher's longest run."""
-    command = f"{wake['command']} {shlex.quote(str(WATCHER_FILE))} {shlex.quote(str(wired_folder))} {shlex.quote(entry_name)}"
-    return dict(wake["handler"], command=command, timeout=math.ceil(give_up_seconds) + TIMEOUT_MARGIN_SECONDS)
 
 
 def hang_hooks(handler: dict) -> Dict[str, List[dict]]:
@@ -51,9 +35,12 @@ def hang_hooks(handler: dict) -> Dict[str, List[dict]]:
 
 def hand_hang_hooks(context) -> None:
     """Write the watcher's settings file and hand the hooks of its events, when the options, the transcript reader, and the wake adapter allow it."""
-    wake = handed_wake(context)
-    settings = write_watcher_settings(context)
+    form = load_python_file(SETTINGS_MODULE_FILE, "session_hang_check_hang_settings")
+    wake = last_handed_wake(context.handoffs, WAKE_HANDOFF)
+    if wake is None:
+        report_missing_wake(context, WAKE_HANDOFF, WHAT)
+    settings = write_watcher_settings(context, form.OPTION_CHECKS, form.SETTINGS_FILE_NAME, WHAT)
     if wake is None or settings is None:
         return
-    handler = watcher_handler(wake, Path(context.writer.wired_folder), context.module, settings["give_up_seconds"])
+    handler = watcher_handler(wake, WATCHER_FILE, Path(context.writer.wired_folder), context.module_key, settings[form.GIVE_UP_SECONDS])
     context.handoffs.hand(SETTINGS_HANDOFF, {"settings": {"hooks": hang_hooks(handler)}})

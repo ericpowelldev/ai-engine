@@ -1,6 +1,6 @@
 # The atlas of the spring seed swap
 
-An example of an atlas: the folder where the records of one project are tracked, here the preparation of one spring seed swap of the community seed library. It is meant to be laid over a launched profile in which the atlas module is on, such as the engine's stock profile. A folder is an atlas when its profile names a project for the atlas module.
+An example of an atlas: the folder where the records of one project are tracked, here the preparation of one spring seed swap of the community seed library. It is meant to be laid over a launched profile in which the atlas module is on, such as a profile of the architect's own that builds on the engine's own profile and leaves `project-atlas` on. A folder is an atlas when its profile names a project for the atlas module.
 
 The atlas's own profile introduces the atlas's own module, and it moves the type of record `assets` outside the atlas, to the library's shared photo album. Every other type of record keeps the place that the atlas module's defaults give it.
 

@@ -2,15 +2,15 @@
 
 ## Tests
 
-Run each `test_*.py` file of the module alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 - `__tests__/utils/activities/test_validate.py` runs the validator through the baseline's validator runner on the fixtures of `__fixtures__/utils/activities/` and on documents in a temporary folder.
 - `__tests__/utils/activities/test_predict.py` tests the file patterns and the script `predict`.
-- `__tests__/wiring/shared/test_activities_wiring.py` wires a temporary profile that loads this module, the fixture module `seed-catalogue`, and the stock agent module of a brand, on a temporary engine root and a temporary home, and lists the issues of that wiring exactly. With the fixture module `form-reader`, which reads the forms handed to other modules, it runs the part of the predicted activities through the engine's entry script.
+- `__tests__/wiring/shared/test_activities_wiring.py` wires a temporary profile that loads this module, the fixture module `seed-catalogue`, and a brand's agent module, on a temporary engine root and a temporary home, and lists the issues of that wiring exactly. With the fixture module `form-reader`, which reads the forms handed to other modules, it runs the part of the predicted activities through the engine's entry script.
 
 ## Generated files
 
-None in the module. A wiring writes the patterns file into the wired folder at `<entry name>/activity-patterns.json`.
+None in the module. A wiring writes the patterns file into the wired folder at `<module key>/activity-patterns.json`.
 
 ## Forms that others rely on
 

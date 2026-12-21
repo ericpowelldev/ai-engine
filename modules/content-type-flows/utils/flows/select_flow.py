@@ -1,9 +1,8 @@
-"""select_flow.py: keep the flow that the session works in, or that it works with the default behavior, and print the line that names it.
+"""select_flow.py: keep the flow that the session works in, and print the line that names it.
 
 It exits 2 with a message when the arguments, the session, or the session's wired folder cannot be used, and 1 when the flow cannot be written.
 
-Usage: run.sh run <entry name> select <flow>
-       run.sh run <entry name> select --default
+Usage: engine.py run <module path> select <flow>
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -24,12 +23,11 @@ FlowWriteError = session_flow.FlowWriteError
 SessionFlowError = session_flow.SessionFlowError
 flow_line = session_flow.flow_line
 keep_flow = session_flow.keep_flow
-validate = load_python_file(Path(__file__).resolve().parent / "validate.py", once=True)
-NO_FLOW_NAME = validate.NO_FLOW_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 SCRIPT_NAME = "select"
+NO_FLOW_MESSAGE = "give the name of one flow"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -38,15 +36,12 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line of `select`."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Keep the session's flow.")
     parser.add_argument("flow", nargs="?", default="", help="the name of the flow to keep")
-    parser.add_argument("--default", action="store_true", help="keep that the session works with the default behavior")
     return parser.parse_args(list(argv))
 
 
 def chosen_flow(arguments: argparse.Namespace) -> Optional[str]:
-    """Give the value to keep: the flow, or the word for no flow with `--default`, or None when the arguments name both or neither, or name the word for no flow as a flow."""
-    if arguments.default == bool(arguments.flow.strip()) or arguments.flow == NO_FLOW_NAME:
-        return None
-    return NO_FLOW_NAME if arguments.default else arguments.flow
+    """Give the flow to keep, as given, or None when the argument is blank or missing."""
+    return arguments.flow if arguments.flow.strip() else None
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
@@ -58,7 +53,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     environ = os.environ if environ is None else environ
     flow = chosen_flow(arguments)
     if flow is None:
-        say(SCRIPT_NAME, "give the name of one flow, or --default alone")
+        say(SCRIPT_NAME, NO_FLOW_MESSAGE)
         return USAGE_EXIT_CODE
     try:
         keep_flow(environ, flow)

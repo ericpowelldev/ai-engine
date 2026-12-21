@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.connectors.wiring_load import PHASE_HAND
 from baseline.file_names import ENGINE_ROOT
 from baseline.issues.issues import Issues
@@ -21,14 +22,14 @@ from baseline.wired_folder.writer import Writer
 from lib.runs.runs import RUN_WORD, WIRED_OPTION, entry_script_path
 from lib.sessions.watching import Clock
 
-from .wiring_test_kit import BRAND, MODULE_FOLDER, MODULE_NAME, WIRING_FOLDER, connector_context, wiring_file
+from .wiring_test_kit import BRAND, MODULE_FOLDER, WIRING_FOLDER, connector_context
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 WAKE_SCRIPT = WIRING_FOLDER / "wake.py"
-WATCHER_ENTRY_NAME = "oven-watch"
-SPEAKS = "def watch(event, wired_folder, entry_name, clock):\n    return f\"{event['name']} {wired_folder.name} {entry_name} {clock.now()}\"\n"
-SILENT = "def watch(event, wired_folder, entry_name, clock):\n    return None\n"
+WATCHER_MODULE_KEY = "oven-watch"
+SPEAKS = "def watch(event, wired_folder, module_key, clock):\n    return f\"{event['name']} {wired_folder.name} {module_key} {clock.now()}\"\n"
+SILENT = "def watch(event, wired_folder, module_key, clock):\n    return None\n"
 EVENT_TEXT = json.dumps({"name": "idle"})
 
 # CORE - WAKE ADAPTER TESTS ---------------------------------------------------------------- #
@@ -37,7 +38,7 @@ EVENT_TEXT = json.dumps({"name": "idle"})
 class WakeAdapterTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.wake = wiring_file("wake")
+        cls.wake = wiring_file(MODULE_FOLDER, BRAND, "wake")
 
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp())
@@ -58,26 +59,39 @@ class WakeAdapterTest(unittest.TestCase):
         return code, stderr.getvalue()
 
     def test_a_message_wakes_with_its_exit_code_and_the_message_on_standard_error(self) -> None:
-        code, error = self.run_adapter([self.watcher("speaks", SPEAKS), self.wired, WATCHER_ENTRY_NAME])
+        code, error = self.run_adapter([self.watcher("speaks", SPEAKS), self.wired, WATCHER_MODULE_KEY])
         self.assertEqual(code, self.wake.WAKE_EXIT_CODE)
-        self.assertEqual(error.strip(), f"idle wired {WATCHER_ENTRY_NAME} 7.0")
+        self.assertEqual(error.strip(), f"idle wired {WATCHER_MODULE_KEY} 7.0")
 
     def test_no_message_exits_quietly(self) -> None:
-        self.assertEqual(self.run_adapter([self.watcher("silent", SILENT), self.wired, WATCHER_ENTRY_NAME]), (self.wake.QUIET_EXIT_CODE, ""))
+        self.assertEqual(self.run_adapter([self.watcher("silent", SILENT), self.wired, WATCHER_MODULE_KEY]), (self.wake.QUIET_EXIT_CODE, ""))
 
     def test_input_that_is_no_object_exits_quietly(self) -> None:
-        self.assertEqual(self.run_adapter([self.watcher("speaks", SPEAKS), self.wired, WATCHER_ENTRY_NAME], "not json"), (self.wake.QUIET_EXIT_CODE, ""))
+        self.assertEqual(self.run_adapter([self.watcher("speaks", SPEAKS), self.wired, WATCHER_MODULE_KEY], "not json"), (self.wake.QUIET_EXIT_CODE, ""))
+
+    def test_only_the_print_mode_environment_is_a_print_mode_run(self) -> None:
+        self.assertTrue(self.wake.is_print_mode_run({self.wake.ENTRYPOINT_VARIABLE: self.wake.PRINT_MODE_ENTRYPOINT}))
+        self.assertFalse(self.wake.is_print_mode_run({self.wake.ENTRYPOINT_VARIABLE: "interactive"}))
+        self.assertFalse(self.wake.is_print_mode_run({}))
+
+    def test_a_print_mode_run_starts_no_watcher(self) -> None:
+        environment = {self.wake.ENTRYPOINT_VARIABLE: self.wake.PRINT_MODE_ENTRYPOINT}
+        stderr = io.StringIO()
+        arguments = [str(self.watcher("speaks", SPEAKS)), str(self.wired), WATCHER_MODULE_KEY]
+        self.assertEqual(self.wake.run(arguments, io.StringIO(EVENT_TEXT), stderr, self.clock, environment), self.wake.QUIET_EXIT_CODE)
+        self.assertEqual(stderr.getvalue(), "")
 
     def test_a_missing_or_extra_argument_exits_quietly(self) -> None:
         speaks = self.watcher("speaks", SPEAKS)
-        for arguments in ([speaks, self.wired], [speaks, self.wired, WATCHER_ENTRY_NAME, "extra"], []):
+        for arguments in ([speaks, self.wired], [speaks, self.wired, WATCHER_MODULE_KEY, "extra"], []):
             with self.subTest(arguments=arguments):
                 self.assertEqual(self.run_adapter(arguments), (self.wake.QUIET_EXIT_CODE, ""))
 
     def test_started_as_a_program_with_the_engine_on_its_path_it_wakes_through_its_exit_code(self) -> None:
-        environment = dict(os.environ, PYTHONPATH=ENGINE_ROOT)
+        environment = {name: value for name, value in os.environ.items() if name != self.wake.ENTRYPOINT_VARIABLE}
+        environment["PYTHONPATH"] = ENGINE_ROOT
         done = subprocess.run(
-            [sys.executable, str(WAKE_SCRIPT), str(self.watcher("speaks", SPEAKS)), str(self.wired), WATCHER_ENTRY_NAME],
+            [sys.executable, str(WAKE_SCRIPT), str(self.watcher("speaks", SPEAKS)), str(self.wired), WATCHER_MODULE_KEY],
             input=EVENT_TEXT,
             capture_output=True,
             text=True,
@@ -85,14 +99,14 @@ class WakeAdapterTest(unittest.TestCase):
             env=environment,
         )
         self.assertEqual(done.returncode, self.wake.WAKE_EXIT_CODE)
-        self.assertTrue(done.stderr.startswith(f"idle wired {WATCHER_ENTRY_NAME} "))
+        self.assertTrue(done.stderr.startswith(f"idle wired {WATCHER_MODULE_KEY} "))
         self.assertEqual(done.stdout, "")
 
 
 class WakeHandoffTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.handoff = wiring_file("wake_handoff")
+        cls.handoff = wiring_file(MODULE_FOLDER, BRAND, "wake_handoff")
 
     def setUp(self) -> None:
         self.root = Path(tempfile.mkdtemp())
@@ -111,9 +125,10 @@ class WakeHandoffTest(unittest.TestCase):
 
     def test_the_command_starts_the_wake_script_of_this_module_for_the_wired_folder(self) -> None:
         parts = shlex.split(self.handed_form()[self.handoff.COMMAND_KEY])
-        self.assertEqual(parts[0], entry_script_path(self.root / "engine"))
-        self.assertEqual(parts[1:3], [RUN_WORD, WIRED_OPTION])
-        self.assertEqual(parts[-2:], [MODULE_NAME, self.handoff.WAKE_SCRIPT_NAME])
+        self.assertEqual(parts[0], sys.executable)
+        self.assertEqual(parts[1], entry_script_path(self.root / "engine"))
+        self.assertEqual(parts[2:4], [RUN_WORD, WIRED_OPTION])
+        self.assertEqual(parts[-2:], [str(MODULE_FOLDER), self.handoff.WAKE_SCRIPT_NAME])
 
     def test_the_script_that_module_json_names_is_the_wake_adapter_of_the_brand(self) -> None:
         path = script_path_of(str(MODULE_FOLDER), self.handoff.WAKE_SCRIPT_NAME, ENGINE_ROOT, BRAND)
@@ -122,10 +137,10 @@ class WakeHandoffTest(unittest.TestCase):
     def test_a_handler_built_from_the_form_wakes_in_the_background_and_quotes_its_paths(self) -> None:
         form = self.handed_form()
         watcher, wired = "/a folder/watcher.py", "/the wired"
-        handler = dict(form[self.handoff.HANDLER_KEY], command=f"{form[self.handoff.COMMAND_KEY]} {shlex.quote(watcher)} {shlex.quote(wired)} {shlex.quote(WATCHER_ENTRY_NAME)}")
+        handler = dict(form[self.handoff.HANDLER_KEY], command=f"{form[self.handoff.COMMAND_KEY]} {shlex.quote(watcher)} {shlex.quote(wired)} {shlex.quote(WATCHER_MODULE_KEY)}")
         self.assertIs(handler["asyncRewake"], True)
         self.assertEqual(handler["type"], "command")
-        self.assertEqual(shlex.split(handler["command"])[-3:], [watcher, wired, WATCHER_ENTRY_NAME])
+        self.assertEqual(shlex.split(handler["command"])[-3:], [watcher, wired, WATCHER_MODULE_KEY])
 
     def test_the_handed_handler_is_a_copy(self) -> None:
         form = self.handed_form()

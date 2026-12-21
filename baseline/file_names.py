@@ -11,15 +11,20 @@ import os
 # A profile
 PROFILE_FILE_NAME = "profile.json"
 LOAD_ORDER_FILE_NAME = "load-order.json"
-MODULE_CONFIG_FILE_NAME = "module-config.json"
+ENVS_FILE_NAME = "envs.json"
+
+# The key of the list of entries in a profile's load order file
+LOAD_ORDER_MODULES_KEY = "modules"
 
 # The folders inside a profile's `.local/`
 LOCAL_FOLDER_NAME = ".local"
 WIRED_FOLDER_NAME = "wired"
 STATE_FOLDER_NAME = "state"
 MODULE_DATA_FOLDER_NAME = "modules"
+PROJECTS_FOLDER_NAME = "projects"
 
 # What the wiring leaves in a wired folder
+IGNORE_FILE_NAME = ".gitignore"
 LAUNCH_FACTS_FILE_NAME = "launch-facts.json"
 PLACES_FILE_NAME = "places.json"
 WIRING_LOG_FILE_NAME = "wiring-log.json"
@@ -33,6 +38,7 @@ MODULE_FILE_NAME = "module.json"
 
 # The engine's version file, at its root
 ENGINE_VERSION_FILE_NAME = "version.json"
+CHANGELOG_FILE_NAME = "changelog.md"
 
 # The engine's folders
 BASELINE_FOLDER_NAME = "baseline"
@@ -45,6 +51,8 @@ TEMPLATES_FOLDER_NAME = "templates"
 # The engine's own `.local/` folder
 ENGINE_BIN_FOLDER_NAME = "bin"
 KNOWN_PROFILES_FILE_NAME = "profiles.json"
+# The key of the list of entries in the known profiles file
+KNOWN_PROFILES_KEY = "profiles"
 RECORD_FILE_NAME = "record.json"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -67,6 +75,3 @@ ENGINE_ROOT = engine_root_of(__file__)
 
 # The engine's own profile, which ends the chain of every profile
 STOCK_PROFILE_FOLDER = stock_profile_folder_of(ENGINE_ROOT)
-
-# The engine's own `.local/` folder
-ENGINE_LOCAL_FOLDER = os.path.join(ENGINE_ROOT, LOCAL_FOLDER_NAME)

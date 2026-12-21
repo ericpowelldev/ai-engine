@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import os
 import tempfile
 import textwrap
@@ -24,7 +26,7 @@ from lib.names.names import path_key
 
 # TYPES ---------------------------------------------------------------- #
 
-Module = namedtuple("Module", ["name", "folder"])
+Module = namedtuple("Module", ["key", "folder"])
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -86,7 +88,7 @@ class LoadWiringTest(unittest.TestCase):
         second = self.full_module("second", "two")
         wirings = load_wiring([first, second], BRAND, self.issues)
         self.assertEqual([], self.issues.as_dicts())
-        self.assertEqual([first.name, second.name], [wiring.name for wiring in wirings])
+        self.assertEqual([first.key, second.key], [wiring.key for wiring in wirings])
         for wiring, value in zip(wirings, ("one", "two")):
             self.assertEqual([connectors_file_of(wiring.folder, SHARED_FOLDER_NAME), connectors_file_of(wiring.folder, BRAND)], wiring.files)
             for phase in PHASES:
@@ -169,7 +171,7 @@ class LoadWiringTest(unittest.TestCase):
         second = self.full_module("two/till", "two")
         wirings = load_wiring([first, second], BRAND, self.issues)
         self.assertEqual([], self.issues.as_dicts())
-        self.assertNotEqual(first.name, second.name)
+        self.assertNotEqual(first.key, second.key)
         values = [wiring.connectors["write"][1].function(None)[1] for wiring in wirings]
         self.assertEqual([f"one-{BRAND}", f"two-{BRAND}"], values)
 
@@ -177,9 +179,9 @@ class LoadWiringTest(unittest.TestCase):
         first = self.full_module("first", "one")
         second = self.full_module("second", "two")
         wirings = load_wiring([first, second], BRAND, self.issues)
-        self.assertEqual([first.name, first.name, second.name, second.name], [module for _part, _function, module in stated_amendments(wirings)])
+        self.assertEqual([first.key, first.key, second.key, second.key], [module for _part, _function, module in stated_amendments(wirings)])
         steps = stated_content_steps(wirings)
-        self.assertEqual([(first.name, "fill"), (first.name, "fill"), (second.name, "fill"), (second.name, "fill")], [(module, stage) for module, stage, _function in steps])
+        self.assertEqual([(first.key, "fill"), (first.key, "fill"), (second.key, "fill"), (second.key, "fill")], [(module, stage) for module, stage, _function in steps])
 
 
 # EXECUTE ---------------------------------------------------------------- #

@@ -6,16 +6,19 @@ from __future__ import annotations
 
 from typing import Any, Optional, Tuple
 
+from lib.names.names import is_valid_path_name
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 BRACES = "{}"
+FILETYPES_KEY = "filetypes"
 CURRENT_FOLDER_PREFIX = "./"
 
 # CORE - ROUTING CHECKS ---------------------------------------------------------------- #
 
 
 def wiring_problem(wiring: Any, lists: Tuple[str, ...], other_lists: Tuple[str, ...] = ()) -> Optional[str]:
-    """Return what is wrong with the form of a `wiring` group, or None. A key in `lists` holds a list of text, a key in `other_lists` does not apply here, and any other key is a group for one brand. Whether the items are known is for the caller to say."""
+    """Return what is wrong with the form of a `wiring` group, or None. A key in `lists` holds a list of text, a key in `other_lists` does not apply here, and any other key is a group for one brand, named as a path name. Whether the items are known is for the caller to say."""
     if not isinstance(wiring, dict):
         return "wiring must be a group"
     for key, value in wiring.items():
@@ -24,8 +27,27 @@ def wiring_problem(wiring: Any, lists: Tuple[str, ...], other_lists: Tuple[str, 
         if key in lists:
             if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
                 return f"wiring {key} must be a list of text"
+        elif not is_valid_path_name(key):
+            return f"wiring {key} is no brand's name: lowercase letters and digits joined by single hyphens"
         elif not isinstance(value, dict):
             return f"wiring {key} must be a group for one brand"
+    return None
+
+
+def count_limit(limits: Any, key: str) -> Optional[int]:
+    """Return the value of a limit when it is a whole number that is not a bool, or None: such a limit means none."""
+    value = limits.get(key) if isinstance(limits, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def filetypes_problem(patterns: object) -> Optional[str]:
+    """Return what is wrong with a list of file patterns, or None."""
+    if not isinstance(patterns, list) or not all(isinstance(item, str) and item for item in patterns):
+        return f"{FILETYPES_KEY} must be a list of text"
+    for pattern in patterns:
+        problem = filetype_problem(pattern)
+        if problem:
+            return problem
     return None
 
 

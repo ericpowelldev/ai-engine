@@ -10,12 +10,14 @@
       "verifier": "xl"
     }
   },
+  "content_types": [],
   "scripts": {
     "audits": "utils/audits/run_audits.py",
     "gate": "utils/runner/gate.py",
     "inventory": "utils/runner/inventory.py",
     "links": "utils/links/content_links.py",
     "run-folder": "utils/runner/run_folder.py",
-    "settings": "utils/runner/runner_settings.py"
+    "settings": "utils/runner/runner_settings.py",
+    "wire-copy": "utils/wire_copy/wire_copy.py"
   }
 }

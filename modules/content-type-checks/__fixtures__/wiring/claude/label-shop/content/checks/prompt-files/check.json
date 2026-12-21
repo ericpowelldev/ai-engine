@@ -3,6 +3,6 @@
   "when": "prompt",
   "filetypes": ["labels/*.txt"],
   "on_finding": "warns",
-  "script": "check.sh",
+  "script": "check.py",
   "enabled": false
 }

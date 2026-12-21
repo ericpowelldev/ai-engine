@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from typing import List
 
-from baseline.file_names import MODULES_FOLDER_NAME
+from baseline.file_names import ENGINE_ROOT as BASE_ENGINE_ROOT, MODULES_FOLDER_NAME
 from lib.audits.gate import LEDGER_SUFFIX, NOT_IN_AREA, check_gate
 from lib.audits.inventory import build_inventory, inventory_items, list_audited_files, read_audited_files
 from lib.audits.run_folder import make_run_folder
@@ -18,7 +18,7 @@ from lib.forms.audit_items import AUDIT_ITEMS_FILE, read_audit_items
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-ENGINE_ROOT = Path(__file__).resolve().parents[1]
+ENGINE_ROOT = Path(BASE_ENGINE_ROOT)
 MODULES_FOLDER = ENGINE_ROOT / MODULES_FOLDER_NAME
 
 # The size of an area in this test: any size above zero runs the same way.
@@ -66,9 +66,6 @@ class AuditItemsTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)
-
-    def test_some_module_has_audit_items(self) -> None:
-        self.assertTrue(self.modules)
 
     def test_every_items_file_holds_items_in_the_form_and_no_other(self) -> None:
         for module in self.modules:

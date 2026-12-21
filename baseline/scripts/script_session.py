@@ -1,6 +1,6 @@
-"""What the engine's scripts share in reading their session: the places file of the session's wired folder, the session's state folder, the profile of the run, the script's own entry name, and its module's settings in effect under that name.
+"""What the engine's scripts share in reading their session: the places file of the session's wired folder, the session's state folder, the profile of the run, the script's own module folder and module key, and its module's settings in effect.
 
-A script reads its own entry name only through `script_entry_name`: `run.sh run` sets it for each script it starts, so a module never finds its entry by its own folder or by its own name.
+A script reads its own module's folder only through `script_module_folder`, and its key only through `script_module_key`: `engine.py run` sets the folder for each script it starts, so a module never finds itself by a name.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -15,10 +15,11 @@ from typing import Mapping, Optional, Tuple
 
 from baseline.file_names import ENGINE_ROOT
 from baseline.issues.issues import Issues
-from baseline.launching.path_entry import home_folder_of, machine_platform
-from baseline.launching.variables import ENGINE_ROOT_VARIABLE, ENTRY_NAME_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
+from baseline.launching.machine import home_folder_of, machine_platform
+from baseline.launching.variables import ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.profiles.resolve import LoadedModule, ProfileFolderError, ResolvedProfile, resolve_profile_folder
 from baseline.wired_folder.places import Places, PlacesError, read_places
+from lib.names.names import path_key
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -29,20 +30,20 @@ class ScriptSessionError(Exception):
 
 @dataclass(frozen=True)
 class ScriptProfile:
-    """The profile that a script runs under: the engine's root, the home folder, the profile's folder, and the script's own entry name."""
+    """The profile that a script runs under: the engine's root, the home folder, the profile's folder, and the script's own module folder."""
 
     engine_root: str
     home_folder: str
     profile_folder: str
-    entry_name: str
+    module_folder: str
 
 
 # CORE - SCRIPT SESSION ---------------------------------------------------------------- #
 
 
-def session_places(environ: Mapping[str, str], given_wired: Optional[str] = None) -> Places:
-    """Read the places file of the wired folder given, else of the session's, raising ScriptSessionError when no wired folder is known or its places file is unusable."""
-    wired_folder = given_wired or environ.get(WIRED_FOLDER_VARIABLE, "")
+def session_places(environ: Mapping[str, str]) -> Places:
+    """Read the places file of the session's wired folder, raising ScriptSessionError when no wired folder is known or its places file is unusable."""
+    wired_folder = environ.get(WIRED_FOLDER_VARIABLE, "")
     if not wired_folder:
         raise ScriptSessionError(f"no wired folder: run the script in a session, where {WIRED_FOLDER_VARIABLE} is set")
     try:
@@ -66,35 +67,64 @@ def run_profile_folders(environ: Mapping[str, str], given_profile: Optional[str]
     return os.path.abspath(environ[PROFILE_FOLDER_VARIABLE]), os.path.abspath(project) if project else None
 
 
-# CORE - SCRIPT ENTRY ---------------------------------------------------------------- #
+# CORE - SCRIPT MODULE ---------------------------------------------------------------- #
 
 
-def script_entry_name(environ: Mapping[str, str]) -> str:
-    """Give the entry name that the script was started under, raising ScriptSessionError when the script was not started through `run.sh run`."""
-    entry_name = environ.get(ENTRY_NAME_VARIABLE, "")
-    if not entry_name:
-        raise ScriptSessionError(f"no entry name: start the script with run.sh run, which sets {ENTRY_NAME_VARIABLE}")
-    return entry_name
+def script_module_folder(environ: Mapping[str, str]) -> str:
+    """Give the real folder of the module whose script runs, raising ScriptSessionError when the script was not started through `engine.py run`."""
+    module_folder = environ.get(MODULE_FOLDER_VARIABLE, "")
+    if not module_folder:
+        raise ScriptSessionError(f"no module folder: start the script with engine.py run, which sets {MODULE_FOLDER_VARIABLE}")
+    return module_folder
+
+
+def script_module_key(environ: Mapping[str, str]) -> str:
+    """Give the module key of the module whose script runs, the key made from its folder's path that names its wired files and its data folder, raising ScriptSessionError when the script was not started through `engine.py run`."""
+    return path_key(script_module_folder(environ))
+
+
+def script_engine_root(environ: Mapping[str, str], given: Optional[str] = None) -> str:
+    """Give the engine's root a script works on: the one given, else the session's, else the engine that runs the script."""
+    return given or environ.get(ENGINE_ROOT_VARIABLE) or ENGINE_ROOT
 
 
 def script_profile(environ: Mapping[str, str]) -> ScriptProfile:
-    """Give the profile that the script runs under: the session's engine root, else this engine's, the home folder, the session's profile, and the script's entry name, raising ScriptSessionError when any of the last three is unknown."""
+    """Give the profile that the script runs under: the session's engine root, else this engine's, the home folder, the session's profile, and the script's module folder, raising ScriptSessionError when any of the last three is unknown."""
     profile_folder = environ.get(PROFILE_FOLDER_VARIABLE)
     if not profile_folder:
-        raise ScriptSessionError(f"no profile: start the script with run.sh run --profile <folder>, or in a session, where {PROFILE_FOLDER_VARIABLE} is set")
+        raise ScriptSessionError(f"no profile: start the script with engine.py run --profile <folder>, or in a session, where {PROFILE_FOLDER_VARIABLE} is set")
     home_folder = home_folder_of(environ, machine_platform(platform.system()))
     if home_folder is None:
         raise ScriptSessionError("the home folder is not known")
-    return ScriptProfile(environ.get(ENGINE_ROOT_VARIABLE) or ENGINE_ROOT, home_folder, profile_folder, script_entry_name(environ))
+    return ScriptProfile(script_engine_root(environ), home_folder, profile_folder, script_module_folder(environ))
 
 
-def entry_settings(profile: ScriptProfile, project_folder: Optional[str] = None) -> Tuple[LoadedModule, ResolvedProfile]:
-    """Resolve the profile, with the project's profile given laid over it, and give the loaded module of the script's entry with the resolved profile, raising ScriptSessionError when the profile cannot be resolved or loads no module under that entry name."""
+def resolve_script_profile(
+    environ: Mapping[str, str],
+    engine_root: str,
+    issues: Issues,
+    given_profile: Optional[str] = None,
+    given_project: Optional[str] = None,
+) -> ResolvedProfile:
+    """Resolve the profile of the run (the ones given, else the session's) under the engine's root, raising ScriptSessionError when no profile is known, the home folder is unknown, or the profile cannot be resolved."""
+    profile_folder, project_folder = run_profile_folders(environ, given_profile, given_project)
+    home_folder = home_folder_of(environ, machine_platform(platform.system()))
+    if home_folder is None:
+        raise ScriptSessionError("the home folder is not known")
     try:
-        resolved = resolve_profile_folder(profile.profile_folder, project_folder, profile.engine_root, profile.home_folder, Issues())
+        return resolve_profile_folder(profile_folder, project_folder, engine_root, home_folder, issues, environ=environ)
     except ProfileFolderError as error:
         raise ScriptSessionError(str(error)) from error
+
+
+def script_module_settings(profile: ScriptProfile, environ: Mapping[str, str], project_folder: Optional[str] = None) -> LoadedModule:
+    """Resolve the profile, with the project's profile given laid over it, and give the script's own loaded module with its settings in effect, raising ScriptSessionError when the profile cannot be resolved or does not load the script's module."""
+    try:
+        resolved = resolve_profile_folder(profile.profile_folder, project_folder, profile.engine_root, profile.home_folder, Issues(), environ=environ)
+    except ProfileFolderError as error:
+        raise ScriptSessionError(str(error)) from error
+    key = path_key(profile.module_folder)
     for module in resolved.modules:
-        if module.name == profile.entry_name:
-            return module, resolved
-    raise ScriptSessionError(f"the profile {resolved.profile.name} loads no module with the entry name {profile.entry_name}")
+        if module.key == key:
+            return module
+    raise ScriptSessionError(f"the profile {profile.profile_folder} loads no module at {profile.module_folder}")

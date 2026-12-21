@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import os
 import tempfile
 import unittest
@@ -11,6 +13,7 @@ from lib.files.files import (
     NotAnObjectError,
     differs_from_disk,
     read_json_object,
+    read_json_object_or_problem,
     remove_empty_parents,
     render_json_object,
     write_whole,
@@ -139,6 +142,24 @@ class JsonObjectTest(TemporaryFolderTest):
     def test_a_missing_file_is_an_os_error(self) -> None:
         with self.assertRaises(OSError):
             read_json_object(self.folder / "absent.json")
+
+    def test_an_object_is_given_with_no_problem(self) -> None:
+        self.assertEqual(read_json_object_or_problem(self.write('{"a": 1}')), ({"a": 1}, None))
+
+    def test_a_list_is_a_problem_naming_the_file(self) -> None:
+        data, problem = read_json_object_or_problem(self.write("[]"))
+        self.assertIsNone(data)
+        self.assertEqual(problem, "data.json does not hold an object")
+
+    def test_text_that_is_not_json_is_a_problem(self) -> None:
+        data, problem = read_json_object_or_problem(self.write("{"))
+        self.assertIsNone(data)
+        self.assertTrue(problem.startswith("cannot read data.json: "))
+
+    def test_a_missing_file_is_a_problem(self) -> None:
+        data, problem = read_json_object_or_problem(self.folder / "absent.json")
+        self.assertIsNone(data)
+        self.assertTrue(problem.startswith("cannot read absent.json: "))
 
     def test_a_rendered_object_reads_back_and_ends_in_a_newline(self) -> None:
         value = {"name": "caf\u00e9", "list": [1, 2], "nested": {"a": True}}

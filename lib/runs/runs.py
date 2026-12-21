@@ -1,16 +1,18 @@
-"""Building the text that starts a module's script through the engine's entry script."""
+"""Building the text that starts a module's script through the engine's entry script, with the Python that builds it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
 import shlex
+import sys
 from pathlib import Path
-from typing import Sequence
+from typing import List, Sequence
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-ENTRY_SCRIPT_PARTS = ("baseline", "scripts", "run.sh")
+# The engine's entry script, at the engine's root.
+ENTRY_SCRIPT_FILE_NAME = "engine.py"
 RUN_WORD = "run"
 WIRED_OPTION = "--wired"
 BRAND_OPTION = "--brand"
@@ -22,15 +24,19 @@ PROJECT_PROFILE_OPTION = "--project-profile"
 
 def entry_script_path(engine_root) -> str:
     """Give the path of the engine's entry script under the engine's root."""
-    return str(Path(engine_root).joinpath(*ENTRY_SCRIPT_PARTS))
+    return str(Path(engine_root) / ENTRY_SCRIPT_FILE_NAME)
 
 
-def run_line(engine_root, wired_folder, module_entry_name: str, script_name: str, arguments: Sequence[str] = ()) -> str:
-    """Build the line that starts a script of a module through the entry script, with each part quoted for a shell. The line states the wired folder, which sets the script's session (its module, profile, and brand) whatever the session's variables say."""
-    parts = [entry_script_path(engine_root), RUN_WORD, WIRED_OPTION, str(wired_folder), module_entry_name, script_name, *(str(argument) for argument in arguments)]
-    return " ".join(shlex.quote(part) for part in parts)
+def run_words(engine_root, wired_folder, module_folder, script_name: str, arguments: Sequence[str] = ()) -> List[str]:
+    """Give the words that start a script of the module in a folder, with no shell: the Python that runs this code, the engine's entry script, and the run word with the wired folder, the module's folder, the script's name, and the arguments."""
+    return [sys.executable, entry_script_path(engine_root), RUN_WORD, WIRED_OPTION, str(wired_folder), str(module_folder), script_name, *(str(argument) for argument in arguments)]
 
 
-def double_quoted_run_line(engine_root, wired_folder, module_entry_name: str, script_name: str) -> str:
-    """Build the line of `run_line` with no arguments, with the entry script's path and the wired folder in double quotes, as an agent often types it."""
-    return f'"{entry_script_path(engine_root)}" {RUN_WORD} {WIRED_OPTION} "{wired_folder}" {module_entry_name} {script_name}'
+def run_line(engine_root, wired_folder, module_folder, script_name: str, arguments: Sequence[str] = ()) -> str:
+    """Build the line that starts a script of the module in a folder with the Python that runs this code and the engine's entry script, each part quoted for a shell. The line states the wired folder, which sets the script's session (its profile and brand) whatever the session's variables say."""
+    return " ".join(shlex.quote(word) for word in run_words(engine_root, wired_folder, module_folder, script_name, arguments))
+
+
+def double_quoted_run_line(engine_root, wired_folder, module_folder, script_name: str) -> str:
+    """Build the line of `run_line` with no arguments, with the Python's path, the entry script's path, the wired folder, and the module's folder in double quotes, as an agent often types it."""
+    return f'"{sys.executable}" "{entry_script_path(engine_root)}" {RUN_WORD} {WIRED_OPTION} "{wired_folder}" "{module_folder}" {script_name}'

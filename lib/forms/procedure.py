@@ -1,4 +1,4 @@
-"""The form of a handed procedure: a procedure that a module's connector hands, with an optional input, an optional group of keys per brand, and the optional entry name of the module that brought it."""
+"""The form of a handed procedure: a procedure that a module's connector hands, with an optional input, an optional group of keys per brand, an optional name of its texts for the content steps, and the optional folder of the module that brought it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,20 +6,22 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
-from lib.forms.handed import add_brought_by, brought_by_problem, is_text, name_problem, optional_text_problem
+from lib.forms.handed import add_module_folder, is_text, module_folder_problem, name_problem, optional_text_problem
 from lib.names.names import is_valid_path_name
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 PROCEDURE = "procedure"
 
-STARTED_BY_AGENT = "agent"
-STARTED_BY_BOTH = "both"
-STARTED_BY_USER = "user"
-STARTED_BY_VALUES = (STARTED_BY_AGENT, STARTED_BY_BOTH, STARTED_BY_USER)
+STARTED_BY_FIELD = "started_by"
+# The one value of `started_by`: only the architect starts the procedure. Without the key, the agent or the architect starts it.
+STARTED_BY_ARCHITECT = "architect"
+STARTED_BY_VALUES = (STARTED_BY_ARCHITECT,)
 
 BRAND_KEYS_FIELD = "brand_keys"
 INPUT_FIELD = "input"
+# The optional field that names a procedure's description and body for the content steps, when that name differs from the procedure's name.
+TEXT_NAME_FIELD = "text_name"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -57,11 +59,11 @@ def procedure_fields_problem(value: Any) -> Optional[str]:
         return "the value is not an object"
     if not is_text(value.get("description")):
         return "the value has no text description"
-    if value.get("started_by") not in STARTED_BY_VALUES:
-        return f"the value's started_by is not one of {', '.join(STARTED_BY_VALUES)}"
+    if STARTED_BY_FIELD in value and value[STARTED_BY_FIELD] not in STARTED_BY_VALUES:
+        return f"the value's {STARTED_BY_FIELD} is not {', '.join(STARTED_BY_VALUES)}"
     if not isinstance(value.get("body"), str):
         return "the value's body is not a text"
-    return input_and_brand_keys_problem(value)
+    return input_and_brand_keys_problem(value) or optional_text_problem(value, TEXT_NAME_FIELD)
 
 
 # CORE - PROCEDURE FORM ---------------------------------------------------------------- #
@@ -70,18 +72,23 @@ def procedure_fields_problem(value: Any) -> Optional[str]:
 def build_procedure(
     name: str,
     description: str,
-    started_by: str,
+    started_by: Optional[str],
     body: str,
     input_hint: Optional[str] = None,
     brand_keys: Optional[Mapping[str, Mapping[str, Any]]] = None,
-    brought_by: Optional[str] = None,
+    module_folder: Optional[str] = None,
+    text_name: Optional[str] = None,
 ) -> dict:
-    """Build a handed procedure, leaving out an input, groups of keys, or a bringing module that are not given."""
-    value = {"name": name, "description": description, "started_by": started_by, "body": body}
+    """Build a handed procedure, leaving out who starts it (anyone), an input, groups of keys, a bringing module's folder, or a text name that are not given."""
+    value = {"name": name, "description": description, "body": body}
+    if started_by is not None:
+        value[STARTED_BY_FIELD] = started_by
     add_input_and_brand_keys(value, input_hint, brand_keys)
-    return add_brought_by(value, brought_by)
+    if text_name is not None:
+        value[TEXT_NAME_FIELD] = text_name
+    return add_module_folder(value, module_folder)
 
 
 def procedure_problem(value: Any) -> Optional[str]:
     """Return what is wrong with a handed procedure, or None."""
-    return procedure_fields_problem(value) or name_problem(value, "name") or brought_by_problem(value)
+    return procedure_fields_problem(value) or name_problem(value, "name") or module_folder_problem(value)

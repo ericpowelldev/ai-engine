@@ -37,6 +37,9 @@ WHITE = "\033[1;97m"
 YELLOW = "\033[1;93m"
 RESET = "\033[0m"
 PART_SEPARATOR = f"{WHITE} / "
+CONTEXT_LABEL = "CTX"
+FIVE_HOUR_LABEL = "5H"
+SEVEN_DAY_LABEL = "7D"
 # A used percentage above the first is yellow, and above the second is red.
 USED_PERCENT_YELLOW = 60
 USED_PERCENT_RED = 80
@@ -111,9 +114,9 @@ def limit_part(label: str, used: Optional[float], resets_at: Optional[float], cl
 def render_usage_line(figures: UsageFigures) -> str:
     """Give the part: the context, then the five-hour and seven-day rate limits, each when its percentage is known, ending in the reset code. Give an empty text when none is known."""
     parts: List[str] = [
-        usage_part("CTX", figures.context_percent, context_detail(figures)),
-        limit_part("5H", figures.five_hour_percent, figures.five_hour_resets_at, format_clock),
-        limit_part("7D", figures.seven_day_percent, figures.seven_day_resets_at, format_date_and_clock),
+        usage_part(CONTEXT_LABEL, figures.context_percent, context_detail(figures)),
+        limit_part(FIVE_HOUR_LABEL, figures.five_hour_percent, figures.five_hour_resets_at, format_clock),
+        limit_part(SEVEN_DAY_LABEL, figures.seven_day_percent, figures.seven_day_resets_at, format_date_and_clock),
     ]
     shown = PART_SEPARATOR.join(part for part in parts if part)
     return shown + RESET if shown else ""

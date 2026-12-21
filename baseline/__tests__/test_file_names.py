@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import os
 import tempfile
 import unittest
@@ -32,8 +34,6 @@ class EngineRootTest(unittest.TestCase):
 
     def test_derived_folders_are_inside_the_root(self) -> None:
         self.assertEqual(os.path.dirname(os.path.dirname(file_names.STOCK_PROFILE_FOLDER)), file_names.ENGINE_ROOT)
-        self.assertEqual(os.path.dirname(file_names.ENGINE_LOCAL_FOLDER), file_names.ENGINE_ROOT)
-
 
 class NamesTest(unittest.TestCase):
     def test_file_names_are_plain_names(self) -> None:
@@ -43,7 +43,7 @@ class NamesTest(unittest.TestCase):
             self.assertEqual(os.path.basename(name), name)
 
     def test_file_names_are_distinct_within_a_profile(self) -> None:
-        names = [file_names.PROFILE_FILE_NAME, file_names.LOAD_ORDER_FILE_NAME, file_names.MODULE_CONFIG_FILE_NAME]
+        names = [file_names.PROFILE_FILE_NAME, file_names.LOAD_ORDER_FILE_NAME, file_names.ENVS_FILE_NAME]
         self.assertEqual(len(set(names)), len(names))
 
 

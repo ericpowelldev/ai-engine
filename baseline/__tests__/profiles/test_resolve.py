@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import os
 import tempfile
 import unittest
@@ -12,6 +14,7 @@ from baseline.issues.issues import Issues
 from baseline.modules.engine_version import parse_version
 from baseline.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.profiles.resolve import (
+    REAL_ENVIRONMENT_SOURCE,
     REASON_NO_MODULE,
     REASON_OFF,
     REASON_UNREADABLE,
@@ -60,13 +63,13 @@ class ResolveProfileTest(unittest.TestCase):
         return path
 
     def config(self, folder: str, data: dict, local: bool = False) -> str:
-        """Write a profile's shared or local module config and give its path."""
-        path = os.path.join(folder, ".local" if local else "", "module-config.json")
+        """Write a profile's shared or local envs file and give its path."""
+        path = os.path.join(folder, ".local" if local else "", "envs.json")
         write_json(path, data)
         return path
 
     def resolve(self, project: Optional[str] = None) -> ResolvedProfile:
-        return resolve_profile(self.launched, project, self.stock, self.home, self.engine, ENGINE_VERSION, self.issues)
+        return resolve_profile(self.launched, project, self.stock, self.home, self.engine, ENGINE_VERSION, self.issues, environ={})
 
     def issues_from(self, source: str) -> List[str]:
         """List the messages of the issues that a source raised."""
@@ -228,7 +231,7 @@ class ResolveProfileTest(unittest.TestCase):
         self.assertEqual(len(self.issues_from(order_file)), 1)
         self.assertEqual(alpha.settings, {"size": 1, "tags": ["a"]})
 
-    def test_a_module_config_with_settings_sets_nothing(self) -> None:
+    def test_an_envs_file_with_settings_sets_nothing(self) -> None:
         self.stock_modules()
         self.config(self.launched, {"modules": {"alpha": {"size": 8}}})
         alpha = self.resolve().modules[0]
@@ -271,6 +274,29 @@ class ResolveProfileTest(unittest.TestCase):
         lines = self.issues_from(shared)
         self.assertEqual(len(lines), 1)
         self.assertIn("KEY", lines[0])
+
+    def real_environment_files(self) -> None:
+        """Write a profile whose SITE env has no value and whose TOKEN secret is stated nowhere."""
+        self.config(self.launched, {"envs": {"SITE": ""}, "secret_envs": ["TOKEN"]})
+
+    def test_an_env_with_no_value_in_any_file_takes_the_real_variable(self) -> None:
+        self.real_environment_files()
+        resolved = resolve_profile(self.launched, None, self.stock, self.home, self.engine, ENGINE_VERSION, self.issues, environ={"SITE": "a", "TOKEN": "b"})
+        envs = resolved.envs
+        self.assertEqual((envs.values["SITE"], envs.values["TOKEN"]), ("a", "b"))
+        self.assertEqual((envs.sources["SITE"], envs.sources["TOKEN"]), (REAL_ENVIRONMENT_SOURCE, REAL_ENVIRONMENT_SOURCE))
+        self.assertIn("TOKEN", envs.secrets)
+
+    def test_an_env_missing_from_the_files_and_the_environment_is_left_out(self) -> None:
+        self.real_environment_files()
+        resolved = resolve_profile(self.launched, None, self.stock, self.home, self.engine, ENGINE_VERSION, self.issues, environ={})
+        self.assertNotIn("SITE", resolved.envs.values)
+        self.assertNotIn("TOKEN", resolved.envs.values)
+
+    def test_a_value_in_a_file_wins_over_the_real_variable(self) -> None:
+        self.config(self.launched, {"envs": {"SITE": "x"}})
+        resolved = resolve_profile(self.launched, None, self.stock, self.home, self.engine, ENGINE_VERSION, self.issues, environ={"SITE": "a"})
+        self.assertEqual(resolved.envs.values["SITE"], "x")
 
     def test_an_unusable_secret_list_makes_every_env_a_secret(self) -> None:
         self.config(self.stock, {"envs": {"A": "1"}})

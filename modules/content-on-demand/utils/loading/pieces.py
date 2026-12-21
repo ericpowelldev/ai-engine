@@ -5,29 +5,14 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
 
-from lib.patterns.file_patterns import pattern_expression
+from lib.patterns.file_patterns import PATHS_IGNORE_CASE, pattern_expression
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 PIECES_KEY = "pieces"
-
-# The folder that macOS names both `/tmp` and `/private/tmp`, among others.
-PRIVATE_PREFIX = "/private"
-
-# Whether file paths match without regard to case, as on the file systems of macOS.
-PATHS_IGNORE_CASE = sys.platform == "darwin"
-
-# HELPERS ---------------------------------------------------------------- #
-
-
-def _without_private(path: str) -> str:
-    """Give a path without a leading `/private`, so that both names of one folder compare alike."""
-    return path[len(PRIVATE_PREFIX) :] if path.startswith(PRIVATE_PREFIX + "/") else path
-
 
 # CORE - PIECES FILE ---------------------------------------------------------------- #
 
@@ -50,16 +35,6 @@ def read_pieces(path: Path) -> Dict[str, List[str]]:
 
 
 # CORE - THE GUARD'S CHECK ---------------------------------------------------------------- #
-
-
-def relative_path(file_path: str, base: str, ignore_case: bool = PATHS_IGNORE_CASE) -> str:
-    """Give a file's path relative to the base folder, else the path without its leading slashes."""
-    path = _without_private(file_path)
-    folder = _without_private(base.rstrip("/"))
-    compared_path, compared_folder = (path.lower(), folder.lower()) if ignore_case else (path, folder)
-    if folder and compared_path.startswith(compared_folder + "/"):
-        return path[len(folder) + 1 :]
-    return path.lstrip("/")
 
 
 def missing_pieces(pieces: Dict[str, List[str]], loaded: Sequence[str], path: str, ignore_case: bool = PATHS_IGNORE_CASE) -> List[str]:

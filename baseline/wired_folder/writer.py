@@ -8,7 +8,7 @@ import copy
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from baseline.file_names import WIRING_LOG_FILE_NAME
 from baseline.issues.issues import Issues
@@ -172,8 +172,10 @@ class Writer:
         profile: str = "",
         project_profile: Optional[str] = None,
         project_profile_folder: Optional[str] = None,
+        module_texts: Optional[Mapping[str, str]] = None,
     ) -> None:
         self.wired_folder = Path(wired_folder).resolve()
+        self._module_texts: Dict[str, str] = dict(module_texts or {})
         self.dry_run = dry_run
         self.log = WiringLog(brand=brand, profile=profile, project_profile=project_profile, project_profile_folder=project_profile_folder)
         self.changes: List[Change] = []
@@ -205,7 +207,7 @@ class Writer:
         kept_loads = stated_loads(loads)
         target = self.resolve(path)
         relative = target.relative_to(self.wired_folder).as_posix()
-        text = add_mark(target.name, content, module, connector)
+        text = add_mark(target.name, content, self._module_text(module), connector)
         if self._is_users_file(target, relative):
             self._pending.pop(relative, None)
             self.log.drop_file(relative)
@@ -228,12 +230,16 @@ class Writer:
             for load in pending.loads
         ]
 
+    def _module_text(self, module: str) -> str:
+        """Give a module as a mark or a message names it: its text when the wiring named it, else its key as it is."""
+        return self._module_texts.get(module, module)
+
     def _note_collision(self, relative: str, module: str, connector: str) -> None:
         """Keep an issue for a path that is pending from a different module or connector, for `finish` to report."""
         pending = self._pending.get(relative)
         if pending is not None and (pending.module, pending.connector) != (module, connector):
             self._collisions.append(
-                f"{relative!r} is written by module {pending.module}, connector {pending.connector}, and again by module {module}, connector {connector}; the later write is kept"
+                f"{relative!r} is written by module {self._module_text(pending.module)}, connector {pending.connector}, and again by module {self._module_text(module)}, connector {connector}; the later write is kept"
             )
 
     def _previous_targets(self) -> List[Path]:

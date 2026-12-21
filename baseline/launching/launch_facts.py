@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
-from baseline.launching.variables import SESSION_VARIABLES, VARIABLE_NAME_PATTERN
+from baseline.launching.variables import MACHINE_VARIABLES, SESSION_VARIABLES, VARIABLE_NAME_PATTERN
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -43,7 +43,7 @@ FACT_KEYS = (PROGRAM_KEY, CONFIG_FOLDER_VARIABLE_KEY, DESKTOP_KEY)
 DESKTOP_KEYS = (DESKTOP_VARIABLE_KEY, DESKTOP_APP_LABEL_KEY)
 
 # The variables, in capitals, that launch facts may never name: the machine's own, and a session's.
-REFUSED_VARIABLES = frozenset({"HOME", "PATH", "USERPROFILE", *SESSION_VARIABLES})
+REFUSED_VARIABLES = frozenset({*MACHINE_VARIABLES, *SESSION_VARIABLES})
 
 # HELPERS ---------------------------------------------------------------- #
 

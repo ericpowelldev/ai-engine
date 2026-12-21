@@ -1,4 +1,4 @@
-"""Hand connector: hands the routed terms as a piece of the always-on text for the main agent and as a part for a worker, one line per term, and reports each `see` that names no entry of the content-type that the option `see_content_type` names."""
+"""Hand connector: hands the routed terms for the main agent, whole, as the part `glossary` of the orientation report and the terms for workers as a part for a worker, one line per term, and reports each `see` that names no entry of the content-type that the option `see_content_type` names."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,16 +6,15 @@ from __future__ import annotations
 
 from typing import List, Sequence
 
-from lib.forms.always_on_text import ALWAYS_ON_TEXT, always_on_text_problem, build_always_on_text
+from baseline.content.entry import entry_source, for_role
+from baseline.content.route import MAIN_ROLE, WORKERS_ROLE
+from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, build_text_part
 from lib.forms.worker_part import WORKER_PART, build_worker_part
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 CONTENT_TYPE = "glossary"
-MAIN_ROLE = "main"
-WORKERS_ROLE = "workers"
-GLOSSARY_HEADING = "## Glossary"
-PLACE_OPTION = "place"
+GLOSSARY_PART_NAME = "glossary"
 SEE_CONTENT_TYPE_OPTION = "see_content_type"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -23,8 +22,7 @@ SEE_CONTENT_TYPE_OPTION = "see_content_type"
 
 def terms_for_role(entries: Sequence, role: str) -> List:
     """Give the terms for an agent role, in name order: a term with no roles goes to every role."""
-    kept = [entry for entry in entries if not entry.agent_roles or role in entry.agent_roles]
-    return sorted(kept, key=lambda entry: entry.name)
+    return sorted(for_role(entries, role), key=lambda entry: entry.name)
 
 
 def term_line(entry) -> str:
@@ -49,19 +47,14 @@ def report_unknown_see(context, entries: Sequence) -> None:
     for entry in sorted(entries, key=lambda item: item.name):
         see = entry.fields["see"]
         if see and see not in known:
-            context.issues.add(f"module {entry.module} {CONTENT_TYPE}/{entry.name}", f"the term {entry.name} points to {see}, which names no entry of {see_type}")
+            context.issues.add(entry_source(context.issues.module_source(entry.module), CONTENT_TYPE, entry.name), f"the term {entry.name} points to {see}, which names no entry of {see_type}")
 
 
 def hand_main_terms(context, entries: Sequence) -> None:
-    """Hand the terms for the main agent under a heading as a piece of the always-on text, or report an option `place` that is no whole number."""
+    """Hand every term for the main agent as the text part `glossary` of the orientation report."""
     terms = terms_for_role(entries, MAIN_ROLE)
-    if not terms:
-        return
-    value = build_always_on_text(f"{GLOSSARY_HEADING}\n\n{term_lines(terms)}", context.options.get(PLACE_OPTION), CONTENT_TYPE)
-    if always_on_text_problem(value):
-        context.issues.add(f"module {context.module}", f"the option {PLACE_OPTION} is not a whole number, so the glossary is not handed as always-on text")
-        return
-    context.handoffs.hand(ALWAYS_ON_TEXT, value)
+    if terms:
+        context.handoffs.hand(ORIENTATION_REPORT_PART, build_text_part(GLOSSARY_PART_NAME, term_lines(terms)))
 
 
 def hand_worker_terms(context, entries: Sequence) -> None:

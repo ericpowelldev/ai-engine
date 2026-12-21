@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from typing import Any, Optional
 
 from lib.forms.handed import is_text
+from lib.names.names import stays_inside
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -17,12 +18,6 @@ PATH_KEY = "path"
 PATTERN_KEY = "pattern"
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def _stays_inside(relative: str) -> bool:
-    """Tell whether a relative place stays inside its folder: it is neither absolute nor leads up through `..`."""
-    pure = PurePosixPath(relative.replace("\\", "/"))
-    return not pure.is_absolute() and ".." not in pure.parts
 
 
 # CORE - OUTSIDE CHANGES CLAIMS ---------------------------------------------------------------- #
@@ -48,7 +43,7 @@ def outside_changes_claim_problem(value: Any) -> Optional[str]:
     place = value[keys[0]]
     if not is_text(place):
         return f"the value's {keys[0]} is not a text"
-    return None if _stays_inside(place) else f"the value's {keys[0]} leaves the wired folder"
+    return None if stays_inside(place) else f"the value's {keys[0]} leaves the wired folder"
 
 
 def claim_covers(claim: dict, relative_path: str) -> bool:

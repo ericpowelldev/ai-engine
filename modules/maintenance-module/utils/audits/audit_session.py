@@ -1,25 +1,25 @@
-"""The session that the scripts of this module read: the places file of a wired folder, the profile it names with its loaded modules, the settings in effect of the script's own entry, and the module that an audit is asked about."""
+"""The session that the scripts of this module read: the places file of the session's wired folder, the profile it names with its loaded modules, the settings in effect of the script's own entry, and the module that an audit is asked about."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-import argparse
 import os
 import platform
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Tuple
 
-from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME
+from baseline.file_names import MODULE_FILE_NAME
 from baseline.issues.issues import Issues
-from baseline.launching.path_entry import home_folder_of, machine_platform
-from baseline.launching.variables import BRAND_VARIABLE, ENGINE_ROOT_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
-from baseline.profiles.resolve import LoadedModule, ProfileFolderError, ResolvedProfile, resolve_profile_folder
-from baseline.scripts.script_session import ScriptSessionError, entry_settings, script_profile
+from baseline.launching.machine import home_folder_of, machine_platform
+from baseline.launching.variables import BRAND_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
+from baseline.profiles.resolve import LoadedModule, ResolvedProfile
+from baseline.scripts.script_session import ScriptSessionError, resolve_script_profile, script_engine_root, script_module_settings, script_profile
 from baseline.wired_folder.places import Places, PlacesError, read_places
+from lib.audits.runner_settings import module_defaults
 from lib.files.files import read_json_object
-from lib.names.names import path_key
+from lib.names.names import path_key, same_folder
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -36,10 +36,10 @@ class ModuleSession:
 
 @dataclass(frozen=True)
 class AuditTarget:
-    """A module to audit: its folder, with links followed, and its name."""
+    """A module to audit: its folder, with links followed, and its module key."""
 
     folder: Path
-    name: str
+    key: str
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -48,11 +48,6 @@ class AuditTarget:
 OWN_MODULE_FOLDER = Path(__file__).resolve().parents[2]
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def _same_folder(first: str, second: str) -> bool:
-    """Tell whether two paths name the same folder once links are followed."""
-    return os.path.realpath(first) == os.path.realpath(second)
 
 
 def declared_object(folder: Path) -> dict:
@@ -66,19 +61,17 @@ def declared_object(folder: Path) -> dict:
 # CORE - SESSION ---------------------------------------------------------------- #
 
 
-def read_session(given_wired: Optional[str], environ: Mapping[str, str]) -> Tuple[Optional[ModuleSession], str]:
-    """Read the session of the wired folder given, else of the session's wired folder, giving the session or None and why none could be read."""
-    wired = given_wired or environ.get(WIRED_FOLDER_VARIABLE)
+def read_session(environ: Mapping[str, str]) -> Tuple[Optional[ModuleSession], str]:
+    """Read the session of the session's wired folder, giving the session or None and why none could be read."""
+    wired = environ.get(WIRED_FOLDER_VARIABLE)
     if not wired:
-        return None, f"no wired folder is known: give --wired, or run the script in a session, where {WIRED_FOLDER_VARIABLE} is set"
-    home_folder = home_folder_of(environ, machine_platform(platform.system()))
-    if home_folder is None:
-        return None, "the home folder is not known"
+        return None, f"no wired folder is known: run the script in a session, where {WIRED_FOLDER_VARIABLE} is set"
     try:
         places = read_places(Path(wired))
-        resolved = resolve_profile_folder(places.profile_folder, places.project_profile_folder, places.engine_root, home_folder, Issues())
-    except (PlacesError, ProfileFolderError) as error:
+        resolved = resolve_script_profile(environ, places.engine_root, Issues(), places.profile_folder, places.project_profile_folder)
+    except (PlacesError, ScriptSessionError) as error:
         return None, str(error)
+    home_folder = str(home_folder_of(environ, machine_platform(platform.system())))
     return ModuleSession(places, resolved, home_folder, environ.get(BRAND_VARIABLE, "")), ""
 
 
@@ -86,24 +79,24 @@ def engine_root_of(session: Optional[ModuleSession], environ: Mapping[str, str])
     """Give the engine's root: the session's, else the one the environment names, else the one this script runs in."""
     if session is not None:
         return Path(session.places.engine_root)
-    return Path(environ.get(ENGINE_ROOT_VARIABLE) or ENGINE_ROOT)
+    return Path(script_engine_root(environ))
 
 
 def loaded_module_at(session: ModuleSession, folder: Path) -> Optional[LoadedModule]:
     """Give the loaded module whose folder is the folder given, or None."""
-    return next((module for module in session.resolved.modules if _same_folder(module.folder, str(folder))), None)
+    return next((module for module in session.resolved.modules if same_folder(module.folder, str(folder))), None)
 
 
-def own_entry_name(session: ModuleSession) -> Optional[str]:
-    """Give the entry name under which the session's profile loads this module, found by its folder, for a script that `run.sh run` does not start, or None when the profile does not load it."""
+def own_module_key(session: ModuleSession) -> Optional[str]:
+    """Give the module key under which the session's profile loads this module, found by its folder, for a script that the runner does not start, or None when the profile does not load it."""
     loaded = loaded_module_at(session, OWN_MODULE_FOLDER)
-    return loaded.name if loaded is not None else None
+    return loaded.key if loaded is not None else None
 
 
 def own_entry(environ: Mapping[str, str]) -> Optional[LoadedModule]:
-    """Give the script's own entry as the session's profile loads it, with its settings in effect, or None when the script runs in no session or under no entry name that the profile loads."""
+    """Give the script's own module as the session's profile loads it, with its settings in effect, or None when the script runs in no session or for a module that the profile does not load."""
     try:
-        module, _resolved = entry_settings(script_profile(environ), environ.get(PROJECT_PROFILE_FOLDER_VARIABLE) or None)
+        module = script_module_settings(script_profile(environ), environ, environ.get(PROJECT_PROFILE_FOLDER_VARIABLE) or None)
     except ScriptSessionError:
         return None
     return module
@@ -111,27 +104,21 @@ def own_entry(environ: Mapping[str, str]) -> Optional[LoadedModule]:
 
 def default_settings() -> Dict[str, object]:
     """Give this module's defaults, the options of its own `module.json`."""
-    options = declared_object(OWN_MODULE_FOLDER).get("options")
-    return dict(options) if isinstance(options, dict) else {}
+    return module_defaults(OWN_MODULE_FOLDER / MODULE_FILE_NAME)[0]
 
 
 def own_settings(environ: Mapping[str, str]) -> Dict[str, object]:
-    """Give the settings in effect of the script's own entry, or this module's defaults when the script runs in no session or under no entry name."""
+    """Give the settings in effect of the script's own entry, or this module's defaults when the script runs in no session or under no module key."""
     loaded = own_entry(environ)
     return dict(loaded.settings) if loaded is not None else default_settings()
 
 
 def module_folders(session: Optional[ModuleSession]) -> List[Tuple[str, Path]]:
-    """List each loaded module of the session as its entry name and its folder, in load order."""
-    return [(module.name, Path(module.folder)) for module in session.resolved.modules] if session is not None else []
+    """List each loaded module of the session as its module key and its folder, in load order."""
+    return [(module.key, Path(module.folder)) for module in session.resolved.modules] if session is not None else []
 
 
 # CORE - COMMAND LINE ---------------------------------------------------------------- #
-
-
-def add_wired_option(parser: argparse.ArgumentParser) -> None:
-    """Add the option that names the wired folder of the session, in place of the session's own."""
-    parser.add_argument("--wired", help="the wired folder whose places file names the session, in place of the session's")
 
 
 def unknown_module_problem(argument: str, session_problem: str) -> str:

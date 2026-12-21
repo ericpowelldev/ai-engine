@@ -2,12 +2,14 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 from pathlib import Path
 
-from baseline.content.entry import Entry
+from baseline.content.entry import Entry, for_role
 from baseline.content.gather import ContentType
-from baseline.content.route import is_routed, routed_entries, routing_problem
+from baseline.content.route import MAIN_ROLE, WORKERS_ROLE, is_routed, routed_entries, routing_problem
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -57,6 +59,16 @@ class RoutedTest(unittest.TestCase):
             content_type.entries[entry.name] = entry
         routed = routed_entries({"stones": content_type}, "brandx", "linux")
         self.assertEqual([entry.name for entry in routed["stones"]], ["b", "a"])
+
+
+class ForRoleTest(unittest.TestCase):
+    def test_an_entry_with_no_roles_goes_to_every_role_and_one_with_roles_to_those_only(self) -> None:
+        everyone = Entry("all", "one", {})
+        main_only = Entry("main-only", "one", {"wiring": {"agent_roles": [MAIN_ROLE]}})
+        workers_only = Entry("workers-only", "one", {"wiring": {"agent_roles": [WORKERS_ROLE]}})
+        entries = [everyone, main_only, workers_only]
+        self.assertEqual([entry.name for entry in for_role(entries, MAIN_ROLE)], ["all", "main-only"])
+        self.assertEqual([entry.name for entry in for_role(entries, WORKERS_ROLE)], ["all", "workers-only"])
 
 
 if __name__ == "__main__":

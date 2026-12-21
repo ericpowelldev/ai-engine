@@ -28,7 +28,7 @@ class GuidesWiringTest(unittest.TestCase):
         """Wire the profile with the given settings of this module, the agent module installing no plugin."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        modules = [LoadedModule(MODULE_FOLDER, settings=settings), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False})]
+        modules = [LoadedModule(MODULE_FOLDER, options=settings), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND))]
         return wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules).result
 
     def test_guides_become_procedures_and_pieces_with_their_input_their_brand_keys_and_their_background_documents(self) -> None:

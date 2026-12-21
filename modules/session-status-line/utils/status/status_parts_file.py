@@ -9,6 +9,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List
 
+from lib.forms.handed import text_of
+from lib.names.names import module_file_path
+
 # TYPES ---------------------------------------------------------------- #
 
 
@@ -23,7 +26,7 @@ class StatusParts:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The parts file, under a folder named for this module's entry in the wired folder.
+# The parts file, under a folder named for this module's key in the wired folder.
 PARTS_FILE_NAME = "status-line.json"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -34,18 +37,12 @@ def _is_group(value: Any) -> bool:
     return isinstance(value, dict) and isinstance(value.get("name"), str) and isinstance(value.get("command", ""), str)
 
 
-def _text(data: Dict[str, Any], key: str) -> str:
-    """Give a text field of the data, or an empty text."""
-    value = data.get(key)
-    return value if isinstance(value, str) else ""
-
-
 # CORE - PARTS FILE ---------------------------------------------------------------- #
 
 
-def parts_file_path(entry_name: str) -> str:
+def parts_file_path(module_key: str) -> str:
     """Give the path of the parts file relative to the wired folder."""
-    return f"{entry_name}/{PARTS_FILE_NAME}"
+    return module_file_path(module_key, PARTS_FILE_NAME)
 
 
 def render_parts(status_parts: StatusParts) -> str:
@@ -64,4 +61,4 @@ def read_parts(path: Path) -> StatusParts:
         return StatusParts()
     groups = data.get("groups")
     kept = [dict(group) for group in groups if _is_group(group)] if isinstance(groups, list) else []
-    return StatusParts(kept, _text(data, "wired_folder"), _text(data, "brand"))
+    return StatusParts(kept, text_of(data, "wired_folder"), text_of(data, "brand"))

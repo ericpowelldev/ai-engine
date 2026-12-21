@@ -18,8 +18,8 @@ def hand_parts(context) -> None:
     for part in (
         build_text_part("notes", NOTES_TEXT),
         build_text_part("empty", ""),
-        build_script_part("greeting", context.module, "greet", GREET_ARGUMENTS),
-        build_script_part("broken", context.module, "fails"),
+        build_script_part("greeting", context.module_folder, "greet", GREET_ARGUMENTS),
+        build_script_part("broken", context.module_folder, "fails"),
         NOT_A_PART,
     ):
         context.handoffs.hand(ORIENTATION_REPORT_PART, part)

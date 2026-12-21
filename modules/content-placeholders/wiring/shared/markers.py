@@ -10,18 +10,6 @@ from lib.documents.markers import WHEN, read_markers, remove_amendable, resolve_
 
 MARKER_OPENING = "<!--"
 
-# HELPERS ---------------------------------------------------------------- #
-
-
-def module_settings(facts, issues) -> dict:
-    """Give the resolved settings of the text's own module, reporting a module that is not loaded."""
-    settings = facts.context.settings_of(facts.module)
-    if settings is None:
-        issues.add(facts.source, f"the when markers cannot be resolved: module {facts.module} is not loaded")
-        return {}
-    return settings
-
-
 # CORE - MARKERS ---------------------------------------------------------------- #
 
 
@@ -34,7 +22,7 @@ def remove_markers(text: str, facts, issues) -> str:
         issues.add(facts.source, problem)
         return text
     if any(marker.kind == WHEN for marker in markers):
-        text, problems = resolve_when(text, module_settings(facts, issues))
+        text, problems = resolve_when(text, facts.settings)
         for found in problems:
             issues.add(facts.source, found)
     text, problems = remove_amendable(text)

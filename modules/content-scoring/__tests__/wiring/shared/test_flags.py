@@ -3,31 +3,19 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import datetime
-import importlib.util
-import sys
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import wiring_file
+from lib.options.settings_file import check_options
+
 # CONSTANTS ---------------------------------------------------------------- #
 
-FLAGS_FILE = Path(__file__).resolve().parents[3] / "wiring" / "shared" / "flags.py"
+MODULE_FOLDER = Path(__file__).resolve().parents[3]
 OPTIONS = {"probation_days": 30, "admit_from_impact": 5}
 ADDED = datetime.date(2026, 1, 1)
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def load_flags():
-    """Import the flags file by its path, writing no bytecode beside it."""
-    spec = importlib.util.spec_from_file_location("content_scoring_flags", FLAGS_FILE)
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
 
 
 def entry(**metadata) -> dict:
@@ -37,7 +25,7 @@ def entry(**metadata) -> dict:
 
 # VARIABLES ---------------------------------------------------------------- #
 
-flags = load_flags()
+flags = wiring_file(MODULE_FOLDER, "shared", "flags")
 PROBATION_END = ADDED + datetime.timedelta(days=OPTIONS["probation_days"])
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -66,10 +54,12 @@ class FlagsTest(unittest.TestCase):
         self.assertEqual(flags.flags_of(entry(), OPTIONS, ADDED), [])
 
 
-class OptionProblemsTest(unittest.TestCase):
-    def test_usable_options_have_no_problem_and_each_wrong_option_is_one(self) -> None:
-        self.assertEqual(flags.option_problems(OPTIONS), [])
-        self.assertEqual(len(flags.option_problems({"probation_days": -1, "admit_from_impact": True})), 2)
+class OptionChecksTest(unittest.TestCase):
+    def test_options_of_the_right_form_have_no_problem_and_each_wrong_option_takes_its_default_with_one(self) -> None:
+        defaults = {"probation_days": OPTIONS["probation_days"] + 1, "admit_from_impact": OPTIONS["admit_from_impact"] + 1}
+        self.assertEqual(check_options(OPTIONS, flags.OPTION_CHECKS, defaults).problems, [])
+        checked = check_options({"probation_days": -1, "admit_from_impact": True}, flags.OPTION_CHECKS, defaults)
+        self.assertEqual((len(checked.problems), checked.values), (2, defaults))
 
 
 if __name__ == "__main__":

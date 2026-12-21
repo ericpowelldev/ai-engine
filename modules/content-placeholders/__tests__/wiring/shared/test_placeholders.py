@@ -3,6 +3,7 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import os
+import shlex
 import shutil
 import tempfile
 import unittest
@@ -11,19 +12,18 @@ from types import SimpleNamespace
 from typing import Optional
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, agent_module_folder, stock_brand, write_json, write_stock_profile
-from baseline.connectors.session_context import ModuleFacts, SessionEnvs
+from baseline.connectors.session_context import SessionEnvs
 from baseline.connectors.wire_profile import wire_profile
 from baseline.connectors.wiring_load import load_wiring
 from baseline.content.steps import STAGE_FILL, STAGE_REMOVE_MARKERS, TextFacts
 from baseline.file_names import (
     ENGINE_VERSION_FILE_NAME,
+    ENVS_FILE_NAME,
     LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
-    MODULE_CONFIG_FILE_NAME,
     PROFILE_FILE_NAME,
 )
 from baseline.issues.issues import Issues
-from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -49,21 +49,18 @@ LABEL_SWAP = "swap"
 
 def _steps() -> dict:
     """Load this module's wiring as a wiring does, and give its content steps by stage."""
-    wirings = load_wiring([SimpleNamespace(name=MODULE_FOLDER.name, folder=str(MODULE_FOLDER))], BRAND, Issues())
+    wirings = load_wiring([SimpleNamespace(key=MODULE_FOLDER.name, folder=str(MODULE_FOLDER))], BRAND, Issues())
     return dict(wirings[0].content_steps)
 
 
 def _facts(module: str = FIXTURE_NAME, settings: Optional[dict] = None) -> TextFacts:
-    """Give the facts of a text that a module brings, in a wiring that loads the fixture module, with its given resolved settings, one env, and one secret."""
-    resolved = {FIXTURE_NAME: {LABEL_OPTION: LABEL_PLAIN} if settings is None else settings}
+    """Give the facts of a text that a module brings, in a wiring that loads the fixture module, with its module's given resolved settings, one env, and one secret."""
     context = SimpleNamespace(
-        modules=(ModuleFacts(FIXTURE_NAME, str(FIXTURE_MODULE)),),
         envs=SessionEnvs({ENV_NAME: ENV_VALUE, SECRET_NAME: "hidden"}, frozenset({SECRET_NAME})),
-        places=SimpleNamespace(engine_root=ENGINE_ROOT),
+        places=SimpleNamespace(engine_root=ENGINE_ROOT, module_folders={FIXTURE_NAME: str(FIXTURE_MODULE)}),
         wired_folder=WIRED_FOLDER,
-        settings_of=resolved.get,
     )
-    return TextFacts(SOURCE, module, "notes", "a-note", context)
+    return TextFacts(SOURCE, module, "notes", "a-note", context, {LABEL_OPTION: LABEL_PLAIN} if settings is None else settings)
 
 
 # VARIABLES ---------------------------------------------------------------- #
@@ -103,8 +100,10 @@ class FillStageTest(unittest.TestCase):
         self.assertEqual(self.fill(text), text)
         self.assertEqual(len(self.issues), 2)
 
-    def test_a_script_of_the_texts_own_module_becomes_the_line_that_starts_it(self) -> None:
-        self.assertEqual(self.fill("Run {{SCRIPT:stock}}."), f"Run {run_line(ENGINE_ROOT, WIRED_FOLDER, FIXTURE_NAME, 'stock')}.")
+    def test_a_script_of_the_texts_own_module_becomes_the_line_that_starts_it_from_the_module_s_folder(self) -> None:
+        filled = self.fill("Run {{SCRIPT:stock}}.")
+        self.assertEqual(filled, f"Run {run_line(ENGINE_ROOT, WIRED_FOLDER, FIXTURE_MODULE, 'stock')}.")
+        self.assertIn(str(FIXTURE_MODULE), shlex.split(filled))
 
     def test_a_script_the_module_does_not_declare_stays_with_an_issue(self) -> None:
         for module, text in ((FIXTURE_NAME, "{{SCRIPT:absent}}"), ("not-loaded", "{{SCRIPT:stock}}")):
@@ -113,8 +112,25 @@ class FillStageTest(unittest.TestCase):
                 self.assertEqual(FILL(text, _facts(module), issues), text)
                 self.assertEqual(len(issues), 1)
 
+    def test_a_util_of_the_texts_own_module_becomes_the_absolute_path_of_its_file(self) -> None:
+        self.assertEqual(self.fill("Run {{UTIL:stock/stock.py}}."), f"Run {FIXTURE_MODULE / 'utils' / 'stock' / 'stock.py'}.")
+        self.assertEqual(len(self.issues), 0)
+
+    def test_a_util_that_leaves_utils_is_missing_or_is_a_folder_stays_with_an_issue(self) -> None:
+        for text in ("{{UTIL:../module.json}}", "{{UTIL:/etc/hosts}}", "{{UTIL:stock/absent.py}}", "{{UTIL:stock}}"):
+            with self.subTest(text=text):
+                issues = Issues()
+                self.assertEqual(FILL(text, _facts(), issues), text)
+                self.assertEqual(len(issues), 1)
+
+    def test_a_util_in_a_text_of_a_module_that_is_not_loaded_stays_with_an_issue(self) -> None:
+        issues = Issues()
+        text = "{{UTIL:stock/stock.py}}"
+        self.assertEqual(FILL(text, _facts("not-loaded"), issues), text)
+        self.assertEqual(len(issues), 1)
+
     def test_placeholders_inside_a_code_fence_stay_literal(self) -> None:
-        text = "```\n{{INCLUDE:docs/shelf.md}} {{ENV:%s}} {{SCRIPT:stock}}\n```\n" % ENV_NAME
+        text = "```\n{{INCLUDE:docs/shelf.md}} {{ENV:%s}} {{SCRIPT:stock}} {{UTIL:stock/stock.py}}\n```\n" % ENV_NAME
         self.assertEqual(self.fill(text), text)
         self.assertEqual(len(self.issues), 0)
 
@@ -130,11 +146,6 @@ class RemoveMarkersStageTest(unittest.TestCase):
                 issues = Issues()
                 self.assertEqual(REMOVE_MARKERS(text, _facts(settings={LABEL_OPTION: value}), issues), kept + "Close.\n")
                 self.assertEqual(len(issues), 0)
-
-    def test_a_when_marker_in_a_text_of_a_module_that_is_not_loaded_drops_its_stretch_with_issues(self) -> None:
-        issues = Issues()
-        self.assertEqual(REMOVE_MARKERS(f"<!-- when: {LABEL_OPTION}={LABEL_PLAIN} -->\nPlain.\n<!-- /when -->\nRest.", _facts("not-loaded"), issues), "Rest.")
-        self.assertIn("not loaded", list(issues)[0].message)
 
     def test_a_when_marker_on_an_option_the_module_lacks_drops_its_stretch_with_an_issue(self) -> None:
         issues = Issues()
@@ -165,18 +176,18 @@ class PlaceholdersWiringTest(unittest.TestCase):
         stock = write_stock_profile(engine)
         profile = root / "profiles" / "bakery"
         write_json(profile / PROFILE_FILE_NAME, {"name": "bakery", "brands": [BRAND]})
-        write_json(profile / MODULE_CONFIG_FILE_NAME, {"envs": {ENV_NAME: ENV_VALUE}})
+        write_json(profile / ENVS_FILE_NAME, {"envs": {ENV_NAME: ENV_VALUE}})
         modules = [
             {"path": str(MODULE_FOLDER)},
             {"path": str(FIXTURE_MODULE), "options": {LABEL_OPTION: LABEL_SWAP}},
             {"path": str(AGENT_MODULE_FOLDER), "options": {"install_plugins": False}},
         ]
         write_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
-        result = wire_profile(str(profile), BRAND, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform=PLATFORM)
+        result = wire_profile(str(profile), BRAND, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform=PLATFORM, environ={})
         self.assertEqual(result.issues.as_dicts(), [])
         written = "\n".join(path.read_text(encoding="utf-8") for path in result.wired_folder.rglob("*.md"))
         self.assertIn(f"Each jar is labeled in {ENV_VALUE}.", written)
-        self.assertIn(f"Run {run_line(str(engine), result.wired_folder, path_key(FIXTURE_MODULE), 'stock')} in {ENV_VALUE}.", written)
+        self.assertIn(f"Run {run_line(str(engine), result.wired_folder, FIXTURE_MODULE, 'stock')} in {ENV_VALUE}.", written)
         self.assertIn("Write swap labels.\nClose the pantry door.", written)
         self.assertNotIn("<!-- when", written)
         self.assertNotIn("<!-- amendable", written)

@@ -3,7 +3,6 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import unittest
 from pathlib import Path
@@ -11,6 +10,7 @@ from typing import Tuple
 
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[4]
 CHECK_FOLDER = MODULE_FOLDER / "content" / "checks" / "names-in-step"
@@ -19,20 +19,9 @@ SESSION_CASE_FOLDER = MODULE_FOLDER / "__tests__" / "utils" / "audits"
 audit_session_case = load_python_file(SESSION_CASE_FOLDER / "audit_session_case.py", once=True)
 make_audit_session = audit_session_case.make_audit_session
 
-# HELPERS ---------------------------------------------------------------- #
-
-
-def load_check():
-    """Import the check's script by its path."""
-    spec = importlib.util.spec_from_file_location("maintenance_names_in_step_check", CHECK_FOLDER / "check.py")
-    loaded = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(loaded)
-    return loaded
-
-
 # VARIABLES ---------------------------------------------------------------- #
 
-CHECK = load_check()
+CHECK = load_python_file(CHECK_FOLDER / "check.py", "maintenance_names_in_step_check", once=True)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -59,7 +48,7 @@ class NamesInStepTest(unittest.TestCase):
         procedure.unlink()
         code, errors = self.run_check(self.handler / "content" / "notes" / "shop.json")
         self.assertEqual(code, CHECK.FINDING_EXIT_CODE)
-        self.assertEqual(errors.splitlines()[1:], ["knead: clean-module: procedures/bake.md:7: procedure"])
+        self.assertEqual(errors.splitlines()[1:], [f"knead: {path_key(self.session.modules['clean-module'])}: procedures/bake.md:7: procedure"])
         self.assertEqual(self.run_check(self.handler / "content" / "notes" / "shop.json"), (0, ""))
 
     def test_a_file_outside_the_watched_folders_or_outside_a_session_passes_and_records_nothing(self) -> None:

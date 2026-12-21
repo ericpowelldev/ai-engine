@@ -2,26 +2,27 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib.util
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Dict
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, link_engine_parts, wire_temporary_profile, write_json
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, link_engine_parts, wire_temporary_profile, wiring_file, write_json, write_stock_profile
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
     LIB_FOLDER_NAME,
     PLACES_FILE_NAME,
+    PROFILE_FILE_NAME,
     WIRING_LOG_FILE_NAME,
 )
+from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.wired_folder.places import places_of
 from lib.names.names import path_key
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -34,26 +35,10 @@ SETTINGS_FILE_NAME = "settings.json"
 SESSION_ID = "session-1"
 TIMEOUT_SECONDS = 30
 
-# HELPERS ---------------------------------------------------------------- #
-
-
-def wiring_file(name: str):
-    """Import one file of this wiring by its path, writing no bytecode into the module's folder."""
-    spec = importlib.util.spec_from_file_location(f"session_values_{name}", WIRING_FOLDER / f"{name}.py")
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
-
-
 # VARIABLES ---------------------------------------------------------------- #
 
-SESSION_START = wiring_file("session_start")
-SESSION_START_HOOK = wiring_file("session_start_hook")
+SESSION_START = wiring_file(MODULE_FOLDER, BRAND, "session_start")
+SESSION_START_HOOK = wiring_file(MODULE_FOLDER, BRAND, "session_start_hook")
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -65,18 +50,21 @@ class SessionStartTest(unittest.TestCase):
         self.root = Path(os.path.realpath(temporary.name))
         self.home = self.root / "home"
         self.home.mkdir()
-        self.state = self.root / "state"
+        self.engine = self.root / "engine"
+        self.wired = self.root / "wired"
+        places = places_of(self.root / "profile", self.engine, {MODULE_NAME: MODULE_FOLDER})
+        write_json(self.wired / PLACES_FILE_NAME, places.to_dict())
+        self.state = Path(places.state_folder)
         self.env_file = self.root / "env.sh"
 
     # The Hook Through The Entry Script //
 
     def test_the_handed_hook_exports_the_identifier_and_makes_the_session_folder_through_the_entry_script(self) -> None:
-        engine = link_engine_parts(self.root / "engine", (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME))
-        wired = self.root / "wired"
-        places = places_of(self.root / "profile", engine, {MODULE_NAME: MODULE_FOLDER})
-        write_json(wired / PLACES_FILE_NAME, places.to_dict())
-        write_json(wired / WIRING_LOG_FILE_NAME, {"brand": BRAND})
-        hook = SESSION_START_HOOK.session_start_hook(str(engine), str(wired), MODULE_NAME, str(self.state))
+        engine = link_engine_parts(self.engine, (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME))
+        write_stock_profile(engine)
+        write_json(self.root / "profile" / PROFILE_FILE_NAME, {"brands": [BRAND]})
+        write_json(self.wired / WIRING_LOG_FILE_NAME, {"brand": BRAND})
+        hook = SESSION_START_HOOK.session_start_hook(str(engine), str(self.wired), str(MODULE_FOLDER))
         environment = {
             "HOME": str(self.home),
             "PATH": os.environ.get("PATH", ""),
@@ -105,8 +93,8 @@ class SessionStartTest(unittest.TestCase):
     # The Script's Edge Cases //
 
     def run_main(self, event_text: str, environ: Dict[str, str]) -> int:
-        """Run the script's main with the test's state folder."""
-        return SESSION_START.main([str(self.state)], environ, event_text)
+        """Run the script's main in a session of the test's wired folder, whose places name the test's state folder."""
+        return SESSION_START.main({WIRED_FOLDER_VARIABLE: str(self.wired), **environ}, event_text)
 
     def test_an_event_without_a_valid_identifier_writes_nothing(self) -> None:
         environ = {SESSION_START.ENV_FILE_VARIABLE: str(self.env_file)}
@@ -130,15 +118,14 @@ class SessionStartTest(unittest.TestCase):
 
     # The Wiring Run //
 
-    def test_a_wiring_run_with_the_agent_module_has_only_the_unread_handoffs_and_writes_the_hook_and_the_allow_rules(self) -> None:
+    def test_a_wiring_run_with_the_agent_module_has_no_issue_and_writes_the_hook(self) -> None:
         wiring = wire_temporary_profile(self.root, BRAND, [LoadedModule(MODULE_FOLDER), LoadedModule(agent_module_folder(BRAND))], profile_name="bakery")
-        engine, profile, result = wiring.engine, wiring.profile, wiring.result
+        engine, result = wiring.engine, wiring.result
         self.assertEqual(result.issues.as_dicts(), [])
         settings = json.loads((result.wired_folder / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))
-        expected = SESSION_START_HOOK.session_values_settings(str(engine), str(result.wired_folder), MODULE_NAME, places_of(profile, engine, {}).state_folder)
+        expected = SESSION_START_HOOK.session_values_settings(str(engine), str(result.wired_folder), str(MODULE_FOLDER))
         event = SESSION_START_HOOK.SESSION_START_EVENT
         self.assertIn(expected["hooks"][event][0], settings["hooks"][event])
-        self.assertTrue(set(expected["permissions"]["allow"]) <= set(settings["permissions"]["allow"]))
 
 
 if __name__ == "__main__":

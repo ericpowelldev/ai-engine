@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import json
 import os
 import tempfile
@@ -10,7 +12,7 @@ from pathlib import Path
 from typing import List
 
 from baseline.issues.issues import Issues
-from baseline.profiles.load_order import LoadOrderEntry, lay_over_file, lay_over_list, read_load_order_file
+from baseline.profiles.load_order import LoadOrderEntry, lay_over_list, read_load_order_file
 from baseline.profiles.profile_file import ENGINE_PATH_PREFIX
 
 # HELPERS ---------------------------------------------------------------- #
@@ -52,7 +54,8 @@ class LoadOrderTest(unittest.TestCase):
 
     def lay(self, inherited: List[LoadOrderEntry], relative: str, data: object) -> List[LoadOrderEntry]:
         """Lay a file over a list, the temporary root standing as the engine's folder."""
-        return lay_over_file(inherited, self.write(relative, data), self.home, self.root, self.issues)
+        order = read_load_order_file(self.write(relative, data), self.home, self.root, self.issues)
+        return lay_over_list(inherited, order, self.issues)
 
     def stock(self) -> List[LoadOrderEntry]:
         """A list from the engine's own profile style file: three modules, the last one off."""
@@ -95,11 +98,8 @@ class LoadOrderTest(unittest.TestCase):
         )
         self.assertEqual([entry.path for entry in entries], [absolute, in_home, relative, engine])
 
-    def test_a_missing_file_leaves_a_copy_of_the_list(self) -> None:
-        inherited = self.stock()
-        result = lay_over_file(inherited, os.path.join(self.root, "none.json"), self.home, self.root, self.issues)
-        self.assertEqual(result, inherited)
-        self.assertIsNot(result[0], inherited[0])
+    def test_a_missing_file_gives_no_order_and_no_issue(self) -> None:
+        self.assertIsNone(read_load_order_file(os.path.join(self.root, "none.json"), self.home, self.root, self.issues))
         self.assertEqual(len(self.issues), 0)
 
     def test_unusable_files_are_issues(self) -> None:

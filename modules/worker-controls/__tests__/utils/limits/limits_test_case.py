@@ -1,0 +1,73 @@
+"""The helpers of the neutral limits' tests: the loaded limits files, the default options, and the test case that writes a settings file and a fixture worker transcript in a temporary folder."""
+
+# IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from lib.files.python_file import load_python_file
+from lib.forms.worker_tiers import WORKER_TIERS
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+MODULE_FOLDER = Path(__file__).resolve().parents[3]
+LIMITS_FOLDER = MODULE_FOLDER / "utils" / "limits"
+FIXTURE_READER = MODULE_FOLDER / "__fixtures__" / "utils" / "limits" / "list_reader.py"
+DEFAULT_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
+SMALLEST, LARGEST = WORKER_TIERS[0], WORKER_TIERS[-1]
+SESSION_ID = "session-1"
+WORKER_ID = "w1"
+MODULE_KEY = "limits-entry"
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def limits_file(name: str):
+    """Load a file of the limits by its path, as the scripts load it."""
+    return load_python_file(LIMITS_FOLDER / f"{name}.py", once=True)
+
+
+def options_with(**changes) -> dict:
+    """Give the default options with some changed."""
+    return {**json.loads(json.dumps(DEFAULT_OPTIONS)), **changes}
+
+
+# VARIABLES ---------------------------------------------------------------- #
+
+SETTINGS = limits_file("limit_settings")
+RULES = limits_file("limit_rules")
+READING = limits_file("worker_reading")
+CHECKS = limits_file("limit_checks")
+
+# CORE - TEST CASE ---------------------------------------------------------------- #
+
+
+class LimitsTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(os.path.realpath(temporary.name))
+        self.wired = self.root / "wired"
+        self.state = self.root / "state"
+        self.transcript = self.root / "transcripts" / f"{SESSION_ID}.jsonl"
+
+    def write_settings(self, **changes) -> None:
+        """Write the settings file of the temporary wired folder from the default options with some changed."""
+        path = self.wired / SETTINGS.settings_path(MODULE_KEY)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(SETTINGS.render_limit_settings(options_with(**changes), str(self.state), str(FIXTURE_READER)), encoding="utf-8")
+
+    def write_worker_transcript(self, contexts) -> None:
+        """Write the worker's transcript in the fixture reader's form."""
+        path = self.transcript.with_suffix("") / f"{WORKER_ID}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(contexts), encoding="utf-8")
+
+    def worker_call(self, worker_id: str = WORKER_ID, worker_type: str = f"worker-{SMALLEST}"):
+        """Give a call of a tool by a worker of the session."""
+        return READING.WorkerCall(SESSION_ID, worker_id, worker_type, str(self.transcript))

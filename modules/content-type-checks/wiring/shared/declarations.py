@@ -21,10 +21,10 @@ def declaration_path(name: str) -> str:
 
 
 def declaration_text(name: str, fields: dict, timeout_seconds: int) -> str:
-    """Build the declaration of one check: its name, moment, answer on a finding, absolute script, file patterns as expressions, and time limit."""
+    """Build the declaration of one check: its name, when, answer on a finding, absolute script, file patterns as expressions, and time limit."""
     declaration = {
         "name": name,
-        "moment": fields["when"],
+        "when": fields["when"],
         "on_finding": fields["on_finding"],
         "script": fields["script"],
         "patterns": [pattern_expression(pattern).pattern for pattern in fields.get("filetypes", [])],

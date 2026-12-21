@@ -3,20 +3,19 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Dict, Sequence, Tuple
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_json, write_stock_profile, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, module_text_of, write_json, write_stock_profile, write_text
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME
 from baseline.launching.variables import PROFILE_FOLDER_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -25,22 +24,9 @@ SCRIPT = Path(__file__).resolve().parents[3] / "utils" / "study" / "study_places
 # HELPERS ---------------------------------------------------------------- #
 
 
-def load_script():
-    """Import the script by its path, writing no bytecode into the module's folder."""
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location("engine_study_places", SCRIPT)
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-
-
 # VARIABLES ---------------------------------------------------------------- #
 
-PLACES = load_script()
+PLACES = load_python_file(SCRIPT, "engine_study_places", once=True)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -80,10 +66,10 @@ class StudyPlacesTest(unittest.TestCase):
         self.assertIn(f"Baseline README: {PLACES.NOTHING}", lines)
         self.assertIn(f"- bakery: {self.profile}", lines)
         self.assertIn(f"Project's profile: {PLACES.NOTHING}", lines)
-        self.assertLess(lines.index("1. bread"), lines.index("2. cake"))
+        self.assertLess(lines.index(f"1. {module_text_of(self.bread)}"), lines.index(f"2. {module_text_of(self.cake)}"))
         self.assertIn(f"   README: {self.bread / PLACES.README_NAME}", lines)
         self.assertIn(f"   README: {PLACES.NOTHING}", lines)
-        self.assertIn("- recipes: declared by bread, its content in a module at content/recipes", lines)
+        self.assertIn(f"- recipes: declared by {module_text_of(self.bread)}, its content in a module at content/recipes", lines)
 
     def test_no_profile_and_a_folder_that_is_no_profile_are_refused(self) -> None:
         for argv in ([], ["--profile", str(self.home)]):

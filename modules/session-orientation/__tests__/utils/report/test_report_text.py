@@ -2,15 +2,14 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib.util
 import json
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import write_text
+from lib.files.python_file import load_python_file
 from lib.forms.orientation_report_part import build_script_part, build_text_part
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -18,21 +17,14 @@ from lib.forms.orientation_report_part import build_script_part, build_text_part
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 REPORT_FOLDER = MODULE_FOLDER / "utils" / "report"
 LOG_NAME = "log.json"
+START_FOLDER = "/srv/bakery"
 
 # HELPERS ---------------------------------------------------------------- #
 
 
 def report_file(name: str):
-    """Import a file of the script folder by its path, writing no bytecode."""
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location(f"session_orientation_{name}", REPORT_FOLDER / f"{name}.py")
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
+    """Import a file of the script folder by its path."""
+    return load_python_file(REPORT_FOLDER / f"{name}.py", f"session_orientation_{name}", once=True)
 
 
 def issue(number: int) -> dict:
@@ -62,14 +54,21 @@ class RenderTest(unittest.TestCase):
     def setUp(self) -> None:
         self.parts = [{"name": "issues", "text": "No wiring issues."}, {"name": "notes", "text": "Bake."}, {"name": "empty", "text": "  \n"}]
 
-    def test_every_part_with_a_text_shows_under_its_heading_after_the_title(self) -> None:
-        report = REPORT_TEXT.render_report(self.parts, [], 0, LOG_NAME)
-        self.assertEqual(report, f"{REPORT_TEXT.REPORT_TITLE}\n\n## issues\n\nNo wiring issues.\n\n## notes\n\nBake.")
+    def test_every_part_with_a_text_shows_under_its_heading_after_the_header(self) -> None:
+        report = REPORT_TEXT.render_report(self.parts, [], 0, LOG_NAME, START_FOLDER)
+        self.assertEqual(report, f"{REPORT_TEXT.header_text(START_FOLDER)}\n\n## issues\n\nNo wiring issues.\n\n## notes\n\nBake.")
+
+    def test_the_header_names_the_working_folder_says_how_the_session_learns_it_and_shows_whatever_parts_show(self) -> None:
+        header = REPORT_TEXT.header_text(START_FOLDER)
+        self.assertEqual(header.splitlines()[0], REPORT_TEXT.REPORT_TITLE)
+        self.assertIn(REPORT_TEXT.WORKING_FOLDER_LINE.format(folder=START_FOLDER), header.splitlines())
+        self.assertIn(REPORT_TEXT.WORKING_FOLDER_NOTE, header.splitlines())
+        self.assertTrue(REPORT_TEXT.render_report(self.parts, ["notes"], 0, LOG_NAME, START_FOLDER).startswith(header))
 
     def test_the_named_parts_show_in_the_order_of_the_parts(self) -> None:
-        report = REPORT_TEXT.render_report(self.parts, ["notes", "issues"], 0, LOG_NAME)
+        report = REPORT_TEXT.render_report(self.parts, ["notes", "issues"], 0, LOG_NAME, START_FOLDER)
         self.assertLess(report.index("## issues"), report.index("## notes"))
-        self.assertEqual(REPORT_TEXT.render_report(self.parts, ["notes"], 0, LOG_NAME).count("## "), 1)
+        self.assertEqual(REPORT_TEXT.render_report(self.parts, ["notes"], 0, LOG_NAME, START_FOLDER).count("## "), 1)
 
     def test_a_part_over_the_limit_is_cut_to_it_with_the_notice(self) -> None:
         limit = len(REPORT_TEXT.CUT_NOTICE) + 5

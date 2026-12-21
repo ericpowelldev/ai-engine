@@ -1,8 +1,8 @@
-"""run_engine_audits.py: run the scripted audits of the engine and print one line per finding, and nothing when the engine is clean.
+"""run_engine_audits.py: run the scripted audits of the engine outside `modules/` and print one line per finding, and nothing when it is clean. The audit covers the engine outside `modules/`: each stock module is audited by the module audit, which judges a module against the engine.
 
 `--root` names the engine's folder, else the engine's root that the session's variable names, else the engine that runs the script. With no `--audit`, every audit runs, `personal_data` and `machine_paths` among them, and nothing turns either off. `--audit` runs only the audits it names, and can be repeated. `--path` limits the audits to the files and folders given. Each line is `<audit>: <file>:<line>: <message>`. Exit 0 whatever the findings, and 2 for an unknown audit, a root that is no folder, or a path that does not exist.
 
-Usage: run.sh run <entry name> audits [--root <engine folder>] [--audit <name>]... [--path <file or folder>]...
+Usage: engine.py run <module path> audits [--root <engine folder>] [--audit <name>]... [--path <file or folder>]...
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -16,22 +16,24 @@ import sys
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
-from baseline.file_names import ENGINE_ROOT
-from baseline.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
+from baseline.scripts.script_session import script_engine_root
 from lib.audits.findings import Finding, render_finding
+from lib.audits.machine_paths import host_values
 from lib.files.python_file import load_python_file
 
 brand_words = load_python_file(Path(__file__).resolve().parent / "brand_words.py", once=True)
 code_form = load_python_file(Path(__file__).resolve().parent / "code_form.py", once=True)
 dead_code = load_python_file(Path(__file__).resolve().parent / "dead_code.py", once=True)
-generated_documents = load_python_file(Path(__file__).resolve().parent / "generated_documents.py", once=True)
+file_name_literals = load_python_file(Path(__file__).resolve().parent / "file_name_literals.py", once=True)
 machine_paths = load_python_file(Path(__file__).resolve().parent / "machine_paths.py", once=True)
 markdown_fences = load_python_file(Path(__file__).resolve().parent / "markdown_fences.py", once=True)
-module_form = load_python_file(Path(__file__).resolve().parent / "module_form.py", once=True)
+named_paths = load_python_file(Path(__file__).resolve().parent / "named_paths.py", once=True)
+outside_places = load_python_file(Path(__file__).resolve().parent / "outside_places.py", once=True)
 personal_data = load_python_file(Path(__file__).resolve().parent / "personal_data.py", once=True)
 python_commands = load_python_file(Path(__file__).resolve().parent / "python_commands.py", once=True)
-wiring_tests = load_python_file(Path(__file__).resolve().parent / "wiring_tests.py", once=True)
+repeated_functions = load_python_file(Path(__file__).resolve().parent / "repeated_functions.py", once=True)
+repeated_lines = load_python_file(Path(__file__).resolve().parent / "repeated_lines.py", once=True)
 writing = load_python_file(Path(__file__).resolve().parent / "writing.py", once=True)
 engine_context = load_python_file(Path(__file__).resolve().parent / "engine_context.py", once=True)
 EngineContext = engine_context.EngineContext
@@ -41,24 +43,33 @@ EngineContext = engine_context.EngineContext
 SCRIPT_NAME = "audits"
 AUDITS = {
     audit.AUDIT_NAME: audit
-    for audit in (brand_words, code_form, dead_code, generated_documents, machine_paths, markdown_fences, module_form, personal_data, python_commands, wiring_tests, writing)
+    for audit in (
+        brand_words,
+        code_form,
+        dead_code,
+        file_name_literals,
+        machine_paths,
+        markdown_fences,
+        named_paths,
+        outside_places,
+        personal_data,
+        python_commands,
+        repeated_functions,
+        repeated_lines,
+        writing,
+    )
 }
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
+def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Run the scripted audits of the engine.")
     parser.add_argument("--root", default=None, help="the engine's folder, by default the session's engine root, else the engine that runs this script")
     parser.add_argument("--audit", action="append", default=[], help="run only this audit (repeatable)")
     parser.add_argument("--path", action="append", default=[], help="limit the audits to this file or folder (repeatable)")
-    return parser.parse_args(argv)
-
-
-def audited_root(given: Optional[str], environ: Mapping[str, str]) -> Path:
-    """Give the engine to audit: the one given, else the session's engine root, else the engine that runs the script."""
-    return Path(given or environ.get(ENGINE_ROOT_VARIABLE) or ENGINE_ROOT)
+    return parser.parse_args(list(argv))
 
 
 def audits_to_run(named: Sequence[str]) -> List[str]:
@@ -98,14 +109,14 @@ def collect_findings(context: EngineContext, named: Sequence[str] = ()) -> List[
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
     """Run the audits on the engine and print the findings."""
-    arguments = parse_arguments(argv)
-    root = audited_root(arguments.root, os.environ if environ is None else environ).resolve()
+    arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
+    root = Path(script_engine_root(os.environ if environ is None else environ, arguments.root)).resolve()
     limits = tuple(Path(path).resolve() for path in arguments.path)
     problem = usage_problem(arguments.audit, root, limits)
     if problem:
         say(SCRIPT_NAME, problem)
         return USAGE_EXIT_CODE
-    context = EngineContext(root, limits, tuple(machine_paths.host_values(socket.gethostname())))
+    context = EngineContext(root, limits, tuple(host_values(socket.gethostname())))
     lines = [render_finding(finding) for finding in collect_findings(context, arguments.audit)]
     if lines:
         print("\n".join(lines))
@@ -115,4 +126,4 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
 # EXECUTE ---------------------------------------------------------------- #
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

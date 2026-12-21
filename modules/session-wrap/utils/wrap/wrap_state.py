@@ -1,6 +1,6 @@
 """wrap_state.py: print the state of a session for the wrap: when it began, the values it kept, and the files that changed since it began.
 
-Usage: wrap_state.py [--folder <folder> ...] [--session <identifier>] [--hours <hours>]
+Usage: engine.py run <module path> wrap-state [--folder <folder> ...] [--session <identifier>] [--hours <hours>]
 The session defaults to the session's identifier variable, and its state folder comes from the places file of the session's wired folder.
 With no session, the script works without the session's values: it lists the files changed in the last `--hours` hours.
 The scan of a folder skips each folder whose name starts with a dot (a project's module folder excepted), each wired folder, the state folder, each link to a folder, and whatever it cannot read. Each list prints a fixed number of lines at most, then `and <n> more`.
@@ -19,14 +19,13 @@ from pathlib import Path
 from typing import Iterator, List, Mapping, Optional, Tuple
 
 from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.scripts.script_session import ScriptSessionError, session_state_folder
 from lib.files.python_file import load_python_file
-from lib.sessions.values import read_values
+from lib.sessions.values import given_session_id, read_values
 
 wrap_session = load_python_file(Path(__file__).resolve().parent / "wrap_session.py", once=True)
 SessionError = wrap_session.SessionError
 existing_session_folder = wrap_session.existing_session_folder
-given_session_id = wrap_session.given_session_id
-state_folder_of = wrap_session.state_folder_of
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -110,14 +109,14 @@ def print_section(title: str, lines: List[str]) -> None:
 
 
 def print_session(arguments: argparse.Namespace, environ: Mapping[str, str]) -> Tuple[float, Optional[Path]]:
-    """Print the session's lines and give the time the scan starts from and the state folder to skip. Raises SessionError for a session that cannot be used."""
+    """Print the session's lines and give the time the scan starts from and the state folder to skip. Raises SessionError, ScriptSessionError, or ValueError for a session that cannot be used."""
     session_id = given_session_id(arguments.session, environ)
     if session_id is None:
         since = time.time() - arguments.hours * SECONDS_PER_HOUR
         print("Session: none: no session's identifier is known, so the session's values are left out")
         print(f"Since: {stamp(since)}")
         return since, None
-    state_folder = state_folder_of(environ)
+    state_folder = session_state_folder(environ)
     since = session_start(existing_session_folder(state_folder, session_id))
     print(f"Session: {session_id}")
     print(f"Began: {stamp(since)}")
@@ -140,7 +139,7 @@ def main(argv: Optional[List[str]] = None, environ: Optional[Mapping[str, str]] 
     arguments = parse_arguments(argv)
     try:
         since, skipped = print_session(arguments, os.environ if environ is None else environ)
-    except SessionError as error:
+    except (SessionError, ScriptSessionError, ValueError) as error:
         print(f"wrap_state.py: no session: {error}", file=sys.stderr)
         return NO_SESSION_EXIT_CODE
     for scanned in [Path.cwd(), *(Path(path) for path in arguments.folder)]:

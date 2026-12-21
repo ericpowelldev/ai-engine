@@ -1,4 +1,4 @@
-"""The engine's `.local/` folder: the profiles this machine knows, and the record of what was written outside the engine."""
+"""The engine's `.local/` folder: the profiles this machine knows, by the paths of their folders."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -9,17 +9,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple
 
-from baseline.file_names import KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME, RECORD_FILE_NAME
+from baseline.file_names import KNOWN_PROFILES_FILE_NAME, KNOWN_PROFILES_KEY, LOCAL_FOLDER_NAME
 from lib.files.files import read_json_object, render_json_object, write_whole
+from lib.names.names import same_folder
 
 # TYPES ---------------------------------------------------------------- #
 
 
 @dataclass(frozen=True)
 class KnownProfile:
-    """One known profile: its name and the absolute path of its folder."""
+    """One known profile: the absolute path of its folder."""
 
-    name: str
     path: str
 
 
@@ -32,23 +32,18 @@ def _local_folder(engine_root: Path) -> Path:
 
 
 def _entry_of(raw: object) -> "KnownProfile | None":
-    """Make a known profile of one stored entry, or None when it lacks a name or a path as text."""
+    """Make a known profile of one stored entry, or None when it has no path as text. Any other field is ignored."""
     if not isinstance(raw, dict):
         return None
-    name, path = raw.get("name"), raw.get("path")
-    if not isinstance(name, str) or not name or not isinstance(path, str) or not path:
+    path = raw.get("path")
+    if not isinstance(path, str) or not path:
         return None
-    return KnownProfile(name, path)
-
-
-def _same_folder(first: str, second: str) -> bool:
-    """Tell whether two paths name one folder, however each is reached (a link or a different spelling)."""
-    return os.path.realpath(first) == os.path.realpath(second)
+    return KnownProfile(path)
 
 
 def _write_entries(engine_root: Path, entries: List[KnownProfile]) -> None:
     """Write the list of known profiles whole."""
-    value = {"profiles": [{"name": entry.name, "path": entry.path} for entry in entries]}
+    value = {KNOWN_PROFILES_KEY: [{"path": entry.path} for entry in entries]}
     write_whole(_local_folder(engine_root) / KNOWN_PROFILES_FILE_NAME, render_json_object(value))
 
 
@@ -64,7 +59,7 @@ def read_known_profiles(engine_root: Path) -> Tuple[List[KnownProfile], List[str
         data = read_json_object(file)
     except (OSError, ValueError) as error:
         return [], [f"{KNOWN_PROFILES_FILE_NAME} is unusable, so no profile is known: {error}"]
-    stored = data.get("profiles", [])
+    stored = data.get(KNOWN_PROFILES_KEY, [])
     if not isinstance(stored, list):
         return [], [f"{KNOWN_PROFILES_FILE_NAME} has no list of profiles, so no profile is known"]
     entries = [entry for entry in (_entry_of(raw) for raw in stored) if entry is not None]
@@ -77,38 +72,32 @@ def list_known_profiles(engine_root: Path) -> Tuple[List[KnownProfile], List[str
     present = [entry for entry in entries if os.path.isdir(entry.path)]
     gone = [entry.path for entry in entries if entry not in present]
     if gone:
-        _write_entries(engine_root, present)
-        lines.append(f"Removed from {KNOWN_PROFILES_FILE_NAME}, since their folders are gone: {', '.join(gone)}")
+        try:
+            _write_entries(engine_root, present)
+        except OSError as error:
+            lines.append(f"{KNOWN_PROFILES_FILE_NAME} could not be written: {error}")
+        else:
+            lines.append(f"Removed from {KNOWN_PROFILES_FILE_NAME}, since their folders are gone: {', '.join(gone)}")
     return present, lines
 
 
-def add_known_profile(engine_root: Path, name: str, folder: Path) -> List[str]:
-    """Add a profile by its folder: an entry with the same folder is updated where it stands, so the order of the known profiles stays, and a new folder goes last. An unusable list is left as it is, with the line that says so."""
+def add_known_profile(engine_root: Path, folder: Path) -> List[str]:
+    """Add a profile by its folder: an entry of the same folder is written again where it stands, so the order of the known profiles stays, and a new folder goes last. An unusable list is left as it is, with the line that says so."""
     path = os.path.abspath(str(folder))
     entries, lines = read_known_profiles(engine_root)
     if lines:
         return [f"{line}; the profile {path} was not added, so fix or remove {KNOWN_PROFILES_FILE_NAME} first" for line in lines]
-    new_entry = KnownProfile(name, path)
-    updated = [new_entry if _same_folder(entry.path, path) else entry for entry in entries]
+    new_entry = KnownProfile(path)
+    updated = [new_entry if same_folder(entry.path, path) else entry for entry in entries]
     if new_entry not in updated:
         updated.append(new_entry)
-    _write_entries(engine_root, list(dict.fromkeys(updated)))
+    try:
+        _write_entries(engine_root, list(dict.fromkeys(updated)))
+    except OSError as error:
+        return [f"{KNOWN_PROFILES_FILE_NAME} could not be written: {error}"]
     return []
 
 
 def is_known_folder(known: List[KnownProfile], folder: str) -> bool:
     """Tell whether a folder is one of the known profiles' folders, whether or not it is reached through a link."""
-    return any(_same_folder(entry.path, folder) for entry in known)
-
-
-def read_record(engine_root: Path) -> dict:
-    """Read the record of what was written outside the engine: empty when there is none, and OSError or ValueError when it cannot be read."""
-    file = _local_folder(engine_root) / RECORD_FILE_NAME
-    if not file.is_file():
-        return {}
-    return read_json_object(file)
-
-
-def write_record(engine_root: Path, record: dict) -> None:
-    """Write the record whole."""
-    write_whole(_local_folder(engine_root) / RECORD_FILE_NAME, render_json_object(record))
+    return any(same_folder(entry.path, folder) for entry in known)

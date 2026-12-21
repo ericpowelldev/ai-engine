@@ -2,22 +2,18 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib
 import json
 import os
+import shlex
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Dict, List, Optional
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, wire_temporary_profile, write_text
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, wire_temporary_profile, wiring_file, write_text
 from baseline.connectors.wire_profile import WireProfileResult
-from baseline.connectors.wiring_load import PHASE_HAND, load_wiring
-from baseline.file_names import LOCAL_FOLDER_NAME
-from baseline.issues.issues import Issues
-from lib.files.python_file import load_python_file
+from baseline.file_names import LOCAL_FOLDER_NAME, WIRING_LOG_FILE_NAME
 from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -38,29 +34,28 @@ ALL_ON = {"file_pointers": True, "guard": True, "loaded_log": True, "prompt_line
 # HELPERS ---------------------------------------------------------------- #
 
 
-def wiring_file(name: str):
-    """Load one file of this wiring by its path."""
-    return load_python_file(WIRING_FOLDER / f"{name}.py", f"content_on_demand_{name}")
-
-
-def connector_file(function_name: str):
-    """Import the file of one of this module's hand connectors as the wiring loads it, so that its relative imports resolve."""
-    wirings = load_wiring([SimpleNamespace(name=MODULE_NAME, folder=str(MODULE_FOLDER))], BRAND, Issues())
-    [function] = [connector.function for connector in wirings[0].connectors[PHASE_HAND] if connector.function.__name__ == function_name]
-    return importlib.import_module(function.__module__)
-
-
 def files_holding(folder: Path, text: str) -> List[str]:
-    """List the files under a folder whose text holds the given text."""
-    return [path for path in files_under(folder) if text in (folder / path).read_text(encoding="utf-8")]
+    """List the files under a wired folder whose text holds the given text, leaving out the wiring's log, which names each module's folder in its issues."""
+    return [path for path in files_under(folder) if Path(path).name != WIRING_LOG_FILE_NAME and text in (folder / path).read_text(encoding="utf-8")]
 
 
 # VARIABLES ---------------------------------------------------------------- #
 
-GUARD = wiring_file("guard")
-LOADED_LOG_HOOK = wiring_file("loaded_log_hook")
-SESSION_START = wiring_file("session_start")
-LOADING_HOOKS = connector_file("hand_loading_hooks")
+GUARD = wiring_file(MODULE_FOLDER, BRAND, "guard")
+LOADED_LOG_HOOK = wiring_file(MODULE_FOLDER, BRAND, "loaded_log_hook")
+SESSION_START = wiring_file(MODULE_FOLDER, BRAND, "session_start")
+LOADING_HOOKS = wiring_file(MODULE_FOLDER, BRAND, "loading_hooks")
+LOADING_OPTIONS = wiring_file(MODULE_FOLDER, "shared", "loading_options")
+
+# CORE - OPTIONS TESTS ---------------------------------------------------------------- #
+
+
+class LoadingOptionsTest(unittest.TestCase):
+    def test_a_text_of_only_spaces_is_refused_and_the_default_applies(self) -> None:
+        issues: List[str] = []
+        effect = LOADING_OPTIONS.options_in_effect({**DEFAULTS, "pointer_line": " "}, DEFAULTS, issues.append)
+        self.assertEqual(effect["pointer_line"], DEFAULTS["pointer_line"])
+        self.assertEqual(len(issues), 1)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -73,7 +68,7 @@ class LoadingWiringTest(unittest.TestCase):
 
     def wire(self, settings: Optional[dict] = None) -> WireProfileResult:
         """Wire the profile with the given settings of this module, the agent module installing no plugin."""
-        modules = [LoadedModule(MODULE_FOLDER, settings=settings or {}), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False})]
+        modules = [LoadedModule(MODULE_FOLDER, options=settings or {}), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND))]
         wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="seeds")
         self.home, self.engine, self.profile = wiring.home, wiring.engine, wiring.profile
         return wiring.result
@@ -89,7 +84,7 @@ class LoadingWiringTest(unittest.TestCase):
         self.assertEqual(result.issues.as_dicts(), [])
         wired = result.wired_folder
         settings = json.loads((wired / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))
-        expected = LOADING_HOOKS.loading_hooks({**DEFAULTS, **ALL_ON}, str(self.engine), MODULE_NAME, str(self.state_folder()), str(wired))
+        expected = LOADING_HOOKS.loading_hooks({**DEFAULTS, **ALL_ON}, str(self.engine), MODULE_NAME, str(MODULE_FOLDER), str(self.state_folder()), str(wired))
         for event, entries in expected.items():
             self.assertIn(entries[0], settings["hooks"][event])
         pointer = DEFAULTS["pointer_line"].replace("{name}", "cataloguing")
@@ -108,13 +103,14 @@ class LoadingWiringTest(unittest.TestCase):
         wired = result.wired_folder
         self.assertFalse((wired / "rules").exists())
         self.assertFalse((wired / MODULE_NAME).exists())
-        self.assertEqual(files_holding(wired, f"{MODULE_NAME} "), [])
+        events = json.loads((wired / SETTINGS_FILE_NAME).read_text(encoding="utf-8")).get("hooks", {})
+        self.assertNotIn(f"{shlex.quote(str(MODULE_FOLDER))} ", json.dumps(events))
 
     # The Hooks As Claude Runs Them //
 
     def run_hook(self, settings: dict, event: str, event_input: dict, project: Path) -> subprocess.CompletedProcess:
         """Run the command of this module's hook of an event as Claude runs it, in a session with no session variable, with the event's JSON on standard input."""
-        [command] = [hook["command"] for entry in settings["hooks"][event] for hook in entry["hooks"] if MODULE_NAME in hook["command"]]
+        [command] = [hook["command"] for entry in settings["hooks"][event] for hook in entry["hooks"] if str(MODULE_FOLDER) in hook["command"]]
         environment = {
             "HOME": str(self.home),
             "PATH": os.environ.get("PATH", ""),

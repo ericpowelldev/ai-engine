@@ -50,6 +50,7 @@ class ValidateTest(unittest.TestCase):
             {"term": "forms", "meaning": "Bad forms.", "also": "form"},
             {"term": "pointer", "meaning": "Bad pointer.", "see": ""},
             {"term": "routed", "meaning": "Bad routing.", "wiring": {"agent_roles": "main"}},
+            {"term": "branded", "meaning": "Bad brand group.", "wiring": {"some-brand": 5}},
             {"term": "scored", "meaning": "Bad metadata.", "metadata": []},
             "not an object",
         ]

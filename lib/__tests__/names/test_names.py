@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import os
 import re
 import tempfile
@@ -9,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from lib.names.names import PATH_HASH_DIGITS, is_valid_path_name, launcher_name, launcher_name_issue, path_hash, path_key, real_path
+from lib.names.names import PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_file_path, path_hash, path_key, real_path, same_folder, stays_inside
 
 # CORE - NAMES TESTS ---------------------------------------------------------------- #
 
@@ -119,6 +121,70 @@ class PathKeyTest(unittest.TestCase):
     def test_the_home_folder_is_expanded(self) -> None:
         with mock.patch.dict(os.environ, {"HOME": str(self.root), "USERPROFILE": str(self.root)}):
             self.assertEqual(real_path("~/notes"), real_path(self.root / "notes"))
+
+
+class StaysInsideTest(unittest.TestCase):
+    def test_a_relative_path_without_a_step_up_stays_inside(self) -> None:
+        self.assertTrue(stays_inside("docs/a.md"))
+
+    def test_an_absolute_path_or_a_step_up_leaves_the_folder(self) -> None:
+        for relative in ("/etc/a", "../a", "docs\\..\\..\\a"):
+            self.assertFalse(stays_inside(relative), relative)
+
+
+class FolderRelationTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def folder(self, relative: str) -> Path:
+        """Make a folder under the test's root and give its path."""
+        path = self.root / relative
+        path.mkdir(parents=True)
+        return path
+
+    def test_a_path_below_a_folder_is_inside_it(self) -> None:
+        outer = self.folder("outer")
+        inner = self.folder("outer/inner/deep")
+        self.assertTrue(is_inside(inner, outer))
+        self.assertTrue(is_inside(inner, outer, same_counts=False))
+
+    def test_the_folder_itself_is_inside_only_when_the_same_counts(self) -> None:
+        outer = self.folder("outer")
+        self.assertTrue(is_inside(outer, outer))
+        self.assertFalse(is_inside(outer, outer, same_counts=False))
+
+    def test_a_path_outside_a_folder_is_not_inside_it(self) -> None:
+        two = self.folder("two")
+        self.assertFalse(is_inside(self.folder("one"), two))
+        self.assertFalse(is_inside(self.root, two))
+
+    def test_a_folder_whose_name_starts_another_folders_name_is_not_inside_it(self) -> None:
+        self.assertFalse(is_inside(self.folder("outer-more"), self.folder("outer")))
+
+    def test_a_path_reached_through_a_link_is_inside_the_linked_folder(self) -> None:
+        outer = self.folder("outer")
+        inner = self.folder("outer/inner")
+        link = self.root / "link"
+        link.symlink_to(outer, target_is_directory=True)
+        self.assertTrue(is_inside(link / "inner", outer, same_counts=False))
+        self.assertTrue(is_inside(inner, link, same_counts=False))
+
+    def test_two_spellings_of_one_folder_are_the_same_folder(self) -> None:
+        target = self.folder("real")
+        link = self.root / "link"
+        link.symlink_to(target, target_is_directory=True)
+        self.assertTrue(same_folder(link, target))
+        self.assertTrue(same_folder(target, self.root / "real" / ".." / "real"))
+
+    def test_two_different_folders_are_not_the_same_folder(self) -> None:
+        self.assertFalse(same_folder(self.folder("one"), self.folder("two")))
+
+
+class ModuleFilePathTest(unittest.TestCase):
+    def test_the_path_is_the_file_in_a_folder_named_for_the_module_key(self) -> None:
+        self.assertEqual(module_file_path("a-module", "notes.json"), "a-module/notes.json")
 
 
 # EXECUTE ---------------------------------------------------------------- #

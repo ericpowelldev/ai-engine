@@ -38,8 +38,8 @@ One line per fix, then the counts:
 ```
 fix <number> <file>: applied
 fix <number> <file>: refused, <reason>
-fix <number> <file>: restored, the proof failed: <last lines of the proof's output>
+fix <number> <file>: restored, the proof failed: <last line of the proof's output>
 <applied> applied, <refused> refused, <restored> restored
 ```
 
-The last lines of a failed proof are joined by ` | `, and their number is `PROOF_OUTPUT_LINES` of `utils/fixes/apply_fixes.py`. The script exits 0 when every fix is applied, and `FAILURE_EXIT_CODE` of `baseline/scripts/script_output.py` when any is refused or put back. A fixes file that cannot be read or is not in the form, or an engine folder that is not a folder, gives `USAGE_EXIT_CODE` of the same file, with nothing applied.
+A failed proof reports the last line of its output. The script exits 0 when every fix is applied, and `FAILURE_EXIT_CODE` of `baseline/scripts/script_output.py` when any is refused or put back. A fixes file that cannot be read or is not in the form, or an engine folder that is not a folder, gives `USAGE_EXIT_CODE` of the same file, with nothing applied.

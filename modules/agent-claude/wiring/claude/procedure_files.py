@@ -7,7 +7,7 @@ from typing import Dict, List
 from baseline.contributions.collect import PROCEDURES_TEXT_TYPE
 from baseline.contributions.procedures import PROCEDURE_REFERENCE, Procedure
 from baseline.wired_folder.writer import PART_BODY, PART_DESCRIPTION, Load
-from lib.forms.procedure import STARTED_BY_AGENT, STARTED_BY_USER
+from lib.forms.procedure import STARTED_BY_ARCHITECT
 
 from .skill_files import SKILL_PATH, frontmatter_text
 
@@ -25,15 +25,13 @@ DESCRIPTION_KEY = "description"
 INPUT_KEY = "argument-hint"
 # Only the architect may start a skill or a command with this key set to true.
 USER_ONLY_KEY = "disable-model-invocation"
-# Only Claude may start a skill with this key set to false.
-USER_INVOCABLE_KEY = "user-invocable"
 
 # HELPERS ---------------------------------------------------------------- #
 
 
 def is_command(procedure: Procedure) -> bool:
     """Tell whether a procedure is written as a command: one that only the architect may start."""
-    return procedure.started_by == STARTED_BY_USER
+    return procedure.started_by == STARTED_BY_ARCHITECT
 
 
 def procedure_path(procedure: Procedure) -> str:
@@ -58,8 +56,6 @@ def frontmatter_values(procedure: Procedure) -> Dict[str, object]:
         values[INPUT_KEY] = procedure.input
     if is_command(procedure):
         values[USER_ONLY_KEY] = True
-    elif procedure.started_by == STARTED_BY_AGENT:
-        values[USER_INVOCABLE_KEY] = False
     values.update(brand_key_values(procedure))
     return values
 

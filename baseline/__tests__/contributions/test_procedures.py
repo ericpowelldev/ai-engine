@@ -2,21 +2,23 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import tempfile
 import unittest
 from pathlib import Path
 
 from baseline.contributions.procedures import (
-    DEFAULT_STARTED_BY,
     check_procedure_names,
     gather_procedures,
     procedure_names_in,
+    read_handed_procedure,
 )
 from baseline.issues.issues import Issues
 from baseline.modules.declaration import ModuleDeclaration
 from baseline.profiles.load_order import LoadOrderEntry
 from baseline.profiles.resolve import LoadedModule
-from lib.forms.procedure import STARTED_BY_USER
+from lib.forms.procedure import STARTED_BY_ARCHITECT, build_procedure
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -55,14 +57,26 @@ class GatherProceduresTest(unittest.TestCase):
             "first",
             {"close-till.md": document("Close it.", "First body."), "open-till.md": document("Open it.", "Open body.")},
         )
-        second = module_with(self.root, "second", {"close-till.md": document("Close it again.", "Second body.", "started_by: user\n")})
+        second = module_with(self.root, "second", {"close-till.md": document("Close it again.", "Second body.", "started_by: architect\n")})
         issues = Issues()
         procedures = gather_procedures([first, second], issues)
         self.assertEqual(list(procedures), ["open-till", "close-till"])
         close = procedures["close-till"]
-        self.assertEqual((close.module, close.description, close.started_by, close.body), ("second", "Close it again.", STARTED_BY_USER, "Second body."))
-        self.assertEqual(procedures["open-till"].started_by, DEFAULT_STARTED_BY)
+        self.assertEqual((close.module, close.description, close.started_by, close.body), ("second", "Close it again.", STARTED_BY_ARCHITECT, "Second body."))
+        self.assertIsNone(procedures["open-till"].started_by)
         self.assertEqual(len(issues), 0)
+
+    def test_a_replaced_procedure_is_kept_in_replaced(self) -> None:
+        first = module_with(
+            self.root,
+            "first",
+            {"close-till.md": document("Close it.", "First body."), "open-till.md": document("Open it.", "Open body.")},
+        )
+        second = module_with(self.root, "second", {"close-till.md": document("Close it again.", "Second body.", "started_by: architect\n")})
+        replaced = []
+        gather_procedures([first, second], Issues(), replaced)
+        self.assertEqual([(procedure.name, procedure.module) for procedure in replaced], [("close-till", first.key)])
+        self.assertEqual(replaced[0].body, "First body.")
 
     def test_each_wrong_document_is_an_issue_and_is_left_out(self) -> None:
         documents = {
@@ -100,6 +114,16 @@ class GatherProceduresTest(unittest.TestCase):
         folder = self.root / "plain"
         folder.mkdir()
         self.assertEqual(gather_procedures([loaded("plain", folder)], Issues()), {})
+
+
+class HandedProcedureTest(unittest.TestCase):
+    def test_a_handed_procedure_keeps_the_name_of_its_texts(self) -> None:
+        issues = Issues()
+        named = read_handed_procedure("one", build_procedure("wrap", "Bake to order.", None, "Steps.", text_name="order--README"), issues)
+        plain = read_handed_procedure("one", build_procedure("wrap", "Bake to order.", None, "Steps."), issues)
+        self.assertEqual(named.text_name, "order--README")
+        self.assertIsNone(plain.text_name)
+        self.assertEqual(len(issues), 0)
 
 
 class ProcedureNamesTest(unittest.TestCase):

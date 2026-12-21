@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -131,6 +131,16 @@ def _parse(raw_lines: List[Line]) -> Tuple[Optional[dict], Optional[str]]:
 
 
 # CORE - FRONTMATTER SPLITTING ---------------------------------------------------------------- #
+
+
+def frontmatter_line_count(lines: Sequence[str]) -> int:
+    """Give the line count of a leading frontmatter block with its fences, or 0 when there is none or it is never closed."""
+    if not lines or lines[0].strip() != FENCE:
+        return 0
+    for index in range(1, len(lines)):
+        if lines[index].strip() == FENCE:
+            return index + 1
+    return 0
 
 
 def split_document(text: str) -> Tuple[Optional[dict], str, Optional[str]]:

@@ -1,19 +1,19 @@
 # The wiring of content-type-checks for Claude
 
-For the brand `claude`, the module turns each check that runs into a hook of Claude: a command that Claude runs at one of its events, whose answer can stop the action or add context for the agent. The checks, their moments, the declaration, and the choice of which checks run are the same for every brand, as the module's `README.md` describes them.
+For the brand `claude`, the module turns each check that runs into a hook of Claude: a command that Claude runs at one of its events, whose answer can stop the action or add context for the agent. The checks, their `when`, the declaration, and the choice of which checks run are the same for every brand, as the module's `docs/` describes them.
 
-## The moments as Claude's events
+## The values of `when` as Claude's events
 
-`moment_events.py` maps each moment to an event of Claude, and a moment of one kind of tool to the matcher of its tools:
+`when_events.py` maps each value of `when` to an event of Claude, and a value of one kind of tool to the matcher of its tools:
 
-| Moment | Event | Matcher |
+| Value of `when` | Event | Matcher |
 |---|---|---|
 | `session_start` | `SessionStart` | None |
 | `prompt` | `UserPromptSubmit` | None |
 | `before_write` | `PreToolUse` | The constant `WRITE_MATCHER`, the tools that write a file |
 | `after_write` | `PostToolUse` | The constant `WRITE_MATCHER` |
-| `before_command` | `PreToolUse` | The constant `COMMAND_MATCHER`, the tool that runs a shell command |
-| `after_command` | `PostToolUse` | The constant `COMMAND_MATCHER` |
+| `before_shell` | `PreToolUse` | The constant `SHELL_MATCHER`, the tool that runs a shell command |
+| `after_shell` | `PostToolUse` | The constant `SHELL_MATCHER` |
 | `session_end` | `SessionEnd` | None |
 
 ## The hook of each check

@@ -1,10 +1,10 @@
 # The loads file
 
-The loads file holds every load that the last phase of a wiring judged, so that the script `loads` can print them in a session without wiring again. The connector of the last phase writes it through the wiring's writer, in the wired folder being written, when at least one load was measured.
+The loads file holds every load that the last phase of a wiring judged, so that the script `loads` can print them in a session without wiring again. The connector of the last phase writes it through the wiring's writer, in the wired folder being written. A wiring that measured no load writes the file with an empty list of loads.
 
 ## Where it is
 
-The file sits in the wired folder, under the folder named after the module's entry name in the load order. `utils/loads/loads_file.py` names its path (`loads_path`) and reads it (`read_loads`), and the connector takes the path from that file, so the two sides always agree. The script finds the entry name from the session it runs in, so it reads the loads file of the entry it was started under.
+The file sits in the wired folder, under the folder named after the module's key. `utils/loads/loads_file.py` names its path (`loads_path`) and reads it (`read_loads`). The script finds the module's key from the session it runs in, so it reads the loads file of the module it was started for.
 
 ## Its form
 
@@ -21,7 +21,9 @@ Each item of `loads`:
 | Key | What it holds |
 |---|---|
 | `path` | The written file, relative to the wired folder |
-| `module` | The module that brought the load's text |
+| `module` | The key of the module that brought the load's text |
+| `module_folder` | The absolute folder of that module, empty when it is not loaded |
+| `module_label` | The label of that module, or `null` when it has none |
 | `content_type` | The load's content-type, `procedures` for a procedure, `always_on` for a piece of the always-on text that states none |
 | `part` | The part of the load: `always_on`, `description`, or `body` |
 | `chars` | Its size in characters |
@@ -35,4 +37,4 @@ The script reads a file only when it is a JSON object with the lists `loads` and
 
 ## What a wiring issue says
 
-Each load over its limit is one wiring issue of the module, naming its part, its content-type, its module, its file, its size, its limit, the headroom, and the size from which it is reported. Each file whose always-on text is over is one issue of the same kind. When the options cannot be used, each problem of them is an issue, no load is judged, and no loads file is written.
+Each load over its limit is one wiring issue of the module, naming its part, its content-type, its module, its file, its size, its limit, the headroom, and the size from which it is reported. Each file whose always-on text is over is one issue of the same kind. With the general always-on limit skipped, the list `always_on_totals` is empty.

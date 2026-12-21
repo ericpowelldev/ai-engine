@@ -31,11 +31,14 @@ from baseline.file_names import (
     PROFILE_FILE_NAME,
     PROFILES_FOLDER_NAME,
     PROJECT_PROFILE_FOLDER_NAME,
+    PROJECTS_FOLDER_NAME,
     TEMPLATES_FOLDER_NAME,
+    WIRED_FOLDER_NAME,
     WIRING_LOG_FILE_NAME,
 )
 from baseline.issues.issues import Issues
-from baseline.launching.path_entry import Machine, machine_platform, startup_file_for
+from baseline.launching.launchers import path_lines
+from baseline.launching.machine import machine_platform
 from baseline.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.profiles.known import list_known_profiles
 from baseline.profiles.resolve import resolve_profile_folder
@@ -43,6 +46,7 @@ from baseline.wired_folder.location import wired_folder_of
 from baseline.wired_folder.log import read_log
 from baseline.wired_folder.places import read_places
 from lib.names.names import path_key
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -51,9 +55,7 @@ PROFILE_NAME = "bakery"
 PROJECT_NAME = "shop"
 AGENT_MODULE = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / f"agent-{BRAND}"
 FIXTURE_MODULE = Path(__file__).resolve().parents[1] / "__fixtures__" / "core" / "kitchen"
-LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
-# The programs that the entry script and a launcher call, besides Python.
-SHELL_TOOLS = ("bash", "dirname", "tr")
+LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
 STARTUP_TEXT_BEFORE = "# a line of the architect's own\nexport GREETING=hello\n"
 PROCEDURE_NAME = "close-till"
 PIECE_NAME = "bread"
@@ -71,7 +73,7 @@ def agent_wiring_files(*names: str) -> List[object]:
     writes_bytecode = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:
-        wirings = load_wiring([SimpleNamespace(name=AGENT_MODULE.name, folder=str(AGENT_MODULE))], BRAND, Issues())
+        wirings = load_wiring([SimpleNamespace(key=AGENT_MODULE.name, folder=str(AGENT_MODULE))], BRAND, Issues())
         package = wirings[0].connectors[PHASE_HAND][0].function.__module__.rpartition(".")[0]
         return [importlib.import_module(f"{package}.{name}") for name in names]
     finally:
@@ -106,25 +108,22 @@ class CoreWiringTest(unittest.TestCase):
 
     @classmethod
     def make_machine(cls) -> None:
-        """Make the temporary home with its startup file, and the folder of programs that is the whole path: the fake agent, Python, and the shell tools."""
+        """Make the temporary home with its startup file, and the folder of programs that is the whole path: the fake agent and Python."""
         cls.home = cls.base / "home"
         cls.programs = cls.base / "programs"
         for folder in (cls.home, cls.programs):
             folder.mkdir()
-        machine = Machine(machine_platform(platform.system()), cls.home, "/bin/zsh", None)
-        cls.startup_file = startup_file_for(machine)
+        cls.startup_file = cls.home / ".zshrc"
         cls.startup_file.write_text(STARTUP_TEXT_BEFORE, encoding="utf-8")
         write_program(cls.programs / LAUNCH_FACTS.PROGRAM, FAKE_AGENT.format(python=sys.executable))
         write_program(cls.programs / "python3", PYTHON_WRAPPER.format(python=sys.executable))
-        for tool in SHELL_TOOLS:
-            (cls.programs / tool).symlink_to(shutil.which(tool))
         cls.environment = {"HOME": str(cls.home), "PATH": str(cls.programs), "SHELL": "/bin/zsh", "PYTHONDONTWRITEBYTECODE": "1"}
 
     @classmethod
     def make_engine(cls) -> None:
         """Make the temporary engine root: links to the real parts, and its own `.local/`."""
         cls.engine = link_engine_parts(cls.base / "engine", LINKED_PARTS)
-        cls.entry_script = cls.engine / "baseline" / "scripts" / "run.sh"
+        cls.entry_script = cls.engine / ENTRY_SCRIPT_FILE_NAME
         cls.bin_folder = cls.engine / LOCAL_FOLDER_NAME / ENGINE_BIN_FOLDER_NAME
         cls.check_engine_root_stays_temporary()
 
@@ -139,7 +138,7 @@ class CoreWiringTest(unittest.TestCase):
     @classmethod
     def run_words(cls, *words: str, cwd: Optional[Path] = None) -> subprocess.CompletedProcess:
         """Run the temporary engine's entry script with words, in the temporary environment."""
-        return subprocess.run(["bash", str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        return subprocess.run([sys.executable, str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
 
     @classmethod
     def launch(cls, cwd: Path, output_name: str) -> Dict[str, object]:
@@ -155,19 +154,19 @@ class CoreWiringTest(unittest.TestCase):
     def run_flow(cls) -> None:
         """Create, add the module, wire, launch with and without a known project's profile, and unwire everything, noting what each step left."""
         cls.profile.parent.mkdir()
-        cls.created =cls.run_words("create-profile", "--folder", str(cls.profile), "--brand", BRAND)
+        cls.created =cls.run_words("create-profile", "--folder", str(cls.profile), "--brand", BRAND, "--name", PROFILE_NAME)
         if cls.created.returncode:
             raise AssertionError(f"the profile was not created: {cls.created.stderr}")
         cls.launcher_name = f"{BRAND}-{PROFILE_NAME}"
         cls.startup_after_create = cls.startup_file.read_text(encoding="utf-8")
         cls.launchers_after_create = sorted(path.name for path in cls.bin_folder.iterdir()) if cls.bin_folder.is_dir() else []
-        cls.known_after_create = [(known.name, known.path) for known in list_known_profiles(cls.engine)[0]]
+        cls.known_after_create = [known.path for known in list_known_profiles(cls.engine)[0]]
 
         shutil.copytree(FIXTURE_MODULE, cls.base / "modules" / FIXTURE_MODULE.name)
         local_order = cls.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME
         local_order.write_text(json.dumps({"modules": [{"path": f"../../../modules/{FIXTURE_MODULE.name}"}]}), encoding="utf-8")
         cls.wired = cls.run_words("wire", "--profile", str(cls.profile), "--brand", BRAND)
-        cls.wired_folder = wired_folder_of(cls.profile, BRAND, PROFILE_NAME)
+        cls.wired_folder = wired_folder_of(cls.profile, BRAND)
         cls.wired_files = files_under(cls.wired_folder)
         cls.wired_texts = {path: (cls.wired_folder / path).read_text(encoding="utf-8") for path in cls.wired_files}
         cls.log = read_log(cls.wired_folder / WIRING_LOG_FILE_NAME)
@@ -178,7 +177,7 @@ class CoreWiringTest(unittest.TestCase):
         (cls.project_profile / PROFILE_FILE_NAME).write_text(json.dumps({"name": PROJECT_NAME}), encoding="utf-8")
         cls.launched_unknown_project = cls.launch(cls.project, "unknown-project.json")
         cls.registered = cls.run_words("register", str(cls.project_profile))
-        cls.known_after_register = [(known.name, known.path) for known in list_known_profiles(cls.engine)[0]]
+        cls.known_after_register = [known.path for known in list_known_profiles(cls.engine)[0]]
         cls.launched_known_project = cls.launch(cls.project, "known-project.json")
         cls.project_files = files_under(cls.project)
 
@@ -190,17 +189,14 @@ class CoreWiringTest(unittest.TestCase):
         self.assertEqual((0, ""), (self.created.returncode, self.created.stderr))
         self.assertIn(self.launcher_name, self.created.stdout)
 
-    def test_the_engines_ignore_file_keeps_the_engines_local_folder_out_of_version_control(self) -> None:
-        lines = [line.strip() for line in (ENGINE_SOURCE_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()]
-        self.assertIn(f"{LOCAL_FOLDER_NAME}/", lines)
-
     def test_the_created_profile_is_known(self) -> None:
-        self.assertEqual([(PROFILE_NAME, str(self.profile))], self.known_after_create)
+        self.assertEqual([str(self.profile)], self.known_after_create)
 
-    def test_the_launcher_is_written_and_its_folder_is_on_the_path_in_the_startup_file(self) -> None:
+    def test_the_launcher_is_written_the_startup_file_is_unchanged_and_the_path_line_is_printed(self) -> None:
         self.assertEqual([self.launcher_name], self.launchers_after_create)
-        self.assertTrue(self.startup_after_create.startswith(STARTUP_TEXT_BEFORE))
-        self.assertIn(str(self.bin_folder), self.startup_after_create[len(STARTUP_TEXT_BEFORE):])
+        self.assertEqual(STARTUP_TEXT_BEFORE, self.startup_after_create)
+        path_line = path_lines(self.bin_folder, machine_platform(platform.system()), self.environment["PATH"])[1]
+        self.assertIn(path_line, self.created.stdout)
 
     def test_the_wiring_with_the_added_module_has_no_issue(self) -> None:
         self.assertEqual((0, ""), (self.wired.returncode, self.wired.stderr))
@@ -234,8 +230,8 @@ class CoreWiringTest(unittest.TestCase):
     def test_the_places_file_names_the_profile_the_engine_and_each_module(self) -> None:
         self.assertIn(PLACES_FILE_NAME, self.wired_files)
         self.assertEqual((str(self.profile), str(self.engine)), (self.places.profile_folder, self.places.engine_root))
-        loaded = resolve_profile_folder(str(self.profile), None, str(self.engine), str(self.home), Issues()).modules
-        self.assertEqual({module.name: module.folder for module in loaded}, self.places.module_folders)
+        loaded = resolve_profile_folder(str(self.profile), None, str(self.engine), str(self.home), Issues(), environ={}).modules
+        self.assertEqual({module.key: module.folder for module in loaded}, self.places.module_folders)
         self.assertEqual(FIXTURE_MODULE.name, os.path.basename(loaded[-1].folder))
         self.assertIn(path_key(self.engine / MODULES_FOLDER_NAME / AGENT_MODULE.name), self.places.module_folders)
 
@@ -253,10 +249,10 @@ class CoreWiringTest(unittest.TestCase):
 
     def test_a_known_project_profile_is_laid_over_with_its_own_wired_folder_in_the_launched_profile(self) -> None:
         self.assertEqual(0, self.registered.returncode)
-        self.assertIn((PROJECT_NAME, str(self.project_profile)), self.known_after_register)
+        self.assertIn(str(self.project_profile), self.known_after_register)
         self.assertEqual((0, ""), (self.launched_known_project["code"], self.launched_known_project["stderr"]))
         environment = self.launched_known_project["environment"]
-        project_wired = str(wired_folder_of(self.profile, BRAND, PROFILE_NAME, PROJECT_NAME))
+        project_wired = str(wired_folder_of(self.profile, BRAND, str(self.project_profile)))
         self.assertEqual(str(self.project_profile), environment[PROJECT_PROFILE_FOLDER_VARIABLE])
         self.assertEqual((project_wired, project_wired), (environment[LAUNCH_FACTS.CONFIG_FOLDER_VARIABLE], environment[WIRED_FOLDER_VARIABLE]))
         self.assertEqual([f"{PROJECT_PROFILE_FOLDER_NAME}/{PROFILE_FILE_NAME}"], self.project_files)
@@ -265,7 +261,8 @@ class CoreWiringTest(unittest.TestCase):
         self.assertEqual(0, self.unwired.returncode, self.unwired.stdout + self.unwired.stderr)
         self.assertEqual(STARTUP_TEXT_BEFORE, self.startup_file.read_text(encoding="utf-8"))
         self.assertFalse(self.bin_folder.exists())
-        self.assertEqual([], files_under(self.wired_folder.parent.parent))
+        self.assertEqual([], files_under(self.profile / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME))
+        self.assertEqual([], files_under(self.profile / LOCAL_FOLDER_NAME / PROJECTS_FOLDER_NAME))
 
 
 if __name__ == "__main__":

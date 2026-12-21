@@ -1,10 +1,10 @@
 """examples.py: list or remove the example entries in the `content/` folders of modules.
 
-An example is a markdown document whose frontmatter group `metadata` has `example: true`, or an object in a list directly in the object of a JSON document, whose `metadata.example` is true. The modules are the folders given with `--module`, else the loaded modules that the places file of the wired folder names (the one given with `--wired`, else the session's), leaving out each module inside the engine's root.
+An example is a markdown document whose frontmatter group `metadata` has `example: true`, or an object in a list directly in the object of a JSON document, whose `metadata.example` is true. The modules are the folders given with `--module`, else the loaded modules that the places file of the session's wired folder names, leaving out each module inside the engine's root.
 
 `list` prints one line per example. `remove` deletes each markdown example, and writes each JSON document whole again without its examples, keeping every other entry. With no example, both print `No examples.`
 
-Usage: run.sh run <entry name> examples list|remove [--module <folder>...] [--wired <folder>]
+Usage: engine.py run <module path> examples list|remove [--module <folder>...]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -22,7 +22,7 @@ from baseline.scripts.script_output import USAGE_EXIT_CODE, say
 from baseline.wired_folder.places import PlacesError, read_places
 from lib.documents.documents import read_document
 from lib.files.files import read_json_object, render_json_object, write_whole
-from lib.names.names import path_key
+from lib.names.names import is_inside, path_key
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -52,21 +52,14 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="List or remove the example entries of modules.")
     parser.add_argument("command", choices=[LIST_COMMAND, REMOVE_COMMAND])
     parser.add_argument("--module", action="append", default=[], help="a module's folder to search, in place of the session's modules (repeatable)")
-    parser.add_argument("--wired", help="the wired folder whose places file names the modules, in place of the session's")
     return parser.parse_args(list(argv))
 
 
-def is_inside(folder: str, root: str) -> bool:
-    """Tell whether a folder is the root or lies below it, with links followed."""
-    folder_path, root_path = Path(folder).resolve(), Path(root).resolve()
-    return folder_path == root_path or root_path in folder_path.parents
-
-
-def session_modules(given_wired: Optional[str], environ: Mapping[str, str]) -> List[Tuple[str, Path]]:
-    """Give the name and folder of each loaded module that the places file names, outside the engine's root, raising ModulesError when no places file is known or readable."""
-    wired = given_wired or environ.get(WIRED_FOLDER_VARIABLE)
+def session_modules(environ: Mapping[str, str]) -> List[Tuple[str, Path]]:
+    """Give the name and folder of each loaded module that the places file of the session's wired folder names, outside the engine's root, raising ModulesError when no places file is known or readable."""
+    wired = environ.get(WIRED_FOLDER_VARIABLE)
     if not wired:
-        raise ModulesError(f"no modules: give --module, or --wired, or run the script in a session, where {WIRED_FOLDER_VARIABLE} is set")
+        raise ModulesError(f"no modules: give --module, or run the script in a session, where {WIRED_FOLDER_VARIABLE} is set")
     try:
         places = read_places(Path(wired))
     except PlacesError as error:
@@ -78,7 +71,7 @@ def chosen_modules(arguments: argparse.Namespace, environ: Mapping[str, str]) ->
     """Give the modules to search: the folders given, each named by its module key, else the session's."""
     if arguments.module:
         return [(path_key(folder), Path(os.path.abspath(folder))) for folder in arguments.module]
-    return session_modules(arguments.wired, environ)
+    return session_modules(environ)
 
 
 def content_files(module_folder: Path, suffix: str) -> List[Path]:

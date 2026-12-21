@@ -1,8 +1,9 @@
 """register.py: add every profile under a folder to the known profiles, and wire each that lists brands and write its launchers.
+When a profile gets a launcher and the launcher folder is not on the path, it prints the line that the architect adds once on this machine.
 
 A profile is a folder with a `profile.json`: the folder itself, a project's `.profile/` folder, or any folder below, never inside a `.local/` folder. A profile with no brands, such as a project's `.profile/`, is only added.
 
-Usage: run.sh register <folder>
+Usage: engine.py register <folder>
 
 It prints one line per profile, and each warning on stderr. It exits 1 when the folder is missing or holds no profile.
 """
@@ -18,7 +19,8 @@ from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
 from baseline.file_names import ENGINE_ROOT, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME
-from baseline.launching.path_entry import Machine, this_machine
+from baseline.launching.launchers import path_lines
+from baseline.launching.machine import Machine, bin_folder_of, this_machine
 from baseline.launching.ready import ReadyProfile, ready_profile
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, say
 
@@ -31,7 +33,7 @@ SCRIPT_NAME = "register"
 
 def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     """Read the command line of `register`."""
-    parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Add every profile under a folder to the known profiles and make each ready to launch.", allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}",description="Add every profile under a folder to the known profiles and make each ready to launch.", allow_abbrev=False)
     parser.add_argument("folder", help="the folder to look for profiles in, itself included")
     return parser.parse_args(argv)
 
@@ -83,11 +85,16 @@ def main(
         say(SCRIPT_NAME, str(error))
         return FAILURE_EXIT_CODE
     root = Path(engine_root or ENGINE_ROOT)
+    any_launcher = False
     for folder in folders:
-        ready = ready_profile(folder, engine_root=root, machine=machine)
+        ready = ready_profile(folder, engine_root=root, machine=machine, environ=environ)
         for line in ready.lines:
             say(SCRIPT_NAME, line)
         print(profile_line(ready))
+        any_launcher = any_launcher or bool(ready.launchers)
+    if any_launcher:
+        for line in path_lines(bin_folder_of(root), machine.platform, environ.get("PATH", "")):
+            print(line)
     return 0
 
 

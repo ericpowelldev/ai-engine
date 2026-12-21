@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 
 from lib.documents.markers import amendable_parts, map_texts, read_markers, remove_amendable, replace_amendable, resolve_when

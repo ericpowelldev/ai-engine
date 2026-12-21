@@ -5,12 +5,12 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path
 from typing import Callable, List, Optional
 
+from lib.files.files import write_whole
 from lib.files.lock_folder import acquire_lock, release_lock
 from lib.sessions.values import session_folder
 
@@ -33,10 +33,8 @@ SECONDS_PER_DAY = 86400
 
 
 def _write_names(path: Path, names: List[str]) -> None:
-    """Write the log whole through a temporary file beside it, so that a reader never sees half a file."""
-    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    temporary.write_text(json.dumps({LOADED_KEY: names}) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    """Write the log whole, so that a reader never sees half a file."""
+    write_whole(path, json.dumps({LOADED_KEY: names}) + "\n")
 
 
 # CORE - LOADED LOG ---------------------------------------------------------------- #

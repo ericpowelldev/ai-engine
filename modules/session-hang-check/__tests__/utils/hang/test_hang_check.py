@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import FakeClock
 from lib.files.python_file import load_python_file
-from lib.sessions.watching import Clock
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 HANG_FOLDER = MODULE_FOLDER / "utils" / "hang"
@@ -23,35 +23,13 @@ SessionEvent = hang_check.SessionEvent
 
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "utils" / "hang"
 READER_FILE = FIXTURES / "reader.py"
-ENTRY_NAME = "hang-entry"
+MODULE_KEY = "hang-entry"
 # The time each watcher of a test starts at, after the latest entry of every fixture transcript.
 START = 1100.0
 SESSION = "sess1"
 HANG = 600
 REPEAT = 1800
 GIVE_UP = 7200
-
-# HELPERS ---------------------------------------------------------------- #
-
-
-class FakeClock:
-    """A clock that a test moves: a sleep advances it, so no test waits."""
-
-    def __init__(self, start: float) -> None:
-        self.time = start
-
-    def now(self) -> float:
-        """Give the fake time."""
-        return self.time
-
-    def sleep(self, seconds: float) -> None:
-        """Move the fake time forward without waiting."""
-        self.time += seconds
-
-    def clock(self) -> Clock:
-        """Give a clock that runs on the fake time."""
-        return Clock(now=self.now, sleep=self.sleep)
-
 
 # CORE - WATCHER TESTS ---------------------------------------------------------------- #
 
@@ -72,7 +50,7 @@ class HangCheckTest(unittest.TestCase):
     def write_settings(self, give_up: float = GIVE_UP) -> None:
         """Write the settings file that the wiring would write, pointing to the fixture reader."""
         values = {"give_up_seconds": give_up, "hang_seconds": HANG, "repeat_seconds": REPEAT, "state_folder": str(self.state), "transcript_reader": str(READER_FILE)}
-        path = self.wired / hang_settings.settings_path(ENTRY_NAME)
+        path = self.wired / hang_settings.settings_path(MODULE_KEY)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(hang_settings.render_hang_settings(values), encoding="utf-8")
 
@@ -88,7 +66,7 @@ class HangCheckTest(unittest.TestCase):
 
     def watch(self, event: SessionEvent):
         """Run the watcher on an event with the fake clock."""
-        return hang_check.watch_session(event, self.wired, ENTRY_NAME, self.clock.clock())
+        return hang_check.watch_session(event, self.wired, MODULE_KEY, self.clock.clock())
 
     def note(self, event: SessionEvent, at: float = None) -> None:
         """Keep an event without watching."""
@@ -178,7 +156,7 @@ class HangCheckTest(unittest.TestCase):
         self.assertEqual(json.loads(self.files.commands.read_text(encoding="utf-8"))["running"], {})
 
     def test_a_missing_settings_file_an_unsafe_session_and_no_transcript_wake_nobody_at_once(self) -> None:
-        (self.wired / hang_settings.settings_path(ENTRY_NAME)).unlink()
+        (self.wired / hang_settings.settings_path(MODULE_KEY)).unlink()
         self.assertIsNone(self.watch(self.event(worker_started="a1")))
         self.write_settings()
         self.assertIsNone(self.watch(SessionEvent(session_id="../escape", transcript=str(self.transcript), worker_started="a1")))

@@ -4,18 +4,19 @@
 
 from __future__ import annotations
 
+import os
 import re
-from typing import Any, Callable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 from lib.names.names import is_valid_path_name
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# A character that a name of a handed item never holds, since the name may build a path or be named in a text.
-NAME_UNSAFE_CHARACTER = re.compile(r"[\s{}/\\]")
+# The form of the name of a handed procedure or piece: letters, digits, hyphens, and underscores, which every file system takes as a folder or a file name.
+NAME_FORM = re.compile(r"[A-Za-z0-9_-]+")
 
-# The optional field of a handed text that names the entry of the module that brought the text, when another module hands it.
-BROUGHT_BY_FIELD = "brought_by"
+# The optional field of a handed text that gives the absolute folder of the module that brought the text, when another module hands it.
+MODULE_FOLDER_FIELD = "module_folder"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -25,13 +26,19 @@ def is_text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def text_of(fields: Mapping[str, Any], key: str) -> str:
+    """Give a text field of a mapping, or an empty text when it is missing or not text."""
+    value = fields.get(key)
+    return value if isinstance(value, str) else ""
+
+
 def name_problem(value: Any, key: str) -> Optional[str]:
-    """Return what is wrong when a field of an object is no name: a text with no space, brace, or slash, that does not start with a dot."""
+    """Return what is wrong when a field of an object is no name: a text in the form `NAME_FORM`."""
     name = value.get(key)
     if not is_text(name):
         return f"the value has no text {key}"
-    if NAME_UNSAFE_CHARACTER.search(name) or name.startswith("."):
-        return f"the value's {key} {name!r} holds a space, a brace, or a slash, or starts with a dot"
+    if not NAME_FORM.fullmatch(name):
+        return f"the value's {key} {name!r} holds a character other than letters, digits, hyphens, and underscores"
     return None
 
 
@@ -49,15 +56,18 @@ def optional_text_problem(value: Any, key: str) -> Optional[str]:
     return None
 
 
-def brought_by_problem(value: Any) -> Optional[str]:
-    """Return what is wrong when the optional field `brought_by` of an object is present and is no text with something in it, or None. Whether it names a loaded module is for the baseline to say."""
-    return optional_text_problem(value, BROUGHT_BY_FIELD)
+def module_folder_problem(value: Any) -> Optional[str]:
+    """Return what is wrong when the optional field `module_folder` of an object is present and is no absolute path, or None. Whether it is a loaded module's folder is for the baseline to say."""
+    problem = optional_text_problem(value, MODULE_FOLDER_FIELD)
+    if problem is None and MODULE_FOLDER_FIELD in value and not os.path.isabs(value[MODULE_FOLDER_FIELD]):
+        return f"the value's {MODULE_FOLDER_FIELD} is not an absolute path"
+    return problem
 
 
-def add_brought_by(value: dict, brought_by: Optional[str]) -> dict:
-    """Give a handed value with the module that brought its text, when it is given."""
-    if brought_by is not None:
-        value[BROUGHT_BY_FIELD] = brought_by
+def add_module_folder(value: dict, module_folder: Optional[str]) -> dict:
+    """Give a handed value with the folder of the module that brought its text, when it is given."""
+    if module_folder is not None:
+        value[MODULE_FOLDER_FIELD] = module_folder
     return value
 
 

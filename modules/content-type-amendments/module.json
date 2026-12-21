@@ -2,7 +2,6 @@
   "name": "content-type-amendments",
   "engine_version": "1.0.0",
   "options": {
-    "compaction_place": 100,
     "limits": {}
   },
   "content_types": [

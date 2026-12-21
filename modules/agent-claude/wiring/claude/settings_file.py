@@ -1,4 +1,4 @@
-"""Last connector: merges the settings entries that the wiring for Claude of any module hands, writes Claude's settings file once, and hands the written settings."""
+"""Last connector: merges the settings entries that the wiring for Claude of any module hands, writes Claude's settings file once with a copy of it beside it, and hands the written settings."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -16,6 +16,8 @@ SETTINGS_HANDOFF = "claude_settings"
 SETTINGS_WRITTEN_HANDOFF = "claude_settings_written"
 
 SETTINGS_FILE = "settings.json"
+# The copy of the settings the file was last written from, which a module that reports outside changes compares the file with.
+SETTINGS_COPY_FILE = "written-settings.json"
 SETTINGS_KEY = "settings"
 REPLACE_KEY = "replace"
 ENTRY_KEYS = (REPLACE_KEY, SETTINGS_KEY)
@@ -39,7 +41,7 @@ def entry_problem(value: object) -> Optional[str]:
 def handed_values(context) -> List[Tuple[object, str]]:
     """Give each value handed under the settings handoff with the source that names it in an issue (the module that handed it and the entry's position), in the order handed: by phase, then by load order."""
     handed = context.handoffs.get_with_modules(SETTINGS_HANDOFF)
-    return [(value, f"module {module}, handoff {SETTINGS_HANDOFF}, entry {position}") for position, (value, module) in enumerate(handed, start=1)]
+    return [(value, f"{context.issues.module_source(module)}, handoff {SETTINGS_HANDOFF}, entry {position}") for position, (value, module) in enumerate(handed, start=1)]
 
 
 def settings_entries(context) -> List[SettingsEntry]:
@@ -58,12 +60,14 @@ def settings_entries(context) -> List[SettingsEntry]:
 
 
 def write_settings_file(context) -> None:
-    """Merge the handed settings entries in order, report each problem of the merge, write the settings file, and hand the written settings. No entry writes no file."""
+    """Merge the handed settings entries in order, report each problem of the merge, write the settings file and its copy with the same text, and hand the written settings. No entry writes neither file."""
     entries = settings_entries(context)
     if not entries:
         return
     merged = merge_entries(entries)
     for source, message in merged.problems:
         context.issues.add(source, message)
-    context.writer.write(SETTINGS_FILE, render_json_object(merged.settings))
+    text = render_json_object(merged.settings)
+    context.writer.write(SETTINGS_FILE, text)
+    context.writer.write(SETTINGS_COPY_FILE, text)
     context.handoffs.hand(SETTINGS_WRITTEN_HANDOFF, {"path": SETTINGS_FILE, "settings": merged.settings})

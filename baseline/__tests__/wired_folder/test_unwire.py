@@ -2,15 +2,19 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Optional
 from unittest import mock
 
-from baseline.file_names import WIRING_LOG_FILE_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_FILE_NAME
 from baseline.issues.issues import Issues
-from baseline.wired_folder.unwire import unwire_all, unwire_folder
+from baseline.wired_folder.location import wired_folder_of
+from baseline.wired_folder.unwire import unwire_wired_folders
 from baseline.wired_folder.writer import Writer
 
 # CORE - UNWIRE TESTS ---------------------------------------------------------------- #
@@ -21,53 +25,67 @@ class UnwireTest(unittest.TestCase):
         self._temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self._temporary.cleanup)
         self.root = Path(self._temporary.name)
-        self.wired_root = self.root / "wired"
+        self.profile = self.root / "profile"
+        self.local = self.profile / LOCAL_FOLDER_NAME
 
-    def wire(self, files: dict = None, brand: str = "brandx", sub: str = "a") -> Path:
-        """Wire the files into a folder of the brand and return that folder."""
-        folder = self.wired_root / brand / sub
-        writer = Writer(folder, brand=brand, profile=sub)
+    def write_folder(self, folder: Path, files: dict = None, brand: str = "brandx") -> Path:
+        """Write the files into a folder through a writer, with its log, and return the folder."""
+        writer = Writer(folder, brand=brand)
         for path, content in (files if files is not None else {"one.md": "one\n", "d/two.txt": "two"}).items():
             writer.for_connector("mod", "conn").write(path, content)
         writer.finish()
         return folder
 
+    def wire(self, files: dict = None, brand: str = "brandx", project: Optional[Path] = None) -> Path:
+        """Wire the files into the profile's wired folder of the brand, or a project's when its profile folder is given, and return that folder."""
+        return self.write_folder(wired_folder_of(self.profile, brand, str(project) if project is not None else None), files, brand)
+
     def test_removes_every_logged_file_and_the_log_and_leaves_the_rest(self) -> None:
         folder = self.wire()
-        keep = self.wired_root / "keep.txt"
+        keep = self.local / "keep.txt"
         keep.write_text("mine")
         other = self.root / "other.txt"
         other.write_text("other")
         logged = {item["path"] for item in json.loads((folder / WIRING_LOG_FILE_NAME).read_text())["files"]}
         self.assertTrue(logged)
         issues = Issues()
-        removed = unwire_all(self.wired_root, issues)
+        removed = unwire_wired_folders(self.profile, None, issues)
         self.assertEqual(len(issues), 0)
         self.assertEqual({Path(p).relative_to(folder.resolve()).as_posix() for p in removed}, logged | {WIRING_LOG_FILE_NAME})
         self.assertFalse(folder.exists())
-        self.assertFalse((self.wired_root / "brandx").exists())
+        self.assertFalse((self.local / WIRED_FOLDER_NAME).exists())
         self.assertTrue(keep.exists() and other.exists())
-
 
     def test_a_file_that_is_not_logged_stays_and_keeps_its_folder(self) -> None:
         folder = self.wire()
         (folder / "mine.txt").write_text("mine")
-        unwire_all(self.wired_root, Issues())
+        unwire_wired_folders(self.profile, None, Issues())
         self.assertEqual([p.name for p in folder.iterdir()], ["mine.txt"])
 
-    def test_every_wiring_log_under_the_root_is_unwired(self) -> None:
-        first = self.wire(sub="a")
-        second = self.wire(sub="b")
-        unwire_all(self.wired_root, Issues())
-        self.assertFalse(first.exists() or second.exists())
+    def test_the_profiles_own_wired_folders_and_each_projects_are_unwired(self) -> None:
+        own = self.wire()
+        other_brand = self.wire(brand="brandy")
+        project = self.wire(project=self.root / "shop" / ".profile")
+        unwire_wired_folders(self.profile, None, Issues())
+        self.assertFalse(own.exists() or other_brand.exists() or project.exists())
+        self.assertFalse((self.local / WIRED_FOLDER_NAME).exists())
+        self.assertFalse((self.local / PROJECTS_FOLDER_NAME).exists())
+
+    def test_a_named_brand_unwires_only_its_own_and_its_project_folders(self) -> None:
+        own = self.wire()
+        other_brand = self.wire(brand="brandy")
+        project = self.wire(project=self.root / "shop" / ".profile")
+        unwire_wired_folders(self.profile, "brandx", Issues())
+        self.assertFalse(own.exists() or project.exists())
+        self.assertTrue((other_brand / WIRING_LOG_FILE_NAME).exists())
 
     def test_a_logged_path_that_leads_outside_is_left_alone(self) -> None:
         folder = self.wire()
         victim = self.root / "victim.txt"
         victim.write_text("keep")
-        self.edit_log(folder, ["../../../victim.txt"])
+        self.edit_log(folder, ["../../../../victim.txt"])
         issues = Issues()
-        unwire_all(self.wired_root, issues)
+        unwire_wired_folders(self.profile, None, issues)
         self.assertTrue(victim.exists())
         self.assertEqual(len(issues), 1)
 
@@ -75,7 +93,7 @@ class UnwireTest(unittest.TestCase):
         folder = self.wire()
         (folder / WIRING_LOG_FILE_NAME).write_text("not json")
         issues = Issues()
-        unwire_all(self.wired_root, issues)
+        unwire_wired_folders(self.profile, None, issues)
         self.assertEqual(len(issues), 1)
         self.assertTrue((folder / WIRING_LOG_FILE_NAME).exists())
 
@@ -86,16 +104,16 @@ class UnwireTest(unittest.TestCase):
         data["files"] += [{"path": path, "module": "m", "connector": "c"} for path in extra_files]
         log_path.write_text(json.dumps(data))
 
-    def test_logs_are_searched_only_in_the_brand_and_name_layout(self) -> None:
-        deep = self.wire(sub="a/deeper")
-        unwire_all(self.wired_root, Issues())
+    def test_logs_are_searched_only_in_the_wired_folder_layout(self) -> None:
+        deep = self.write_folder(self.local / WIRED_FOLDER_NAME / "brandx" / "deeper")
+        unwire_wired_folders(self.profile, None, Issues())
         self.assertTrue((deep / WIRING_LOG_FILE_NAME).exists())
 
     def test_a_log_that_lists_itself_is_an_issue_and_the_run_goes_on(self) -> None:
         folder = self.wire()
         self.edit_log(folder, [WIRING_LOG_FILE_NAME])
         issues = Issues()
-        removed = unwire_all(self.wired_root, issues)
+        removed = unwire_wired_folders(self.profile, None, issues)
         self.assertEqual(len(issues), 1)
         self.assertFalse(folder.exists())
         self.assertTrue(removed)
@@ -104,7 +122,7 @@ class UnwireTest(unittest.TestCase):
         folder = self.wire()
         self.edit_log(folder, ["bad\0name"])
         issues = Issues()
-        unwire_all(self.wired_root, issues)
+        unwire_wired_folders(self.profile, None, issues)
         self.assertEqual(len(issues), 1)
         self.assertFalse(folder.exists())
 
@@ -112,7 +130,7 @@ class UnwireTest(unittest.TestCase):
         folder = self.wire()
         with mock.patch.object(Path, "unlink", side_effect=PermissionError("denied")):
             issues = Issues()
-            unwire_all(self.wired_root, issues)
+            unwire_wired_folders(self.profile, None, issues)
         self.assertGreaterEqual(len(issues), 2)
         self.assertTrue((folder / WIRING_LOG_FILE_NAME).exists())
 
@@ -129,7 +147,7 @@ class UnwireTest(unittest.TestCase):
 
         with mock.patch.object(Path, "unlink", unlink_after_it_vanished):
             issues = Issues()
-            unwire_all(self.wired_root, issues)
+            unwire_wired_folders(self.profile, None, issues)
         self.assertEqual(len(issues), 0)
         self.assertFalse(log_path.exists())
 
@@ -139,19 +157,12 @@ class UnwireTest(unittest.TestCase):
         victim.write_text("keep")
         (folder / "link.txt").symlink_to(victim)
         self.edit_log(folder, ["link.txt"])
-        unwire_all(self.wired_root, Issues())
+        unwire_wired_folders(self.profile, None, Issues())
         self.assertEqual(victim.read_text(), "keep")
         self.assertFalse((folder / "link.txt").is_symlink())
 
-    def test_a_dry_run_of_one_folder_lists_the_removals_and_removes_nothing(self) -> None:
-        folder = self.wire()
-        removed = []
-        unwire_folder(folder / WIRING_LOG_FILE_NAME, self.wired_root, Issues(), removed, dry_run=True)
-        self.assertIn(str(folder.resolve() / WIRING_LOG_FILE_NAME), removed)
-        self.assertTrue((folder / WIRING_LOG_FILE_NAME).exists() and (folder / "one.md").exists())
-
-    def test_an_empty_root_is_fine(self) -> None:
-        self.assertEqual(unwire_all(self.wired_root, Issues()), [])
+    def test_a_profile_with_no_wired_folder_is_fine(self) -> None:
+        self.assertEqual(unwire_wired_folders(self.profile, None, Issues()), [])
 
 
 if __name__ == "__main__":

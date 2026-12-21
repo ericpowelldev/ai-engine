@@ -1,8 +1,8 @@
 """pull.py: pull the newest stable version of the engine into the engine's own folder.
 
-It fetches the tags of the remote `origin`, checks out the newest stable tag `v<breaking>.<added>.<fixed>` when it is newer than the engine's version file, and prints the old and the new version. It refuses, with nothing changed and exit 2, a folder that is not the top of a git repository, a folder with uncommitted changes to tracked files, an unusable version file, a remote that cannot be fetched, and a remote with no stable tag.
+It reads the tags of the remote `origin`, fetches and checks out the newest stable tag `v<breaking>.<added>.<fixed>` when it is newer than the engine's version file, and prints the old and the new version. It refuses, with nothing changed and exit 2, a folder that is not the top of a git repository, a folder with uncommitted changes to tracked files, an unusable version file, a remote that cannot be fetched, and a remote with no stable tag.
 
-Usage: run.sh run <entry name> pull
+Usage: engine.py run <module path> pull
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -17,10 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
-from baseline.file_names import ENGINE_ROOT
-from baseline.launching.variables import ENGINE_ROOT_VARIABLE
+from baseline.file_names import CHANGELOG_FILE_NAME
 from baseline.modules.engine_version import Version, parse_version, read_engine_version
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
+from baseline.scripts.script_session import script_engine_root
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -48,7 +48,7 @@ class PullResult:
 SCRIPT_NAME = "pull"
 REMOTE_NAME = "origin"
 TAG_PREFIX = "v"
-CHANGELOG_FILE_NAME = "changelog.md"
+TAG_REF_PREFIX = "refs/tags/"
 GIT_TIMEOUT_SECONDS = 60
 
 # HELPERS ---------------------------------------------------------------- #
@@ -90,11 +90,6 @@ def require_clean(folder: Path) -> None:
         raise PullRefused(f"{folder} has uncommitted changes")
 
 
-def version_order(version: Version) -> Tuple[int, int, int]:
-    """Give a version's numbers in the order that compares versions."""
-    return (version.breaking, version.added, version.fixed)
-
-
 def stable_versions(tag_names: Sequence[str]) -> Dict[Version, str]:
     """Map each stable version to its tag, leaving out every tag of another form."""
     found: Dict[Version, str] = {}
@@ -109,11 +104,12 @@ def stable_versions(tag_names: Sequence[str]) -> Dict[Version, str]:
 
 
 def newest_stable_tag(folder: Path) -> Tuple[Version, str]:
-    """Give the highest stable version among the folder's tags, with its tag, refusing when there is none."""
-    versions = stable_versions(git(folder, "tag", "--list").split())
+    """Give the highest stable version among the remote's tags, with its tag, refusing when there is none."""
+    listing = git(folder, "ls-remote", "--tags", "--refs", REMOTE_NAME)
+    versions = stable_versions([line.split("\t", 1)[1][len(TAG_REF_PREFIX) :] for line in listing.splitlines() if "\t" in line])
     if not versions:
         raise PullRefused(f"the remote {REMOTE_NAME} has no stable version tag")
-    newest = max(versions, key=version_order)
+    newest = max(versions)
     return newest, versions[newest]
 
 
@@ -139,15 +135,15 @@ def describe_pull(result: PullResult) -> List[str]:
 
 
 def pull_engine(folder: Path) -> PullResult:
-    """Fetch the remote's tags and check out the newest stable version when it is newer than the folder's version file, raising PullRefused with nothing changed when the folder cannot be pulled."""
+    """Check out the newest stable version among the remote's tags when it is newer than the folder's version file, raising PullRefused with nothing changed when the folder cannot be pulled."""
     folder = Path(folder)
     require_repository_top(folder)
     require_clean(folder)
     old = current_version(folder)
-    git(folder, "fetch", "--tags", REMOTE_NAME)
     new, tag = newest_stable_tag(folder)
-    if version_order(new) <= version_order(old):
+    if new <= old:
         return PullResult(old=old, new=old, moved=False)
+    git(folder, "fetch", "--quiet", REMOTE_NAME, f"{TAG_REF_PREFIX}{tag}:{TAG_REF_PREFIX}{tag}")
     git(folder, "checkout", "--quiet", tag)
     return PullResult(old=old, new=new, moved=True)
 
@@ -159,7 +155,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     """Pull the engine's own folder and print what happened, or print why it was refused and give 2."""
     argparse.ArgumentParser(prog=SCRIPT_NAME, description="Pull the newest stable version of the engine into its own folder.").parse_args(list(sys.argv[1:] if argv is None else argv))
     environ = os.environ if environ is None else environ
-    engine_root = environ.get(ENGINE_ROOT_VARIABLE) or ENGINE_ROOT
+    engine_root = script_engine_root(environ)
     try:
         result = pull_engine(Path(engine_root))
     except PullRefused as error:

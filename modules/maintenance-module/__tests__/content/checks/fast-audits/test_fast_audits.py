@@ -3,7 +3,6 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import unittest
 from pathlib import Path
@@ -18,20 +17,9 @@ SESSION_CASE_FOLDER = MODULE_FOLDER / "__tests__" / "utils" / "audits"
 audit_session_case = load_python_file(SESSION_CASE_FOLDER / "audit_session_case.py", once=True)
 make_audit_session = audit_session_case.make_audit_session
 
-# HELPERS ---------------------------------------------------------------- #
-
-
-def load_check():
-    """Import the check's script by its path."""
-    spec = importlib.util.spec_from_file_location("maintenance_fast_audits_check", CHECK_FOLDER / "check.py")
-    loaded = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(loaded)
-    return loaded
-
-
 # VARIABLES ---------------------------------------------------------------- #
 
-CHECK = load_check()
+CHECK = load_python_file(CHECK_FOLDER / "check.py", "maintenance_fast_audits_check", once=True)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 

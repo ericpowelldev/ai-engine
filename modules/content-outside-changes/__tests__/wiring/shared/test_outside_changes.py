@@ -2,9 +2,7 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib.util
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +10,7 @@ from typing import Dict, List
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_brand, wire_temporary_profile, write_text
 from baseline.connectors.wire_profile import WireProfileResult
-from lib.names.names import path_key
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -22,22 +20,7 @@ BRAND = stock_brand()
 SOURCE = module_source(MODULE_FOLDER)
 
 CLAIM_ISSUE = {"source": SOURCE, "message": "the handoff outside_changes_claim: the value's path leaves the wired folder, so it claims nothing"}
-UNREAD_REPORT_PART_ISSUE = {"source": "handoff orientation_report_part", "message": f"handed by {path_key(MODULE_FOLDER)}, and no loaded module reads it"}
-
 # HELPERS ---------------------------------------------------------------- #
-
-
-def load_fixture():
-    """Import the fixture module's connectors file by its path, writing no bytecode beside it."""
-    spec = importlib.util.spec_from_file_location("outside_changes_fixture", FIXTURE_MODULE / "wiring" / "shared" / "connectors.py")
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
 
 
 def change_issue(text: str) -> Dict[str, str]:
@@ -47,7 +30,7 @@ def change_issue(text: str) -> Dict[str, str]:
 
 # VARIABLES ---------------------------------------------------------------- #
 
-FIXTURE = load_fixture()
+FIXTURE = load_python_file(FIXTURE_MODULE / "wiring" / "shared" / "connectors.py", once=True)
 OPENING, CLOSING = list(FIXTURE.NOTES)
 ADDED = "notes/extra.md"
 STRAY_NAME = "stray.txt"
@@ -64,7 +47,7 @@ class OutsideChangesWiringTest(unittest.TestCase):
 
     def wire(self, settings: Dict = None) -> WireProfileResult:
         """Wire the profile with the given settings of this module, the agent module installing no plugin."""
-        modules = [LoadedModule(MODULE_FOLDER, settings=settings or {}), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False})]
+        modules = [LoadedModule(MODULE_FOLDER, options=settings or {}), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND))]
         return wire_temporary_profile(self.root, BRAND, modules, profile_name="shop").result
 
     def change_outside(self, wired: Path) -> None:
@@ -86,14 +69,13 @@ class OutsideChangesWiringTest(unittest.TestCase):
             change_issue(f"the file {CLOSING} was removed outside the wiring, and {module_source(FIXTURE_MODULE)} wrote it"),
             change_issue(f"the file {ADDED} was added outside the wiring"),
             change_issue(f"the file {OPENING} was changed outside the wiring, and {module_source(FIXTURE_MODULE)} wrote it"),
-            UNREAD_REPORT_PART_ISSUE,
         ]
         self.assertEqual(second.issues.as_dicts(), expected)
         self.assertNotIn("Closed on Sundays.", (second.wired_folder / OPENING).read_text(encoding="utf-8"))
         self.assertTrue((second.wired_folder / CLOSING).is_file())
         self.assertEqual((second.wired_folder / STRAY_NAME).read_text(encoding="utf-8"), STRAY_TEXT)
         third = self.wire()
-        self.assertEqual(third.issues.as_dicts(), [CLAIM_ISSUE, change_issue(f"the file {ADDED} was added outside the wiring"), UNREAD_REPORT_PART_ISSUE])
+        self.assertEqual(third.issues.as_dicts(), [CLAIM_ISSUE, change_issue(f"the file {ADDED} was added outside the wiring")])
 
     def test_no_comparison_while_compare_is_false_and_an_ignored_pattern_is_left_out(self) -> None:
         self.change_outside(self.wire().wired_folder)
@@ -102,10 +84,14 @@ class OutsideChangesWiringTest(unittest.TestCase):
         ignored = self.wire({"ignore": ["notes/*"]})
         self.assertEqual(ignored.issues.as_dicts(), [CLAIM_ISSUE])
 
-    def test_options_that_cannot_be_used_are_an_issue_each_and_nothing_is_compared(self) -> None:
+    def test_options_of_the_wrong_form_take_their_defaults_with_an_issue_each_and_the_comparison_goes_on(self) -> None:
         self.change_outside(self.wire().wired_folder)
         own = [issue for issue in self.wire({"compare": "yes", "ignore": "notes"}).issues.as_dicts() if issue["source"] == SOURCE and issue != CLAIM_ISSUE]
-        self.assertEqual([issue["message"] for issue in own], ["compare must be true or false, so nothing is compared", "ignore must be a list of patterns, so nothing is compared"])
+        messages = [issue["message"] for issue in own]
+        for message, name in zip(messages, ("compare", "ignore")):
+            self.assertIn(f"the option {name} is not ", message)
+            self.assertIn("so its default applies", message)
+        self.assertTrue(any("outside the wiring" in message for message in messages[2:]))
 
 
 if __name__ == "__main__":

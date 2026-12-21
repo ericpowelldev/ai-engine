@@ -25,3 +25,7 @@ The values are in `values.json` in the session's folder, one JSON object of name
 `get` and `set` find the state folder through the places file of the session's wired folder, which the variable of the wired folder names, and the session through `--session`, else the variable `ENGINE_SESSION_ID`. Each gives a message and the exit code `USAGE_EXIT_CODE` of `baseline/scripts/script_output.py` when there is no wired folder or usable places file, no session, an identifier that is not valid, or a name that is not valid. `set` gives the exit code `FAILURE_EXIT_CODE` of the same file when the value cannot be written.
 
 A command of a session has `ENGINE_SESSION_ID` only when the brand's action at the start of the session passed it on (`wiring/<brand>/README.md`). A script that works without the session's values, such as one run outside a session, finds no identifier and goes on without them.
+
+## The values in the orientation report
+
+The module hands the part `values` of the orientation report, in the form `orientation_report_part` of the engine's library: a script part that runs `get`. The part holds every value of the session as `name: value` lines; with no value, the part is empty and the report leaves it out. The report is printed at every start, resume, clear, and compaction of a session, so the agent reads the values again after each.

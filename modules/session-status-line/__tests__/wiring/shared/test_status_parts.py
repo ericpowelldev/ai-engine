@@ -2,36 +2,22 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib.util
-import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.connectors.session_context import Handoffs, ModuleHandoffs
 from baseline.issues.issues import Issues
 from lib.forms.status_line_part import STATUS_LINE_PART, build_status_line_part
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-WIRING_FOLDER = Path(__file__).resolve().parents[3] / "wiring" / "shared"
+MODULE_FOLDER = Path(__file__).resolve().parents[3]
 MODULE_NAME = "session-status-line"
 BUILTIN = ["folder", "model"]
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def load_status_parts():
-    """Import the connector's file by its path, writing no bytecode."""
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location("session_status_line_status_parts", WIRING_FOLDER / "status_parts.py")
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
 
 
 def context_with(options: dict, handed: list) -> SimpleNamespace:
@@ -39,7 +25,7 @@ def context_with(options: dict, handed: list) -> SimpleNamespace:
     handoffs = Handoffs()
     for value in handed:
         handoffs.hand(STATUS_LINE_PART, value, "oven-gauge")
-    return SimpleNamespace(module=MODULE_NAME, options=options, issues=Issues(), handoffs=ModuleHandoffs(handoffs, MODULE_NAME))
+    return SimpleNamespace(module_key=MODULE_NAME, options=options, issues=Issues(), handoffs=ModuleHandoffs(handoffs, MODULE_NAME))
 
 
 def messages(context: SimpleNamespace) -> list:
@@ -49,7 +35,7 @@ def messages(context: SimpleNamespace) -> list:
 
 # VARIABLES ---------------------------------------------------------------- #
 
-STATUS_PARTS = load_status_parts()
+STATUS_PARTS = wiring_file(MODULE_FOLDER, "shared", "status_parts")
 
 # CORE - TESTS ---------------------------------------------------------------- #
 

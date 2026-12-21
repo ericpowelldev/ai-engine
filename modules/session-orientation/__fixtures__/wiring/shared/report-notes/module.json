@@ -4,6 +4,7 @@
   "options": {},
   "scripts": {
     "fails": "utils/notes/fails.py",
-    "greet": "utils/notes/greet.py"
+    "greet": "utils/notes/greet.py",
+    "sleeps": "utils/notes/sleeps.py"
   }
 }

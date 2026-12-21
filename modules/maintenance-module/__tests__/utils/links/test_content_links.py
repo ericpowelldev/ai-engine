@@ -4,12 +4,14 @@
 
 import contextlib
 import io
+import tempfile
 import unittest
 from pathlib import Path
 from typing import List, Mapping, Sequence, Tuple
 
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from lib.files.python_file import load_python_file
+from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 LINKS_FOLDER = MODULE_FOLDER / "utils" / "links"
@@ -48,22 +50,26 @@ class ContentLinksTest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.session.temporary.cleanup()
 
+    def key_of(self, name: str) -> str:
+        """Give the module key that the lines print for a fixture module: made from its folder."""
+        return path_key(self.session.modules[name])
+
     def test_each_place_that_names_a_name_prints_name_by_name(self) -> None:
         code, lines, _errors = run_script(["knead", "Crust", "nowhere"], self.session.environ)
         self.assertEqual(code, 0)
         self.assertEqual(
             lines,
             [
-                f"knead: {CLEAN}: procedures/bake.md:7: procedure",
-                f"Crust: {CLEAN}: content/notes/glaze.json:3: see",
-                f"nowhere: {FAULTY}: procedures/study.md:7: procedure",
+                f"knead: {self.key_of(CLEAN)}: procedures/bake.md:7: procedure",
+                f"Crust: {self.key_of(CLEAN)}: content/notes/glaze.json:3: see",
+                f"nowhere: {self.key_of(FAULTY)}: procedures/study.md:7: procedure",
             ],
         )
 
     def test_an_include_is_found_by_its_file_and_by_its_heading_but_never_inside_a_fence(self) -> None:
         by_file = run_script(["docs/oven.md"], self.session.environ)[1]
         by_heading = run_script(["docs/oven.md#Heat"], self.session.environ)[1]
-        self.assertEqual(by_file, [f"docs/oven.md: {CLEAN}: procedures/bake.md:11: include"])
+        self.assertEqual(by_file, [f"docs/oven.md: {self.key_of(CLEAN)}: procedures/bake.md:11: include"])
         self.assertEqual(by_heading, [line.replace("docs/oven.md:", "docs/oven.md#Heat:", 1) for line in by_file])
         self.assertEqual(run_script(["docs/absent.md"], self.session.environ)[1], [])
 
@@ -78,6 +84,19 @@ class ContentLinksTest(unittest.TestCase):
         code, lines, errors = run_script(["knead"], environ)
         self.assertEqual((code, lines), (2, []))
         self.assertIn(WIRED_FOLDER_VARIABLE, errors)
+
+
+class UtilPlaceholderScanTest(unittest.TestCase):
+    def test_scan_module_finds_a_util_outside_a_code_fence_and_never_lists_it_as_a_link(self) -> None:
+        placeholder = "{{UTIL:topic/script.py}}"
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / "procedures").mkdir()
+            (folder / "procedures" / "bake.md").write_text(f"Run {placeholder}.\n\n```\n{placeholder}\n```\n", encoding="utf-8")
+            found = content_links.scan_module(folder, "a-module")
+        utils = [reference for reference in found if reference.form == content_links.FORM_UTIL]
+        self.assertEqual([(reference.name, reference.line) for reference in utils], [("topic/script.py", 1)])
+        self.assertEqual(content_links.links_to(found, "topic/script.py"), [])
 
 
 if __name__ == "__main__":

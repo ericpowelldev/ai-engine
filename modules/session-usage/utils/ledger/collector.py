@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from lib.files.python_file import load_python_file
-from lib.sessions.values import is_valid_session_id, read_values
+from lib.sessions.flow import session_flow
+from lib.sessions.values import is_valid_session_id
 from lib.transcripts.model import Cursor, Thread, TokenWeights
 from lib.transcripts.readers import load_reader, token_weights
 
@@ -77,8 +78,6 @@ class UsageRun:
 # CONSTANTS ---------------------------------------------------------------- #
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-# The session value that names the flow a session follows.
-FLOW_VALUE_NAME = "flow"
 
 # HELPERS - TIME AND LABELS ---------------------------------------------------------------- #
 
@@ -96,7 +95,7 @@ def time_text(moment: datetime) -> str:
 def flow_of(state_folder: str, session: str) -> Optional[str]:
     """Give the flow that the session keeps in its values, or None when it keeps none."""
     try:
-        flow = read_values(Path(state_folder), session).get(FLOW_VALUE_NAME, "")
+        flow = session_flow(Path(state_folder), session)
     except ValueError:
         return None
     return flow or None

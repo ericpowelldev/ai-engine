@@ -1,10 +1,11 @@
-"""File patterns: the expression that tells whether a relative path with forward slashes matches a pattern."""
+"""File patterns: the expression that tells whether a relative path with forward slashes matches a pattern, and the relative path of a file."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
 import re
+import sys
 from typing import List, Pattern, Tuple
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -13,7 +14,20 @@ ANY_FOLDERS = "**/"
 ANY_TEXT = "**"
 SPECIAL_CHARACTERS = "\\.[]{}()*+?^$|"
 
+# The folder that macOS names both `/tmp` and `/private/tmp`, among others.
+PRIVATE_PREFIX = "/private"
+
+# Whether file paths match without regard to case, as on the file systems of macOS.
+PATHS_IGNORE_CASE = sys.platform == "darwin"
+
 # HELPERS ---------------------------------------------------------------- #
+
+
+def _without_private(path: str) -> str:
+    """Give a path without a leading `/private`, so that both names of one folder compare alike."""
+    if path == PRIVATE_PREFIX or path.startswith(PRIVATE_PREFIX + "/"):
+        return path[len(PRIVATE_PREFIX) :]
+    return path
 
 
 def _pattern_token(pattern: str, index: int) -> Tuple[str, int]:
@@ -42,3 +56,13 @@ def pattern_expression(pattern: str, ignore_case: bool = False) -> Pattern:
         parts.append(expression)
         index += length
     return re.compile("^" + "".join(parts) + "$", re.IGNORECASE if ignore_case else 0)
+
+
+def relative_path(file: str, folder: str, ignore_case: bool = PATHS_IGNORE_CASE) -> str:
+    """Give a file's path relative to a folder, else the path without its leading slashes. Both names of a private folder compare alike, and the folder names match without regard to case when asked."""
+    path = _without_private(file)
+    base = _without_private(folder).rstrip("/")
+    compared_path, compared_base = (path.lower(), base.lower()) if ignore_case else (path, base)
+    if base and compared_path.startswith(compared_base + "/"):
+        return path[len(base) + 1 :]
+    return path.lstrip("/")

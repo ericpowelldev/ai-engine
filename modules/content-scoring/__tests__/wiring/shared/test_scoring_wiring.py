@@ -7,14 +7,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, stock_brand, wire_temporary_profile
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_brand, wire_temporary_profile
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "shared" / "recipe-notes"
 BRAND = stock_brand()
-SOURCE = f"module {MODULE_FOLDER.name}"
+SOURCE = module_source(MODULE_FOLDER)
 SETTINGS = {"probation_days": 10, "admit_from_impact": 5}
 
 # The value not in the form, then the two flags of the fixture's low entry, whose date is 2000-01-01.
@@ -31,7 +31,7 @@ class ScoringWiringTest(unittest.TestCase):
     def test_a_profile_that_loads_the_module_wires_with_the_flags_as_the_listed_issues(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        modules = [LoadedModule(MODULE_FOLDER, settings=SETTINGS), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False})]
+        modules = [LoadedModule(MODULE_FOLDER, options=SETTINGS), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND))]
         result = wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules, profile_name="recipes").result
         self.assertEqual(result.issues.as_dicts(), LISTED_ISSUES)
 

@@ -4,12 +4,11 @@
 
 from __future__ import annotations
 
-import importlib
 import importlib.util
 import json
 import os
-import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -19,8 +18,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, refuse_windows_shell, session_env_file_variable, stock_brand, write_json, write_program, write_text
-from baseline.connectors.wiring_load import load_wiring
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, session_env_file_variable, stock_brand, wiring_file, write_json, write_program, write_text
 from baseline.contributions.procedures import gather_procedures
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
@@ -33,21 +31,22 @@ from baseline.file_names import (
     PROFILE_FILE_NAME,
     PROFILES_FOLDER_NAME,
     PROJECT_PROFILE_FOLDER_NAME,
+    PROJECTS_FOLDER_NAME,
     TEMPLATES_FOLDER_NAME,
+    WIRED_FOLDER_NAME,
     WIRING_LOG_FILE_NAME,
 )
 from baseline.issues.issues import Issues
-from baseline.launching.path_entry import Machine, machine_platform, startup_file_for
 from baseline.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE
 from baseline.profiles.resolve import resolve_profile_folder
 from baseline.scripts.script_output import START_FAILURE_EXIT_CODE
 from baseline.wired_folder.location import wired_folder_of
 from baseline.wired_folder.log import read_log
 from baseline.wired_folder.places import read_places
-from lib.forms.orientation_report_part import script_part_line
+from lib.forms.orientation_report_part import script_part_words
 from lib.forms.worker_tiers import WORKER_TIERS
 from lib.names.names import path_key
-from lib.runs.runs import WIRED_OPTION, run_line
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, WIRED_OPTION, run_line
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -60,9 +59,9 @@ SESSION_ID = "session-1"
 UNLAUNCHED_SESSION_ID = "session-2"
 ENGINE_VARIABLE_PREFIX = "ENGINE_"
 FIXTURE_MODULE = Path(__file__).resolve().parents[1] / "__fixtures__" / "stock" / "orders"
-LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
-# The programs that the entry script, a launcher, and the agent's actions call, besides Python.
-SHELL_TOOLS = ("bash", "dirname", "tr")
+LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
+# The programs that the agent's actions call, besides Python.
+SHELL_TOOLS = ("bash",)
 STARTUP_TEXT_BEFORE = "# a line of the architect's own\nexport GREETING=hello\n"
 TIMEOUT_SECONDS = 60
 # A file of the project that the fixture's activity governs by its file pattern.
@@ -70,6 +69,7 @@ GOVERNED_FILE = "cakes/wedding.md"
 PROJECT_PROMPT_LINE = "Name the cake's tiers before you work on a file."
 # The flow of the fixture module, which a session selects.
 FLOW_NAME = "order"
+VALUES_PART_NAME = "values"
 # The hang check's wait, short enough that its watcher wakes the session during the test.
 HANG_SECONDS = 1
 BACKGROUND_COMMAND = "bake-timer"
@@ -87,7 +87,7 @@ EVENT_MODULES = {
     "session-usage",
     "session-values",
     "session-wrap",
-    "worker-limits",
+    "worker-controls",
 }
 ON_DEMAND_MODULE = "content-on-demand"
 FLOWS_MODULE = "content-type-flows"
@@ -99,7 +99,6 @@ BUDGETS_SCRIPT = "loads"
 FLOW_SELECT_SCRIPT = "select"
 STOCK_MODULES_FOLDER = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME
 ON_DEMAND_KEY = path_key(STOCK_MODULES_FOLDER / ON_DEMAND_MODULE)
-FLOWS_KEY = path_key(STOCK_MODULES_FOLDER / FLOWS_MODULE)
 BUDGETS_KEY = path_key(STOCK_MODULES_FOLDER / BUDGETS_MODULE)
 ORIENTATION_KEY = path_key(STOCK_MODULES_FOLDER / ORIENTATION_MODULE)
 STATUS_LINE_KEY = path_key(STOCK_MODULES_FOLDER / STATUS_LINE_MODULE)
@@ -110,34 +109,24 @@ PYTHON_WRAPPER = '#!/bin/sh\nexec "{python}" "$@"\n'
 ANSI_CODE = re.compile(r"\x1b\[[0-9;]*m")
 NO_BREAK_SPACE = "\xa0"
 EXPORT_LINE = re.compile(r"^export (\w+)=(\S+)$")
+CODE_SPAN = re.compile(r"`([^`]+)`")
+# The programs whose use in a command line of the wired content needs an allow rule or a read-only exemption of the agent.
+SHELL_PROGRAMS = ("bash", "cat", "cd", "cp", "curl", "echo", "find", "git", "grep", "head", "ls", "mkdir", "mv", "node", "npm", "pip", "python", "python3", "rg", "rm", "sed", "sh", "tail", "touch", "wc")
 
 # HELPERS ---------------------------------------------------------------- #
 
 
 def wiring_files(wanted: Sequence[Tuple[str, str, str]]) -> Dict[str, ModuleType]:
-    """Import files of the wiring of stock modules, each given as its module, its wiring folder, and its file, as the loader imports a connectors file, so that their relative imports work, writing no bytecode into a module's folder. They are given by file name."""
-    modules = list(dict.fromkeys(module for module, _folder, _file in wanted))
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        wirings = load_wiring([SimpleNamespace(name=name, folder=str(ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / name)) for name in modules], BRAND, Issues())
-        roots = {wiring.name: next(c for cs in wiring.connectors.values() for c in cs).function.__module__.rsplit(".", 2)[0] for wiring in wirings}
-        return {file: importlib.import_module(f"{roots[module]}.{folder}.{file}") for module, folder, file in wanted}
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
+    """Import files of the wiring of stock modules, each given as its module, its wiring folder, and its file. They are given by file name."""
+    return {file: wiring_file(ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / module, folder, file) for module, folder, file in wanted}
 
 
 def script_file(path: Path) -> ModuleType:
-    """Import a script file of a stock module by its path, writing no bytecode into the module's folder."""
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location(f"stock_session_{path.stem}", path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
+    """Import a script file of a stock module by its path."""
+    spec = importlib.util.spec_from_file_location(f"stock_session_{path.stem}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def plain(text: str) -> str:
@@ -145,10 +134,29 @@ def plain(text: str) -> str:
     return ANSI_CODE.sub("", text).replace(NO_BREAK_SPACE, " ")
 
 
+def shell_command_lines(text: str) -> List[str]:
+    """Give each line of a document that reads as a shell command: a line of a code fence or a span in backticks of two words or more, whose first word is a program of SHELL_PROGRAMS or a path, with the quotes of the first word kept."""
+    in_fence = False
+    candidates: List[str] = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        elif in_fence:
+            candidates.append(line.strip())
+        else:
+            candidates += CODE_SPAN.findall(line)
+    return [candidate for candidate in candidates if len(candidate.split()) > 1 and (candidate.lstrip('"').startswith("/") or candidate.split()[0] in SHELL_PROGRAMS)]
+
+
+def allow_pattern_matches(pattern: str, line: str) -> bool:
+    """Tell whether a Bash allow rule's pattern matches a command line: a star stands for any text."""
+    return re.fullmatch(".*".join(re.escape(part) for part in pattern.split("*")), line) is not None
+
+
 def command_modules(command: str) -> List[str]:
-    """Give the modules whose script a command of the settings file starts: the module after the brand, and for the wake adapter, the watcher's module too, its last word."""
+    """Give the keys of the modules whose script a command of the settings file starts: the key of the module's folder after the wired folder, and for the wake adapter, the watcher's module too, its last word."""
     words = command.split()
-    module = words[words.index(WIRED_OPTION) + 2]
+    module = path_key(words[words.index(WIRED_OPTION) + 2])
     return [module, words[-1]] if words[words.index(WIRED_OPTION) + 3] == "wake" else [module]
 
 
@@ -171,7 +179,7 @@ FILES = wiring_files(
         ("agent-claude", BRAND, "settings_file"),
         ("agent-claude", BRAND, "skill_files"),
         (ON_DEMAND_MODULE, "shared", "loading_files"),
-        ("worker-tiers", BRAND, "worker_definitions"),
+        ("worker-controls", BRAND, "worker_definitions"),
     ]
 )
 LAUNCH_FACTS = FILES["launch_facts"]
@@ -206,7 +214,7 @@ class StockSessionTest(unittest.TestCase):
         cls.programs = cls.base / "programs"
         for folder in (cls.home, cls.programs):
             folder.mkdir()
-        cls.startup_file = startup_file_for(Machine(machine_platform(platform.system()), cls.home, "/bin/zsh", refuse_windows_shell))
+        cls.startup_file = cls.home / ".zshrc"
         cls.startup_file.write_text(STARTUP_TEXT_BEFORE, encoding="utf-8")
         write_program(cls.programs / LAUNCH_FACTS.PROGRAM, FAKE_AGENT.format(python=sys.executable))
         write_program(cls.programs / "python3", PYTHON_WRAPPER.format(python=sys.executable))
@@ -218,7 +226,7 @@ class StockSessionTest(unittest.TestCase):
     def make_engine(cls) -> None:
         """Make the temporary engine root of links to the real parts, with its own `.local/`, and stop unless its code names that root as the engine's root."""
         cls.engine = link_engine_parts(cls.base / "engine", LINKED_PARTS)
-        cls.entry_script = cls.engine / "baseline" / "scripts" / "run.sh"
+        cls.entry_script = cls.engine / ENTRY_SCRIPT_FILE_NAME
         cls.bin_folder = cls.engine / LOCAL_FOLDER_NAME / ENGINE_BIN_FOLDER_NAME
         command = [sys.executable, "-c", "from baseline.file_names import ENGINE_ROOT; print(ENGINE_ROOT)"]
         finished = subprocess.run(command, cwd=str(cls.base), env={**cls.environment, "PYTHONPATH": str(cls.engine)}, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
@@ -238,7 +246,7 @@ class StockSessionTest(unittest.TestCase):
     @classmethod
     def run_words(cls, *words: str, cwd: Optional[Path] = None) -> subprocess.CompletedProcess:
         """Run the temporary engine's entry script with words, in the temporary environment."""
-        return subprocess.run(["bash", str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        return subprocess.run([sys.executable, str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
 
     @classmethod
     def launch(cls, cwd: Path, output_name: str) -> Dict[str, object]:
@@ -254,6 +262,11 @@ class StockSessionTest(unittest.TestCase):
         return cls.act_in({**cls.agent_environment, **cls.exported, **(extra or {})}, command, event)
 
     @classmethod
+    def act_words(cls, words: Sequence[str]) -> subprocess.CompletedProcess:
+        """Run an argument list as the orientation report runs a script part: with no shell, in the project, with the agent's environment and the session's exported values."""
+        return subprocess.run(list(words), cwd=str(cls.project), env={**cls.agent_environment, **cls.exported}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+
+    @classmethod
     def act_in(cls, environment: Mapping[str, str], command: str, event: object = None) -> subprocess.CompletedProcess:
         """Run a command as the agent runs an action, by the shell, in the project, with an environment and an event as JSON on standard input."""
         stdin = "" if event is None else json.dumps(event)
@@ -265,7 +278,7 @@ class StockSessionTest(unittest.TestCase):
     def run_flow(cls) -> None:
         """Create the profile with the fixture module, launch it in the project and alone, run the session's actions, and unwire everything."""
         cls.profile.parent.mkdir()
-        cls.created = cls.run_words("create-profile", "--folder", str(cls.profile), "--brand", BRAND)
+        cls.created = cls.run_words("create-profile", "--folder", str(cls.profile), "--brand", BRAND, "--name", PROFILE_NAME)
         if cls.created.returncode:
             raise AssertionError(f"the profile was not created: {cls.created.stderr}")
         shutil.copytree(FIXTURE_MODULE, cls.base / MODULES_FOLDER_NAME / FIXTURE_MODULE.name)
@@ -287,13 +300,16 @@ class StockSessionTest(unittest.TestCase):
     def read_wired_folder(cls) -> None:
         """Read what the launch in the project wrote: its files, log, places, settings, loads, and the profile as resolved."""
         cls.wired_files = files_under(cls.wired_folder)
+        cls.wired_documents = {relative: (cls.wired_folder / relative).read_text(encoding="utf-8") for relative in cls.wired_files if relative.endswith(".md")}
         cls.log = read_log(cls.wired_folder / WIRING_LOG_FILE_NAME)
         cls.alone_log = read_log(cls.alone_folder / WIRING_LOG_FILE_NAME)
         cls.places = read_places(cls.wired_folder)
         cls.settings = json.loads((cls.wired_folder / FILES["settings_file"].SETTINGS_FILE).read_text(encoding="utf-8"))
-        cls.resolved = resolve_profile_folder(str(cls.profile), str(cls.project_profile), str(cls.engine), str(cls.home), Issues())
+        cls.resolved = resolve_profile_folder(str(cls.profile), str(cls.project_profile), str(cls.engine), str(cls.home), Issues(), environ={})
         wrap = gather_procedures(cls.resolved.modules, Issues())["wrap"]
         cls.wrap_text = (cls.wired_folder / FILES["procedure_files"].procedure_path(wrap)).read_text(encoding="utf-8")
+        cold_wrap = gather_procedures(cls.resolved.modules, Issues())["cold-wrap"]
+        cls.cold_wrap_text = (cls.wired_folder / FILES["procedure_files"].procedure_path(cold_wrap)).read_text(encoding="utf-8")
         cls.loads = LOADS_FILE.read_loads(cls.wired_folder, BUDGETS_KEY)["loads"]
         cls.pieces = json.loads((cls.wired_folder / FILES["loading_files"].pieces_path(ON_DEMAND_KEY)).read_text(encoding="utf-8"))["pieces"]
         cls.report_parts = json.loads((cls.wired_folder / REPORT_PARTS_FILE.parts_file_path(ORIENTATION_KEY)).read_text(encoding="utf-8"))["parts"]
@@ -312,9 +328,9 @@ class StockSessionTest(unittest.TestCase):
         start_hooks = [hook for hook in hooks_of(cls.settings, "SessionStart") if not hook.get("asyncRewake")]
         cls.start_runs = [cls.act(hook["command"], start, {session_env_file_variable(BRAND): str(env_file)}) for hook in start_hooks]
         cls.exported = dict(match.groups() for match in map(EXPORT_LINE.match, env_file.read_text(encoding="utf-8").splitlines()) if match)
-        cls.script_part_runs = {part["name"]: cls.act(script_part_line(cls.engine, cls.wired_folder, part, cls.project)) for part in cls.report_parts if "script" in part}
+        cls.script_part_runs = {part["name"]: cls.act_words(script_part_words(cls.engine, cls.wired_folder, part)) for part in cls.report_parts if "script" in part}
 
-        cls.selected = cls.act(run_line(cls.engine, cls.wired_folder, FLOWS_KEY, FLOW_SELECT_SCRIPT, [FLOW_NAME]))
+        cls.selected = cls.act(run_line(cls.engine, cls.wired_folder, cls.engine / MODULES_FOLDER_NAME / FLOWS_MODULE, FLOW_SELECT_SCRIPT, [FLOW_NAME]))
         status_input = {"cwd": str(cls.project), "session_id": SESSION_ID, "model": {"display_name": MODEL_NAME}, "context_window": CONTEXT_WINDOW}
         without_identifier = {name: value for name, value in cls.agent_environment.items() if name != SESSION_ID_VARIABLE}
         cls.status_line = subprocess.run(["bash", "-c", cls.settings["statusLine"]["command"]], cwd=str(cls.project), env=without_identifier, input=json.dumps(status_input), capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
@@ -329,7 +345,7 @@ class StockSessionTest(unittest.TestCase):
 
         stop = {**start, "hook_event_name": "Stop", "background_tasks": [{"id": BACKGROUND_COMMAND, "status": "running"}]}
         cls.wake_runs = [cls.act(hook["command"], stop) for hook in hooks_of(cls.settings, "Stop") if hook.get("asyncRewake")]
-        cls.budgets_report = cls.act(run_line(cls.engine, cls.wired_folder, BUDGETS_KEY, BUDGETS_SCRIPT))
+        cls.budgets_report = cls.act(run_line(cls.engine, cls.wired_folder, cls.engine / MODULES_FOLDER_NAME / BUDGETS_MODULE, BUDGETS_SCRIPT))
 
     @classmethod
     def run_unlaunched_session(cls) -> None:
@@ -380,10 +396,10 @@ class StockSessionTest(unittest.TestCase):
         skipped = [Path(entry.path).name for entry in self.resolved.skipped]
         stock = sorted(path.name for path in STOCK_MODULES_FOLDER.iterdir() if path.is_dir())
         self.assertEqual(stock, sorted(set(folders + skipped) - {FIXTURE_MODULE.name}))
-        self.assertEqual(sorted(module.name for module in self.resolved.modules), sorted(self.places.module_folders))
+        self.assertEqual(sorted(module.key for module in self.resolved.modules), sorted(self.places.module_folders))
         self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_FILE_NAME}, set(self.wired_files))
 
-    def test_the_wired_folder_holds_every_procedure_and_the_always_on_file_with_pieces_of_several_modules(self) -> None:
+    def test_the_wired_folder_holds_every_procedure_and_the_always_on_file_with_its_pieces(self) -> None:
         procedures = gather_procedures(self.resolved.modules, Issues())
         self.assertTrue(procedures)
         for procedure in procedures.values():
@@ -400,6 +416,12 @@ class StockSessionTest(unittest.TestCase):
         for addition in added:
             self.assertIn(addition, records)
         self.assertLess(records.index(added[0]), records.index(added[1]))
+
+    def test_the_wired_cold_wrap_holds_the_additions_of_the_flows_module_and_the_atlas_module_in_that_order(self) -> None:
+        added = [re.split(r"^## .*$", (STOCK_MODULES_FOLDER / module / "content" / "amendments" / "cold-wrap.md").read_text(encoding="utf-8"), flags=re.M)[1].strip() for module in (FLOWS_MODULE, ATLAS_MODULE)]
+        for addition in added:
+            self.assertIn(addition, self.cold_wrap_text)
+        self.assertLess(self.cold_wrap_text.index(added[0]), self.cold_wrap_text.index(added[1]))
 
     def test_each_piece_loaded_on_demand_has_its_file_and_a_pointer_with_its_file_patterns(self) -> None:
         self.assertTrue(self.pieces)
@@ -418,7 +440,30 @@ class StockSessionTest(unittest.TestCase):
         commands = [hook["command"] for groups in self.settings["hooks"].values() for group in groups for hook in group["hooks"]] + [self.settings["statusLine"]["command"]]
         self.assertEqual({path_key(STOCK_MODULES_FOLDER / name) for name in EVENT_MODULES}, {module for command in commands for module in command_modules(command)})
         for command in commands:
-            self.assertTrue(command.startswith(f"{self.entry_script} run "), command)
+            self.assertTrue(command.startswith(f"{shlex.quote(sys.executable)} {shlex.quote(str(self.entry_script))} run "), command)
+
+    def test_every_script_line_of_the_wired_content_is_allowed_to_run_alone_and_with_arguments(self) -> None:
+        prefix = f"{shlex.quote(sys.executable)} {shlex.quote(str(self.entry_script))} run {WIRED_OPTION} {shlex.quote(str(self.wired_folder))} "
+        start = re.compile(re.escape(prefix) + r"(\S+) ([\w-]+)")
+        allowed = set(self.settings["permissions"]["allow"])
+        lines = set()
+        for relative, text in self.wired_documents.items():
+            found = [prefix + " ".join(match.groups()) for match in start.finditer(text)]
+            self.assertEqual(text.count(f"{shlex.quote(str(self.entry_script))} run "), len(found), relative)
+            lines.update(found)
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertIn(f"Bash({line})", allowed)
+            self.assertIn(f"Bash({line} *)", allowed)
+
+    def test_every_shell_command_line_of_the_wired_content_is_matched_by_an_allow_rule(self) -> None:
+        patterns = [rule[len("Bash(") : -1] for rule in self.settings["permissions"]["allow"] if rule.startswith("Bash(")]
+        found = 0
+        for relative, text in self.wired_documents.items():
+            for line in shell_command_lines(text):
+                found += 1
+                self.assertTrue(any(allow_pattern_matches(pattern, line) for pattern in patterns), f"{relative}: {line}")
+        self.assertTrue(found)
 
     # Tests: Session //
 
@@ -436,8 +481,12 @@ class StockSessionTest(unittest.TestCase):
             text = part["text"] if run is None else run.stdout
             if run is not None:
                 self.assertEqual(0, run.returncode, run.stderr)
-            self.assertTrue(text.strip(), part["name"])
-            self.assertIn(f"## {part['name']}\n\n{text.strip()}", report)
+            if text.strip():
+                self.assertIn(f"## {part['name']}\n\n{text.strip()}", report)
+            else:
+                self.assertNotIn(f"## {part['name']}\n", report)
+        self.assertEqual("", self.script_part_runs[VALUES_PART_NAME].stdout)
+        self.assertNotIn(f"## {VALUES_PART_NAME}\n", report)
 
     def test_the_status_line_prints_the_folder_the_model_and_each_handed_group(self) -> None:
         self.assertEqual(0, self.selected.returncode, self.selected.stderr)
@@ -468,7 +517,10 @@ class StockSessionTest(unittest.TestCase):
         self.assertEqual({SESSION_ID_VARIABLE: UNLAUNCHED_SESSION_ID}, unlaunched.exported)
         report = "".join(run.stdout for run in unlaunched.start_runs)
         for part in self.report_parts:
-            self.assertIn(f"## {part['name']}\n", report)
+            run = self.script_part_runs.get(part["name"])
+            if (part["text"] if run is None else run.stdout).strip():
+                self.assertIn(f"## {part['name']}\n", report)
+        self.assertNotIn(f"## {VALUES_PART_NAME}\n", report)
         self.assertEqual(0, unlaunched.status_line.returncode, unlaunched.status_line.stderr)
         self.assertIn(PROJECT_NAME, plain(unlaunched.status_line.stdout))
         self.assertEqual(1, len([run for run in unlaunched.edit_before if run.returncode == 2]))
@@ -497,7 +549,7 @@ class StockSessionTest(unittest.TestCase):
 
     def test_the_exempt_procedures_of_the_engine_profile_are_exempt_in_the_loads(self) -> None:
         exempt = {load["path"] for load in self.loads if load["exempt"]}
-        budgets = next(module for module in self.resolved.modules if module.name == BUDGETS_KEY)
+        budgets = next(module for module in self.resolved.modules if module.key == BUDGETS_KEY)
         procedures = gather_procedures(self.resolved.modules, Issues())
         expected = {FILES["procedure_files"].procedure_path(procedures[name]) for name in budgets.settings["exempt_procedures"]}
         self.assertTrue(expected)
@@ -506,8 +558,8 @@ class StockSessionTest(unittest.TestCase):
     # Tests: Project And Unwiring //
 
     def test_the_project_profile_is_laid_over_the_profile_when_the_launcher_starts_in_the_project(self) -> None:
-        self.assertEqual(wired_folder_of(self.profile, BRAND, PROFILE_NAME, PROJECT_NAME), self.wired_folder)
-        self.assertEqual(wired_folder_of(self.profile, BRAND, PROFILE_NAME), self.alone_folder)
+        self.assertEqual(wired_folder_of(self.profile, BRAND, str(self.project_profile)), self.wired_folder)
+        self.assertEqual(wired_folder_of(self.profile, BRAND), self.alone_folder)
         self.assertEqual(str(self.project_profile), self.agent_environment[PROJECT_PROFILE_FOLDER_VARIABLE])
         self.assertNotIn(PROJECT_PROFILE_FOLDER_VARIABLE, self.launched_alone["environment"])
         in_project, alone = self.prompt_lines
@@ -518,7 +570,8 @@ class StockSessionTest(unittest.TestCase):
         self.assertEqual(0, self.unwired.returncode, self.unwired.stdout + self.unwired.stderr)
         self.assertEqual(STARTUP_TEXT_BEFORE, self.startup_file.read_text(encoding="utf-8"))
         self.assertFalse(self.bin_folder.exists())
-        self.assertEqual([], files_under(self.wired_folder.parent.parent))
+        self.assertEqual([], files_under(self.profile / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME))
+        self.assertEqual([], files_under(self.profile / LOCAL_FOLDER_NAME / PROJECTS_FOLDER_NAME))
 
 
 if __name__ == "__main__":

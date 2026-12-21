@@ -2,7 +2,7 @@
 
 With `--check` it writes nothing, and exits 1 when the table in the README differs from the one that the module's `options` give. Exit 2 when the module's `module.json` or README cannot be read, the options are no object, or the README lacks the marker lines once each and in order.
 
-Usage: run.sh run <entry name> options-table <module folder> [--check]
+Usage: engine.py run <module path> options-table <module folder> [--check]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -28,12 +28,12 @@ OPTIONS_KEY = "options"
 # HELPERS ---------------------------------------------------------------- #
 
 
-def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
+def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Write a module's table of options into its README.")
     parser.add_argument("folder", help="the module's folder")
     parser.add_argument("--check", action="store_true", help="write nothing, and exit 1 when the table differs")
-    return parser.parse_args(argv)
+    return parser.parse_args(list(argv))
 
 
 def read_options(folder: Path) -> dict:
@@ -68,7 +68,7 @@ def update_table(folder: Path, check: bool) -> bool:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Write or check the table and give the exit code."""
-    arguments = parse_arguments(argv)
+    arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     folder = Path(arguments.folder)
     try:
         differed = update_table(folder, arguments.check)
@@ -84,4 +84,4 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 # EXECUTE ---------------------------------------------------------------- #
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

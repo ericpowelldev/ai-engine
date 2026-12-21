@@ -24,11 +24,12 @@ from baseline.file_names import (
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
+    TEMPLATES_FOLDER_NAME,
 )
 from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from lib.files.python_file import load_python_file
 from lib.names.names import path_key
-from lib.runs.runs import run_line
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, run_line
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 RUNNER_FOLDER = MODULE_FOLDER / "utils" / "runner"
@@ -87,7 +88,7 @@ class RunnerWiringTest(unittest.TestCase):
         programs = cls.root / "programs"
         programs.mkdir()
         (programs / "python3").symlink_to(sys.executable)
-        cls.engine = link_engine_parts(cls.root / "engine", (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME))
+        cls.engine = link_engine_parts(cls.root / "engine", (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME))
         stock = write_stock_profile(cls.engine)
         cls.fixtures = cls.root / "fixtures"
         shutil.copytree(FIXTURES, cls.fixtures)
@@ -95,7 +96,7 @@ class RunnerWiringTest(unittest.TestCase):
         write_json(cls.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, "brands": [BRAND]})
         modules = [{"path": str(folder)} for folder in (*HANDLER_FOLDERS, MODULE_FOLDER, AGENT_MODULE_FOLDER)]
         write_json(cls.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
-        cls.result = wire_profile(str(cls.profile), BRAND, engine_root=str(cls.engine), stock_profile_folder=str(stock), home_folder=str(cls.home), platform=PLATFORM)
+        cls.result = wire_profile(str(cls.profile), BRAND, engine_root=str(cls.engine), stock_profile_folder=str(stock), home_folder=str(cls.home), platform=PLATFORM, environ={})
         cls.environ = {
             "HOME": str(cls.home),
             "PATH": os.pathsep.join([str(programs), "/usr/bin", "/bin"]),
@@ -109,7 +110,7 @@ class RunnerWiringTest(unittest.TestCase):
 
     def run_script(self, script: str, *arguments: str) -> subprocess.CompletedProcess:
         """Run one of this module's scripts through the entry script of the temporary engine, as the agent runs it in a session of the wired folder."""
-        command = run_line(str(self.engine), str(self.result.wired_folder), MODULE_NAME, script, arguments)
+        command = run_line(str(self.engine), str(self.result.wired_folder), MODULE_FOLDER, script, arguments)
         return subprocess.run(["bash", "-c", command], capture_output=True, text=True, env=self.environ, cwd=str(self.root), timeout=TIMEOUT_SECONDS)
 
     # The Wiring //
@@ -147,7 +148,7 @@ class RunnerWiringTest(unittest.TestCase):
         self.assertEqual(listed.returncode, 0, listed.stderr)
         inventory = json.loads(inventory_file.read_text(encoding="utf-8"))
         sources = {item["source"] for area in inventory["areas"] for item in area["items"]}
-        self.assertEqual(sources, {path_key(self.fixtures / "tidy-module"), *(path_key(folder) for folder in HANDLER_FOLDERS)})
+        self.assertEqual(sources, {MODULE_NAME, path_key(self.fixtures / "tidy-module"), *(path_key(folder) for folder in HANDLER_FOLDERS)})
         refused = self.run_script("gate", str(inventory_file), str(run_folder))
         self.assertEqual(refused.returncode, 1)
         self.assertIn("no ledger", refused.stdout)
@@ -169,12 +170,25 @@ class RunnerPartsTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(os.path.realpath(temporary.name))
 
-    def test_an_items_file_names_its_source_by_the_module_beside_its_folder_and_leaves_out_a_bad_item(self) -> None:
+    def test_a_module_with_no_items_and_no_content_type_folder_gets_the_items_of_this_module(self) -> None:
+        bare = self.root / "bare"
+        bare.mkdir()
+        items = audit_runner.module_items(None, audit_runner.AuditTarget(bare, path_key(bare)))
+        self.assertTrue(items)
+        self.assertEqual({item["source"] for item in items}, {MODULE_NAME})
+
+    def test_the_target_of_this_module_gets_its_items_once(self) -> None:
+        items = audit_runner.module_items(None, audit_runner.AuditTarget(MODULE_FOLDER, MODULE_NAME))
+        ids = [item["id"] for item in items]
+        self.assertTrue(ids)
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_an_items_file_names_its_source_by_the_module_key_of_the_module_beside_its_folder_and_leaves_out_a_bad_item(self) -> None:
         items_file = self.root / "pantry" / "audit" / "items.json"
-        write_json(self.root / "pantry" / MODULE_FILE_NAME, {"name": "larder"})
+        key = path_key(self.root / "pantry")
         write_json(items_file, [{"name": "jars", "question": "Are the jars labelled?", "evidence": "Each label"}, {"name": "lids"}])
         items, problem = audit_runner.file_items(items_file)
-        self.assertEqual((problem, [(item["id"], item["source"]) for item in items]), ("", [("larder:jars", "larder")]))
+        self.assertEqual((problem, [(item["id"], item["source"]) for item in items]), ("", [(f"{key}:jars", key)]))
         write_json(items_file, {"jars": []})
         self.assertIsNone(audit_runner.file_items(items_file)[0])
 

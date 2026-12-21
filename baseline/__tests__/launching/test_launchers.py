@@ -1,4 +1,4 @@
-"""Tests of the launcher files: their names, their texts, the record, and the entry on the machine's path that the first one adds."""
+"""Tests of the launcher files: their names, their texts, the record, and the lines that put their folder on the path."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,31 +8,44 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import write_program
-from baseline.__tests__.launching.launching_test_case import FakeWindowsShell, LaunchingTestCase
+from baseline.__tests__.engine_test_helpers import write_json, write_program
+from baseline.__tests__.launching.launching_test_case import LaunchingTestCase
+from baseline.file_names import LOCAL_FOLDER_NAME, RECORD_FILE_NAME
 from baseline.launching.launch_facts import LaunchFacts
-from baseline.launching.launcher_texts import CMD_SUFFIX, launch_words
+from baseline.launching.launcher_texts import CMD_SUFFIX, SHELL_PYTHON_COMMAND, WINDOWS_PYTHON_COMMAND, launch_words
 from baseline.launching.launchers import (
     LAUNCHERS_KEY,
+    POSIX_PATH_INTRO,
+    WINDOWS_PATH_INTRO,
+    launcher_clash_line,
+    path_lines,
+    read_record,
     remove_all_launchers,
     remove_launchers_of_gone_profiles,
     remove_profile_launchers,
     write_profile_launchers,
+    write_record,
 )
-from baseline.launching.path_entry import PATH_KEY, WINDOWS, bin_folder_of, path_block
+from baseline.launching.machine import WINDOWS, bin_folder_of
 from baseline.profiles.known import add_known_profile
+from lib.names.names import launcher_name
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-BASH = shutil.which("bash")
+SHELL = "/bin/sh"
 FACTS = {"brandx": LaunchFacts("brandx-agent", "BRANDX_HOME"), "brandy": LaunchFacts("brandy-agent", "BRANDY_HOME")}
 
 # Prints each argument it is given on a line of its own.
-ECHO_SCRIPT = '#!/usr/bin/env bash\nfor word in "$@"; do printf "%s\\n" "$word"; done\n'
+ECHO_SCRIPT = 'import sys\nfor word in sys.argv[1:]:\n    print(word)\n'
+
+# Starts the Python that runs the tests, as python3 on the launcher's path.
+PYTHON_WRAPPER = '#!/bin/sh\nexec "{python}" "$@"\n'
 
 # CORE - LAUNCHERS TESTS ---------------------------------------------------------------- #
 
@@ -75,68 +88,94 @@ class TestWritingLaunchers(LaunchersTestCase):
         entry = self.record()[LAUNCHERS_KEY]["brandx-bakery"]
         self.assertEqual((entry["profile"], entry["brand"]), (str(folder), "brandx"))
 
-    def test_the_first_launcher_adds_the_entry_on_the_path_once(self) -> None:
+    def test_writing_launchers_writes_no_startup_file_and_records_no_path(self) -> None:
         self.write(self.profile("bakery"), "bakery")
         self.write(self.profile("catering"), "catering")
-        text = (self.home / ".zshrc").read_text()
-        self.assertEqual(text.count(path_block(str(self.bin))), 1)
-        self.assertIn(PATH_KEY, self.record())
-
-    def test_no_launcher_adds_no_entry_on_the_path(self) -> None:
-        self.write(self.profile("bakery"), "bakery", ("brandz",))
         self.assertFalse((self.home / ".zshrc").exists())
-        self.assertNotIn(PATH_KEY, self.record())
+        self.assertFalse((self.home / ".bashrc").exists())
+        self.assertNotIn("path", self.record())
+
+    def test_the_launch_call_names_the_program(self) -> None:
+        words = launch_words(Path("/e"), Path("/p"), "brandx", "brandx-agent")
+        self.assertIn("--program", words)
+        position = words.index("--program")
+        self.assertEqual(words[position + 1], "brandx-agent")
+        self.assertLess(position + 1, words.index("--"))
+
+    def test_the_path_lines_are_given_only_when_the_path_lacks_the_folder(self) -> None:
+        mac = path_lines(self.bin, "mac", str(self.programs))
+        self.assertEqual(mac[0], POSIX_PATH_INTRO)
+        self.assertIn(str(self.bin), mac[1])
+        self.assertTrue(mac[1].startswith("export PATH="))
+        windows = path_lines(self.bin, WINDOWS, str(self.programs))
+        self.assertEqual(windows[0], WINDOWS_PATH_INTRO)
+        self.assertIn(str(self.bin), windows[1])
+        self.assertEqual(path_lines(self.bin, "mac", os.pathsep.join([str(self.programs), str(self.bin)])), [])
 
     def test_a_launcher_makes_the_launch_call_with_its_arguments(self) -> None:
         self.root = self.base / 'engine "$HOME" `x`'
         self.bin = bin_folder_of(self.root)
-        script = self.root / "baseline" / "scripts" / "run.sh"
+        script = self.root / ENTRY_SCRIPT_FILE_NAME
         script.parent.mkdir(parents=True)
         script.write_text(ECHO_SCRIPT)
+        write_program(self.programs / SHELL_PYTHON_COMMAND, PYTHON_WRAPPER.format(python=sys.executable))
         folder = self.profile("shop $1 'a' \"b\"")
         self.write(folder, "bakery")
         result = subprocess.run(
-            [BASH, str(self.bin / "brandx-bakery"), "two words", "$HOME"],
+            [SHELL, str(self.bin / "brandx-bakery"), "two words", "$HOME"],
             capture_output=True, text=True, timeout=30, check=True,
-            env={"HOME": str(self.home), "PATH": os.path.dirname(BASH)},
+            env={"HOME": str(self.home), "PATH": str(self.programs)},
         )
-        expected = launch_words(self.root, folder, "brandx")[1:] + ["two words", "$HOME"]
+        expected = launch_words(self.root, folder, "brandx", FACTS["brandx"].program)[1:] + ["two words", "$HOME"]
         self.assertEqual(result.stdout.splitlines(), expected)
+        self.assertNotIn("bash", (self.bin / "brandx-bakery").read_text())
 
-    def test_windows_gets_a_batch_file_too_and_the_user_path_entry(self) -> None:
-        self.windows = FakeWindowsShell("String", r"C:\tools")
+    def test_windows_gets_a_batch_file_too_and_no_user_path(self) -> None:
         self.write(self.profile("bakery"), "bakery", platform=WINDOWS)
         batch = (self.bin / ("brandx-bakery" + CMD_SUFFIX)).read_bytes()
         self.assertTrue(batch.endswith(b"\r\n"))
         self.assertNotIn(b"\n", batch.replace(b"\r\n", b""))
         self.assertIn(b"%*", batch)
+        self.assertIn(WINDOWS_PYTHON_COMMAND.encode(), batch)
+        self.assertIn(ENTRY_SCRIPT_FILE_NAME.encode(), batch)
+        self.assertNotIn(b"bash", batch.lower())
         self.assertIn("brandx-bakery" + CMD_SUFFIX, self.record()[LAUNCHERS_KEY])
-        self.assertIn(str(self.bin).replace("/", "\\"), self.windows.value)
         self.assertFalse((self.home / ".zshrc").exists())
 
     def test_writing_again_changes_nothing(self) -> None:
         folder = self.profile("bakery")
         self.write(folder, "bakery")
         launcher = self.bin / "brandx-bakery"
-        before = (launcher.read_bytes(), self.record(), (self.home / ".zshrc").read_text())
+        before = (launcher.read_bytes(), self.record())
         self.assertEqual(self.write(folder, "bakery"), [])
-        self.assertEqual((launcher.read_bytes(), self.record(), (self.home / ".zshrc").read_text()), before)
+        self.assertEqual((launcher.read_bytes(), self.record()), before)
 
 
 class TestLaunchersThatAreRefused(LaunchersTestCase):
     """A launcher that is not written."""
 
-    def test_a_second_known_profile_with_a_taken_name_gets_none(self) -> None:
+    def test_a_profile_known_second_whose_launcher_name_is_taken_gets_none_with_one_line_naming_both_folders(self) -> None:
         first, second = self.profile("one"), self.profile("two")
-        add_known_profile(self.root, "bakery", first)
-        add_known_profile(self.root, "bakery", second)
+        for folder in (first, second):
+            write_json(folder / "profile.json", {"name": "bakery", "brands": ["brandx"]})
+        add_known_profile(self.root, first)
+        add_known_profile(self.root, second)
         self.write(first, "bakery")
-        launcher = (self.bin / "brandx-bakery").read_bytes()
+        launcher = (self.bin / launcher_name("brandx", "bakery")).read_bytes()
         lines = self.write(second, "bakery")
-        self.assertEqual(len(lines), 1)
-        self.assertIn(str(first), lines[0])
-        self.assertEqual((self.bin / "brandx-bakery").read_bytes(), launcher)
-        self.assertEqual(self.record()[LAUNCHERS_KEY]["brandx-bakery"]["profile"], str(first))
+        self.assertEqual(lines, [launcher_clash_line(str(first), str(second), launcher_name("brandx", "bakery"), "brandx")])
+        self.assertEqual((self.bin / launcher_name("brandx", "bakery")).read_bytes(), launcher)
+        self.assertEqual(self.record()[LAUNCHERS_KEY][launcher_name("brandx", "bakery")]["profile"], str(first))
+
+    def test_a_name_another_known_profile_has_for_another_brand_keeps_its_launcher(self) -> None:
+        first, second = self.profile("one"), self.profile("two")
+        write_json(first / "profile.json", {"name": "bakery", "brands": ["brandy"]})
+        write_json(second / "profile.json", {"name": "bakery", "brands": ["brandx"]})
+        add_known_profile(self.root, first)
+        add_known_profile(self.root, second)
+        lines = self.write(second, "bakery", ("brandx",))
+        self.assertEqual(lines, [])
+        self.assertTrue((self.bin / launcher_name("brandx", "bakery")).is_file())
 
     def test_a_launcher_of_another_profile_is_not_written_over(self) -> None:
         first, second = self.profile("one"), self.profile("two")
@@ -218,6 +257,60 @@ class TestRemovingLaunchers(LaunchersTestCase):
         self.assertEqual(remove_all_launchers(self.root), [])
         self.assertEqual(list(self.bin.iterdir()), [])
         self.assertEqual(self.record()[LAUNCHERS_KEY], {})
+
+
+@unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "folder modes do not stop this process")
+class TestFailedWrites(LaunchersTestCase):
+    """A folder that cannot be written gives a line and leaves the record true."""
+
+    def lock(self, folder: Path) -> None:
+        """Make a folder read-only until the test ends."""
+        os.chmod(folder, 0o500)
+        self.addCleanup(os.chmod, folder, 0o700)
+
+    def test_a_launcher_folder_that_cannot_be_written_gives_a_line_and_records_nothing(self) -> None:
+        self.bin.mkdir(parents=True)
+        self.lock(self.bin)
+        lines = self.write(self.profile("bakery"), "bakery")
+        self.assertEqual(len(lines), 1)
+        self.assertIn("was not written", lines[0])
+        self.assertEqual(self.record()[LAUNCHERS_KEY], {})
+        self.assertEqual(list(self.bin.iterdir()), [])
+
+    def test_a_launcher_that_cannot_be_removed_keeps_its_entry(self) -> None:
+        self.write(self.profile("bakery"), "bakery")
+        self.lock(self.bin)
+        lines = remove_all_launchers(self.root)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("was not removed", lines[0])
+        self.assertEqual(list(self.record()[LAUNCHERS_KEY]), ["brandx-bakery"])
+        self.assertTrue((self.bin / "brandx-bakery").exists())
+
+    def test_a_record_that_cannot_be_written_gives_its_line(self) -> None:
+        self.write(self.profile("bakery"), "bakery")
+        self.lock(self.bin.parent)
+        lines = remove_all_launchers(self.root)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("record of launchers could not be written", lines[0])
+
+
+class TestRecord(LaunchingTestCase):
+    """The record of the launchers."""
+
+    def test_no_record_reads_as_empty(self) -> None:
+        self.assertEqual(read_record(self.root), {})
+
+    def test_a_written_record_reads_back_and_is_replaced_whole(self) -> None:
+        write_record(self.root, {"a": 1, "b": {"c": [1, 2]}})
+        self.assertEqual(read_record(self.root), {"a": 1, "b": {"c": [1, 2]}})
+        write_record(self.root, {"d": True})
+        self.assertEqual(read_record(self.root), {"d": True})
+
+    def test_an_unreadable_record_raises(self) -> None:
+        (self.root / LOCAL_FOLDER_NAME).mkdir()
+        (self.root / LOCAL_FOLDER_NAME / RECORD_FILE_NAME).write_text("[1]", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            read_record(self.root)
 
 
 # EXECUTE ---------------------------------------------------------------- #

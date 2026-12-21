@@ -1,4 +1,4 @@
-"""The form of a handed piece of content loaded on demand: its name, its content-type, its body, and an optional description, file patterns, input, groups of keys per brand, and entry name of the module that brought it."""
+"""The form of a handed piece of content loaded on demand: its name, its content-type, its body, and an optional description, file patterns, input, groups of keys per brand, and folder of the module that brought it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional, Sequence
 
-from lib.documents.routing import filetype_problem
-from lib.forms.handed import add_brought_by, brought_by_problem, content_type_problem, is_text, name_problem
+from lib.documents.routing import filetypes_problem
+from lib.forms.handed import add_module_folder, content_type_problem, is_text, module_folder_problem, name_problem
 from lib.forms.procedure import add_input_and_brand_keys, input_and_brand_keys_problem
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -19,14 +19,8 @@ ON_DEMAND_PIECE = "on_demand_piece"
 
 def _filetypes_problem(value: dict) -> Optional[str]:
     """Return what is wrong with the optional file patterns of a piece, or None."""
-    patterns = value.get("filetypes", [])
-    if not isinstance(patterns, list) or not all(is_text(pattern) for pattern in patterns):
-        return "the value's filetypes are not a list of texts"
-    for pattern in patterns:
-        problem = filetype_problem(pattern)
-        if problem:
-            return f"the value's {problem}"
-    return None
+    problem = filetypes_problem(value.get("filetypes", []))
+    return f"the value's {problem}" if problem else None
 
 
 # CORE - ON-DEMAND PIECE FORM ---------------------------------------------------------------- #
@@ -40,12 +34,12 @@ def build_on_demand_piece(
     filetypes: Sequence[str] = (),
     input_hint: Optional[str] = None,
     brand_keys: Optional[Mapping[str, Mapping[str, Any]]] = None,
-    brought_by: Optional[str] = None,
+    module_folder: Optional[str] = None,
 ) -> dict:
     """Build a handed piece of content loaded on demand, leaving out an input, groups of keys, or a bringing module that are not given."""
     value = {"name": name, "content_type": content_type, "description": description, "body": body, "filetypes": list(filetypes)}
     add_input_and_brand_keys(value, input_hint, brand_keys)
-    return add_brought_by(value, brought_by)
+    return add_module_folder(value, module_folder)
 
 
 def on_demand_piece_problem(value: Any) -> Optional[str]:
@@ -61,5 +55,5 @@ def on_demand_piece_problem(value: Any) -> Optional[str]:
         or content_type_problem(value)
         or _filetypes_problem(value)
         or input_and_brand_keys_problem(value)
-        or brought_by_problem(value)
+        or module_folder_problem(value)
     )

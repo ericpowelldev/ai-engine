@@ -9,13 +9,15 @@ import unittest
 from pathlib import Path
 
 from baseline.content.validator import load_validator, run_validator
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 UTILS_FOLDER = MODULE_FOLDER / "utils" / "checks"
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "utils" / "checks"
-MINIMAL = {"name": "tidy-desk", "when": "prompt", "on_finding": "warns", "script": "check.sh"}
+VALIDATE = load_python_file(UTILS_FOLDER / "validate.py")
+MINIMAL = {"name": "tidy-desk", "when": "prompt", "on_finding": "warns", "script": "check.py"}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -50,12 +52,12 @@ class InvalidCheckTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
-    def check_folder(self, declaration, name: str = "tidy-desk", script: str = "check.sh") -> Path:
+    def check_folder(self, declaration, name: str = "tidy-desk", script: str = "check.py") -> Path:
         """Make a check folder with the declaration and a script file, giving its path."""
         folder = self.root / name
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir()
-        (folder / script).write_text("exit 0\n", encoding="utf-8")
+        (folder / script).write_text("raise SystemExit(0)\n", encoding="utf-8")
         text = declaration if isinstance(declaration, str) else json.dumps(declaration)
         (folder / "check.json").write_text(text, encoding="utf-8")
         return folder
@@ -101,9 +103,13 @@ class InvalidCheckTest(unittest.TestCase):
         self.assertIn("on_finding", self.problem_of({**MINIMAL, "on_finding": "stops"}))
 
     def test_the_script_must_be_a_file_inside_the_folder(self) -> None:
-        self.assertIn("is not a file", self.problem_of({**MINIMAL, "script": "absent.sh"}))
-        self.assertIn("inside", self.problem_of({**MINIMAL, "script": "../outside.sh"}))
-        self.assertIn("inside", self.problem_of({**MINIMAL, "script": str(self.root / "outside.sh")}))
+        self.assertIn("is not a file", self.problem_of({**MINIMAL, "script": "absent.py"}))
+        self.assertIn("inside", self.problem_of({**MINIMAL, "script": "../outside.py"}))
+        self.assertIn("inside", self.problem_of({**MINIMAL, "script": str(self.root / "outside.py")}))
+
+    def test_a_script_that_is_not_a_python_file_is_a_problem(self) -> None:
+        problem = self.problem_of({**MINIMAL, "script": "check.sh"}, script="check.sh")
+        self.assertEqual(problem, VALIDATE.NOT_PYTHON_PROBLEM.format(script="check.sh"))
 
     def test_a_file_pattern_that_can_never_match_is_a_problem_that_names_the_form_to_use(self) -> None:
         for pattern, word in (("labels/*.{txt,md}", "brace"), ("labels/{a}/*.txt", "brace"), ("./labels/*.txt", "without")):
@@ -120,6 +126,7 @@ class InvalidCheckTest(unittest.TestCase):
             ("enabled", "yes", "enabled"),
             ("wiring", [], "wiring"),
             ("wiring", {"platforms": "mac"}, "platforms"),
+            ("wiring", {"some-brand": 5}, "group for one brand"),
         ):
             with self.subTest(field=field, value=value):
                 self.assertIn(word, self.problem_of({**MINIMAL, field: value}))

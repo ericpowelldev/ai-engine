@@ -1,22 +1,17 @@
-"""Tests of the parts that watchers share: an event's text fields, the waits, the newest-runner mark, and a file's last write."""
+"""Tests of the parts that watchers share: the waits, the newest-runner mark, and a file's last write."""
 
 # IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
 
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-from lib.sessions.watching import SECONDS_PER_MINUTE, SHORTEST_STEP_SECONDS, is_newest, last_write, minutes, step_seconds, take_over, text_of
+from lib.sessions.watching import SECONDS_PER_MINUTE, SHORTEST_STEP_SECONDS, is_newest, last_write, minutes, step_seconds, take_over
 
 # CORE - WATCHING TESTS ---------------------------------------------------------------- #
-
-
-class TextOfTest(unittest.TestCase):
-    def test_gives_a_text_field_or_an_empty_text(self) -> None:
-        self.assertEqual(text_of({"key": "value"}, "key"), "value")
-        self.assertEqual(text_of({}, "key"), "")
-        self.assertEqual(text_of({"key": 5}, "key"), "")
 
 
 class StepSecondsTest(unittest.TestCase):

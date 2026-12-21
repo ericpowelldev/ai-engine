@@ -17,6 +17,8 @@ from typing import Any, Dict, Optional, Tuple
 
 from lib.files.files import write_whole
 from lib.files.python_file import load_python_file
+from lib.options.number_checks import is_number
+from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
 from lib.sessions import watching
 from lib.sessions.values import session_folder
 from lib.sessions.watching import Clock
@@ -26,8 +28,6 @@ from lib.transcripts.readers import load_reader
 cold_wrap_settings = load_python_file(Path(__file__).resolve().parent / "cold_wrap_settings.py", once=True)
 GIVE_UP_SECONDS = cold_wrap_settings.GIVE_UP_SECONDS
 IDLE_SECONDS = cold_wrap_settings.IDLE_SECONDS
-STATE_FOLDER = cold_wrap_settings.STATE_FOLDER
-TRANSCRIPT_READER = cold_wrap_settings.TRANSCRIPT_READER
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -78,7 +78,7 @@ def state_files(state_folder: str, session_id: str) -> Optional[Tuple[Path, Path
 
 def number_of(value: object, default: float) -> float:
     """Give a stored number, or the default for anything else."""
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else default
+    return float(value) if is_number(value) else default
 
 
 def read_progress(path: Path) -> Progress:
@@ -172,14 +172,14 @@ def watch_until_idle(settings: Dict[str, Any], reader, transcript: Path, files: 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def watch_session(session_id: str, transcript: str, wired_folder: Path, entry_name: str, clock: Clock) -> Optional[str]:
-    """Become the session's newest watcher and watch the session, with the settings of the module's entry in the wired folder. Give the wake message, or None when the settings, the session, the transcript, or the reader cannot be used."""
-    settings = cold_wrap_settings.read_cold_wrap_settings(wired_folder, entry_name)
-    files = state_files(settings[STATE_FOLDER], session_id) if settings else None
+def watch_session(session_id: str, transcript: str, wired_folder: Path, module_key: str, clock: Clock) -> Optional[str]:
+    """Become the session's newest watcher and watch the session, with the settings of the module in the wired folder. Give the wake message, or None when the settings, the session, the transcript, or the reader cannot be used."""
+    settings = cold_wrap_settings.read_cold_wrap_settings(wired_folder, module_key)
+    files = state_files(settings[STATE_FOLDER_KEY], session_id) if settings else None
     if settings is None or files is None or not transcript:
         return None
     try:
-        reader = load_reader(settings[TRANSCRIPT_READER])
+        reader = load_reader(settings[TRANSCRIPT_READER_KEY])
     except ImportError:
         return None
     name = watching.take_over(files[0])

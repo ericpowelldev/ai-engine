@@ -1,20 +1,20 @@
 # How the collector fills the ledger
 
-The README of this module gives the ledger's lines. An action at the end of a turn, of a worker, and of a session reads the agent's event input and runs the collector, which reads only what each transcript gained since its stored position, through the transcript reader handed for the brand. This document gives the detail a maintainer or a brand's wiring meets: the usage settings file, the neutral event, how one run turns transcripts into lines, and the files the collector keeps beside the ledger. The collector prints nothing and never blocks or holds up a session.
+The document `ledger.md` gives the ledger's lines. An action at the end of a turn, of a worker, and of a session reads the agent's event input and runs the collector, which reads only what each transcript gained since its stored position, through the transcript reader handed for the brand. This document gives the detail a maintainer or a brand's wiring meets: the usage settings file, the neutral event, how one run turns transcripts into lines, and the files the collector writes beside the ledger. The collector prints nothing and never blocks or holds up a session.
 
 ## The usage settings file
 
-The shared wiring, `wiring/shared/usage_settings_file.py`, runs in the read phase and writes the usage settings file, `<entry name>/usage.json` in the wired folder, where `<entry name>` is the module's entry name in the load order. Its keys are named in `utils/ledger/usage_settings.py`:
+The shared wiring, `wiring/shared/usage_settings_file.py`, runs in the read phase and writes the usage settings file, `<module key>/usage.json` in the wired folder. Its keys are named in `utils/ledger/usage_settings.py`:
 
 | Key | What it holds |
 |---|---|
-| `ledger_folder` | The ledger's folder: the folder named after the entry name in the profile's folder of module data |
+| `ledger_folder` | The ledger's folder: the folder named after the module's key in the profile's folder of module data |
 | `state_folder` | The profile's state folder, where the session's values are |
 | `transcript_reader` | The absolute path of the transcript reader handed for the brand, in the form `transcript_reader` of the engine's library, the last one handed counting |
 | `profile` | The name of the profile being wired |
 | `project` | The name of the project's profile laid over it, or an empty text |
 
-Without a transcript reader handed for the brand, the file is not written, with a wiring issue. The scripts find the file by their own entry name in the wired folder given to them, and a file that is missing or not of its form makes the collector do nothing and the reports stop.
+Without a transcript reader handed for the brand, the file is not written, with a wiring issue. The scripts find the file by their own module's key in the wired folder given to them, and a file that is missing or not of its form makes the collector do nothing and the reports stop.
 
 ## The neutral event
 

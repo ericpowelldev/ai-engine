@@ -13,9 +13,11 @@ from typing import List
 
 from baseline.__tests__.scripts.temporary_engine_case import BRAND, TemporaryEngineTestCase
 from baseline.file_names import LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
-from baseline.launching.path_entry import bin_folder_of
+from baseline.launching.launchers import path_lines
+from baseline.launching.machine import bin_folder_of
 from baseline.profiles.known import list_known_profiles
 from baseline.scripts import register
+from baseline.scripts.script_output import USAGE_EXIT_CODE
 from lib.names.names import launcher_name
 
 # CORE - REGISTER TESTS ---------------------------------------------------------------- #
@@ -36,32 +38,47 @@ class RegisterTest(TemporaryEngineTestCase):
             code = register.main([str(folder)], environ=dict(os.environ), engine_root=str(self.engine), machine=self.machine())
         return code, output.getvalue().splitlines(), stderr.getvalue()
 
-    def known(self) -> List[tuple]:
-        """List the known profiles as (name, path)."""
-        return [(entry.name, entry.path) for entry in list_known_profiles(self.engine)[0]]
+    def known(self) -> List[str]:
+        """List the paths of the known profiles."""
+        return [entry.path for entry in list_known_profiles(self.engine)[0]]
+
+    def test_an_abbreviated_option_is_refused_and_the_usage_names_the_entry_script(self) -> None:
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as refused:
+            register.parse_arguments(["--fol", "x"])
+        self.assertEqual(refused.exception.code, USAGE_EXIT_CODE)
+        self.assertTrue(stderr.getvalue().startswith(f"usage: engine.py {register.SCRIPT_NAME}"))
 
     def test_each_profile_under_the_folder_is_known_and_one_with_brands_is_wired_with_its_launcher(self) -> None:
         code, lines, stderr = self.register(self.tree)
         self.assertEqual((code, stderr), (0, ""))
-        self.assertEqual(sorted(self.known()), [("bakery", str(self.bakery)), ("shop", str(self.project_profile))])
-        self.assertEqual(len(lines), 2)
-        self.assertTrue(self.wired_folder(self.bakery, "bakery").is_dir())
+        self.assertEqual(sorted(self.known()), sorted([str(self.bakery), str(self.project_profile)]))
+        self.assertEqual(len(lines), 4)
+        self.assertTrue(self.wired_folder(self.bakery).is_dir())
         self.assertTrue((bin_folder_of(self.engine) / launcher_name(BRAND, "bakery")).is_file())
         self.assertFalse((self.project_profile / LOCAL_FOLDER_NAME).exists())
         [bakery_line] = [line for line in lines if str(self.bakery) in line]
         self.assertIn(launcher_name(BRAND, "bakery"), bakery_line)
 
+    def test_register_prints_the_path_lines_once_when_a_profile_gets_a_launcher(self) -> None:
+        self.make_profile(self.tree / "profiles" / "catering", {"name": "catering", "brands": [BRAND]})
+        code, lines, stderr = self.register(self.tree)
+        self.assertEqual((code, stderr), (0, ""))
+        intro = path_lines(bin_folder_of(self.engine), self.machine().platform, os.environ.get("PATH", ""))[0]
+        self.assertEqual(lines.count(intro), 1)
+        self.assertFalse((self.home / ".zshrc").exists())
+
     def test_the_folder_itself_is_a_profile_when_it_has_a_profile_file(self) -> None:
         code, lines, _stderr = self.register(self.bakery)
         self.assertEqual(code, 0)
-        self.assertEqual(len(lines), 1)
-        self.assertEqual(self.known(), [("bakery", str(self.bakery))])
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(self.known(), [str(self.bakery)])
 
     def test_an_unreadable_profile_file_is_skipped_with_its_line_and_the_rest_go_on(self) -> None:
         (self.project_profile / PROFILE_FILE_NAME).write_text("{ not json", encoding="utf-8")
         code, lines, _stderr = self.register(self.tree)
         self.assertEqual(code, 0)
-        self.assertEqual(self.known(), [("bakery", str(self.bakery))])
+        self.assertEqual(self.known(), [str(self.bakery)])
         self.assertTrue(any("skipped" in line and str(self.project_profile) in line for line in lines))
 
     def test_a_folder_without_a_profile_registers_nothing(self) -> None:

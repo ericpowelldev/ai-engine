@@ -7,7 +7,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Dict, Iterable, List, Mapping, Optional
 
 from baseline.content.entry import FILETYPES_KEY, WIRING_KEY, Entry
-from lib.documents.routing import filetype_problem, wiring_problem
+from baseline.launching.machine import LINUX, MAC, WINDOWS
+from lib.documents.routing import filetypes_problem, wiring_problem
 
 if TYPE_CHECKING:
     from baseline.content.gather import ContentType
@@ -15,7 +16,8 @@ if TYPE_CHECKING:
 # CONSTANTS ---------------------------------------------------------------- #
 
 AGENT_ROLES = ("main", "workers")
-PLATFORMS = ("linux", "mac", "windows")
+MAIN_ROLE, WORKERS_ROLE = AGENT_ROLES
+PLATFORMS = (LINUX, MAC, WINDOWS)
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -38,17 +40,6 @@ def _wiring_group_problem(group: object, known_brands: Iterable[str]) -> Optiona
     return None
 
 
-def _filetypes_problem(patterns: object) -> Optional[str]:
-    """Return what is wrong with a list of file patterns, or None."""
-    if not isinstance(patterns, list) or not all(isinstance(item, str) and item for item in patterns):
-        return f"{FILETYPES_KEY} must be a list of text"
-    for pattern in patterns:
-        problem = filetype_problem(pattern)
-        if problem:
-            return problem
-    return None
-
-
 # CORE - ENTRY ROUTING ---------------------------------------------------------------- #
 
 
@@ -59,7 +50,7 @@ def routing_problem(fields: dict, known_brands: Iterable[str]) -> Optional[str]:
         if problem:
             return problem
     if FILETYPES_KEY in fields:
-        return _filetypes_problem(fields[FILETYPES_KEY])
+        return filetypes_problem(fields[FILETYPES_KEY])
     return None
 
 

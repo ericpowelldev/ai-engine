@@ -1,0 +1,9 @@
+{
+  "name": "settings-documents",
+  "engine_version": "1.0.0",
+  "options": {
+    "model": null
+  },
+  "content_types": [],
+  "scripts": {}
+}

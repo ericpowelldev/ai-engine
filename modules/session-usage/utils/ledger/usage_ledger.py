@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from lib.options.number_checks import is_number
 from lib.transcripts.model import Call, Thread, TokenWeights, add_up, peak_context
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -180,14 +181,9 @@ def month_overlaps(path: Path, since: Optional[date], until: Optional[date]) -> 
     return (until is None or first - timedelta(days=1) <= until) and (since is None or last + timedelta(days=1) >= since)
 
 
-def is_count(value: object) -> bool:
-    """Say whether a value is a number that a figure can hold."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
 def is_file_entry(entry: object) -> bool:
     """Say whether a value is one `files_read` entry."""
-    return isinstance(entry, dict) and isinstance(entry.get("path"), str) and is_count(entry.get("reads")) and is_count(entry.get("chars"))
+    return isinstance(entry, dict) and isinstance(entry.get("path"), str) and is_number(entry.get("reads")) and is_number(entry.get("chars"))
 
 
 def is_ledger_line(line: object) -> bool:
@@ -197,14 +193,14 @@ def is_ledger_line(line: object) -> bool:
     tool_output = line["tool_output"]
     return (
         isinstance(line["model"], str)
-        and all(is_count(line[key]) for key in ("calls", *TOKEN_KEYS, "weighted", "peak_context"))
+        and all(is_number(line[key]) for key in ("calls", *TOKEN_KEYS, "weighted", "peak_context"))
         and isinstance(line["procedures"], list)
         and all(isinstance(name, str) for name in line["procedures"])
         and isinstance(line["files_read"], list)
         and all(is_file_entry(entry) for entry in line["files_read"])
         and isinstance(line["files_reread"], list)
         and isinstance(tool_output, dict)
-        and all(isinstance(tool, str) and is_count(chars) for tool, chars in tool_output.items())
+        and all(isinstance(tool, str) and is_number(chars) for tool, chars in tool_output.items())
     )
 
 

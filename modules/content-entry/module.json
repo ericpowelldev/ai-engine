@@ -2,7 +2,9 @@
   "name": "content-entry",
   "engine_version": "1.0.0",
   "options": {},
+  "content_types": [],
   "scripts": {
-    "context": "utils/entry/entry_context.py"
+    "context": "utils/entry/entry_context.py",
+    "engine-word": "utils/engine_word/engine_word.py"
   }
 }

@@ -9,14 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from baseline.file_names import ENGINE_VERSION_FILE_NAME
-from lib.files.files import NotAnObjectError, read_json_object
+from lib.files.files import read_json_object_or_problem
 
 # TYPES ---------------------------------------------------------------- #
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, order=True)
 class Version:
-    """A version in three numbers."""
+    """A version in three numbers. Versions compare by breaking, then added, then fixed."""
 
     breaking: int
     added: int
@@ -44,12 +44,9 @@ def parse_version(text: object) -> Version:
 def read_engine_version(engine_root: str) -> Version:
     """Read the engine's version from the version file at an engine's root, raising ValueError when the file is missing or unusable."""
     path = Path(engine_root) / ENGINE_VERSION_FILE_NAME
-    try:
-        data = read_json_object(path)
-    except NotAnObjectError as error:
-        raise ValueError(f"{path} does not hold an object") from error
-    except (OSError, ValueError) as error:
-        raise ValueError(f"cannot read the engine's version from {path}: {error}") from error
+    data, problem = read_json_object_or_problem(path)
+    if data is None:
+        raise ValueError(problem)
     return parse_version(data.get("version"))
 
 

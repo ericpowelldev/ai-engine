@@ -65,3 +65,8 @@ def read_session(path: Path) -> Session:
 def worker_transcript(path: Path, worker_id: str) -> Path:
     """Give the path of a worker's fixture transcript beside its session's transcript."""
     return Path(path).with_suffix("") / WORKERS_FOLDER / f"{worker_id}.jsonl"
+
+
+def read_worker_meta(path: Path) -> dict:
+    """Give no metadata: the fixture workers have none."""
+    return {}

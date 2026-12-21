@@ -1,8 +1,8 @@
-"""print_report.py: wire the session's profile again and print the orientation report, for a session that orients again on demand.
+"""print_report.py: print the orientation report of the session from the wiring's log, for a session that orients again on demand.
 
 The session's wired folder comes from `ENGINE_WIRED_FOLDER`, and the session's identifier from `ENGINE_SESSION_ID` when it is set. The folder the session works in is the argument, else the current folder. It exits 2 with a message when the session has no wired folder, and 1 when the report cannot be made.
 
-Usage: run.sh run <entry name> report [<folder>]
+Usage: engine.py run <module path> report [<folder>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -34,7 +34,7 @@ SCRIPT_NAME = "report"
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line of `report`."""
-    parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Wire the session's profile again and print the orientation report.")
+    parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Print the orientation report of the session.")
     parser.add_argument("folder", nargs="?", default="", help="the folder the session works in, else the current folder")
     return parser.parse_args(list(argv))
 
@@ -43,14 +43,14 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
 
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
-    """Print the report of the session after wiring it again, and give the exit code."""
+    """Print the report of the session, and give the exit code."""
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
     wired_folder = environ.get(WIRED_FOLDER_VARIABLE, "")
     if not wired_folder:
         say(SCRIPT_NAME, f"{WIRED_FOLDER_VARIABLE} is not set, so the engine did not start this session")
         return USAGE_EXIT_CODE
-    start = SessionStart(Path(wired_folder), os.path.abspath(arguments.folder or os.getcwd()), session_id_of(environ), wire_again=True)
+    start = SessionStart(Path(wired_folder), os.path.abspath(arguments.folder or os.getcwd()), session_id_of(environ))
     try:
         print(start_report(start, environ))
     except ReportError as error:

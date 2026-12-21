@@ -2,9 +2,9 @@
 
 ## Tests
 
-Run each `test_*.py` file under `__tests__/wiring/<brand>/` alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
-The tests build each connector's context on a temporary folder through the shared kit `wiring_test_kit.py` beside them, and read transcripts from the fixtures in `__fixtures__/wiring/<brand>/`. No test finds or starts the real agent.
+The tests build each connector's context on a temporary folder through the shared kit `wiring_test_kit.py` beside them, import a wiring file through `wiring_file` of the baseline's `engine_test_helpers.py`, and read transcripts from the fixtures in `__fixtures__/wiring/<brand>/`. No test finds or starts the real agent.
 
 ## Generated files
 
@@ -15,7 +15,9 @@ None. Every file that the module writes is written into a wired folder at wiring
 Handed by the module:
 
 - The launch facts, which the baseline reads to launch the agent.
+- The places where its agent writes files by itself, as claims in the form `outside_changes_claim` of `lib/forms/`. Any module that reads claims relies on them.
 - The place of its transcript reader, in the form `transcript_reader` of `lib/forms/forms.md`.
+- The words of the brand's product, in `wiring/<brand>/product-words.json`, in the form of `lib/forms/product_words.py` (`lib/forms/forms.md`). The audits `brand_words` and the engine's sweep read them.
 - The brand's wake handoff and the written settings, whose names and shapes are constants of `wiring/<brand>/`, read only by other modules' wiring for the brand.
 - The measured loads of each write: a procedure's description and body, a piece's description and body, a pointer file's line, and each piece of the always-on text, each counted to the module that brought the text, under its content-type. Modules that judge loads rely on these parts.
 

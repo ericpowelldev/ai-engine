@@ -1,7 +1,7 @@
 ---
 name: wrap
 description: Wrap up the session: bring the records up to date so the next session continues where this one stopped, clean up what the session made, and report.
-started_by: user
+started_by: architect
 ---
 
 # Wrap

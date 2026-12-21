@@ -46,22 +46,22 @@ def _hook(command: str, matcher: Optional[str] = None) -> dict:
 # CORE - HOOKS ---------------------------------------------------------------- #
 
 
-def loading_hooks(options: dict, engine_root: str, entry_name: str, state_folder: str, wired_folder: str) -> Dict[str, List[dict]]:
-    """Build the hooks of loading on demand, by event, that the options in effect call for, each running a script of this module of the wired folder through the entry script."""
+def loading_hooks(options: dict, engine_root: str, module_key: str, module_folder: str, state_folder: str, wired_folder: str) -> Dict[str, List[dict]]:
+    """Build the hooks of loading on demand, by event, that the options in effect call for, each running a script of this module of the wired folder through the entry script from the module's folder, with its files in the wired folder under its module key."""
 
     def command(script: str, arguments: Sequence[str]) -> str:
         """Build the line that runs one of this module's scripts of the wired folder."""
-        return run_line(engine_root, wired_folder, entry_name, script, arguments)
+        return run_line(engine_root, wired_folder, module_folder, script, arguments)
 
     hooks: Dict[str, List[dict]] = {}
     if options[PROMPT_LINE]:
-        hooks[PROMPT_EVENT] = [_hook(command(PROMPT_LINE_SCRIPT, [str(Path(wired_folder) / prompt_line_path(entry_name))]))]
+        hooks[PROMPT_EVENT] = [_hook(command(PROMPT_LINE_SCRIPT, [str(Path(wired_folder) / prompt_line_path(module_key))]))]
     if options[LOADED_LOG]:
         hooks[SESSION_START_EVENT] = [_hook(command(SESSION_START_SCRIPT, [state_folder, str(options[LOADED_LOG_KEEP_DAYS])]))]
         hooks[TOOL_DONE_EVENT] = [_hook(command(LOADED_LOG_SCRIPT, [state_folder]), SKILL_MATCHER)]
         hooks[COMMAND_EVENT] = [_hook(command(LOADED_LOG_SCRIPT, [state_folder]))]
     if options[GUARD]:
-        hooks[TOOL_START_EVENT] = [_hook(command(GUARD_SCRIPT, [state_folder, str(Path(wired_folder) / pieces_path(entry_name))]), WRITE_MATCHER)]
+        hooks[TOOL_START_EVENT] = [_hook(command(GUARD_SCRIPT, [state_folder, str(Path(wired_folder) / pieces_path(module_key))]), WRITE_MATCHER)]
     return hooks
 
 
@@ -71,6 +71,6 @@ def loading_hooks(options: dict, engine_root: str, entry_name: str, state_folder
 def hand_loading_hooks(context) -> None:
     """Hand the settings entry of the hooks of loading on demand, when the options call for any."""
     places = context.places
-    hooks = loading_hooks(context_options(context), places.engine_root, context.module, places.state_folder, str(context.writer.wired_folder))
+    hooks = loading_hooks(context_options(context), places.engine_root, context.module_key, context.module_folder, places.state_folder, str(context.writer.wired_folder))
     if hooks:
         context.handoffs.hand(SETTINGS_HANDOFF, {"settings": {"hooks": hooks}})

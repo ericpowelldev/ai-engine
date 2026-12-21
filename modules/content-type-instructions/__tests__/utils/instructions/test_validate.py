@@ -34,12 +34,12 @@ class ValidateTest(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return run_validator(self.function, path, limits or {})
 
-    def test_a_body_over_the_limit_max_chars_gives_no_entry_and_one_problem(self) -> None:
+    def test_a_body_over_the_limit_body_chars_gives_no_entry_and_one_problem(self) -> None:
         text = "---\ndescription: Opens a session.\n---\n\nText.\n"
         body_length = len("Text.")
         for limit, kept in ((body_length - 1, False), (body_length, True), ("short", True)):
             with self.subTest(limit=limit):
-                entries, problems = self.run_on_text(text, limits={"max_chars": limit})
+                entries, problems = self.run_on_text(text, limits={"body_chars": limit})
                 self.assertEqual((len(entries), len(problems)), (1, 0) if kept else (0, 1))
 
     def test_a_document_gives_one_entry_named_by_its_file_with_its_description_and_body(self) -> None:

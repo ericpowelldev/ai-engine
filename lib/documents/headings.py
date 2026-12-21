@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Sequence
 
 from lib.documents.fences import fenced_line_indexes
+from lib.documents.frontmatter import frontmatter_line_count
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -24,7 +25,6 @@ class Heading:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-FRONTMATTER_FENCE = "---"
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 
 # HELPERS ---------------------------------------------------------------- #
@@ -32,11 +32,7 @@ HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 
 def _without_frontmatter(lines: List[str]) -> List[str]:
     """Drop the frontmatter block that opens a document's lines. A frontmatter that is never closed is kept as text."""
-    if lines and lines[0].strip() == FRONTMATTER_FENCE:
-        for index, line in enumerate(lines[1:], start=1):
-            if line.strip() == FRONTMATTER_FENCE:
-                return lines[index + 1 :]
-    return lines
+    return lines[frontmatter_line_count(lines) :]
 
 
 # CORE - HEADINGS ---------------------------------------------------------------- #

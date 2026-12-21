@@ -6,6 +6,7 @@ The engine is agent-agnostic. Its code and its documents name a brand of agent o
 
 ## What sits here
 
+- `engine.py` is the engine's entry script: every call of the engine, from creating a profile to running a module's script, starts it.
 - `baseline/` is the engine's core: it reads a profile, orders its modules, collects what they bring, wires them for a brand, and launches an agent. It has its own README.
 - `lib/` is the engine's library of functions that the baseline and the modules share. It has its own README.
 - `modules/` holds the stock modules, the modules that come with the engine. It has its own README.
@@ -14,23 +15,15 @@ The engine is agent-agnostic. Its code and its documents name a brand of agent o
 - `examples/` holds examples to learn from, a filled-in process folder, a project with its own profile, and an atlas. It has its own README.
 - `docs/` explains the engine and how an architect uses it, one document per topic, listed in its README.
 - `__tests__/` holds the tests that check something across the whole engine: end-to-end sessions, the examples, the audit items of every module, and the sweep.
-- `MAINTENANCE.md` says how the engine as a whole is maintained and audited.
+- `__fixtures__/` holds the made-up data that the tests of `__tests__/` read.
+- `MAINTENANCE.md` says how the engine as a whole is maintained, tested, and audited.
 - `changelog.md` says what each version of the engine changes.
 - `version.json` states the engine's version.
 - `version-forms.json` records the forms of the modules' options and content-types with the version (`modules/maintenance-engine/docs/version-forms.md`).
+- `LICENSE` states the terms under which the engine is shared.
 - `.gitignore` keeps what the engine writes for one machine out of version control: `.local/`, Python's caches, the temporary file of an interrupted write, and the files that macOS adds to a folder.
-- `.local/`, on a machine where the engine has wired a profile, holds what the engine needs on that machine: the launchers, the list of known profiles, and the record of what was written outside the engine (`docs/profiles.md`). It is never shared between machines.
+- `.local/`, on a machine where the engine has wired a profile, holds what the engine needs on that machine: the launchers, the list of known profiles, and the record of the launchers it wrote (`docs/profiles.md`). It is never shared between machines.
 
 ## How to start
 
-Clone the engine into any folder, create a profile with one call of the entry script, `baseline/scripts/run.sh`, for the brand of the agent in use, and start the launcher that the call writes. `docs/getting-started.md` gives each step, and where the exact call for each brand is.
-
-## Tests
-
-The baseline and the library keep their tests in a `__tests__/` folder beside each topic, and a module keeps its tests in a `__tests__/` folder at its root. From the engine's root, run one test file at a time, as its own command with a time limit:
-
-```
-timeout <seconds> python3 -m unittest <path of the test file>
-```
-
-`MAINTENANCE.md` says where the tests are, how a test keeps off the machine's own files, and what else maintaining the engine involves.
+`docs/getting-started.md` goes from a cloned engine to a first session in six steps.

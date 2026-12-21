@@ -6,11 +6,9 @@ This wiring runs the hang check's watcher, in the background, on the Claude even
 
 `connectors.py` runs one read connector, `hand_hang_hooks` of `hang_hooks.py`, in the read phase, so that every module has handed its values before it:
 
-1. It takes the last value handed under `claude_wake` that holds a text `command` and an object `handler`: the line that starts the wake adapter, and the fields of a hook handler that runs in the background and wakes the session. Without one, it is a wiring issue.
-2. It writes the watcher's settings file through the shared wiring, which reads the transcript reader handed for the brand `claude` (`docs/watcher.md`).
-3. When both succeed, it hands under `claude_settings`, the handoff that the settings file of Claude's wiring reads, one hook for each event of `HOOK_EVENTS` (`SessionStart`, `Stop`, `SubagentStart`, and `SubagentStop`), each with the handed `handler` and:
-   - `command`: the handed `command`, then the absolute path of `hang_watcher.py`, the wired folder, and the module's entry name, each quoted for a shell;
-   - `timeout`: `give_up_seconds`, rounded up, plus `TIMEOUT_MARGIN_SECONDS` of `hang_hooks.py`, since Claude stops a background handler at its timeout and the watcher ends on its own before then.
+1. It takes the wake adapter handed under `claude_wake`. Without one, it is a wiring issue.
+2. It writes the watcher's settings file, reading the transcript reader handed for the brand `claude` (`docs/watcher.md`).
+3. When both succeed, it hands under `claude_settings`, the handoff that the settings file of Claude's wiring reads, one hook for each event of `HOOK_EVENTS` (`SessionStart`, `Stop`, `SubagentStart`, and `SubagentStop`), each built as `lib/docs/watchers.md` states, with `hang_watcher.py` as the watcher file.
 
 ## The watcher file
 

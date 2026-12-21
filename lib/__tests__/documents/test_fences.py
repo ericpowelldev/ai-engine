@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 
 from lib.documents.fences import fenced_line_indexes, fenced_spans, is_fenced

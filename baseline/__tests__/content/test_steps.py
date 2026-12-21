@@ -2,10 +2,13 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
+import copy
 import unittest
 
 from baseline.content.entry import Entry
-from baseline.content.steps import STAGE_AMEND, STAGE_FILL, STAGE_REMOVE_MARKERS, TextFacts, order_steps, run_steps, run_steps_on_content
+from baseline.content.steps import DOCUMENTS_FIELD, STAGE_AMEND, STAGE_FILL, STAGE_REMOVE_MARKERS, TextFacts, document_text_name, order_steps, run_steps, run_steps_on_content
 from baseline.issues.issues import Issues
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -74,9 +77,45 @@ class RunStepsTest(unittest.TestCase):
     def test_steps_run_on_every_text_of_gathered_content(self) -> None:
         content = {"stones": [Entry("alpha", "one", {"body": "a", "list": ["b", 3], "group": {"c": "d"}})]}
         steps = order_steps([("one", STAGE_FILL, appending("+"))], Issues())
-        prepared = run_steps_on_content(steps, content, None, Issues())
+        prepared = run_steps_on_content(steps, content, None, {}, Issues())
         self.assertEqual(prepared["stones"][0].fields, {"body": "a+", "list": ["b+", 3], "group": {"c": "d+"}})
         self.assertEqual(content["stones"][0].fields["body"], "a")
+
+    def test_each_text_sees_only_a_copy_of_the_settings_of_its_own_module(self) -> None:
+        settings = {"one": {"shelf": {"height": 1}}, "two": {"shelf": {"height": 2}}}
+        before = copy.deepcopy(settings)
+        content = {"stones": [Entry("alpha", "one", {"body": "a"}), Entry("beta", "two", {"body": "b"})]}
+        seen = []
+
+        def seeing(text, facts, issues):
+            """Record the module and the settings the step sees, then change them."""
+            seen.append((facts.module, copy.deepcopy(facts.settings)))
+            facts.settings["shelf"]["height"] = 0
+            return text
+
+        steps = order_steps([("one", STAGE_FILL, seeing)], Issues())
+        run_steps_on_content(steps, content, None, settings, Issues())
+        self.assertEqual(seen, [("one", before["one"]), ("two", before["two"])])
+        self.assertEqual(settings, before)
+
+    def test_a_text_of_a_module_with_no_settings_sees_an_empty_object(self) -> None:
+        seen = []
+        steps = order_steps([("one", STAGE_FILL, lambda text, facts, issues: seen.append(facts.settings) or text)], Issues())
+        run_steps_on_content(steps, {"stones": [Entry("gamma", "three", {"body": "c"})]}, None, {}, Issues())
+        self.assertEqual(seen, [{}])
+
+    def test_each_text_of_an_entry_s_documents_is_named_by_the_entry_and_the_document(self) -> None:
+        steps = order_steps([("one", STAGE_FILL, lambda text, facts, issues: f"{text}@{facts.name}")], Issues())
+        content = {"stones": [Entry("alpha", "one", {"body": "a", DOCUMENTS_FIELD: {"start": "s", "notes": ["n"]}}), Entry("beta", "one", {DOCUMENTS_FIELD: ["x"]})]}
+        prepared = run_steps_on_content(steps, content, None, {}, Issues())
+        self.assertEqual(
+            prepared["stones"][0].fields,
+            {"body": "a@alpha", DOCUMENTS_FIELD: {"start": "s@" + document_text_name("alpha", "start"), "notes": ["n@" + document_text_name("alpha", "notes")]}},
+        )
+        self.assertEqual(prepared["stones"][1].fields, {DOCUMENTS_FIELD: ["x@beta"]})
+        self.assertNotEqual(document_text_name("alpha", "start"), "alpha")
+        self.assertEqual(document_text_name("alpha", "start"), "alpha--start")
+        self.assertEqual(content["stones"][0].fields[DOCUMENTS_FIELD]["start"], "s")
 
 
 if __name__ == "__main__":

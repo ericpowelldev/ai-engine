@@ -10,12 +10,12 @@ import unittest
 from pathlib import Path
 from typing import List
 
-from baseline.file_names import MODULE_FILE_NAME, MODULES_FOLDER_NAME
+from baseline.file_names import ENGINE_ROOT as BASE_ENGINE_ROOT, MODULE_FILE_NAME, MODULES_FOLDER_NAME
 from lib.audits.inventory import CACHE_FOLDER, FIXTURES_FOLDER, TESTS_FOLDER
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-ENGINE_ROOT = Path(__file__).resolve().parents[1]
+ENGINE_ROOT = Path(BASE_ENGINE_ROOT)
 TEST_FOLDER_NAMES = (FIXTURES_FOLDER, TESTS_FOLDER)
 
 # The parts of the engine that are code, whose tests and fixtures mirror their folders.
@@ -52,6 +52,17 @@ def unmirrored_folders(part: Path) -> List[str]:
     ]
 
 
+def init_files_in_tests_folders(root: Path) -> List[str]:
+    """List each `__init__.py` inside a `__tests__/` folder at any depth, relative to the root, looking inside no fixtures folder, cache, or hidden folder."""
+    found: List[str] = []
+    for current, names, files in os.walk(root):
+        here = Path(current)
+        if "__init__.py" in files and TESTS_FOLDER in here.relative_to(root).parts:
+            found.append((here / "__init__.py").relative_to(root).as_posix())
+        names[:] = [name for name in sorted(names) if name not in (FIXTURES_FOLDER, CACHE_FOLDER) and not name.startswith(".")]
+    return sorted(found)
+
+
 # CORE - TESTS ---------------------------------------------------------------- #
 
 
@@ -61,9 +72,13 @@ class TestLayoutTest(unittest.TestCase):
         self.assertGreater(len(parts), len(CODE_PARTS))
         self.assertEqual([], [f"{part.relative_to(ENGINE_ROOT).as_posix()}/{folder}" for part in parts for folder in misplaced_test_folders(part)])
 
-    def test_the_tests_and_fixtures_of_the_baseline_and_the_library_mirror_their_folders(self) -> None:
+    def test_the_tests_and_fixtures_of_the_baseline_the_library_and_each_module_mirror_their_folders(self) -> None:
         self.assertTrue(all((ENGINE_ROOT / name / TESTS_FOLDER).is_dir() for name in CODE_PARTS))
-        self.assertEqual([], [f"{name}/{folder}" for name in CODE_PARTS for folder in unmirrored_folders(ENGINE_ROOT / name)])
+        parts = parts_with_tests()
+        self.assertEqual([], [f"{part.relative_to(ENGINE_ROOT).as_posix()}/{folder}" for part in parts for folder in unmirrored_folders(part)])
+
+    def test_no_tests_folder_holds_an_init_file(self) -> None:
+        self.assertEqual([], init_files_in_tests_folders(ENGINE_ROOT))
 
     def test_the_root_has_its_tests_and_fixtures_side_by_side_and_no_test_folder_inside_its_tests(self) -> None:
         self.assertTrue((ENGINE_ROOT / TESTS_FOLDER).is_dir())
@@ -77,6 +92,14 @@ class TestLayoutTest(unittest.TestCase):
                 (part / relative).mkdir(parents=True)
             self.assertEqual(misplaced_test_folders(part), [f"{TESTS_FOLDER}/topic/{TESTS_FOLDER}", f"topic/{FIXTURES_FOLDER}"])
             self.assertEqual(unmirrored_folders(part), [f"{FIXTURES_FOLDER}/planted", f"{TESTS_FOLDER}/missing"])
+
+    def test_the_init_file_check_finds_one_at_any_depth_and_looks_inside_no_fixtures(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for relative in (f"{TESTS_FOLDER}/__init__.py", f"part/{TESTS_FOLDER}/deep/__init__.py", f"{FIXTURES_FOLDER}/{TESTS_FOLDER}/__init__.py", f"{FIXTURES_FOLDER}/x/{TESTS_FOLDER}/__init__.py"):
+                (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                (root / relative).write_text("", encoding="utf-8")
+            self.assertEqual(init_files_in_tests_folders(root), [f"{TESTS_FOLDER}/__init__.py", f"part/{TESTS_FOLDER}/deep/__init__.py"])
 
 
 if __name__ == "__main__":

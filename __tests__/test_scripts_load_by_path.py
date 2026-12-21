@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import List, NamedTuple, Set
 
 from baseline.__tests__.engine_test_helpers import write_text
-from baseline.file_names import MODULES_FOLDER_NAME
+from baseline.file_names import ENGINE_ROOT as BASE_ENGINE_ROOT, MODULES_FOLDER_NAME
 from lib.audits.inventory import CACHE_FOLDER, FIXTURES_FOLDER
 
 # TYPES ---------------------------------------------------------------- #
@@ -28,7 +28,7 @@ class Problem(NamedTuple):
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-ENGINE_ROOT = Path(__file__).resolve().parents[1]
+ENGINE_ROOT = Path(BASE_ENGINE_ROOT)
 PYTHON_SUFFIX = ".py"
 SYS_MODULE_NAME = "sys"
 
@@ -108,3 +108,9 @@ class ScriptsLoadByPathTest(unittest.TestCase):
             found = {(problem.file, problem.line) for problem in module_problems(module)}
         printing = "seed-library/utils/labels/print_labels.py"
         self.assertEqual(found, {(printing, 2), (printing, 3), (printing, 4), (printing, 8), ("seed-library/wiring/shared/label_hooks.py", 1)})
+
+
+# EXECUTE ---------------------------------------------------------------- #
+
+if __name__ == "__main__":
+    unittest.main()

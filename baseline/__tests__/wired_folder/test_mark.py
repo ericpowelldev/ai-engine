@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import unittest
 
 from baseline.wired_folder.mark import add_mark, has_mark, mark_text
@@ -24,7 +26,7 @@ class MarkTest(unittest.TestCase):
         self.assertEqual(lines[4], "# Title")
 
     def test_a_shebang_stays_first(self) -> None:
-        lines = add_mark("run.sh", "#!/bin/bash\necho\n", "m", "c").splitlines()
+        lines = add_mark("start.sh", "#!/bin/bash\necho\n", "m", "c").splitlines()
         self.assertEqual(lines[0], "#!/bin/bash")
         self.assertTrue(lines[1].startswith("# "))
 

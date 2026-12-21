@@ -21,8 +21,8 @@ def hand_from_content(context):
     """Hand one procedure per routed note, as the note reads before the content steps, then a procedure, a piece, and an always-on piece of its own."""
     for entry in context.content.get(NOTES_TYPE, ()):
         body = entry.fields["body"] + " " + ONCE_MARK
-        context.handoffs.hand(PROCEDURE, build_procedure(f"bake-{entry.name}", f"Bake {entry.name}.", "user", body, "the loaf", {"brandx": {"model": "small"}}))
-    context.handoffs.hand(PROCEDURE, build_procedure("close-till", "Close the till of {{SHOP}} " + ONCE_MARK, "both", "Count it."))
+        context.handoffs.hand(PROCEDURE, build_procedure(f"bake-{entry.name}", f"Bake {entry.name}.", "architect", body, "the loaf", {"brandx": {"model": "small"}}))
+    context.handoffs.hand(PROCEDURE, build_procedure("close-till", "Close the till of {{SHOP}} " + ONCE_MARK, None, "Count it."))
     context.handoffs.hand(ON_DEMAND_PIECE, build_on_demand_piece("proofing", NOTES_TYPE, "Proof in {{SHOP}} " + ONCE_MARK, "How dough is proofed.", ["*.dough"]))
     context.handoffs.hand(ALWAYS_ON_TEXT, build_always_on_text("Pantry first. " + ONCE_MARK, 5, NOTES_TYPE))
 

@@ -9,16 +9,17 @@ import re
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
+from lib.documents.routing import filetype_problem, wiring_problem
 from lib.forms.handed import is_text
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-BRACES = "{}"
-CURRENT_FOLDER_PREFIX = "./"
 DECLARATION_FILE = "check.json"
 NAME_FORM = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+NOT_PYTHON_PROBLEM = "script {script} is not a Python file: the script of a check is a file ending in .py"
 ON_FINDING_VALUES = ("blocks", "warns")
 OPTIONAL_FIELDS = ("enabled", "filetypes", "rule", "wiring")
+PYTHON_SUFFIX = ".py"
 REQUIRED_TEXT_FIELDS = ("when", "on_finding", "script")
 WIRING_LISTS = ("agent_brands", "platforms")
 
@@ -46,31 +47,14 @@ def _name_problem(declaration: dict, folder: Path) -> Optional[str]:
 
 
 def _script_problem(folder: Path, script: str) -> Optional[str]:
-    """Return what is wrong with the path of a check's script, or None: it names a file inside the check's folder."""
+    """Return what is wrong with the path of a check's script, or None: it names a Python file inside the check's folder."""
     target = (folder / script).resolve()
     if not target.is_relative_to(folder.resolve()):
         return "script must be a file inside the folder of the check"
+    if not script.endswith(PYTHON_SUFFIX):
+        return NOT_PYTHON_PROBLEM.format(script=script)
     if not target.is_file():
         return f"script {script} is not a file of the check's folder"
-    return None
-
-
-def _wiring_problem(wiring: Any) -> Optional[str]:
-    """Return what is wrong with the form of a `wiring` group, or None. Whether its items are known is for the baseline to say."""
-    if not isinstance(wiring, dict):
-        return "wiring must be an object"
-    for key in WIRING_LISTS:
-        if key in wiring and (not isinstance(wiring[key], list) or not all(isinstance(item, str) for item in wiring[key])):
-            return f"wiring {key} must be a list of text"
-    return None
-
-
-def _filetype_problem(pattern: str) -> Optional[str]:
-    """Return what is wrong with one file pattern, or None: a pattern that can never match."""
-    if any(character in pattern for character in BRACES):
-        return f"filetypes pattern {pattern} holds a brace, which no pattern reads: list each alternative as a pattern of its own"
-    if pattern.startswith(CURRENT_FOLDER_PREFIX):
-        return f"filetypes pattern {pattern} starts with {CURRENT_FOLDER_PREFIX}: write it relative to the project folder, without {CURRENT_FOLDER_PREFIX}"
     return None
 
 
@@ -80,7 +64,7 @@ def _optional_problem(declaration: dict) -> Optional[str]:
     if not isinstance(filetypes, list) or not all(is_text(item) for item in filetypes):
         return "filetypes must be a list of text"
     for pattern in filetypes:
-        problem = _filetype_problem(pattern)
+        problem = filetype_problem(pattern)
         if problem:
             return problem
     if "rule" in declaration and not is_text(declaration["rule"]):
@@ -88,7 +72,7 @@ def _optional_problem(declaration: dict) -> Optional[str]:
     if "enabled" in declaration and not isinstance(declaration["enabled"], bool):
         return "enabled must be true or false"
     if "wiring" in declaration:
-        return _wiring_problem(declaration["wiring"])
+        return wiring_problem(declaration["wiring"], WIRING_LISTS)
     return None
 
 

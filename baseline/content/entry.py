@@ -5,14 +5,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List
+from typing import Iterable, List
 
 # TYPES ---------------------------------------------------------------- #
 
 
 @dataclass
 class Entry:
-    """One valid entry: its name, the entry name of the module it came from, and its fields."""
+    """One valid entry: its name, the module key of the module it came from, and its fields."""
 
     name: str
     module: str
@@ -51,9 +51,17 @@ class Entry:
 FILETYPES_KEY = "filetypes"
 WIRING_KEY = "wiring"
 
+# CORE - ENTRY ROLES ---------------------------------------------------------------- #
+
+
+def for_role(entries: Iterable[Entry], role: str) -> List[Entry]:
+    """Give the entries for an agent role, in the order given: an entry that names no roles goes to every role."""
+    return [entry for entry in entries if not entry.agent_roles or role in entry.agent_roles]
+
+
 # CORE - ENTRY SOURCE ---------------------------------------------------------------- #
 
 
-def entry_source(module: str, content_type: str, name: str) -> str:
-    """Name the source of an issue about one entry: its module, its content-type, and its name."""
-    return f"module {module} {content_type}/{name}"
+def entry_source(module_source: str, content_type: str, name: str) -> str:
+    """Name the source of an issue about one entry: the source that names its module, its content-type, and its name."""
+    return f"{module_source} {content_type}/{name}"

@@ -4,5 +4,7 @@
   "options": {
     "probation_days": 90,
     "admit_from_impact": 3
-  }
+  },
+  "content_types": [],
+  "scripts": {}
 }

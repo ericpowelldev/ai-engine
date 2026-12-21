@@ -2,7 +2,7 @@
 
 ## Tests
 
-Run each `test_*.py` file of the module alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 - `__tests__/wiring/shared/test_limits.py` tests the checks of the options and the judgment of loads on their own.
 - `__tests__/wiring/shared/test_budgets_wiring.py` wires a temporary profile that loads this module, the fixture module of `__fixtures__/wiring/shared/`, and a brand's agent module, on a temporary engine root with a temporary home, and lists every issue of that wiring.

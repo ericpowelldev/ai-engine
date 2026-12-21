@@ -5,6 +5,7 @@
     "install_plugins": true,
     "plugin_install_seconds": 30
   },
+  "content_types": [],
   "scripts": {
     "wake": "wiring/{brand}/wake.py"
   }

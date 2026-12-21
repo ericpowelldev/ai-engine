@@ -2,7 +2,7 @@
 
 The inventory is the file that `inventory` wrote, and the ledger folder holds one ledger for each area, `<area id>.json`, and one `verdicts.json`, in the forms that the library's gate checks. Exit 0 when it passes, 1 with the refusals, and 2 for an inventory it cannot read or use, or a ledger folder that is missing.
 
-Usage: run.sh run <entry name> gate <inventory file> <ledger folder>
+Usage: engine.py run <module path> gate <inventory file> <ledger folder>
 """
 
 # IMPORTS ---------------------------------------------------------------- #

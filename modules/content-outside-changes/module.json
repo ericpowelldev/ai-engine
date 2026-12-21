@@ -4,5 +4,7 @@
   "options": {
     "compare": true,
     "ignore": []
-  }
+  },
+  "content_types": [],
+  "scripts": {}
 }

@@ -26,7 +26,7 @@ def _status_file(name: str):
 
 def _source(context) -> str:
     """Name this module in an issue."""
-    return f"module {context.module}"
+    return context.issues.module_source(context.module_key)
 
 
 def handed_groups(context, taken: Sequence[str]) -> List[Dict[str, str]]:
@@ -66,4 +66,4 @@ def write_status_parts(context) -> None:
     commands = {group["name"]: group["command"] for group in handed}
     groups = [{"name": name, **({"command": commands[name]} if name in commands else {})} for name in chosen_names(context, builtin + list(commands))]
     status_parts = parts_file.StatusParts(groups, str(context.writer.wired_folder), context.brand)
-    context.writer.write(parts_file.parts_file_path(context.module), parts_file.render_parts(status_parts))
+    context.writer.write(parts_file.parts_file_path(context.module_key), parts_file.render_parts(status_parts))

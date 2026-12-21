@@ -11,8 +11,6 @@ from baseline.content.entry import Entry
 # CONSTANTS ---------------------------------------------------------------- #
 
 CONTENT_TYPE = "activities"
-MAIN_ROLE = "main"
-WORKERS_ROLE = "workers"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -28,11 +26,6 @@ def is_always_on(entry: Entry) -> bool:
 
 
 # CORE - SELECTION ---------------------------------------------------------------- #
-
-
-def entries_for_role(entries: Sequence[Entry], role: str) -> List[Entry]:
-    """Give the entries for an agent role, in load order: an entry with no roles goes to every role."""
-    return [entry for entry in entries if not entry.agent_roles or role in entry.agent_roles]
 
 
 def by_activity(entries: Sequence[Entry]) -> Dict[str, List[Entry]]:
@@ -72,5 +65,5 @@ def filetypes(group: Sequence[Entry]) -> List[str]:
 
 
 def bringing_module(group: Sequence[Entry]) -> str:
-    """Give the entry name of the module that brings an activity, whose place in the load order and measured loads it takes."""
+    """Give the module key of the module that brings an activity, whose place in the load order and measured loads it takes."""
     return defining_entry(group).module

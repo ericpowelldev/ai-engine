@@ -1,6 +1,7 @@
 {
   "modules": [
-    { "path": "../../modules/swap-organizer" },
-    { "path": "engine:modules/content-type-flows", "options": { "default_flow": "swap-day" } }
+    { "path": "../../modules/swap-organizer", "after": "engine:modules/content-type-instructions" },
+    { "path": "engine:modules/content-type-flows", "options": { "default_flow": "swap-day" } },
+    { "path": "engine:modules/engine-study", "remove": true }
   ]
 }

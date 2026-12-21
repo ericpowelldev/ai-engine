@@ -3,13 +3,14 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-SCRIPT = Path(__file__).resolve().parents[3] / "utils" / "catalogue" / "list.sh"
+SCRIPT = Path(__file__).resolve().parents[3] / "utils" / "catalogue" / "list.py"
 
 # CORE ---------------------------------------------------------------- #
 
@@ -21,8 +22,8 @@ class ListScriptTest(unittest.TestCase):
         self.folder = Path(self._temporary.name)
 
     def run_script(self, *arguments: str) -> subprocess.CompletedProcess:
-        """Run list.sh with the arguments."""
-        return subprocess.run(["bash", str(SCRIPT), *arguments], capture_output=True, text=True, timeout=30)
+        """Run list.py with the arguments."""
+        return subprocess.run([sys.executable, str(SCRIPT), *arguments], capture_output=True, text=True, timeout=30)
 
     def test_the_varieties_of_a_catalogue_come_out_sorted_one_per_line(self) -> None:
         catalogue = self.folder / "catalogue.csv"

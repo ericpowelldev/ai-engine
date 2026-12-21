@@ -3,12 +3,10 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +16,7 @@ from baseline.file_names import ENGINE_VERSION_FILE_NAME
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.modules.engine_version import parse_version
 from baseline.scripts.script_output import USAGE_EXIT_CODE
+from lib.files.python_file import load_python_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -25,19 +24,6 @@ SCRIPT = Path(__file__).resolve().parents[3] / "utils" / "update" / "pull.py"
 TIMEOUT_SECONDS = 60
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def load_script():
-    """Import the script by its path, writing no bytecode into the module's folder."""
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location("engine_update_pull", SCRIPT)
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -50,7 +36,7 @@ def git(folder: Path, *arguments: str) -> str:
 
 # VARIABLES ---------------------------------------------------------------- #
 
-PULL = load_script()
+PULL = load_python_file(SCRIPT, "engine_update_pull", once=True)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -124,6 +110,13 @@ class PullEngineTest(unittest.TestCase):
         self.release("0.9.0", "v0.9.0")
         self.release("0.10.0", "v0.10.0")
         self.assertEqual(PULL.pull_engine(self.engine).new, parse_version("0.10.0"))
+
+    def test_a_local_tag_higher_than_every_remote_tag_is_not_chosen(self) -> None:
+        self.release("0.9.0", "v0.9.0")
+        git(self.engine, "tag", "v7.0.0")
+        result = PULL.pull_engine(self.engine)
+        self.assertEqual(result.new, parse_version("0.9.0"))
+        self.assertEqual(self.head_of_engine(), git(self.engine, "rev-parse", "v0.9.0^{commit}"))
 
     def test_nothing_newer_changes_nothing_and_a_second_pull_finds_nothing_newer(self) -> None:
         before = self.head_of_engine()

@@ -2,7 +2,7 @@
 
 It reads the hook's JSON on standard input. A write passes unless the file's path, relative to the project's folder, matches a piece of the pieces file that the session's loaded log does not list: then it names the pieces on standard error and exits 2, which blocks the write. A worker's call, an input without a file or a session, and any problem of the script let the write pass with exit 0.
 
-Usage: run.sh run --wired <wired folder> <entry name> guard <state folder> <pieces file>
+Usage: engine.py run --wired <wired folder> <module path> guard <state folder> <pieces file>
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from lib.files.python_file import load_python_file
+from lib.patterns.file_patterns import relative_path
 from lib.sessions.values import session_folder
 
 event_input = load_python_file(Path(__file__).resolve().parent / "event_input.py", once=True)
@@ -24,7 +25,6 @@ pieces = load_python_file(event_input.LOADING_FOLDER / "pieces.py", once=True)
 blocked_message = pieces.blocked_message
 missing_pieces = pieces.missing_pieces
 read_pieces = pieces.read_pieces
-relative_path = pieces.relative_path
 
 # CONSTANTS ---------------------------------------------------------------- #
 

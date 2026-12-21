@@ -2,7 +2,7 @@
 
 It prints the text of the file given, and nothing when the file is missing, unreadable, or empty. It always exits 0, so a prompt never fails on it.
 
-Usage: run.sh run <entry name> prompt-line <file of the line>
+Usage: engine.py run <module path> prompt-line <file of the line>
 """
 
 # IMPORTS ---------------------------------------------------------------- #

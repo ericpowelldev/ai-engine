@@ -9,9 +9,9 @@ from pathlib import Path, PurePosixPath
 from typing import Dict, List, Optional
 
 from baseline.file_names import MODULE_FILE_NAME
-from baseline.issues.issues import Issues
+from baseline.issues.issues import Issues, module_text
 from baseline.modules.engine_version import Version, parse_version, same_breaking
-from lib.files.files import NotAnObjectError, read_json_object
+from lib.files.files import read_json_object_or_problem
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -48,16 +48,6 @@ def _has_other_braces(relative: str) -> bool:
     """Tell whether a script path holds a brace that is not part of the brand placeholder."""
     rest = relative.replace(BRAND_PLACEHOLDER, "")
     return "{" in rest or "}" in rest
-
-
-def _read_object(path: Path) -> "tuple[Optional[dict], Optional[str]]":
-    """Read the declaration file, giving the object or a problem text."""
-    try:
-        return read_json_object(path), None
-    except NotAnObjectError:
-        return None, f"{path.name} does not hold an object"
-    except (OSError, ValueError) as error:
-        return None, f"cannot read {path.name}: {error}"
 
 
 def _content_type_problem(declaration: object) -> Optional[str]:
@@ -132,12 +122,12 @@ def _read_version(data: dict, source: str, issues: Issues) -> "tuple[Optional[Ve
 def read_declaration(folder: Path, engine_version: Version, issues: Issues) -> Optional[ModuleDeclaration]:
     """Read `module.json` of a folder, or report why not and return None. Another breaking version of the engine is only a warning."""
     folder = Path(folder)
-    data, problem = _read_object(folder / MODULE_FILE_NAME)
+    data, problem = read_json_object_or_problem(folder / MODULE_FILE_NAME)
     if data is None:
-        issues.add(f"module {folder.name}", problem)
+        issues.add(f"module {module_text(folder, None)}", problem)
         return None
     name = data.get("name", "")
-    source = f"module {name if isinstance(name, str) and name else folder.name}"
+    source = f"module {module_text(folder, name if isinstance(name, str) and name else None)}"
     failed = False
     if not isinstance(name, str):
         issues.add(source, "name must be text")

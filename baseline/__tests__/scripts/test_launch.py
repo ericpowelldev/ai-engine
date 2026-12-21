@@ -13,21 +13,24 @@ import sys
 import unittest
 from pathlib import Path
 from typing import List, Mapping, Optional
+from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import refuse_windows_shell, write_json, write_program
+from baseline.__tests__.engine_test_helpers import write_json, write_program
 from baseline.__tests__.scripts.temporary_engine_case import BRAND, BRAND_WITHOUT_FACTS, FIXTURE_FACTS, TemporaryEngineTestCase
-from baseline.file_names import LAUNCH_FACTS_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_CONFIG_FILE_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
-from baseline.launching.path_entry import MAC, WINDOWS, Machine
+from baseline.file_names import ENVS_FILE_NAME, LAUNCH_FACTS_FILE_NAME, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
+from baseline.launching.machine import MAC, WINDOWS
 from baseline.launching.variables import (
     BRAND_VARIABLE,
     ENGINE_ROOT_VARIABLE,
     LAUNCHED_WIRED_FOLDER_VARIABLE,
     PROFILE_FOLDER_VARIABLE,
     PROJECT_PROFILE_FOLDER_VARIABLE,
+    SESSION_VARIABLES,
     WIRED_FOLDER_VARIABLE,
 )
 from baseline.profiles.known import add_known_profile
 from baseline.scripts import launch
+from baseline.scripts.script_output import USAGE_EXIT_CODE
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -42,10 +45,10 @@ SECRET_VALUE = "secret-value-5f1c"
 
 
 def write_envs(profile: Path, envs: dict, secret_envs: Optional[List[str]] = None, local: bool = False) -> None:
-    """Write a profile's shared or `.local/` module config holding only envs."""
+    """Write a profile's shared or `.local/` envs file holding only envs."""
     folder = profile / LOCAL_FOLDER_NAME if local else profile
     data = {"envs": envs} if secret_envs is None else {"envs": envs, "secret_envs": secret_envs}
-    write_json(folder / MODULE_CONFIG_FILE_NAME, data)
+    write_json(folder / ENVS_FILE_NAME, data)
 
 
 def files_holding(folder: Path, text: str) -> List[str]:
@@ -68,10 +71,10 @@ class LaunchTest(TemporaryEngineTestCase):
         """Note the start in place of replacing the process."""
         self.started.append((program, arguments, dict(environment)))
 
-    def launch(self, brand: str = BRAND, cwd: Optional[Path] = None, environ: Optional[dict] = None, agent_arguments=("--resume", "x y")) -> tuple:
+    def launch(self, brand: str = BRAND, cwd: Optional[Path] = None, environ: Optional[dict] = None, agent_arguments=("--resume", "x y"), program: str = FIXTURE_FACTS["program"]) -> tuple:
         """Launch the profile with the noting start, and give the exit code and what was printed on stderr."""
         stderr = io.StringIO()
-        argv = ["--profile", str(self.profile), "--brand", brand, "--", *agent_arguments]
+        argv = ["--profile", str(self.profile), "--brand", brand, "--program", program, "--", *agent_arguments]
         with contextlib.redirect_stderr(stderr):
             code = launch.main(
                 argv,
@@ -83,11 +86,18 @@ class LaunchTest(TemporaryEngineTestCase):
             )
         return code, stderr.getvalue()
 
+    def test_an_abbreviated_option_is_refused_and_the_usage_names_the_entry_script(self) -> None:
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as refused:
+            launch.parse_arguments(["--prof", "x", "--brand", "b", "--program", "p"])
+        self.assertEqual(refused.exception.code, USAGE_EXIT_CODE)
+        self.assertTrue(stderr.getvalue().startswith(f"usage: engine.py {launch.SCRIPT_NAME}"))
+
     def test_it_wires_and_starts_the_program_with_the_agent_arguments_and_the_session_variables(self) -> None:
         stale = dict(os.environ, **{PROJECT_PROFILE_FOLDER_VARIABLE: "/an/earlier/session"})
         code, stderr = self.launch(environ=stale)
         self.assertEqual((code, stderr), (0, ""))
-        wired = self.wired_folder(self.profile, "bakery")
+        wired = self.wired_folder(self.profile)
         self.assertTrue((wired / LAUNCH_FACTS_FILE_NAME).is_file())
         [(program, arguments, environment)] = self.started
         self.assertEqual((program, arguments), (FIXTURE_FACTS["program"], [FIXTURE_FACTS["program"], "--resume", "x y"]))
@@ -101,12 +111,12 @@ class LaunchTest(TemporaryEngineTestCase):
         self.assertEqual(environment["HOME"], str(self.home))
 
     def test_a_known_project_profile_in_the_start_folder_is_laid_over(self) -> None:
-        add_known_profile(self.engine, "shop", self.project_profile)
+        add_known_profile(self.engine, self.project_profile)
         code, stderr = self.launch(cwd=self.project)
         self.assertEqual((code, stderr), (0, ""))
         environment = self.started[0][2]
         self.assertEqual(environment[PROJECT_PROFILE_FOLDER_VARIABLE], str(self.project_profile))
-        self.assertEqual(environment[WIRED_FOLDER_VARIABLE], str(self.wired_folder(self.profile, "shop")))
+        self.assertEqual(environment[WIRED_FOLDER_VARIABLE], str(self.wired_folder(self.profile, project_profile=self.project_profile)))
         self.assertFalse((self.project_profile / LOCAL_FOLDER_NAME).exists())
 
     def test_an_unknown_project_profile_is_named_with_the_call_that_adds_it_and_not_used(self) -> None:
@@ -116,64 +126,28 @@ class LaunchTest(TemporaryEngineTestCase):
         self.assertTrue(stderr.strip().endswith(f"register {self.project_profile}"), stderr)
         environment = self.started[0][2]
         self.assertNotIn(PROJECT_PROFILE_FOLDER_VARIABLE, environment)
-        self.assertEqual(environment[WIRED_FOLDER_VARIABLE], str(self.wired_folder(self.profile, "bakery")))
+        self.assertEqual(environment[WIRED_FOLDER_VARIABLE], str(self.wired_folder(self.profile)))
 
     def test_a_project_profile_above_the_start_folder_is_not_looked_for(self) -> None:
-        add_known_profile(self.engine, "shop", self.project_profile)
+        add_known_profile(self.engine, self.project_profile)
         below = self.project / "orders"
         below.mkdir()
         code, stderr = self.launch(cwd=below)
         self.assertEqual((code, stderr), (0, ""))
         self.assertNotIn(PROJECT_PROFILE_FOLDER_VARIABLE, self.started[0][2])
 
-    def test_the_profile_envs_reach_the_agent_and_a_secret_value_stays_out_of_the_wired_folder(self) -> None:
+    def test_the_agent_receives_no_env_of_the_profile(self) -> None:
         write_envs(self.profile, {PLAIN_ENV: "https://bakery.example"})
         write_envs(self.profile, {SECRET_ENV: SECRET_VALUE}, [SECRET_ENV], local=True)
         code, stderr = self.launch()
         self.assertEqual((code, stderr), (0, ""))
         environment = self.started[0][2]
-        self.assertEqual(environment[PLAIN_ENV], "https://bakery.example")
-        self.assertEqual(environment[SECRET_ENV], SECRET_VALUE)
-        self.assertEqual(files_holding(self.wired_folder(self.profile, "bakery"), SECRET_VALUE), [])
-
-    def test_a_project_profile_env_wins_over_the_profile_env(self) -> None:
-        write_envs(self.profile, {PLAIN_ENV: "from the profile"})
-        write_envs(self.project_profile, {PLAIN_ENV: "from the project"})
-        add_known_profile(self.engine, "shop", self.project_profile)
-        code, stderr = self.launch(cwd=self.project)
-        self.assertEqual((code, stderr), (0, ""))
-        self.assertEqual(self.started[0][2][PLAIN_ENV], "from the project")
-
-    def test_an_env_named_as_a_session_variable_or_no_variable_is_not_set_and_is_reported(self) -> None:
-        config_variable = FIXTURE_FACTS["config_folder_variable"]
-        write_envs(self.profile, {WIRED_FOLDER_VARIABLE: "/elsewhere", config_variable.lower(): "/elsewhere", "1BAD": "value", PLAIN_ENV: "kept"})
-        code, stderr = self.launch()
-        self.assertEqual(code, 0)
-        environment = self.started[0][2]
-        wired = str(self.wired_folder(self.profile, "bakery"))
-        self.assertEqual((environment[WIRED_FOLDER_VARIABLE], environment[config_variable]), (wired, wired))
-        self.assertNotIn(config_variable.lower(), environment)
-        self.assertNotIn("1BAD", environment)
-        self.assertEqual(environment[PLAIN_ENV], "kept")
-        lines = stderr.splitlines()
-        self.assertEqual(len(lines), 3, stderr)
-        for name in (WIRED_FOLDER_VARIABLE, config_variable.lower(), "1BAD"):
-            self.assertTrue(any(name in line for line in lines), name)
-
-    def test_on_windows_the_agent_that_the_launch_waits_for_gets_the_profile_envs(self) -> None:
-        write_envs(self.profile, {PLAIN_ENV: "on windows"})
-        write_program(self.programs / FIXTURE_FACTS["program"], FAKE_AGENT.format(python=sys.executable))
-        output = self.base / "environment.json"
-        with contextlib.redirect_stderr(io.StringIO()) as stderr:
-            code = launch.main(
-                ["--profile", str(self.profile), "--brand", BRAND, "--", str(output)],
-                environ=dict(os.environ),
-                cwd=str(self.base),
-                engine_root=str(self.engine),
-                machine=Machine(WINDOWS, self.home, "/bin/zsh", refuse_windows_shell),
-            )
-        self.assertEqual((code, stderr.getvalue()), (0, ""))
-        self.assertEqual(json.loads(output.read_text(encoding="utf-8"))[PLAIN_ENV], "on windows")
+        self.assertNotIn(PLAIN_ENV, environment)
+        self.assertNotIn(SECRET_ENV, environment)
+        wired = str(self.wired_folder(self.profile))
+        self.assertEqual(environment[FIXTURE_FACTS["config_folder_variable"]], wired)
+        self.assertEqual(environment[WIRED_FOLDER_VARIABLE], wired)
+        self.assertEqual(files_holding(self.wired_folder(self.profile), SECRET_VALUE), [])
 
     def test_a_launch_that_waits_gives_the_agent_exit_code(self) -> None:
         self.start = lambda program, arguments, environment: 7
@@ -188,18 +162,37 @@ class LaunchTest(TemporaryEngineTestCase):
         code = launch.start_and_wait(agent.name, [agent.name, str(output)], {"PATH": str(self.programs), "MARK": "seen"})
         self.assertEqual((code, output.read_text(encoding="utf-8")), (3, "seen"))
 
-    def test_a_brand_without_launch_facts_starts_nothing(self) -> None:
-        code, stderr = self.launch(brand=BRAND_WITHOUT_FACTS)
-        self.assertEqual(code, 1)
+    def test_a_brand_without_launch_facts_starts_the_program_of_the_launcher_with_one_line(self) -> None:
+        code, stderr = self.launch(brand=BRAND_WITHOUT_FACTS, program="fallback-agent")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(stderr.splitlines()), 1, stderr)
         self.assertIn(BRAND_WITHOUT_FACTS, stderr)
-        self.assertEqual(self.started, [])
+        [(program, arguments, environment)] = self.started
+        self.assertEqual((program, arguments[0]), ("fallback-agent", "fallback-agent"))
+        self.assertIn(WIRED_FOLDER_VARIABLE, environment)
+        self.assertNotIn(FIXTURE_FACTS["config_folder_variable"], environment)
 
-    def test_a_folder_without_a_profile_or_a_bad_brand_starts_nothing(self) -> None:
+    def test_a_failed_wiring_still_starts_the_program_with_one_line(self) -> None:
+        stale = dict(os.environ, **{WIRED_FOLDER_VARIABLE: "/an/earlier/session"})
+        with mock.patch("baseline.scripts.launch.wire_profile", side_effect=ValueError("broken")):
+            code, stderr = self.launch(program="fallback-agent", environ=stale)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(stderr.splitlines()), 1, stderr)
+        self.assertIn("broken", stderr)
+        [(program, _arguments, environment)] = self.started
+        self.assertEqual(program, "fallback-agent")
+        for name in SESSION_VARIABLES:
+            self.assertNotIn(name, environment)
+
+    def test_a_folder_without_a_profile_starts_nothing_and_a_brand_that_cannot_be_wired_starts_the_program_with_a_line(self) -> None:
         (self.profile / PROFILE_FILE_NAME).unlink()
         self.assertEqual(self.launch()[0], 1)
-        self.make_profile(self.profile, {"name": "bakery"})
-        self.assertEqual(self.launch(brand="shared")[0], 1)
         self.assertEqual(self.started, [])
+        self.make_profile(self.profile, {"name": "bakery"})
+        code, stderr = self.launch(brand="shared", program="fallback-agent")
+        self.assertEqual(code, 0)
+        self.assertTrue(stderr)
+        self.assertEqual([entry[0] for entry in self.started], ["fallback-agent"])
 
     def test_a_launcher_really_starts_the_fake_program_in_place_of_itself(self) -> None:
         agent = self.programs / FIXTURE_FACTS["program"]
@@ -207,14 +200,14 @@ class LaunchTest(TemporaryEngineTestCase):
         write_envs(self.profile, {PLAIN_ENV: "replaced"})
         output = self.base / "environment.json"
         environment = {"HOME": str(self.home), "PATH": str(self.programs), "PYTHONPATH": str(self.engine)}
-        command = [sys.executable, "-m", "baseline.scripts.launch", "--profile", str(self.profile), "--brand", BRAND, "--", str(output)]
+        command = [sys.executable, "-m", "baseline.scripts.launch", "--profile", str(self.profile), "--brand", BRAND, "--program", FIXTURE_FACTS["program"], "--", str(output)]
         finished = subprocess.run(command, cwd=str(self.base), env=environment, capture_output=True, text=True, timeout=60)
         self.assertEqual((finished.returncode, finished.stderr), (0, ""))
         seen = json.loads(output.read_text(encoding="utf-8"))
-        wired = self.wired_folder(self.profile, "bakery")
+        wired = self.wired_folder(self.profile)
         self.assertEqual(seen[FIXTURE_FACTS["config_folder_variable"]], str(wired))
         self.assertEqual(seen[ENGINE_ROOT_VARIABLE], str(self.engine))
-        self.assertEqual(seen[PLAIN_ENV], "replaced")
+        self.assertNotIn(PLAIN_ENV, seen)
 
 
 if __name__ == "__main__":

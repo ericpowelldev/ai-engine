@@ -4,15 +4,15 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional, Sequence
+from typing import Any, List, Optional, Sequence
 
 from lib.forms.handed import text_fields_problem
-from lib.runs.runs import run_line
+from lib.runs.runs import run_words
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 ORIENTATION_REPORT_PART = "orientation_report_part"
-SCRIPT_PART_FIELDS = ("name", "module", "script")
+SCRIPT_PART_FIELDS = ("name", "module_folder", "script")
 TEXT_PART_FIELDS = ("name",)
 
 # HELPERS ---------------------------------------------------------------- #
@@ -35,9 +35,9 @@ def build_text_part(name: str, text: str) -> dict:
     return {"name": name, "text": text}
 
 
-def build_script_part(name: str, module: str, script: str, arguments: Sequence[str] = ()) -> dict:
-    """Build a part for the orientation report that names a script of a module by the module's entry name, with the arguments that come before the folder."""
-    return {"name": name, "module": module, "script": script, "arguments": list(arguments)}
+def build_script_part(name: str, module_folder: str, script: str, arguments: Sequence[str] = ()) -> dict:
+    """Build a part for the orientation report that names a script of the module in a folder, with its arguments."""
+    return {"name": name, "module_folder": str(module_folder), "script": script, "arguments": list(arguments)}
 
 
 def is_script_part(part: dict) -> bool:
@@ -57,7 +57,6 @@ def orientation_report_part_problem(value: Any) -> Optional[str]:
     return None if isinstance(value.get("text"), str) else "the value has neither a text nor a script"
 
 
-def script_part_line(engine_root, wired_folder, part: dict, folder) -> str:
-    """Build the shell line that runs a script part of a wired folder through the engine's entry script, with the folder the session started in as its last argument."""
-    arguments = [*(part.get("arguments") or ()), str(folder)]
-    return run_line(engine_root, wired_folder, part["module"], part["script"], arguments)
+def script_part_words(engine_root, wired_folder, part: dict) -> List[str]:
+    """Give the words that run a script part of a wired folder through the engine's entry script with no shell. The part runs in the folder the session started in, which it reads as its working folder."""
+    return run_words(engine_root, wired_folder, part["module_folder"], part["script"], list(part.get("arguments") or ()))

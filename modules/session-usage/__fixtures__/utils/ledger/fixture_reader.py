@@ -86,3 +86,8 @@ def read_session(path: Path) -> Session:
         raise ValueError(f"{path} holds no model call")
     workers = [read_thread(worker) for worker in sorted((Path(path).with_suffix("") / WORKERS_FOLDER).glob(f"*{SUFFIX}"))]
     return Session(main=main, workers=workers)
+
+
+def read_worker_meta(path: Path) -> dict:
+    """Give no metadata: the fixture workers have none."""
+    return {}

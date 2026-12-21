@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, List
 
 from lib.forms.orientation_report_part import orientation_report_part_problem
+from lib.names.names import module_file_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -29,7 +30,7 @@ class ReportParts:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The parts file, under a folder named for this module's entry in the wired folder.
+# The parts file, under a folder named for this module's key in the wired folder.
 PARTS_FILE_NAME = "report-parts.json"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -43,9 +44,9 @@ def _is_text_list(value: Any) -> bool:
 # CORE - PARTS FILE ---------------------------------------------------------------- #
 
 
-def parts_file_path(entry_name: str) -> str:
+def parts_file_path(module_key: str) -> str:
     """Give the path of the parts file relative to the wired folder."""
-    return f"{entry_name}/{PARTS_FILE_NAME}"
+    return module_file_path(module_key, PARTS_FILE_NAME)
 
 
 def render_parts(report_parts: ReportParts) -> str:

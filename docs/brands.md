@@ -21,7 +21,7 @@ The brand-free parts of a module reach a brand's code by neutral means:
 
 - **A script** whose path in `module.json` holds `{brand}` has its file in `wiring/<brand>/`, and the runner fills the brand in when it starts the script (`modules.md`).
 - **A procedure** may carry a group of keys per brand, `brand_keys`, which only that brand's wiring reads.
-- **A handed value** is in a neutral form of `lib/forms/`, which the wiring of every brand reads the same way (`library.md`).
+- **A handed value** is in a neutral form of `lib/forms/`, which the wiring of every brand reads the same way (`../lib/forms/forms.md`).
 
 ## The wiring of a brand
 
@@ -30,7 +30,7 @@ A module `agent-<brand>` carries what every session of its brand needs from the 
 - **hands the launch facts** in their neutral form: the program that starts the agent, the variable that names the agent's configuration folder, and optionally the variable of the brand's desktop app. A brand without launch facts gets no launcher. `baseline/docs/connectors.md`, section *The launch facts*, gives the form.
 - **writes the contributions in that agent's form** in the write phase: the procedures, the always-on text, and the content loaded on demand that the baseline collected from every loaded module (`contributions-and-wiring.md`).
 - **states its own handoffs**: the values handed only among the wiring code of that brand, such as an entry of the agent's settings, each under a name of that brand. Its `wiring/<brand>/README.md` names them.
-- **may hand a transcript reader**, as an offer in the form `transcript_reader`: the file that reads that brand's transcripts into the neutral model of `lib/transcripts/`, for the scripts that read a session's transcript.
+- **may hand a transcript reader**, in the form `transcript_reader`: the file that reads that brand's transcripts into the neutral model of `lib/transcripts/`, for the scripts that read a session's transcript.
 - **may hand a wake adapter**, as one of its own handoffs: it runs a watcher, a neutral file that `lib/sessions/` describes, and wakes an idle session with the watcher's message.
 - **documents itself** in `wiring/<brand>/README.md`.
 
@@ -39,11 +39,11 @@ A module `agent-<brand>` carries what every session of its brand needs from the 
 A module adds wiring for a brand with a folder `wiring/<brand>/` and its connectors file, `wiring/<brand>/connectors.py`. The connectors of that file run only when the profile is wired for that brand, after the module's `wiring/shared/` connectors, in the same four phases (`contributions-and-wiring.md`). In that folder, a module may:
 
 - write what its feature needs in that agent's form, such as an action that an agent's event starts, handed to the brand's module as one of the brand's own handoffs.
-- keep a settings document of that brand, `wiring/<brand>/settings.json`.
+- keep an agent settings document of that brand, `wiring/<brand>/settings.json`.
 - keep the files of its scripts whose path holds `{brand}`.
 - write files of its own into the wired folder, through the baseline's protected writer.
 
-A module with no folder for a brand runs only its `wiring/shared/` connectors in that brand's wiring. A handed form that no loaded module reads is a wiring warning, so a feature that a brand's wiring leaves unread shows itself. `writing-a-module.md` covers writing a `wiring/<brand>/` with its `README.md`.
+A module with no folder for a brand runs only its `wiring/shared/` connectors in that brand's wiring. `writing-a-module.md` covers writing a `wiring/<brand>/` with its `README.md`.
 
 ## Wiring another brand
 

@@ -8,16 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Tuple
 
+from lib.audits.machine_paths import MachineValue
+
 # TYPES ---------------------------------------------------------------- #
-
-
-@dataclass(frozen=True)
-class MachineValue:
-    """A value of the machine that runs the audit, to search for: what it is, its text, and whether the search ignores case."""
-
-    description: str
-    text: str
-    ignores_case: bool
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-"""Creating an atlas: a new folder with its profile, a module of its own only when one is wanted, its entry documents, its log, and the places of its local records, with its profile added to the engine's known profiles."""
+"""Creating an atlas in the folder the architect names: its profile, a module of its own only when one is wanted, its entry documents, its log, and the places of its local records, with its profile added to the engine's known profiles."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,19 +8,17 @@ import platform
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
-from typing import List, Mapping, Optional
+from typing import List, Mapping
 
 from baseline.creating.module import create_module, folder_problem, remove_written
 from baseline.creating.profile import create_project_profile
 from baseline.file_names import PROJECT_MODULE_FOLDER_NAME
-from baseline.launching.path_entry import this_machine
+from baseline.launching.machine import this_machine
 from baseline.launching.ready import ready_profile
-from baseline.profiles.known import is_known_folder, list_known_profiles
 from baseline.profiles.profile_file import path_text
 from baseline.scripts.script_session import ScriptProfile
 from lib.files.files import write_whole
 from lib.files.python_file import load_python_file
-from lib.names.names import is_valid_path_name
 
 atlas_map = load_python_file(Path(__file__).resolve().parent / "atlas_map.py", once=True)
 LOG_TYPE = atlas_map.LOG_TYPE
@@ -40,11 +38,11 @@ render_task_list = atlas_tasks.render_task_list
 
 @dataclass(frozen=True)
 class CreateRequest:
-    """What the architect asks of a new atlas: its name, the folder it goes in, its project, and whether it gets a module of its own."""
+    """What the architect gives a new atlas: its own folder, its name, the project it tracks, and whether it gets a module of its own."""
 
+    folder: str
     name: str
-    parent: str
-    project: Optional[str]
+    project: str
     with_module: bool
 
 
@@ -65,26 +63,15 @@ def render_template(file_name: str, **values: str) -> str:
     return Template((TEMPLATE_FOLDER / file_name).read_text(encoding="utf-8")).safe_substitute(values)
 
 
-def check_name(name: str, folder: Path, engine_root: str) -> None:
-    """Refuse a name that cannot name a profile, or that another known profile has already."""
-    if not is_valid_path_name(name):
-        raise Refusal(f"the name {name!r} must be lowercase letters and digits joined by single hyphens")
-    known, _lines = list_known_profiles(Path(engine_root))
-    profile = project_profile_folder_of(folder)
-    taken = [entry for entry in known if entry.name == name and not is_known_folder([entry], str(profile))]
-    if taken:
-        raise Refusal(f"the known profile {taken[0].path} has the name {name!r} already")
-
-
 def write_profile(folder: Path, name: str, project: str, module_folder: str, engine_root: str) -> None:
     """Write the atlas's profile: its name and description, and the load order entry of this module that names its project."""
     entry = {"path": path_text(module_folder, str(project_profile_folder_of(folder)), engine_root), "options": {"project": project}}
     create_project_profile(folder, name, f"The atlas of the project {project}.", [entry])
 
 
-def write_own_module(folder: Path, name: str, engine_root: str) -> None:
+def write_own_module(folder: Path, name: str, engine_root: str, home_folder: str) -> None:
     """Create the atlas's own module from the engine's template, introduced in the load order of the atlas's profile."""
-    created = create_module(str(folder / PROJECT_MODULE_FOLDER_NAME), name, str(project_profile_folder_of(folder)), engine_root)
+    created = create_module(str(folder / PROJECT_MODULE_FOLDER_NAME), name, str(project_profile_folder_of(folder)), engine_root, home_folder=home_folder)
     if created.problems:
         raise Refusal("; ".join(created.problems))
 
@@ -114,7 +101,7 @@ def register_profile(folder: Path, engine_root: str, environ: Mapping[str, str])
         machine = this_machine(environ, platform.system())
     except ValueError as error:
         raise Refusal(str(error)) from error
-    ready = ready_profile(str(project_profile_folder_of(folder)), engine_root=Path(engine_root), machine=machine)
+    ready = ready_profile(str(project_profile_folder_of(folder)), engine_root=Path(engine_root), machine=machine, environ=environ)
     if ready.problem:
         raise Refusal(ready.problem)
     return ready.lines
@@ -124,21 +111,23 @@ def register_profile(folder: Path, engine_root: str, environ: Mapping[str, str])
 
 
 def create_atlas(request: CreateRequest, settings: Settings, places: ScriptProfile, environ: Mapping[str, str]) -> "tuple[Path, List[str]]":
-    """Create the atlas, add its profile to the known profiles, and give its folder and the lines to show. Nothing is left of it when writing fails."""
-    parent = Path(request.parent).expanduser().resolve()
-    folder = parent / request.name
-    check_name(request.name, folder, places.engine_root)
-    parent.mkdir(parents=True, exist_ok=True)
+    """Create the atlas in the folder that the request names, which is new or empty, add its profile to the known profiles, and give its folder and the lines to show. Nothing is left of it when writing fails."""
+    name = request.name.strip()
+    project = request.project.strip()
+    if not name:
+        raise Refusal("the name is empty: --name gives the atlas's name")
+    if not project:
+        raise Refusal("the project is empty: --project names the project that the atlas tracks")
+    folder = Path(request.folder).expanduser().resolve()
     problem = folder_problem(folder)
     if problem:
         raise Refusal(problem)
-    project = request.project or settings.project or request.name
     existed = folder.exists()
     try:
-        write_profile(folder, request.name, project, settings.module_folder, places.engine_root)
+        write_profile(folder, name, project, settings.module_folder, places.engine_root)
         if request.with_module:
-            write_own_module(folder, request.name, places.engine_root)
-        write_records(folder, settings, request.name, project)
+            write_own_module(folder, name, places.engine_root, places.home_folder)
+        write_records(folder, settings, name, project)
     except (OSError, ValueError, Refusal) as error:
         remove_written(folder, existed)
         raise Refusal(f"cannot create the atlas: {error}") from error

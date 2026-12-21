@@ -46,7 +46,7 @@ def labels(text: str) -> list:
 class UsageLineTest(unittest.TestCase):
     def test_the_parts_are_the_context_then_the_two_limits_with_their_details(self) -> None:
         text = usage_line.render_usage_line(FIGURES)
-        self.assertEqual(labels(text), ["CTX", "5H", "7D"])
+        self.assertEqual(labels(text), [usage_line.CONTEXT_LABEL, usage_line.FIVE_HOUR_LABEL, usage_line.SEVEN_DAY_LABEL])
         self.assertIn(f"{usage_line.format_tokens(FIGURES.context_tokens)}/{usage_line.format_tokens(FIGURES.context_limit)}", plain(text))
         self.assertIn(usage_line.format_clock(RESETS_AT), plain(text))
         self.assertTrue(text.endswith(usage_line.RESET))
@@ -58,7 +58,7 @@ class UsageLineTest(unittest.TestCase):
 
     def test_a_part_without_its_percentage_is_left_out_and_no_figures_give_nothing(self) -> None:
         figures = UsageFigures(five_hour_percent=10, seven_day_percent=20)
-        self.assertEqual(labels(usage_line.render_usage_line(figures)), ["5H", "7D"])
+        self.assertEqual(labels(usage_line.render_usage_line(figures)), [usage_line.FIVE_HOUR_LABEL, usage_line.SEVEN_DAY_LABEL])
         self.assertEqual(usage_line.render_usage_line(UsageFigures()), "")
 
     def test_the_context_without_a_limit_shows_its_tokens_alone(self) -> None:

@@ -7,12 +7,13 @@ from __future__ import annotations
 import dataclasses
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-from baseline.file_names import MODULE_FILE_NAME
+from baseline.file_names import LOAD_ORDER_MODULES_KEY, MODULE_FILE_NAME
 from baseline.issues.issues import Issues
 from baseline.profiles.profile_file import resolve_path
-from lib.files.files import NotAnObjectError, read_json_object
+from lib.files.files import read_json_object_or_problem
 from lib.names.names import real_path
 
 # TYPES ---------------------------------------------------------------- #
@@ -221,15 +222,11 @@ def read_load_order_file(file: str, home_folder: str, engine_root: str, issues: 
     file = os.path.abspath(file)
     if not os.path.isfile(file):
         return None
-    try:
-        data = read_json_object(file)
-    except NotAnObjectError:
-        issues.add(file, "the load order does not hold an object, so it is ignored")
+    data, problem = read_json_object_or_problem(Path(file))
+    if data is None:
+        issues.add(file, f"the load order: {problem}")
         return None
-    except (OSError, ValueError) as error:
-        issues.add(file, f"cannot read the load order: {error}")
-        return None
-    items = data.get("modules", [])
+    items = data.get(LOAD_ORDER_MODULES_KEY, [])
     if not isinstance(items, list):
         issues.add(file, "modules is not a list, so the load order is ignored")
         return None
@@ -259,11 +256,3 @@ def lay_over_list(inherited: List[LoadOrderEntry], order: LoadOrderFile, issues:
             _lay_over_entry(entries, position, raw, order.file, issues)
         stated_here.add(real_path(raw.path))
     return entries
-
-
-def lay_over_file(inherited: List[LoadOrderEntry], file: str, home_folder: str, engine_root: str, issues: Issues) -> List[LoadOrderEntry]:
-    """Read a load order file and lay it over an inherited list. A missing or unusable file leaves a copy of the list."""
-    order = read_load_order_file(file, home_folder, engine_root, issues)
-    if order is None:
-        return [_copy_entry(entry) for entry in inherited]
-    return lay_over_list(inherited, order, issues)

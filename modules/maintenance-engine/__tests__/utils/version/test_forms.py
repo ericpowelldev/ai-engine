@@ -1,4 +1,4 @@
-"""Tests of the engine's version forms: the form of each module's options and content-types, the forms recorded with the version, and which changes of form the version allows, on a temporary engine root."""
+"""Tests of the engine's version forms: the form of each module's options and content-types, the code forms read from the engine's code, the forms recorded with the version, and which changes of form the version allows, on a temporary engine root, and the engine's own record."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -13,6 +13,7 @@ from pathlib import Path
 from baseline.__tests__.engine_test_helpers import write_json
 from baseline.file_names import ENGINE_VERSION_FILE_NAME
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE
+from baseline.modules.engine_version import read_engine_version
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from lib.files.python_file import load_python_file
 
@@ -24,6 +25,10 @@ forms = load_python_file(VERSION_FOLDER / "forms.py", once=True)
 # CONSTANTS ---------------------------------------------------------------- #
 
 CONTENT_TYPE = {"name": "recipes", "path": "content/recipes", "validator": "utils/recipes/validate.py", "on_demand": True}
+ENGINE_ROOT = MODULE_FOLDER.parents[1]
+CODE_FORM_PATHS = {name: relative_path for name, relative_path, _kind, _symbol in forms.CODE_FORMS}
+ENTRY_FIELDS_TEXT = 'FIELD_PATH = "path"\nENTRY_FIELDS = (FIELD_PATH, "enabled")\n'
+CONTEXT_TEXT = "from dataclasses import dataclass\nfrom typing import Any\n\n\n@dataclass(frozen=True)\nclass SessionContext:\n    phase: str\n    module_key: str\n    contributions: Any = None\n"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -57,6 +62,12 @@ class FormsTest(unittest.TestCase):
     def change_bakery_options(self, options: dict) -> None:
         """Write the made-up module again with other options."""
         write_json(self.bakery, {"name": "bakery", "options": options, "content_types": [CONTENT_TYPE]})
+
+    def write_code_form(self, name: str, text: str) -> None:
+        """Write the file of one code form under the temporary engine root."""
+        path = self.root / CODE_FORM_PATHS[name]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
     def test_the_forms_give_the_type_of_each_value_and_leave_out_a_module_with_none(self) -> None:
         computed = forms.compute_forms(self.root)
@@ -105,6 +116,49 @@ class FormsTest(unittest.TestCase):
                 code, out, error = run_forms(["--root", str(self.root)])
                 self.assertEqual((code, out), (USAGE_EXIT_CODE, ""))
                 self.assertTrue(error.startswith(f"{forms.SCRIPT_NAME}: "))
+
+    def test_the_code_forms_give_the_texts_of_a_constant_and_the_fields_of_a_class(self) -> None:
+        self.write_code_form("load_order", ENTRY_FIELDS_TEXT)
+        self.write_code_form("context", CONTEXT_TEXT)
+        computed = forms.compute_forms(self.root)
+        self.assertEqual(computed["load_order"], {"enabled": forms.TEXT_FORM, "path": forms.TEXT_FORM})
+        self.assertEqual(computed["context"], {"contributions": "Any", "module_key": "str", "phase": "str"})
+        self.assertNotIn("profile", computed)
+
+    def test_a_load_order_entry_field_changed_under_the_recorded_version_fails(self) -> None:
+        self.write_code_form("load_order", ENTRY_FIELDS_TEXT)
+        forms.record_forms(self.root)
+        self.write_code_form("load_order", 'ENTRY_FIELDS = ("path", "enabled", "name")\n')
+        code, out, _error = run_forms(["--root", str(self.root)])
+        self.assertEqual(code, FAILURE_EXIT_CODE)
+        self.assertEqual(out.splitlines(), [f"added load_order.name: {forms.TEXT_FORM}"])
+
+    def test_a_code_form_that_is_not_in_its_named_form_exits_2(self) -> None:
+        for name, text in (("load_order", 'ENTRY_FIELDS = frozenset(("path",))\n'), ("load_order", 'OTHER = ("path",)\n'), ("context", "class OtherContext:\n    phase: str\n")):
+            with self.subTest(name=name, text=text):
+                make_engine(self.root)
+                for form_name in ("load_order", "context"):
+                    path = self.root / CODE_FORM_PATHS[form_name]
+                    if path.exists():
+                        path.unlink()
+                forms.record_forms(self.root)
+                self.write_code_form(name, text)
+                code, out, error = run_forms(["--root", str(self.root)])
+                self.assertEqual((code, out), (USAGE_EXIT_CODE, ""))
+                self.assertTrue(error.startswith(f"{forms.SCRIPT_NAME}: "))
+                self.assertIn(CODE_FORM_PATHS[name], error)
+
+    def test_the_engine_has_every_code_form(self) -> None:
+        computed = forms.compute_forms(ENGINE_ROOT)
+        for name in CODE_FORM_PATHS:
+            with self.subTest(name=name):
+                self.assertIn(name, computed)
+                self.assertIsInstance(computed[name], dict)
+                self.assertTrue(computed[name])
+
+    def test_the_engines_record_holds_its_computed_forms_and_version(self) -> None:
+        recorded = forms.read_recorded(ENGINE_ROOT)
+        self.assertEqual(recorded, {"version": str(read_engine_version(str(ENGINE_ROOT))), "forms": forms.compute_forms(ENGINE_ROOT)})
 
 
 if __name__ == "__main__":

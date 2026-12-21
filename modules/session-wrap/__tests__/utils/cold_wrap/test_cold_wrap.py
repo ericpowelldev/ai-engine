@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import FakeClock
 from lib.files.python_file import load_python_file
 from lib.sessions import watching
-from lib.sessions.watching import Clock
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 COLD_WRAP_FOLDER = MODULE_FOLDER / "utils" / "cold_wrap"
@@ -21,7 +21,7 @@ cold_wrap_settings = load_python_file(COLD_WRAP_FOLDER / "cold_wrap_settings.py"
 
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "utils" / "cold_wrap"
 READER = FIXTURES / "reader.py"
-ENTRY_NAME = "wrap-entry"
+MODULE_KEY = "wrap-entry"
 # The time of the latest entry of `wrote-a-file.jsonl`, and the time each watcher of a test starts at.
 LAST_ENTRY = 1020.0
 START = LAST_ENTRY + 40
@@ -29,31 +29,6 @@ LATER_START = 1400.0
 SESSION = "sess1"
 IDLE = 600
 GIVE_UP = 3000
-
-# HELPERS ---------------------------------------------------------------- #
-
-
-class FakeClock:
-    """A clock that a test moves: a sleep advances it, so no test waits. Each sleep calls the test's hook, when there is one."""
-
-    def __init__(self, start: float, on_sleep=None) -> None:
-        self.time = start
-        self.on_sleep = on_sleep
-
-    def now(self) -> float:
-        """Give the fake time."""
-        return self.time
-
-    def sleep(self, seconds: float) -> None:
-        """Move the fake time forward without waiting, and run the test's hook."""
-        self.time += seconds
-        if self.on_sleep:
-            self.on_sleep()
-
-    def clock(self) -> Clock:
-        """Give a clock that runs on the fake time."""
-        return Clock(now=self.now, sleep=self.sleep)
-
 
 # CORE - WATCHER TESTS ---------------------------------------------------------------- #
 
@@ -72,7 +47,7 @@ class ColdWrapWatcherTest(unittest.TestCase):
     def write_settings(self, idle: float = IDLE) -> None:
         """Write the settings file that the wiring would write, pointing to the fixture reader."""
         values = {"give_up_seconds": GIVE_UP, "idle_seconds": idle, "state_folder": str(self.state), "transcript_reader": str(READER)}
-        path = self.wired / cold_wrap_settings.settings_path(ENTRY_NAME)
+        path = self.wired / cold_wrap_settings.settings_path(MODULE_KEY)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(cold_wrap_settings.render_cold_wrap_settings(values), encoding="utf-8")
 
@@ -91,7 +66,7 @@ class ColdWrapWatcherTest(unittest.TestCase):
         """Run the watcher on a prompt of the session with the fake clock."""
         self.clock = clock or self.clock
         given = str(self.transcript) if transcript is None else transcript
-        return cold_wrap.watch_session(session, given, self.wired, ENTRY_NAME, self.clock.clock())
+        return cold_wrap.watch_session(session, given, self.wired, MODULE_KEY, self.clock.clock())
 
     def files(self) -> tuple:
         """Give the newest-runner file and the progress file of the session."""
@@ -149,7 +124,7 @@ class ColdWrapWatcherTest(unittest.TestCase):
         self.use_transcript("wrote-a-file.jsonl")
         self.write_settings(idle=0)
         self.assertIsNone(self.watch())
-        (self.wired / cold_wrap_settings.settings_path(ENTRY_NAME)).unlink()
+        (self.wired / cold_wrap_settings.settings_path(MODULE_KEY)).unlink()
         self.assertIsNone(self.watch())
         self.write_settings()
         self.assertIsNone(self.watch(session="../escape"))

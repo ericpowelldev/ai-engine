@@ -1,7 +1,7 @@
 """measure_session.py: report where the tokens of one session went, from its transcript and its workers' transcripts.
 
-Usage: run.sh run <entry name> measure-session [--transcript <file>] [--session <id>] [--wired <folder>]
-The transcript reader is the one that the usage settings file of the wired folder names: the folder given with `--wired`, else the session's. Without `--transcript`, the session is the one given with `--session`, else the current one, and its transcript is the one the collector last read for it.
+Usage: engine.py run <module path> measure-session [--transcript <file>] [--session <id>]
+The transcript reader is the one that the usage settings file of the session's wired folder names. Without `--transcript`, the session is the one given with `--session`, else the current one, and its transcript is the one the collector last read for it.
 The report is short plain text: the model calls and the tokens of each kind for the main session and for the workers, the workers by model and the costliest of them, the main session's context, the calls that rewrote the cache, the tool results by tool, the files read more than once, and the procedures that ran. It reads files and changes nothing.
 Weighted tokens count each kind by the list-price ratio of a model call's tokens, which is an estimate.
 Exit codes: 0 when it ran, and 2 when it cannot run, with a message on the error output.
@@ -33,7 +33,7 @@ usage_settings = load_python_file(Path(__file__).resolve().parent / "usage_setti
 LEDGER_FOLDER_KEY = usage_settings.LEDGER_FOLDER_KEY
 TRANSCRIPT_READER_KEY = usage_settings.TRANSCRIPT_READER_KEY
 script_usage_settings = usage_settings.script_usage_settings
-wired_folder_of = usage_settings.wired_folder_of
+session_wired_folder = usage_settings.session_wired_folder
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -76,11 +76,11 @@ def weighted_total(session, weights: TokenWeights) -> float:
 # CORE - READING THE SESSION ---------------------------------------------------------------- #
 
 
-def read_settings_of(wired: Optional[str], environ: Mapping[str, str]) -> dict:
-    """Give the usage settings of the wired folder given, else of the session's."""
-    folder = wired_folder_of(wired, environ)
+def read_settings_of(environ: Mapping[str, str]) -> dict:
+    """Give the usage settings of the session's wired folder."""
+    folder = session_wired_folder(environ)
     if folder is None:
-        raise MeasureError("No wired folder is given or known from the session, so no transcript reader is known.")
+        raise MeasureError("No wired folder is known from the session, so no transcript reader is known.")
     settings = script_usage_settings(folder, environ)
     if settings is None:
         raise MeasureError(f"The wired folder {folder} has no usable usage settings file for the entry this script was started under.")
@@ -237,7 +237,6 @@ def parse_arguments(argv: Optional[List[str]]) -> argparse.Namespace:
     parser = MeasureParser(prog="measure-session", description="Report where the tokens of one session went.")
     parser.add_argument("--transcript", help="the session's transcript file")
     parser.add_argument("--session", help="the session's identifier, in place of the current session")
-    parser.add_argument("--wired", help="the wired folder whose usage settings name the transcript reader, in place of the session's")
     return parser.parse_args(argv)
 
 
@@ -246,7 +245,7 @@ def main(argv: Optional[List[str]] = None, environ: Optional[Mapping[str, str]] 
     environ = os.environ if environ is None else environ
     try:
         args = parse_arguments(argv)
-        settings = read_settings_of(args.wired, environ)
+        settings = read_settings_of(environ)
         path = transcript_path(settings, args.transcript, args.session, environ)
         session, weights = read_session(settings, path)
     except MeasureError as error:

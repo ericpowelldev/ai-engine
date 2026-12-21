@@ -1,7 +1,7 @@
 ---
 name: seed-intake
 description: Log the seeds that a member returns from their harvest, one packet at a time, and label each packet.
-started_by: both
+started_by: architect
 input: the member's name
 ---
 

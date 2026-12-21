@@ -2,7 +2,7 @@
 
 ## Tests
 
-Run each `test_*.py` file of the module alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 The test of the script runs it in-process on a temporary engine root and a temporary home, with a profile that loads the fixture modules of `__fixtures__/utils/entry/` (one handles an invented content-type, one brings entries of it, and one lies inside the engine's root), and a places file written for the test. The test in `__tests__/` wires a temporary profile that loads this module, the module that fills placeholders, and a brand's agent module.
 

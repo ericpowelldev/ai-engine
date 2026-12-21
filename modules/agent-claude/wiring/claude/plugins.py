@@ -1,4 +1,4 @@
-"""Last connector: installs into the wired folder each plugin that the written settings enable and the wired folder lacks, within a time budget, and records the failed attempts in the module's data folder."""
+"""Last connector: installs into the wired folder each plugin that the written settings enable and the wired folder lacks, within a time budget, and records the failed attempts in a file of the wired folder that it writes through the writer."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -10,7 +10,10 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from lib.files.files import read_json_object, render_json_object, write_whole
+from lib.files.files import read_json_object, render_json_object
+from lib.names.names import module_file_path
+from lib.options.number_checks import is_positive_number
+from lib.options.settings_file import OptionCheck, check_options
 
 from .launch_facts import CONFIG_FOLDER_VARIABLE, PROGRAM
 from .settings_file import SETTINGS_KEY, SETTINGS_WRITTEN_HANDOFF
@@ -24,6 +27,12 @@ FAILURES_FILE = "plugin-failures.json"
 FAILURES_KEY = "failures"
 RETRY_NOTE = "Claude Code tries again by itself after the session starts."
 NEXT_DAY_NOTE = "It is tried again the next day."
+
+# The options of the installing, each by its check.
+OPTION_CHECKS = {
+    INSTALL_OPTION: OptionCheck(lambda value: isinstance(value, bool), "true or false"),
+    BUDGET_OPTION: OptionCheck(is_positive_number, "a number above zero"),
+}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -40,7 +49,7 @@ def _monotonic() -> float:
 
 def _source(context) -> str:
     """Name this connector in an issue by its module and its name."""
-    return f"module {context.module}, connector {context.connector}"
+    return f"{context.issues.module_source(context.module_key)}, connector {context.connector}"
 
 
 def _read_object(path: Path) -> dict:
@@ -102,27 +111,17 @@ def _written_settings(context) -> Optional[dict]:
     return None
 
 
-def _is_enabled(context) -> bool:
-    """Read the option `install_plugins`: a value that is not true or false is a wiring issue and turns it off."""
-    value = context.options.get(INSTALL_OPTION)
-    if not isinstance(value, bool):
-        context.issues.add(_source(context), f"the option {INSTALL_OPTION} must be true or false, so no plugin is installed")
-        return False
-    return value
+def _checked_options(context) -> Dict[str, Any]:
+    """Check the options of the installing, report each of the wrong form, and give the values, where each of the wrong form takes its default."""
+    checked = check_options(context.options, OPTION_CHECKS, context.option_defaults)
+    for problem in checked.problems:
+        context.issues.add(context.issues.module_source(context.module_key), problem)
+    return checked.values
 
 
-def _budget_seconds(context) -> Optional[float]:
-    """Read the option `plugin_install_seconds`: a value that is not a number above zero is a wiring issue and turns the installing off."""
-    value = context.options.get(BUDGET_OPTION)
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
-        context.issues.add(_source(context), f"the option {BUDGET_OPTION} must be a number of seconds above zero, so no plugin is installed")
-        return None
-    return float(value)
-
-
-def failures_file_of(context) -> Path:
-    """Give the file that records the failed attempts, in this module's data folder of the launched profile."""
-    return Path(context.places.module_data_folder) / context.module / FAILURES_FILE
+def failures_path(module_key: str) -> str:
+    """Give the path, relative to the wired folder, of the file that records the failed attempts, under this module's key."""
+    return module_file_path(module_key, FAILURES_FILE)
 
 
 def _read_failures(path: Path) -> Dict[str, str]:
@@ -133,14 +132,10 @@ def _read_failures(path: Path) -> Dict[str, str]:
     return {plugin: day for plugin, day in failures.items() if isinstance(day, str)}
 
 
-def _write_failures(path: Path, failures: Dict[str, str], before: Dict[str, str]) -> None:
-    """Write the failed attempts when they changed, and give up quietly when the file cannot be written."""
-    if failures == before:
-        return
-    try:
-        write_whole(path, render_json_object({FAILURES_KEY: dict(sorted(failures.items()))}))
-    except (OSError, ValueError):
-        pass
+def _write_failures(context, failures: Dict[str, str]) -> None:
+    """Write the failed attempts through the writer when there are any. With none, nothing is written, and the writer removes the file of the run before as stale."""
+    if failures:
+        context.writer.write(failures_path(context.module_key), render_json_object({FAILURES_KEY: dict(sorted(failures.items()))}))
 
 
 def _add_marketplace(marketplace_entry: Any, wired_folder: Path, timeout: float) -> str:
@@ -189,18 +184,21 @@ def _install_each(context, missing: List[str], declared: dict, budget: float, fa
 
 
 def install_plugins(context) -> None:
-    """Outside a dry run and while the option `install_plugins` is on, install into the wired folder each plugin that the written settings enable and the wired folder lacks."""
+    """Outside a dry run and while the option `install_plugins` is on, install into the wired folder each plugin that the written settings enable and the wired folder lacks, and write the failed attempts through the writer. A dry run writes the recorded attempts back as they are."""
+    recorded = _read_failures(context.writer.wired_folder / failures_path(context.module_key))
+    if context.writer.dry_run:
+        _write_failures(context, recorded)
+        return
     settings = _written_settings(context)
-    if context.writer.dry_run or settings is None or not _is_enabled(context):
+    if settings is None:
         return
-    budget = _budget_seconds(context)
-    if budget is None:
+    options = _checked_options(context)
+    if not options[INSTALL_OPTION]:
         return
+    budget = float(options[BUDGET_OPTION])
     installed = _installed_ids(context.writer.wired_folder)
     missing = [plugin for plugin in _enabled_plugins(settings) if plugin not in installed]
     declared = settings.get("extraKnownMarketplaces")
-    failures_file = failures_file_of(context)
-    recorded = _read_failures(failures_file)
     failures = {plugin: day for plugin, day in recorded.items() if plugin in missing}
     _install_each(context, missing, declared if isinstance(declared, dict) else {}, budget, failures)
-    _write_failures(failures_file, failures, recorded)
+    _write_failures(context, failures)

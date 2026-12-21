@@ -36,7 +36,7 @@
   },
   {
     "name": "entry-names-unique-and-prefixed",
-    "question": "Is each entry name unique among the applied modules, and does it start with the name of its activity?",
+    "question": "Is each entry name unique among the loaded modules, and does it start with the name of its activity?",
     "evidence": "The names of the entries of each activity, quoted, and any name that two entries share"
   }
 ]

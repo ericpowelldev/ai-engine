@@ -7,21 +7,20 @@ from __future__ import annotations
 from pathlib import Path
 
 from baseline.content.entry import Entry
+from lib.documents.guide_form import STARTED_BY_OF_TRIGGER, TRIGGER_AUTO, brand_keys_of
 from lib.documents.pointers import rewrite_pointers
 from lib.forms.on_demand_piece import ON_DEMAND_PIECE, build_on_demand_piece
-from lib.forms.procedure import PROCEDURE, STARTED_BY_BOTH, STARTED_BY_USER, build_procedure
+from lib.forms.procedure import PROCEDURE, build_procedure
 
 from .background_documents import pointers_of
-from .guide_selection import CONTENT_TYPE, brand_keys_of, goes_to_main_session
-
-# CONSTANTS ---------------------------------------------------------------- #
-
-TRIGGER_AUTO = "auto"
-
-# Who may start the procedure of a guide, by the guide's trigger.
-STARTED_BY_OF_TRIGGER = {"by_name": STARTED_BY_BOTH, "manual": STARTED_BY_USER}
+from .guide_selection import CONTENT_TYPE, goes_to_main_session
 
 # HELPERS ---------------------------------------------------------------- #
+
+
+def entry_brand_keys(entry: Entry) -> dict:
+    """Give a guide's groups of keys per brand."""
+    return brand_keys_of(entry.fields.get("wiring", {}))
 
 
 def guide_body(entry: Entry, wired_folder: Path) -> str:
@@ -29,7 +28,7 @@ def guide_body(entry: Entry, wired_folder: Path) -> str:
     return rewrite_pointers(entry.fields["body"], pointers_of(entry, wired_folder))
 
 
-def guide_procedure(entry: Entry, wired_folder: Path) -> dict:
+def guide_procedure(entry: Entry, wired_folder: Path, module_folder: str) -> dict:
     """Build the handed procedure of a guide started by name or by the architect, with its input, its groups of keys per brand, and the module that brought it."""
     fields = entry.fields
     return build_procedure(
@@ -38,12 +37,12 @@ def guide_procedure(entry: Entry, wired_folder: Path) -> dict:
         STARTED_BY_OF_TRIGGER[fields["trigger"]],
         guide_body(entry, wired_folder),
         fields["input"] or None,
-        brand_keys_of(entry),
-        entry.module,
+        entry_brand_keys(entry),
+        module_folder,
     )
 
 
-def guide_piece(entry: Entry, wired_folder: Path) -> dict:
+def guide_piece(entry: Entry, wired_folder: Path, module_folder: str) -> dict:
     """Build the handed piece loaded on demand of a guide that the agent loads by itself, with its input, its groups of keys per brand, and the module that brought it."""
     fields = entry.fields
     return build_on_demand_piece(
@@ -53,8 +52,8 @@ def guide_piece(entry: Entry, wired_folder: Path) -> dict:
         fields["description"],
         entry.filetypes,
         fields["input"] or None,
-        brand_keys_of(entry),
-        entry.module,
+        entry_brand_keys(entry),
+        module_folder,
     )
 
 
@@ -68,6 +67,6 @@ def hand_guides(context) -> None:
         if not goes_to_main_session(entry):
             continue
         if entry.fields["trigger"] == TRIGGER_AUTO:
-            context.handoffs.hand(ON_DEMAND_PIECE, guide_piece(entry, wired_folder))
+            context.handoffs.hand(ON_DEMAND_PIECE, guide_piece(entry, wired_folder, str(context.places.module_folders[entry.module])))
         else:
-            context.handoffs.hand(PROCEDURE, guide_procedure(entry, wired_folder))
+            context.handoffs.hand(PROCEDURE, guide_procedure(entry, wired_folder, str(context.places.module_folders[entry.module])))

@@ -9,12 +9,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.connectors.session_context import Handoffs
 from baseline.connectors.wiring_load import PHASE_LAST
 from baseline.issues.issues import Issues
 from baseline.wired_folder.writer import Writer
 
-from .wiring_test_kit import BRAND, PROFILE_NAME, connector_context, wiring_file
+from .wiring_test_kit import BRAND, MODULE_FOLDER, PROFILE_NAME, connector_context
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -30,7 +31,7 @@ def hook(command: str) -> dict:
 class SettingsFileTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.files = wiring_file("settings_file")
+        cls.files = wiring_file(MODULE_FOLDER, BRAND, "settings_file")
         cls.merge = importlib.import_module(f"{cls.files.__package__}.settings_merge")
 
     def setUp(self) -> None:
@@ -106,7 +107,13 @@ class SettingsFileTest(unittest.TestCase):
         self.handoffs.hand(self.files.SETTINGS_HANDOFF, "not an entry", "kitchen")
         self.run_connector()
         self.assertFalse((self.wired / self.files.SETTINGS_FILE).exists())
+        self.assertFalse((self.wired / self.files.SETTINGS_COPY_FILE).exists())
         self.assertEqual(self.handoffs.get(self.files.SETTINGS_WRITTEN_HANDOFF), [])
+
+    def test_the_copy_holds_the_same_settings_as_the_settings_file(self) -> None:
+        self.hand("kitchen", {"model": "small", "permissions": {"allow": ["Read"]}})
+        self.run_connector()
+        self.assertEqual((self.wired / self.files.SETTINGS_COPY_FILE).read_text(encoding="utf-8"), (self.wired / self.files.SETTINGS_FILE).read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

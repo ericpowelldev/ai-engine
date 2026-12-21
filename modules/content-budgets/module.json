@@ -11,6 +11,7 @@
     "headroom_percent": 10,
     "exempt_procedures": []
   },
+  "content_types": [],
   "scripts": {
     "loads": "utils/loads/print_loads.py"
   }

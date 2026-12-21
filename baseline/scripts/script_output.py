@@ -10,7 +10,7 @@ import sys
 
 FAILURE_EXIT_CODE = 1
 USAGE_EXIT_CODE = 2
-# The code of `run.sh` when a script cannot be found or started. No caller reads it as an answer, so a script's own exit 2 stays the only one that an agent can read as a block. `run.sh` states the same value, since it must exit before Python is found.
+# The code of the entry script and of `engine.py run` when a script cannot be found or started. No caller reads it as an answer, so a script's own exit 2 stays the only one that an agent can read as a block.
 START_FAILURE_EXIT_CODE = 4
 
 # CORE - OUTPUT ---------------------------------------------------------------- #

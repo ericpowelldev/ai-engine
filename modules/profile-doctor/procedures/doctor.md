@@ -1,36 +1,30 @@
 ---
 name: doctor
-description: Check that a profile is set up and wired correctly on this machine, repair what the check reports, and report what is left.
-started_by: user
+description: Check that a profile is set up and wired correctly on this machine, mend what making it ready again mends inside the `.local/` folders, and report what is left for the architect.
+started_by: architect
 input: the profile's folder, when it is not the session's
 ---
 
 # Doctor
 
-Run the doctor on a profile, repair what it reports, and run it again until every point holds or what is left is for the architect to settle.
+Run the doctor with its repair on a profile, and report each point left with what the architect does.
 
-## 1. Run the doctor
+## 1. Run the doctor with its repair
 
-Run `{{SCRIPT:doctor}}`, with `--profile <folder>` when the input names a profile other than the session's. It changes nothing. It prints one line per point, `pass: <name>: <sentence>` or `fail: <name>: <sentence>`, and a closing line. It exits 0 when every point holds, 1 when one does not, and 2 when it cannot check the profile, with the reason on one line.
+Run `{{SCRIPT:doctor}} --repair`, with `--profile <folder>` when the input names a profile other than the session's.
 
-The points, in order:
+- When a point fails that making the profile ready again mends, it first prints one line per such point, makes the profile ready again (adds it to the engine's known profiles, wires it in its own wired folder for each brand it lists, and writes its launchers), and prints a note per line that this gives. It writes only in the profile's `.local/` and the engine's `.local/`.
+- It then prints one line per point, `pass: <name>: <sentence>` or `fail: <name>: <sentence>`, and a closing line that says whether every point holds. A failing sentence names what mends the point.
+- When it mends nothing, a last line says why: the profile does not resolve cleanly, or no failing point is one it mends.
+- When it cannot check the profile, it prints the reason on one line and nothing else.
 
-- **Python:** the Python that runs the engine is new enough.
-- **profile:** the profile resolves with no issue: its chain of profiles, its load order with a module at each entry's path, and its settings.
-- **known:** the profile is one of the engine's known profiles.
-- **launchers:** each brand that the profile lists has its launcher in the engine's launcher folder.
-- **wired `<brand>/<name>`:** one point per wired folder of the profile. A dry run of its wiring, with the project's profile it was wired with, reports no issue. A brand that the profile lists and that has no wired folder of the profile's own fails this point too.
+## 2. Report
 
-## 2. Repair
+Report each point of the run, each point that the run mended, and each point left, with what the architect does for it, taken from its sentence:
 
-For each failing point, do the repair that its sentence names:
+- **The Python point:** the architect installs the Python version that the sentence names, or a newer one.
+- **The profile point:** the architect fixes the file of the profile that the issue names. The repair runs only once the profile resolves cleanly, so the architect runs this procedure again afterward.
+- **The known or the launchers point, after the repair:** the architect fixes or removes the file that the sentence names. A launcher still missing for a brand means that the brand's wiring gave no launcher: the architect checks that the profile loads the brand's agent module.
+- **A wired point:** the architect fixes what the issue names, then runs the command that the sentence names. A wired folder whose project's profile is gone is removed by the architect, at the path that the sentence names.
 
-- Run the engine's entry script with the word that the sentence names, such as `"$ENGINE_ROOT/baseline/scripts/run.sh" wire --profile <folder> --brand <brand>` or `"$ENGINE_ROOT/baseline/scripts/run.sh" register <folder>`.
-- Fix a file of the profile that an issue names, such as an entry of `load-order.json` whose path holds no module, when the fix is plain from the issue.
-- Ask the architect where the fix is their choice, such as a module's path that moved, a name, or a brand.
-
-Then run the doctor again. Repeat until every point holds, or until what is left is for the architect to do.
-
-## 3. Report
-
-Report each point of the last run, what you repaired, and each point left for the architect with what they do.
+Change no file yourself. A change outside what the doctor writes happens only on the architect's own command.

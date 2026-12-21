@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from lib.audits.areas import Segment, segment_text
 from lib.documents.documents import read_json_document
+from lib.forms.handed import is_text
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -45,11 +46,6 @@ SHOWN_CHARS = 60
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _is_text(value: object) -> bool:
-    """Tell whether a value is a text with something in it."""
-    return isinstance(value, str) and bool(value.strip())
-
-
 def _objects_of(value: object) -> List[dict]:
     """Give the objects of a list, or none when the value is not a list."""
     return [entry for entry in value if isinstance(entry, dict)] if isinstance(value, list) else []
@@ -63,7 +59,20 @@ def _is_line_number(value: object) -> bool:
 def _is_valid_range(entry: dict) -> bool:
     """Tell whether a file entry names a text path and a run of lines that does not run backwards."""
     first, last = entry.get("first_line"), entry.get("last_line")
-    return _is_text(entry.get("path")) and _is_line_number(first) and _is_line_number(last) and first <= last
+    return is_text(entry.get("path")) and _is_line_number(first) and _is_line_number(last) and first <= last
+
+
+def _is_area_in_form(area: object) -> bool:
+    """Tell whether an area of an inventory holds a text id, a list of file entries with every field, and a list of items with a text id."""
+    if not isinstance(area, dict) or not is_text(area.get("id")):
+        return False
+    files, items = area.get("files"), area.get("items")
+    if not isinstance(files, list) or not isinstance(items, list):
+        return False
+    fields = ("path", "first_line", "last_line", "chars")
+    return all(isinstance(entry, dict) and all(field in entry for field in fields) for entry in files) and all(
+        isinstance(item, dict) and is_text(item.get("id")) for item in items
+    )
 
 
 def _describe(value: object) -> str:
@@ -106,7 +115,7 @@ def entry_refusals(area: str, entries: List[dict]) -> List[str]:
     """Refuse each file entry whose path is not a text, or whose run of lines is not whole numbers above zero in order."""
     refusals = []
     for entry in entries:
-        if not _is_text(entry.get("path")):
+        if not is_text(entry.get("path")):
             refusals.append(f"{area}: a file entry has a path that is not a text: {_describe(entry.get('path'))}")
         elif not _is_valid_range(entry):
             refusals.append(f"{area}: {entry['path']} has a run of lines that is not whole numbers above zero with the last line at or after the first: {_describe(entry.get('first_line'))} to {_describe(entry.get('last_line'))}")
@@ -116,7 +125,7 @@ def entry_refusals(area: str, entries: List[dict]) -> List[str]:
 def unread_refusals(area: str, segments: List[Segment], entries: List[dict]) -> List[str]:
     """Refuse each file entry that is malformed, and each run of lines of the area that the ledger does not cover in full."""
     read = _lines_read(entries, _last_lines_of(segments))
-    listed = {entry["path"] for entry in entries if _is_text(entry.get("path"))}
+    listed = {entry["path"] for entry in entries if is_text(entry.get("path"))}
     refusals = entry_refusals(area, entries)
     for segment in segments:
         wanted = set(range(segment.first_line, segment.last_line + 1))
@@ -128,16 +137,16 @@ def unread_refusals(area: str, segments: List[Segment], entries: List[dict]) -> 
 def quote_refusals(area: str, item: str, evidence: object, wanted: str) -> List[str]:
     """Refuse an answer with no quote, or with a quote that the area's normalized text does not hold."""
     quotes = evidence if isinstance(evidence, list) else []
-    if not quotes or not all(_is_text(quote) for quote in quotes):
+    if not quotes or not all(is_text(quote) for quote in quotes):
         return [f"{area}: {item} is answered with no quoted evidence"]
     return [f"{area}: {item} quotes text that the area's files do not hold: {quote.strip()[:SHOWN_CHARS]}" for quote in quotes if normalize(quote) not in wanted]
 
 
 def answer_refusals(area: str, items: List[dict], answers: List[dict], text: str) -> List[str]:
     """Refuse each item without an answer, each answer without quoted evidence or a reason, and each answer for an item the area lacks."""
-    by_item = {answer["item"]: answer for answer in answers if _is_text(answer.get("item"))}
+    by_item = {answer["item"]: answer for answer in answers if is_text(answer.get("item"))}
     ids = {item["id"] for item in items}
-    refusals = [f"{area}: an answer has an item that is not a text: {_describe(answer.get('item'))}" for answer in answers if not _is_text(answer.get("item"))]
+    refusals = [f"{area}: an answer has an item that is not a text: {_describe(answer.get('item'))}" for answer in answers if not is_text(answer.get("item"))]
     refusals += [f"{area}: the answer for {name} names no item of the area" for name in by_item if name not in ids]
     wanted = normalize(text)
     for item in items:
@@ -145,7 +154,7 @@ def answer_refusals(area: str, items: List[dict], answers: List[dict], text: str
         if answer is None:
             refusals.append(f"{area}: {item['id']} has no answer")
         elif answer.get("status") == NOT_IN_AREA:
-            if not _is_text(answer.get("reason")):
+            if not is_text(answer.get("reason")):
                 refusals.append(f"{area}: {item['id']} is not in the area and gives no reason")
         elif answer.get("status") != ANSWERED:
             refusals.append(f"{area}: {item['id']} has a status that is neither {ANSWERED} nor {NOT_IN_AREA}")
@@ -160,7 +169,7 @@ def finding_refusals(area: str, findings: List[dict], text: str, verdicts: Dict[
     wanted = normalize(text)
     for position, finding in enumerate(findings, start=1):
         name = finding.get("id")
-        if not all(_is_text(finding.get(key)) for key in FINDING_FIELDS):
+        if not all(is_text(finding.get(key)) for key in FINDING_FIELDS):
             refusals.append(f"{area}: finding {position} lacks an id, a summary, a file, or a quote")
             continue
         if normalize(finding["quote"]) not in wanted:
@@ -168,7 +177,7 @@ def finding_refusals(area: str, findings: List[dict], text: str, verdicts: Dict[
         verdict = verdicts.get(f"{area}/{name}")
         if verdict is None:
             refusals.append(f"{area}: finding {name} has no verdict of the second reader")
-        elif verdict.get("verdict") not in (KEPT, DROPPED) or not _is_text(verdict.get("reason")):
+        elif verdict.get("verdict") not in (KEPT, DROPPED) or not is_text(verdict.get("reason")):
             refusals.append(f"{area}: the verdict on finding {name} must be {KEPT} or {DROPPED}, with a reason")
     return refusals
 
@@ -182,7 +191,7 @@ def read_verdicts(ledgers: Path) -> Dict[str, dict]:
     """Read the second reader's verdicts by finding, giving none when the file is missing or malformed."""
     document, _problem = read_json_document(Path(ledgers) / VERDICTS_FILE)
     entries = _objects_of(document.get("verdicts")) if isinstance(document, dict) else []
-    return {entry["finding"]: entry for entry in entries if _is_text(entry.get("finding"))}
+    return {entry["finding"]: entry for entry in entries if is_text(entry.get("finding"))}
 
 
 def check_area(folder: Path, area: dict, ledgers: Path, verdicts: Dict[str, dict]) -> Tuple[List[str], int, Set[str]]:
@@ -210,6 +219,8 @@ def check_gate(inventory: Any, ledgers: Path) -> Tuple[Optional[GateResult], Opt
         return None, "the inventory has no folder or no list of areas"
     if not Path(ledgers).is_dir():
         return None, f"the ledger folder {ledgers} is missing"
+    if not all(_is_area_in_form(area) for area in inventory["areas"]):
+        return None, "the inventory has an area that is not in the form"
     folder = Path(inventory["folder"])
     verdicts = read_verdicts(ledgers)
     result = GateResult(areas=len(inventory["areas"]))

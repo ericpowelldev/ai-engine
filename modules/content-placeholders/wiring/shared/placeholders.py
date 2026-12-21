@@ -1,25 +1,28 @@
-"""The content step of the fill stage: fills `{{INCLUDE:<path>#<heading>}}`, `{{ENV:<name>}}`, and `{{SCRIPT:<name>}}` in a text. A placeholder inside a code fence is literal text, and one that cannot be filled stays as written, with a wiring issue."""
+"""The content step of the fill stage: fills `{{INCLUDE:<path>#<heading>}}`, `{{ENV:<name>}}`, `{{SCRIPT:<name>}}`, and `{{UTIL:<path>}}` in a text. A placeholder inside a code fence is literal text, and one that cannot be filled stays as written, with a wiring issue."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
 import re
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Callable, Optional, Tuple
 
 from lib.documents.fences import fenced_spans, is_fenced
 from lib.documents.headings import section_text
+from lib.names.names import stays_inside
 from lib.runs.runs import run_line
 
-from .module_file import module_field, module_folder_of
+from .module_file import module_field
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 INCLUDE_PATTERN = re.compile(r"\{\{INCLUDE:([^{}#\s]+)(?:#([^{}]+))?\}\}")
 ENV_PATTERN = re.compile(r"\{\{ENV:([A-Za-z_][A-Za-z0-9_]*)\}\}")
 SCRIPT_PATTERN = re.compile(r"\{\{SCRIPT:([^{}\s]+)\}\}")
+UTIL_PATTERN = re.compile(r"\{\{UTIL:([^{}\s]+)\}\}")
 SCRIPTS_FIELD = "scripts"
+UTILS_FOLDER_NAME = "utils"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -44,16 +47,10 @@ def replace_unfenced(text: str, pattern: "re.Pattern[str]", replace: Callable[["
     return "".join(pieces)
 
 
-def _stays_inside(relative: str) -> bool:
-    """Tell whether a relative path names a place inside its folder: it is neither absolute nor leads up through `..`."""
-    pure = PurePosixPath(relative.replace("\\", "/"))
-    return not pure.is_absolute() and ".." not in pure.parts
-
-
 def read_section(relative: str, heading: Optional[str], folder: Path) -> Tuple[str, str]:
     """Read the section of a module's document that an include names, giving the section or the problem."""
     label = f"{relative}#{heading}" if heading else relative
-    if not _stays_inside(relative):
+    if not stays_inside(relative):
         return "", f"the include {label} must stay inside its module"
     place = folder / relative
     if not place.is_file():
@@ -78,7 +75,7 @@ def fill_includes(text: str, folder: Optional[Path], facts, issues) -> str:
     def replace(match: "re.Match[str]") -> Optional[str]:
         """Give the section one include names, or report why it cannot be filled."""
         if folder is None:
-            issues.add(facts.source, f"the include {match.group(1)} cannot be filled: module {facts.module} is not loaded")
+            issues.add(facts.source, f"the include {match.group(1)} cannot be filled: {issues.module_source(facts.module)} is not loaded")
             return None
         section, problem = read_section(match.group(1), match.group(2), folder)
         if problem:
@@ -108,32 +105,55 @@ def fill_envs(text: str, facts, issues) -> str:
 
 
 def fill_scripts(text: str, folder: Optional[Path], facts, issues) -> str:
-    """Fill each script with the line that starts that script of the text's own module of the wired folder through the engine's entry script."""
+    """Fill each script with the line that starts that script of the text's own module of the wired folder through the engine's entry script, from that module's folder."""
     if not SCRIPT_PATTERN.search(text):
         return text
-    scripts, problem = module_field(folder, SCRIPTS_FIELD) if folder is not None else ({}, f"module {facts.module} is not loaded")
+    scripts, problem = module_field(folder, SCRIPTS_FIELD) if folder is not None else ({}, f"{issues.module_source(facts.module)} is not loaded")
     engine_root, wired_folder = facts.context.places.engine_root, facts.context.wired_folder
 
     def replace(match: "re.Match[str]") -> Optional[str]:
         """Give the line that starts one script, or report why it cannot be filled."""
         name = match.group(1)
         if name not in scripts:
-            reason = problem or f"module {facts.module} declares no script {name} in its {SCRIPTS_FIELD}"
+            reason = problem or f"{issues.module_source(facts.module)} declares no script {name} in its {SCRIPTS_FIELD}"
             issues.add(facts.source, f"the script {name} cannot be filled: {reason}")
             return None
-        return run_line(engine_root, wired_folder, facts.module, name)
+        return run_line(engine_root, wired_folder, str(folder), name)
 
     return replace_unfenced(text, SCRIPT_PATTERN, replace)
+
+
+def fill_utils(text: str, folder: Optional[Path], facts, issues) -> str:
+    """Fill each util with the absolute path of the file that it names in the `utils/` folder of the text's own module."""
+
+    def replace(match: "re.Match[str]") -> Optional[str]:
+        """Give the path of one util's file, or report why it cannot be filled."""
+        relative = match.group(1)
+        if folder is None:
+            issues.add(facts.source, f"the util {relative} cannot be filled: {issues.module_source(facts.module)} is not loaded")
+            return None
+        if not stays_inside(relative):
+            issues.add(facts.source, f"the util {relative} must stay inside the {UTILS_FOLDER_NAME} folder of its module")
+            return None
+        place = folder / UTILS_FOLDER_NAME / relative
+        if not place.is_file():
+            issues.add(facts.source, f"the util {relative} is not a file of the {UTILS_FOLDER_NAME} folder of its module")
+            return None
+        return str(place)
+
+    return replace_unfenced(text, UTIL_PATTERN, replace)
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
 def fill_placeholders(text: str, facts, issues) -> str:
-    """Fill the includes first, so that an included section has its envs and scripts filled too, then the envs, then the scripts."""
+    """Fill the includes first, so that an included section has its envs, scripts, and utils filled too, then the envs, then the scripts, then the utils."""
     if "{{" not in text:
         return text
-    folder = module_folder_of(facts)
+    found = facts.context.places.module_folders.get(facts.module)
+    folder = Path(found) if found else None
     text = fill_includes(text, folder, facts, issues)
     text = fill_envs(text, facts, issues)
-    return fill_scripts(text, folder, facts, issues)
+    text = fill_scripts(text, folder, facts, issues)
+    return fill_utils(text, folder, facts, issues)

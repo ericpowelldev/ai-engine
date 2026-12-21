@@ -5,7 +5,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, List, Optional, Tuple
+from typing import List, Optional, Tuple
+
+from baseline.content.steps import DOCUMENT_NAME_SEPARATOR
+from lib.documents.routing import count_limit
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -17,9 +20,6 @@ MARKDOWN_SUFFIX = ".md"
 PART_LIMIT = "part_chars"
 SECTION_PREFIX = "## "
 TITLE_PREFIX = "# "
-
-# Joins a folder's name and a file's name into the target of a file inside a folder.
-GROUP_SEPARATOR = ":"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -70,12 +70,6 @@ def _section_problems(sections: List[dict]) -> List[str]:
     return problems
 
 
-def _part_limit(limits: Any) -> Optional[int]:
-    """Give the most characters the text of one section may have, from the limit `part_chars`, or None when no whole number is set."""
-    limit = limits.get(PART_LIMIT) if isinstance(limits, dict) else None
-    return limit if isinstance(limit, int) and not isinstance(limit, bool) else None
-
-
 def _within_limit(path: Path, sections: List[dict], limit: Optional[int]) -> Tuple[List[dict], List[str]]:
     """Keep the sections whose text is within the limit, with a problem for each one left out."""
     if limit is None:
@@ -105,14 +99,14 @@ def _entry_of(path: Path, target: str, limit: Optional[int]) -> Tuple[List[dict]
 
 
 def _folder_entries(folder: Path, limit: Optional[int]) -> Tuple[List[dict], List[str]]:
-    """Read each markdown file of a folder, each targeting `<folder>:<file>`, with a problem for any other item."""
+    """Read each markdown file of a folder, each targeting `<folder>--<file>`, with a problem for any other item."""
     entries: List[dict] = []
     problems: List[str] = []
     for path in sorted(item for item in folder.iterdir() if not item.name.startswith(".")):
         if not path.is_file() or path.suffix != MARKDOWN_SUFFIX:
             problems.append(f"{folder.name}/{path.name}: only markdown files are amendments")
             continue
-        found, found_problems = _entry_of(path, f"{folder.name}{GROUP_SEPARATOR}{path.stem}", limit)
+        found, found_problems = _entry_of(path, f"{folder.name}{DOCUMENT_NAME_SEPARATOR}{path.stem}", limit)
         entries += found
         problems += found_problems
     return entries, problems
@@ -124,7 +118,7 @@ def _folder_entries(folder: Path, limit: Optional[int]) -> Tuple[List[dict], Lis
 def validate(path, limits) -> Tuple[List[dict], List[str]]:
     """Return the entries of an amendment file or of a folder of them, and a list of problems. A section over the limit `part_chars` is left out."""
     path = Path(path)
-    limit = _part_limit(limits)
+    limit = count_limit(limits, PART_LIMIT)
     if path.is_dir():
         return _folder_entries(path, limit)
     if path.suffix != MARKDOWN_SUFFIX:

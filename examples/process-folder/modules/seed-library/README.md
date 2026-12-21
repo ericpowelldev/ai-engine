@@ -1,35 +1,46 @@
 # seed-library
 
-The work of a community seed library: its instructions and terms for every session, the rules of cataloguing, a guide that prints labels, a check on label files, the procedure that logs returned seeds, a script that prints the seed catalogue, and the settings of its sessions.
+The work of a community seed library: its instructions and terms for every session, the rules of cataloguing, a guide that prints labels, a check on label files, seed varieties loaded on demand, the procedure that logs returned seeds, scripts that print the seed catalogue and its status, and the settings of its sessions.
 
-- `module.json` declares the module, its option, and its script.
-- `content/` holds the module's content of the content-types `instructions`, `glossary`, `activities`, `guides`, and `checks`.
+- `module.json` declares the module, its options, its content-type `varieties`, and its scripts.
+- `content/` holds the module's content of the content-types `instructions`, `glossary`, `activities`, `guides`, `checks`, and `varieties`, the module's own, which is loaded on demand.
 - `procedures/` holds the procedure `seed-intake`.
-- `utils/` holds the module's script code.
-- `wiring/<brand>/` holds the module's settings document for one brand, `wiring/<brand>/settings.json`, and a `README.md` that says what it sets.
+- `utils/` holds the module's script code and the validator of `varieties`.
+- `wiring/<brand>/` holds the module's agent settings document for one brand, `wiring/<brand>/settings.json`, the script `status.py` that the script `status` runs for that brand, and a `README.md` that says what it sets.
+- `audit/` holds `items.json`, what an audit of the module checks.
+- `docs/` holds one document per concept.
 - `MAINTENANCE.md` says how the module is maintained.
 - `__tests__/` holds the module's tests, in the module's own folder structure.
 
 ## Options
 
-| Option | What it does |
+<!-- generated: options -->
+
+| Option | Default |
 |---|---|
-| `label_style` | What a packet's label shows, as the procedure `seed-intake` says: `plain` for the plant's name, `dated` for the harvest year and the donor's initials too, and `swap` for the number of its swap table too. A profile sets it under `modules.seed-library` of its `module-config.json` |
+| `label_style` | `"plain"` |
+| `limits` | `{}` |
+
+<!-- /generated -->
+
+- `label_style`: what a packet's label shows: `plain` for the plant's name, `dated` adds the harvest year and the donor's initials, `swap` adds the swap table's number.
+- `limits`: the limits of the content-type `varieties`, which this module handles. `description_chars` is the most characters a variety's description may have.
 
 ## Scripts
 
 | Script | What it does |
 |---|---|
 | `catalogue <catalogue file>` | Prints the varieties of a catalogue file, one per line, sorted. It exits with an error when the file is missing |
+| `status` | Prints one line with the number of varieties the module brings. Its path holds `{brand}`, so the runner starts the file of the session's brand |
 
-It starts through the engine's entry script, as `run.sh run <entry name> catalogue`.
+It runs as `engine.py run <module path> <script> [arguments]`, where the module path is the path of this module's folder.
 
 ## Procedures
 
-- `seed-intake`, started by the architect or the agent with the member's name: logs each returned packet, sets aside a packet that cannot be lent, labels each logged packet by `label_style`, and prints the catalogue.
+- `seed-intake`, started only by the architect, with the member's name: logs each returned packet, sets aside a packet that cannot be lent, labels each logged packet by `label_style`, and prints the catalogue.
 
 ## Forms handed and read
 
-This module hands and reads no form. Its content reaches a session through the modules of its content-types, and its settings document through the engine's handling of settings documents.
+This module hands and reads no form. Its content reaches a session through the modules of its content-types, and its agent settings document through the engine's handling of agent settings documents.
 
 The instructions fill the env `SEED_LIBRARY_SITE` of the profile, the library's public page.

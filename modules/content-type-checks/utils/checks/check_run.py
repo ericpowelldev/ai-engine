@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Tuple
 
+from lib.patterns.file_patterns import relative_path
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # TYPES ---------------------------------------------------------------- #
@@ -41,45 +42,25 @@ class Outcome:
 
 COMMAND_VARIABLE = "ENGINE_CHECK_COMMAND"
 FILE_VARIABLE = "ENGINE_CHECK_FILE"
-MOMENT_VARIABLE = "ENGINE_CHECK_MOMENT"
+WHEN_VARIABLE = "ENGINE_CHECK_WHEN"
 
-# The variables of a check with what each holds: the one source of the README's section.
+# The variables of a check with what each holds: the one source of the section of the module's document of forms.
 VARIABLES = (
-    (MOMENT_VARIABLE, "The moment the check runs at."),
-    (FILE_VARIABLE, "The path of the file that the action writes, or empty when the moment has no file."),
-    (COMMAND_VARIABLE, "The command that the action runs, or empty when the moment has no command."),
+    (WHEN_VARIABLE, "The value of `when` that the check runs at."),
+    (FILE_VARIABLE, "The path of the file that the action writes, or empty when the value of `when` has no file."),
+    (COMMAND_VARIABLE, "The command that the action runs, or empty when the value of `when` has no command."),
     (SESSION_ID_VARIABLE, "The identifier of the session, or empty when the agent gives none."),
 )
 ENVIRONMENT_NOTE = "Every other variable of the session's environment reaches the script as it is."
 VARIABLES_HEADING = "Variables of a check"
 
-DECLARATION_FIELDS = ("name", "moment", "on_finding", "script", "patterns", "timeout_seconds")
+DECLARATION_FIELDS = ("name", "when","on_finding", "script", "patterns", "timeout_seconds")
 FINDING_CODE = 2
 OUTCOME_FAILED = "failed"
 OUTCOME_FINDING = "finding"
 OUTCOME_PASS = "pass"
-PRIVATE_PREFIX = "/private"
-PYTHON_SUFFIX = ".py"
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def _without_private(path: str) -> str:
-    """Drop a leading `/private`, which macOS puts before `/tmp` and other folders that it names twice."""
-    if path == PRIVATE_PREFIX or path.startswith(PRIVATE_PREFIX + "/"):
-        return path[len(PRIVATE_PREFIX) :]
-    return path
-
-
-def relative_path(file: str, folder: str) -> str:
-    """Give a file's path relative to the project's folder, else without its leading slashes. On macOS the folder names match without regard to case."""
-    path = _without_private(file)
-    base = _without_private(folder).rstrip("/")
-    compared = path.lower() if sys.platform == "darwin" else path
-    prefix = base.lower() + "/" if sys.platform == "darwin" else base + "/"
-    if base and compared.startswith(prefix):
-        return path[len(base) + 1 :]
-    return path.lstrip("/")
 
 
 def _message_of(stdout: str, stderr: str) -> str:
@@ -88,16 +69,19 @@ def _message_of(stdout: str, stderr: str) -> str:
 
 
 def _stop_group(process: "subprocess.Popen[str]") -> None:
-    """Kill every process of the script's own process group."""
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except OSError:
+    """Kill every process of the script's own process group, or only the script where the system has no process groups."""
+    if hasattr(os, "killpg"):
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            process.kill()
+    else:
         process.kill()
 
 
 def script_command(script: str) -> List[str]:
-    """Give the command that runs a script: a Python file with this Python, any other with Bash."""
-    return [sys.executable, script] if script.endswith(PYTHON_SUFFIX) else ["bash", script]
+    """Give the command that runs a check's script, which is a Python file: the Python that runs the engine, on the script."""
+    return [sys.executable, script]
 
 
 # CORE - DECLARATION ---------------------------------------------------------------- #
@@ -134,7 +118,7 @@ def check_environment(declaration: dict, action: Action, environment: Mapping[st
     built = dict(environment)
     built.update(
         {
-            MOMENT_VARIABLE: str(declaration["moment"]),
+            WHEN_VARIABLE: str(declaration["when"]),
             FILE_VARIABLE: action.file,
             COMMAND_VARIABLE: action.command,
             SESSION_ID_VARIABLE: action.session_id,

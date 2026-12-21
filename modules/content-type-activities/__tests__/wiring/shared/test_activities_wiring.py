@@ -18,7 +18,7 @@ from baseline.connectors.wiring_load import PHASE_HAND, load_wiring
 from baseline.content.entry import Entry
 from baseline.file_names import MODULES_FOLDER_NAME
 from baseline.issues.issues import Issues
-from lib.forms.orientation_report_part import script_part_line
+from lib.forms.orientation_report_part import script_part_words
 from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -34,12 +34,6 @@ HANDED_FILE = "form-reader/handed.json"
 AGENT_MODULE_FOLDER = sorted((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME).glob("agent-*"))[0]
 BRAND = AGENT_MODULE_FOLDER.name[len("agent-") :]
 TIMEOUT_SECONDS = 30
-
-# The forms that this module hands for other modules, not as offers, which no module reads unless the reader fixture loads.
-MODULE_UNREAD = [
-    {"source": f"handoff {name}", "message": f"handed by {MODULE_NAME}, and no loaded module reads it"}
-    for name in ("worker_part", "orientation_report_part")
-]
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -61,18 +55,18 @@ class ActivitiesWiringTest(unittest.TestCase):
     def wire(self, settings: Optional[dict] = None, with_reader: bool = False) -> WireProfileResult:
         """Wire the profile with the given settings of this module, the reader fixture loaded when asked, the agent module installing no plugin."""
         modules = [
-            LoadedModule(MODULE_FOLDER, settings=settings or {}),
+            LoadedModule(MODULE_FOLDER, options=settings or {}),
             LoadedModule(CONTENT_MODULE),
             *([LoadedModule(READER_MODULE)] if with_reader else []),
-            LoadedModule(AGENT_MODULE_FOLDER, settings={"install_plugins": False}),
+            LoadedModule(AGENT_MODULE_FOLDER),
         ]
         wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="seeds")
         self.home, self.engine = wiring.home, wiring.engine
         return wiring.result
 
-    def test_activities_become_pieces_and_always_on_text_with_only_the_listed_issues(self) -> None:
+    def test_activities_become_pieces_and_always_on_text_with_no_issue(self) -> None:
         result = self.wire()
-        self.assertEqual(result.issues.as_dicts(), MODULE_UNREAD)
+        self.assertEqual(result.issues.as_dicts(), [])
         wired = result.wired_folder
         cataloguing = files_holding(wired, "## cataloguing-label-packets")
         self.assertEqual(len(cataloguing), 1)
@@ -101,22 +95,24 @@ class ActivitiesWiringTest(unittest.TestCase):
         for path in ("catalogue/beans.csv", "catalogue/old/peas.csv", "notes.md", ".archive/catalogue/x.csv"):
             write_text(folder / path, "x")
         environment = {"HOME": str(self.home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
-        line = script_part_line(self.engine, result.wired_folder, part, folder)
-        done = subprocess.run(["bash", "-c", line], capture_output=True, text=True, env=environment, timeout=TIMEOUT_SECONDS)
+        self.assertEqual(part["module_folder"], str(MODULE_FOLDER))
+        words = script_part_words(self.engine, result.wired_folder, part)
+        done = subprocess.run(words, cwd=folder, capture_output=True, text=True, env=environment, timeout=TIMEOUT_SECONDS)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         self.assertEqual(done.stdout.splitlines()[-1], "- cataloguing: matches catalogue/beans.csv and 1 more")
 
-    def test_an_option_place_that_is_no_whole_number_hands_no_always_on_text_with_an_issue(self) -> None:
+    def test_an_option_place_that_is_no_whole_number_takes_its_default_with_an_issue(self) -> None:
         result = self.wire({"place": "first"})
-        found = [issue for issue in result.issues.as_dicts() if issue not in MODULE_UNREAD]
+        found = result.issues.as_dicts()
         self.assertEqual(len(found), 1)
         self.assertIn("place", found[0]["message"])
-        self.assertEqual(files_holding(result.wired_folder, "## global-keep-it-short"), [])
+        self.assertIn("so its default applies", found[0]["message"])
+        self.assertTrue(files_holding(result.wired_folder, "## global-keep-it-short"))
 
 
 class ActivityFieldsTest(unittest.TestCase):
     def test_an_activity_takes_its_fields_and_its_module_from_the_last_module_that_states_them(self) -> None:
-        wirings = load_wiring([SimpleNamespace(name=MODULE_NAME, folder=str(MODULE_FOLDER))], BRAND, Issues())
+        wirings = load_wiring([SimpleNamespace(key=MODULE_NAME, folder=str(MODULE_FOLDER))], BRAND, Issues())
         handed = importlib.import_module(wirings[0].connectors[PHASE_HAND][0].function.__module__)
         entries_module = importlib.import_module(handed.__name__.rsplit(".", 1)[0] + ".activity_entries")
 

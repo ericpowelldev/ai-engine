@@ -34,7 +34,7 @@ SESSION_END_LOCK_WAIT_SECONDS = 3
 def collect_command(context, lock_wait_seconds: int) -> str:
     """Give the command that runs the collector for this wired folder, with its wait for the lock."""
     wired_folder = str(context.writer.wired_folder)
-    return run_line(context.places.engine_root, wired_folder, context.module, COLLECT_SCRIPT, [wired_folder, str(lock_wait_seconds)])
+    return run_line(context.places.engine_root, wired_folder, context.module_folder, COLLECT_SCRIPT, [str(lock_wait_seconds)])
 
 
 def usage_hooks(context) -> Dict[str, List[dict]]:

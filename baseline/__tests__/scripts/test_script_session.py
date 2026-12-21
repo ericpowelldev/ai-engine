@@ -1,20 +1,28 @@
-"""Tests of what the engine's scripts share in reading their session: the places file, the state folder, the profile of the run, the script's entry name, and its module's settings under that name."""
+"""Tests of what the engine's scripts share in reading their session: the places file, the state folder, the profile of the run, the script's module folder and key, and its module's settings."""
 
 # IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
 
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import write_json, write_stock_profile
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
-from baseline.launching.variables import ENGINE_ROOT_VARIABLE, ENTRY_NAME_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
+from baseline.file_names import ENGINE_ROOT, ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
+from baseline.issues.issues import Issues
+from baseline.launching.variables import ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
+from baseline.profiles.resolve import LoadedModule
 from baseline.scripts.script_session import (
     ScriptSessionError,
-    entry_settings,
+    resolve_script_profile,
     run_profile_folders,
-    script_entry_name,
+    script_engine_root,
+    script_module_folder,
+    script_module_key,
+    script_module_settings,
     script_profile,
     session_places,
     session_state_folder,
@@ -36,9 +44,7 @@ class SessionPlacesTest(unittest.TestCase):
         self.wired.mkdir()
         (self.wired / PLACES_FILE_NAME).write_text(render_json_object(self.places.to_dict()), encoding="utf-8")
 
-    def test_the_wired_folder_given_wins_over_the_session_one(self) -> None:
-        environ = {WIRED_FOLDER_VARIABLE: str(self.root / "elsewhere")}
-        self.assertEqual(session_places(environ, str(self.wired)).to_dict(), self.places.to_dict())
+    def test_the_places_are_those_of_the_session_wired_folder(self) -> None:
         self.assertEqual(session_places({WIRED_FOLDER_VARIABLE: str(self.wired)}).to_dict(), self.places.to_dict())
 
     def test_the_state_folder_is_the_one_the_places_name(self) -> None:
@@ -69,7 +75,7 @@ class RunProfileFoldersTest(unittest.TestCase):
                     run_profile_folders(environ)
 
 
-class ScriptEntryTest(unittest.TestCase):
+class ScriptModuleTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._temp = tempfile.TemporaryDirectory()
@@ -82,6 +88,10 @@ class ScriptEntryTest(unittest.TestCase):
         cls.profile = root / "profiles" / "bakery"
         write_json(cls.profile / PROFILE_FILE_NAME, {"brands": ["brandx"]})
         write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(cls.module)}]})
+        cls.other = root / "modules" / "pastry"
+        write_json(cls.other / MODULE_FILE_NAME, {"name": "pastry"})
+        cls.link = root / "baker-link"
+        cls.link.symlink_to(cls.module)
         cls.home = root / "home"
         cls.home.mkdir()
 
@@ -89,32 +99,61 @@ class ScriptEntryTest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._temp.cleanup()
 
-    def environ(self, entry_name: str) -> dict:
-        """Give the environment of a script started under the entry name given, in a session of the temporary profile."""
-        return {"HOME": str(self.home), PROFILE_FOLDER_VARIABLE: str(self.profile), ENGINE_ROOT_VARIABLE: str(self.engine), ENTRY_NAME_VARIABLE: entry_name}
+    def environ(self, module_folder: Path) -> dict:
+        """Give the environment of a script started for the module folder given, in a session of the temporary profile."""
+        return {"HOME": str(self.home), PROFILE_FOLDER_VARIABLE: str(self.profile), ENGINE_ROOT_VARIABLE: str(self.engine), MODULE_FOLDER_VARIABLE: str(module_folder)}
 
-    def test_the_entry_name_is_the_one_the_script_was_started_under_and_none_is_refused(self) -> None:
-        self.assertEqual(script_entry_name({ENTRY_NAME_VARIABLE: path_key(self.module)}), path_key(self.module))
-        for environ in ({}, {ENTRY_NAME_VARIABLE: ""}):
+    def test_the_module_folder_is_the_one_the_script_was_started_for_and_none_is_refused(self) -> None:
+        self.assertEqual(script_module_folder({MODULE_FOLDER_VARIABLE: str(self.module)}), str(self.module))
+        for environ in ({}, {MODULE_FOLDER_VARIABLE: ""}):
             with self.subTest(environ=environ):
                 with self.assertRaises(ScriptSessionError):
-                    script_entry_name(environ)
+                    script_module_folder(environ)
+                with self.assertRaises(ScriptSessionError):
+                    script_module_key(environ)
 
-    def test_the_module_loaded_under_the_entry_name_gives_its_settings(self) -> None:
-        module, resolved = entry_settings(script_profile(self.environ(path_key(self.module))))
-        self.assertEqual((module.name, Path(module.folder).resolve()), (path_key(self.module), self.module.resolve()))
+    def test_the_module_key_is_the_path_key_of_the_folder_through_a_link_too(self) -> None:
+        self.assertEqual(script_module_key({MODULE_FOLDER_VARIABLE: str(self.module)}), path_key(self.module))
+        self.assertEqual(script_module_key({MODULE_FOLDER_VARIABLE: str(self.link)}), path_key(self.module))
+
+    def test_the_profile_carries_the_module_folder(self) -> None:
+        self.assertEqual(script_profile(self.environ(self.module)).module_folder, str(self.module))
+
+    def test_the_engine_root_is_the_one_given_else_the_session_s_else_the_default(self) -> None:
+        environ = {ENGINE_ROOT_VARIABLE: "/session/engine"}
+        self.assertEqual(script_engine_root(environ, "/given"), "/given")
+        self.assertEqual(script_engine_root(environ), "/session/engine")
+        self.assertEqual(script_engine_root({}), ENGINE_ROOT)
+
+    def test_the_resolved_profile_is_the_one_given_else_the_session_s(self) -> None:
+        environ = self.environ(self.module)
+        for given in (None, str(self.profile)):
+            with self.subTest(given=given):
+                resolved = resolve_script_profile(environ, str(self.engine), Issues(), given)
+                self.assertEqual(Path(resolved.profile.folder).resolve(), self.profile.resolve())
+                self.assertEqual([module.key for module in resolved.modules], [path_key(self.module)])
+
+    def test_no_profile_an_unknown_home_or_a_refused_folder_is_refused(self) -> None:
+        session = self.environ(self.module)
+        without_profile = {key: value for key, value in session.items() if key != PROFILE_FOLDER_VARIABLE}
+        without_home = {key: value for key, value in session.items() if key != "HOME"}
+        for environ, given in ((without_profile, None), (without_home, None), (session, str(self.profile.parent / "missing"))):
+            with self.subTest(given=given, environ=sorted(environ)):
+                with mock.patch("os.path.expanduser", return_value="~"), self.assertRaises(ScriptSessionError):
+                    resolve_script_profile(environ, str(self.engine), Issues(), given)
+
+    def test_the_loaded_module_of_the_script_s_folder_gives_its_settings(self) -> None:
+        module = script_module_settings(script_profile(self.environ(self.module)), self.environ(self.module))
+        self.assertIsInstance(module, LoadedModule)
+        self.assertEqual((module.key, Path(module.folder).resolve()), (path_key(self.module), self.module.resolve()))
         self.assertEqual(module.settings["heat"], 180)
-        self.assertIn(module, resolved.modules)
+        self.assertEqual(script_module_settings(script_profile(self.environ(self.link)), self.environ(self.link)).key, path_key(self.module))
 
-    def test_the_module_is_found_under_the_key_of_its_folder(self) -> None:
-        module, _resolved = entry_settings(script_profile(self.environ(path_key(self.module))))
-        self.assertEqual(module.name, path_key(self.module))
-        self.assertNotEqual(module.name, self.module.name)
-
-    def test_an_entry_name_that_the_profile_does_not_load_or_no_profile_is_refused(self) -> None:
-        with self.assertRaises(ScriptSessionError):
-            entry_settings(script_profile(self.environ("oven")))
-        environ = {key: value for key, value in self.environ(path_key(self.module)).items() if key != PROFILE_FOLDER_VARIABLE}
+    def test_a_module_the_profile_does_not_load_or_no_profile_is_refused(self) -> None:
+        with self.assertRaises(ScriptSessionError) as raised:
+            script_module_settings(script_profile(self.environ(self.other)), self.environ(self.other))
+        self.assertIn(str(self.other), str(raised.exception))
+        environ = {key: value for key, value in self.environ(self.module).items() if key != PROFILE_FOLDER_VARIABLE}
         with self.assertRaises(ScriptSessionError):
             script_profile(environ)
 

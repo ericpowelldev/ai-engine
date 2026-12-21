@@ -1,6 +1,8 @@
 {
   "name": "session-usage",
   "engine_version": "1.0.0",
+  "options": {},
+  "content_types": [],
   "scripts": {
     "collect": "wiring/{brand}/collect_event.py",
     "measure-session": "utils/ledger/measure_session.py",

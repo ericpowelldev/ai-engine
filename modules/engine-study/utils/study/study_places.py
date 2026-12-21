@@ -1,8 +1,8 @@
 """study_places.py: print the places that a study of the engine reads: the engine's root with its README files, the profile's chain and a project's profile laid over it, the loaded modules in load order with each one's folder and README, and each content-type with the module that declares it. It writes nothing.
 
-The profile is the one given with `--profile`, else the session's. A profile given here need not load this module, while one given to `run.sh run --profile` must. A project's profile is the one given with `--project-profile`, else the session's when the profile is the session's too.
+The profile is the one given with `--profile`, else the session's. A profile given here need not load this module, while one given to `engine.py run --profile` must. A project's profile is the one given with `--project-profile`, else the session's when the profile is the session's too.
 
-Usage: run.sh run <entry name> places [--profile <folder>] [--project-profile <folder>]
+Usage: engine.py run <module path> places [--profile <folder>] [--project-profile <folder>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -11,25 +11,15 @@ from __future__ import annotations
 
 import argparse
 import os
-import platform
 import sys
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
-from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_ROOT, LIB_FOLDER_NAME
-from baseline.issues.issues import Issues
-from baseline.launching.path_entry import home_folder_of, machine_platform
-from baseline.launching.variables import ENGINE_ROOT_VARIABLE
-from baseline.profiles.resolve import LoadedModule, ProfileFolderError, ResolvedProfile, resolve_profile_folder
+from baseline.file_names import BASELINE_FOLDER_NAME, LIB_FOLDER_NAME
+from baseline.issues.issues import Issues, module_text
+from baseline.profiles.resolve import LoadedModule, ResolvedProfile
 from baseline.scripts.script_output import USAGE_EXIT_CODE, say
-from baseline.scripts.script_session import ScriptSessionError, run_profile_folders
-
-# TYPES ---------------------------------------------------------------- #
-
-
-class PlacesError(Exception):
-    """The profile of the study cannot be found or resolved, with the reason as its message."""
-
+from baseline.scripts.script_session import ScriptSessionError, resolve_script_profile, script_engine_root
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -46,25 +36,6 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--profile", help="the profile's folder, in place of the session's")
     parser.add_argument("--project-profile", help="a project's profile folder to lay over the profile")
     return parser.parse_args(list(argv))
-
-
-def profile_folders(given_profile: Optional[str], given_project: Optional[str], environ: Mapping[str, str]) -> "tuple[str, Optional[str]]":
-    """Give the profile's folder and the project's profile folder: the ones given, else the session's, raising PlacesError when no profile is known."""
-    try:
-        return run_profile_folders(environ, given_profile, given_project)
-    except ScriptSessionError as error:
-        raise PlacesError(str(error)) from error
-
-
-def resolve_study_profile(profile_folder: str, project_folder: Optional[str], engine_root: str, environ: Mapping[str, str]) -> ResolvedProfile:
-    """Resolve the profile under the engine's root, raising PlacesError when the home folder is unknown or the profile cannot be resolved."""
-    home_folder = home_folder_of(environ, machine_platform(platform.system()))
-    if home_folder is None:
-        raise PlacesError("the home folder is not known")
-    try:
-        return resolve_profile_folder(profile_folder, project_folder, engine_root, home_folder, Issues())
-    except ProfileFolderError as error:
-        raise PlacesError(str(error)) from error
 
 
 def readme_of(folder: str) -> str:
@@ -97,10 +68,10 @@ def profile_lines(resolved: ResolvedProfile) -> List[str]:
 
 
 def module_lines(modules: Sequence[LoadedModule]) -> List[str]:
-    """Give the lines of the loaded modules in load order, each with its folder and its README."""
+    """Give the lines of the loaded modules in load order, each with its folder (and label) and its README."""
     lines = ["", "# Loaded modules, in load order"]
     for position, module in enumerate(modules, start=1):
-        lines += [f"{position}. {module.name}", f"   folder: {module.folder}", f"   README: {readme_of(module.folder)}"]
+        lines += [f"{position}. {module_text(module.folder, module.label)}", f"   README: {readme_of(module.folder)}"]
     return lines if modules else lines + [NOTHING]
 
 
@@ -108,7 +79,7 @@ def content_type_lines(modules: Sequence[LoadedModule]) -> List[str]:
     """Give the lines of each content-type with the module that declares it and its folder in a module."""
     lines = ["", "# Content-types"]
     found = [
-        f"- {declared['name']}: declared by {module.name}, its content in a module at {declared['path']}"
+        f"- {declared['name']}: declared by {module_text(module.folder, module.label)}, its content in a module at {declared['path']}"
         for module in modules
         for declared in module.declaration.content_types
     ]
@@ -122,11 +93,10 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     """Print the places of a study for the profile that the arguments or the session name, or print why it cannot and give 2."""
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
-    engine_root = engine_root or environ.get(ENGINE_ROOT_VARIABLE) or ENGINE_ROOT
+    engine_root = script_engine_root(environ, engine_root)
     try:
-        profile_folder, project_folder = profile_folders(arguments.profile, arguments.project_profile, environ)
-        resolved = resolve_study_profile(profile_folder, project_folder, engine_root, environ)
-    except PlacesError as error:
+        resolved = resolve_script_profile(environ, engine_root, Issues(), arguments.profile, arguments.project_profile)
+    except ScriptSessionError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
     lines = engine_lines(engine_root) + profile_lines(resolved) + module_lines(resolved.modules) + content_type_lines(resolved.modules)

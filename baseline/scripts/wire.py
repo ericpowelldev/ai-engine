@@ -2,7 +2,7 @@
 
 Without `--dry-run`, the profile is added to the known profiles, and its launchers are written for the brands it lists. A dry run writes nothing and lists the changes it would make.
 
-Usage: run.sh wire --profile <folder> --brand <brand> [--project-profile <folder>] [--dry-run]
+Usage: engine.py wire --profile <folder> --brand <brand> [--project-profile <folder>] [--dry-run]
 
 It prints the wired folder, one line per change (`<action> <path>`, the path relative to the wired folder), and one line per wiring issue (`issue: <source>: <message>`). Other lines go to stderr. It exits 1 when the profile cannot be read or wired.
 """
@@ -21,7 +21,7 @@ from baseline.connectors.wire_profile import WireProfileResult, wire_profile
 from baseline.file_names import ENGINE_ROOT, stock_profile_folder_of
 from baseline.issues.issues import Issues
 from baseline.launching.launch_facts import LaunchFacts
-from baseline.launching.path_entry import Machine, this_machine
+from baseline.launching.machine import Machine, this_machine
 from baseline.launching.ready import ReadyProfile, stored_launch_facts, write_ready_launchers
 from baseline.profiles.known import add_known_profile
 from baseline.profiles.profile_file import ProfileFile, read_profile_file
@@ -36,7 +36,7 @@ SCRIPT_NAME = "wire"
 
 def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     """Read the command line of `wire`."""
-    parser = argparse.ArgumentParser(prog=f"run.sh {SCRIPT_NAME}", description="Wire a profile for a brand and make it ready to launch.", allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}", description="Wire a profile for a brand and make it ready to launch.", allow_abbrev=False)
     parser.add_argument("--profile", required=True, help="the profile's folder")
     parser.add_argument("--brand", required=True, help="the brand of agent to wire for")
     parser.add_argument("--project-profile", help="a project's profile folder, laid over the profile")
@@ -56,7 +56,7 @@ def launch_facts_by_brand(profile: ProfileFile, brand: str, result: WireProfileR
     """Map each brand of the profile to its launch facts: this run's for the wired brand, and for each other brand those that its last wiring left."""
     facts: Dict[str, LaunchFacts] = {}
     for listed in profile.brands:
-        handed = result.launch_facts if listed == brand else stored_launch_facts(profile.folder, profile.name, listed)
+        handed = result.launch_facts if listed == brand else stored_launch_facts(profile.folder, listed)
         if handed is not None:
             facts[listed] = handed
     return facts
@@ -65,7 +65,7 @@ def launch_facts_by_brand(profile: ProfileFile, brand: str, result: WireProfileR
 def make_ready(profile: ProfileFile, brand: str, result: WireProfileResult, engine_root: Path, machine: Machine) -> ReadyProfile:
     """Add the profile to the known profiles and write its launchers for the brands it lists."""
     ready = ReadyProfile(profile.folder, profile.name)
-    ready.lines += add_known_profile(engine_root, profile.name, Path(profile.folder))
+    ready.lines += add_known_profile(engine_root, Path(profile.folder))
     if profile.brands:
         write_ready_launchers(ready, engine_root, profile.brands, launch_facts_by_brand(profile, brand, result), machine)
     return ready
@@ -111,6 +111,7 @@ def main(
             stock_profile_folder=stock_profile_folder_of(root),
             home_folder=str(machine.home),
             platform=machine.platform,
+            environ=environ,
             project_profile_folder=project_folder,
             dry_run=arguments.dry_run,
         )

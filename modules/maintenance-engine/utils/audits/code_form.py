@@ -1,114 +1,25 @@
-"""The audit `code_form`: each Python or shell file opens with a description and has section separators in the standard form, labels, and order, and each Python function has a docstring of one physical line."""
+"""The audit `code_form` over the engine outside `modules/`: its judgment is the library's."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-import ast
-import re
 from pathlib import Path
-from typing import List, Tuple
+from typing import List
 
+from lib.audits.code_form import AUDIT_NAME, code_form_findings
 from lib.audits.findings import Finding
-from lib.audits.inventory import read_lines
+from lib.audits.inventory import CODE_SUFFIXES
 from lib.files.python_file import load_python_file
 
 engine_context = load_python_file(Path(__file__).resolve().parent / "engine_context.py", once=True)
 EngineContext = engine_context.EngineContext
 engine_files = load_python_file(Path(__file__).resolve().parent / "engine_files.py", once=True)
-CODE_SUFFIXES = engine_files.CODE_SUFFIXES
 list_engine_files = engine_files.list_engine_files
-relative_name = engine_files.relative_name
-
-# CONSTANTS ---------------------------------------------------------------- #
-
-AUDIT_NAME = "code_form"
-SECTION_ORDER = ("IMPORTS", "TYPES", "CONSTANTS", "VARIABLES", "HELPERS", "CORE", "EXPORTS", "EXECUTE")
-SEPARATOR_DASHES = 64
-LABEL = r"[A-Z]+(?: [A-Z]+)*(?: - [A-Z]+(?: [A-Z]+)*)?"
-SEPARATOR_PATTERN = re.compile(rf"^# ({LABEL}) -{{{SEPARATOR_DASHES}}} #$")
-LOOSE_SEPARATOR_PATTERN = re.compile(r"^#\s*[A-Z][A-Z -]*?\s*-{3,}\s*#?\s*$")
-
-# A name that a runner or the language calls, which needs no docstring.
-UNTITLED_METHOD_PATTERN = re.compile(r"^(test|setUp|tearDown|__)")
-
-# HELPERS ---------------------------------------------------------------- #
-
-
-def check_separators(lines: List[str]) -> List[Tuple[int, str]]:
-    """Check the section separators of a file: at least one, each in the standard form, with labels from the list and in its order."""
-    problems: List[Tuple[int, str]] = []
-    seen = False
-    last_rank = -1
-    for number, line in enumerate(lines, start=1):
-        strict = SEPARATOR_PATTERN.match(line)
-        if not strict:
-            if LOOSE_SEPARATOR_PATTERN.match(line):
-                problems.append((number, "a section separator is not in the standard form"))
-            continue
-        seen = True
-        base = strict.group(1).split(" - ", 1)[0]
-        if base not in SECTION_ORDER:
-            problems.append((number, "a section label is not one of the standard labels"))
-        elif SECTION_ORDER.index(base) < last_rank:
-            problems.append((number, f"the section {base} is out of order"))
-        else:
-            last_rank = SECTION_ORDER.index(base)
-    if not seen:
-        problems.append((1, "the file has no section separator"))
-    return problems
-
-
-def python_function_problems(tree: ast.AST) -> List[Tuple[int, str]]:
-    """Check the docstring of each function and method: present, and one physical line. Test methods and special methods need none."""
-    problems: List[Tuple[int, str]] = []
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        body = node.body[0] if node.body else None
-        has_docstring = isinstance(body, ast.Expr) and isinstance(body.value, ast.Constant) and isinstance(body.value.value, str)
-        if not has_docstring:
-            if not UNTITLED_METHOD_PATTERN.match(node.name):
-                problems.append((node.lineno, f"the function {node.name} has no docstring"))
-        elif body.end_lineno != body.lineno:
-            problems.append((node.lineno, f"the docstring of {node.name} spans more than one line"))
-    return problems
-
-
-def check_python(text: str, lines: List[str]) -> List[Tuple[int, str]]:
-    """Check a Python file: its opening description, its separators, and its docstrings."""
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError) as error:
-        return [(1, f"the file cannot be parsed: {error}")]
-    problems = [] if ast.get_docstring(tree) else [(1, "the file does not open with a description")]
-    return problems + check_separators(lines) + python_function_problems(tree)
-
-
-def check_shell(lines: List[str]) -> List[Tuple[int, str]]:
-    """Check a shell file: a comment block of description after the first line, and its separators."""
-    body = [line for line in lines[1:] if line.strip()] if lines and lines[0].startswith("#!") else [line for line in lines if line.strip()]
-    first = body[0] if body else ""
-    described = first.startswith("#") and not LOOSE_SEPARATOR_PATTERN.match(first)
-    problems = [] if described else [(1, "the file does not open with a description")]
-    return problems + check_separators(lines)
-
-
-def check_file(path: Path) -> List[Tuple[int, str]]:
-    """Check one code file by its kind."""
-    lines = read_lines(path)
-    if path.suffix == ".py":
-        return check_python("\n".join(lines) + "\n", lines)
-    return check_shell(lines)
-
 
 # CORE - CODE FORM ---------------------------------------------------------------- #
 
 
 def run(context: EngineContext) -> List[Finding]:
-    """Report each way in which a Python or shell file differs from the engine's standard of form."""
-    findings: List[Finding] = []
-    for path in list_engine_files(context.root, CODE_SUFFIXES, limits=context.limits):
-        name = relative_name(context.root, path)
-        findings.extend(Finding(AUDIT_NAME, name, number, message) for number, message in check_file(path))
-    return findings
+    """Report each way in which a Python or shell file of the engine differs from the standard of form."""
+    return code_form_findings(list_engine_files(context.root, CODE_SUFFIXES, limits=context.limits), context.root)

@@ -2,11 +2,13 @@
 
 ## Tests
 
-Run each `test_*.py` file of the module alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 `__tests__/utils/catalogue/test_list.py` runs the script on a temporary catalogue file: its lines come out sorted, and a missing file or a call without one fails.
 
 `__tests__/content/checks/label-year/test_check.py` runs the check `label-year` with a file name in its variable: a name with a four-digit year passes, and a name without one, or with a longer number, is a finding that names the file.
+
+`__tests__/utils/varieties/test_validate.py` runs the validator of `varieties` through the baseline's validator runner: a document with a description and a body is one entry named by its file, each document of the module's content is valid, and a document with no frontmatter, an empty description, no body, a description over the limit `description_chars`, or a file that is no markdown is refused.
 
 ## Generated files
 

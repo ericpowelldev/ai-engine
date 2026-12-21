@@ -10,15 +10,12 @@ A script loads this file through `lib/transcripts/readers.load_reader` from the 
 from __future__ import annotations
 
 import json
-import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
-from baseline.launching.launch_facts import CONFIG_FOLDER_VARIABLE_KEY
-from lib.files.python_file import load_python_file
 from lib.transcripts.model import (
     Call,
     Command,
@@ -52,8 +49,6 @@ class Reading:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-LAUNCH_FACTS_FILE = Path(__file__).resolve().with_name("launch_facts.py")
-PROJECTS_FOLDER = "projects"
 SUBAGENTS_FOLDER = "subagents"
 TRANSCRIPT_SUFFIX = ".jsonl"
 META_SUFFIX = ".meta.json"
@@ -72,11 +67,6 @@ COMMAND_NAME = re.compile(r"<command-name>/?([^<\s]+)</command-name>")
 TOKEN_WEIGHTS = TokenWeights(input=1, cache_write=1.25, cache_read=0.1, output=5)
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def config_folder_variable() -> str:
-    """Give the variable that names Claude's config folder, from the launch facts this module hands."""
-    return load_python_file(LAUNCH_FACTS_FILE, "claude_launch_facts_of_reader").launch_facts()[CONFIG_FOLDER_VARIABLE_KEY]
 
 
 def count_of(value: object) -> int:
@@ -181,43 +171,7 @@ def input_text(inputs: dict, *keys: str) -> str:
     return next((inputs[key] for key in keys if isinstance(inputs.get(key), str)), "")
 
 
-def project_name(folder: Path) -> str:
-    """Give the name of a working directory's project folder: each character that is no letter or digit becomes a dash."""
-    return re.sub(r"[^A-Za-z0-9]", "-", str(folder))
-
-
-def newest(paths: List[Path]) -> Optional[Path]:
-    """Give the most recently modified of some files, or None when there are none."""
-    return max(paths, key=lambda path: path.stat().st_mtime) if paths else None
-
-
 # CORE - FINDING TRANSCRIPTS ---------------------------------------------------------------- #
-
-
-def projects_folder(environ: Mapping[str, str]) -> Path:
-    """Give the folder that holds a project folder per working directory, from the config folder."""
-    variable = config_folder_variable()
-    config = environ.get(variable)
-    if not config:
-        raise ValueError(f"{variable} is not set. Set it to the config folder, or name the transcript.")
-    return Path(config) / PROJECTS_FOLDER
-
-
-def find_current_transcript(cwd: Path, environ: Optional[Mapping[str, str]] = None) -> Path:
-    """Give the current session's transcript: the newest of the working directory's project folder, else the newest of all."""
-    projects = projects_folder(os.environ if environ is None else environ)
-    found = newest(list((projects / project_name(cwd)).glob(f"*{TRANSCRIPT_SUFFIX}")))
-    found = found or newest(list(projects.glob(f"*/*{TRANSCRIPT_SUFFIX}")))
-    if found is None:
-        raise ValueError(f"No transcript is in {projects}. Name one.")
-    return found
-
-
-def find_session_transcript(config_folder: Path, session_id: str) -> Optional[Path]:
-    """Give the transcript of a session by its id, searched in every project folder of a config folder, or None when there is none."""
-    if not session_id or "/" in session_id or "\\" in session_id:
-        return None
-    return newest(list((Path(config_folder) / PROJECTS_FOLDER).glob(f"*/{session_id}{TRANSCRIPT_SUFFIX}")))
 
 
 def worker_transcripts(path: Path) -> List[Path]:
@@ -228,17 +182,6 @@ def worker_transcripts(path: Path) -> List[Path]:
 def worker_transcript(path: Path, worker_id: str) -> Path:
     """Give the transcript of one subagent of a session, by the subagent's id."""
     return Path(path).with_suffix("") / SUBAGENTS_FOLDER / f"{AGENT_PREFIX}{worker_id}{TRANSCRIPT_SUFFIX}"
-
-
-def session_id_of(path: Path) -> str:
-    """Give the id of a session, which is its transcript file's stem."""
-    return Path(path).stem
-
-
-def session_start(path: Path) -> Optional[float]:
-    """Give the start of a session as seconds since the epoch: the time of the first entry that carries one, or None when none does."""
-    entries, _ = entries_from(Path(path), 0)
-    return next((seconds for seconds in (seconds_of(entry.get("timestamp")) for _, entry in entries) if seconds is not None), None)
 
 
 # CORE - READING TRANSCRIPTS ---------------------------------------------------------------- #

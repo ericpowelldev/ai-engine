@@ -1,4 +1,4 @@
-"""The small parts that every watcher shares: the clock, the waits, an event's text fields, the newest-runner mark, and the look at a file's last write."""
+"""The small parts that every watcher shares: the clock, the waits, the newest-runner mark, and the look at a file's last write."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,7 +8,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Mapping, Tuple
+from typing import Callable, Tuple
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -28,12 +28,6 @@ SECONDS_PER_MINUTE = 60
 SHORTEST_STEP_SECONDS = 0.05
 
 # CORE - WATCH TIMING ---------------------------------------------------------------- #
-
-
-def text_of(event: Mapping[str, object], key: str) -> str:
-    """Give a text field of an event, or an empty text when it is missing or not text."""
-    value = event.get(key)
-    return value if isinstance(value, str) else ""
 
 
 def step_seconds(wait: float, longest_step: float) -> float:

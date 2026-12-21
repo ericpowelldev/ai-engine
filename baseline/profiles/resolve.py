@@ -8,17 +8,17 @@ import copy
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, FrozenSet, List, Optional, Tuple
+from typing import Dict, FrozenSet, List, Mapping, Optional, Tuple
 
-from baseline.file_names import LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_CONFIG_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME, stock_profile_folder_of
-from baseline.issues.issues import Issues
+from baseline.file_names import ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME, stock_profile_folder_of
+from baseline.issues.issues import Issues, module_text
 from baseline.modules.declaration import ModuleDeclaration, read_declaration
 from baseline.modules.engine_version import Version, read_engine_version
 from baseline.profiles.chain import read_chain
 from baseline.profiles.load_order import FIELD_ENABLED, LoadOrderEntry, LoadOrderFile, has_module, lay_over_list, read_load_order_file
 from baseline.profiles.merge import lay_over
 from baseline.profiles.profile_file import ProfileFile, read_profile_file
-from lib.files.files import NotAnObjectError, read_json_object
+from lib.files.files import read_json_object_or_problem
 from lib.names.names import path_key, real_path
 
 # TYPES ---------------------------------------------------------------- #
@@ -41,7 +41,7 @@ class SkippedEntry:
 class LoadedModule:
     """A module that loads: its module key (made from its folder's path), its folder, its declaration, its entry, its settings with the source of each value, and its label (the `name` of its `module.json`, or None)."""
 
-    name: str
+    key: str
     folder: str
     declaration: ModuleDeclaration
     entry: LoadOrderEntry
@@ -73,8 +73,8 @@ class ResolvedProfile:
 
 
 @dataclass(frozen=True)
-class SettingsFile:
-    """One `module-config.json` as read, with whether it is a `.local/` file: its envs and the names of its secret envs."""
+class EnvsFile:
+    """One envs file, `envs.json`, as read, with whether it is a `.local/` file: its envs and the names of its secret envs."""
 
     file: str
     local: bool
@@ -89,6 +89,9 @@ REASON_OFF = "off"
 REASON_NO_MODULE = f"its folder holds no {MODULE_FILE_NAME}"
 REASON_UNREADABLE = f"its {MODULE_FILE_NAME} cannot be used"
 
+# The source of an env's value that the real environment gives.
+REAL_ENVIRONMENT_SOURCE = "the environment"
+
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -101,13 +104,10 @@ def _read_object_file(file: str, label: str, issues: Issues) -> Optional[dict]:
     """Read a JSON object file: None when it is missing, or unusable (the last is reported)."""
     if not os.path.isfile(file):
         return None
-    try:
-        return read_json_object(Path(file))
-    except NotAnObjectError:
-        issues.add(file, f"the {label} does not hold an object, so it is ignored")
-    except (OSError, ValueError) as error:
-        issues.add(file, f"cannot read the {label}: {error}")
-    return None
+    data, problem = read_json_object_or_problem(Path(file))
+    if data is None:
+        issues.add(file, f"the {label}: {problem}")
+    return data
 
 
 def _envs_part(data: dict, file: str, issues: Issues) -> Dict[str, str]:
@@ -136,13 +136,13 @@ def _secret_envs_part(data: dict, file: str, issues: Issues) -> Tuple[List[str],
     return list(value), False
 
 
-def _read_settings_file(file: str, local: bool, issues: Issues) -> Optional[SettingsFile]:
-    """Read one `module-config.json`, or give None when it is missing or unusable. A `modules` part is not read."""
-    data = _read_object_file(file, "module config", issues)
+def _read_envs_file(file: str, local: bool, issues: Issues) -> Optional[EnvsFile]:
+    """Read one envs file, `envs.json`, or give None when it is missing or unusable. A `modules` part is not read."""
+    data = _read_object_file(file, "envs file", issues)
     if data is None:
         return None
     secret_envs, every_env_secret = _secret_envs_part(data, file, issues)
-    return SettingsFile(file=file, local=local, envs=_envs_part(data, file, issues), secret_envs=secret_envs, every_env_secret=every_env_secret)
+    return EnvsFile(file=file, local=local, envs=_envs_part(data, file, issues), secret_envs=secret_envs, every_env_secret=every_env_secret)
 
 
 def _profile_folders(chain: List[ProfileFile], project_profile: Optional[ProfileFile]) -> List[str]:
@@ -210,21 +210,21 @@ def load_modules(
         if declaration is None:
             skipped.append(SkippedEntry(entry.path, os.path.join(entry.path, MODULE_FILE_NAME), REASON_UNREADABLE))
             continue
-        modules.append(LoadedModule(name=path_key(entry.path), folder=entry.path, declaration=declaration, entry=entry, label=declaration.name or None))
+        modules.append(LoadedModule(key=path_key(entry.path), folder=entry.path, declaration=declaration, entry=entry, label=declaration.name or None))
     return modules, skipped
 
 
 # CORE - SETTINGS ---------------------------------------------------------------- #
 
 
-def read_settings_files(folders: List[str], issues: Issues) -> List[SettingsFile]:
-    """Read each folder's `module-config.json`, then its `.local/` file, in order. The first folder is the engine's own profile."""
-    files: List[SettingsFile] = []
+def read_envs_files(folders: List[str], issues: Issues) -> List[EnvsFile]:
+    """Read each folder's envs file, `envs.json`, then its `.local/` file, in order. The first folder is the engine's own profile."""
+    files: List[EnvsFile] = []
     for folder in folders:
-        for file, local in _profile_files(folder, MODULE_CONFIG_FILE_NAME):
-            settings_file = _read_settings_file(file, local, issues)
-            if settings_file is not None:
-                files.append(settings_file)
+        for file, local in _profile_files(folder, ENVS_FILE_NAME):
+            envs_file = _read_envs_file(file, local, issues)
+            if envs_file is not None:
+                files.append(envs_file)
     return files
 
 
@@ -232,7 +232,7 @@ def _report_unknown_settings(module: LoadedModule, layer: dict, file: str, issue
     """Report each top-level setting that the module's `options` lack."""
     for key in layer:
         if key not in module.declaration.options:
-            issues.add(file, f"{module.name}: the setting {key} is not an option of the module")
+            issues.add(file, f"{module_text(module.folder, module.label)}: the setting {key} is not an option of the module")
 
 
 def resolve_settings(module: LoadedModule, issues: Issues) -> None:
@@ -247,35 +247,48 @@ def resolve_settings(module: LoadedModule, issues: Issues) -> None:
 # CORE - ENVS ---------------------------------------------------------------- #
 
 
-def _secret_names(files: List[SettingsFile], names: List[str]) -> FrozenSet[str]:
+def _secret_names(files: List[EnvsFile], names: List[str]) -> FrozenSet[str]:
     """Join the secret names of every file, shared or local. An unusable list makes every env a secret."""
-    secrets = {name for settings_file in files for name in settings_file.secret_envs}
-    if any(settings_file.every_env_secret for settings_file in files):
+    secrets = {name for envs_file in files for name in envs_file.secret_envs}
+    if any(envs_file.every_env_secret for envs_file in files):
         secrets.update(names)
     return frozenset(secrets)
 
 
-def _report_shared_secrets(files: List[SettingsFile], secrets: FrozenSet[str], issues: Issues) -> None:
+def _report_shared_secrets(files: List[EnvsFile], secrets: FrozenSet[str], issues: Issues) -> None:
     """Report each secret env whose value a shared file states."""
-    for settings_file in files:
-        if settings_file.local:
+    for envs_file in files:
+        if envs_file.local:
             continue
-        for name in settings_file.envs:
+        for name in envs_file.envs:
             if name in secrets:
                 issues.add(
-                    settings_file.file,
-                    f"env {name} is a secret stated in a shared file: secrets belong in {LOCAL_FOLDER_NAME}/{MODULE_CONFIG_FILE_NAME}",
+                    envs_file.file,
+                    f"env {name} is a secret stated in a shared file: secrets belong in {LOCAL_FOLDER_NAME}/{ENVS_FILE_NAME}",
                 )
 
 
-def resolve_envs(files: List[SettingsFile], issues: Issues) -> ResolvedEnvs:
-    """Merge the `envs` of every file in order, and mark the secrets that any file names."""
+def _take_from_environment(values: Dict[str, str], sources: Dict[str, str], secrets: FrozenSet[str], environ: Mapping[str, str]) -> None:
+    """Give each env that no file gives a value (an empty one, or a secret that no file states) the value of the real environment variable of that name, and leave out one that the real environment lacks too."""
+    for name in sorted({name for name, value in values.items() if value == ""} | (set(secrets) - set(values))):
+        real = environ.get(name, "")
+        if real:
+            values[name] = real
+            sources[name] = REAL_ENVIRONMENT_SOURCE
+        else:
+            values.pop(name, None)
+            sources.pop(name, None)
+
+
+def resolve_envs(files: List[EnvsFile], issues: Issues, environ: Mapping[str, str]) -> ResolvedEnvs:
+    """Merge the `envs` of every file in order, mark the secrets that any file names, and take from the real environment each env that no file gives a value."""
     values: Dict[str, str] = {}
     sources: Dict[str, str] = {}
-    for settings_file in files:
-        lay_over(values, sources, settings_file.envs, settings_file.file)
+    for envs_file in files:
+        lay_over(values, sources, envs_file.envs, envs_file.file)
     secrets = _secret_names(files, list(values))
     _report_shared_secrets(files, secrets, issues)
+    _take_from_environment(values, sources, secrets, environ)
     return ResolvedEnvs(values=values, sources=sources, secrets=secrets)
 
 
@@ -297,6 +310,8 @@ def resolve_profile(
     engine_root: str,
     engine_version: Version,
     issues: Issues,
+    *,
+    environ: Mapping[str, str],
 ) -> ResolvedProfile:
     """Resolve a launched profile, with a project's profile laid over it last when one is given."""
     chain = read_chain(launched_folder, stock_folder, home_folder, engine_root, issues)
@@ -312,7 +327,7 @@ def resolve_profile(
 
     for module in modules:
         resolve_settings(module, issues)
-    settings_files = read_settings_files(folders, issues)
+    envs_files = read_envs_files(folders, issues)
 
     return ResolvedProfile(
         profile=chain[-1],
@@ -321,11 +336,19 @@ def resolve_profile(
         entries=entries,
         modules=modules,
         skipped=order_skipped + load_skipped,
-        envs=resolve_envs(settings_files, issues),
+        envs=resolve_envs(envs_files,issues, environ),
     )
 
 
-def resolve_profile_folder(profile_folder: str, project_folder: Optional[str], engine_root: str, home_folder: str, issues: Issues) -> ResolvedProfile:
+def resolve_profile_folder(
+    profile_folder: str,
+    project_folder: Optional[str],
+    engine_root: str,
+    home_folder: str,
+    issues: Issues,
+    *,
+    environ: Mapping[str, str],
+) -> ResolvedProfile:
     """Resolve the profile of a folder under an engine's root, with a project's profile laid over it when given. Raises ProfileFolderError when the folder has no profile file or the engine's version file is unusable."""
     if not os.path.isfile(os.path.join(profile_folder, PROFILE_FILE_NAME)):
         raise ProfileFolderError(f"{profile_folder} has no {PROFILE_FILE_NAME}, so it is no profile")
@@ -333,4 +356,4 @@ def resolve_profile_folder(profile_folder: str, project_folder: Optional[str], e
         engine_version = read_engine_version(engine_root)
     except ValueError as error:
         raise ProfileFolderError(str(error)) from error
-    return resolve_profile(profile_folder, project_folder, stock_profile_folder_of(engine_root), home_folder, engine_root, engine_version, issues)
+    return resolve_profile(profile_folder, project_folder, stock_profile_folder_of(engine_root), home_folder, engine_root, engine_version, issues, environ=environ)

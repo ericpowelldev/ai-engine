@@ -1,4 +1,4 @@
-"""The budgets of loads: the checks of the module's options, and the judgment of each measured load and of each file's always-on text against its limit."""
+"""The budgets of loads: the checks of the module's options, and the judgment of each measured load and of each file's always-on text against its limit less the headroom."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,12 +8,18 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from baseline.contributions.collect import PROCEDURES_TEXT_TYPE
 from baseline.wired_folder.writer import LOAD_PARTS, PART_ALWAYS_ON, PART_BODY, MeasuredLoad
+from lib.forms.handed import is_text
+from lib.options.headroom import HEADROOM_PERCENT_TEXT, is_headroom_percent, with_headroom
 from lib.options.number_checks import is_count
+from lib.options.settings_file import CheckedOptions, OptionCheck, check_options
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 LIMIT_SUFFIX = "_chars"
-PERCENT = 100
+LOAD_LIMITS_OPTION = "load_limits"
+CONTENT_TYPE_LIMITS_OPTION = "content_type_limits"
+HEADROOM_PERCENT_OPTION = "headroom_percent"
+EXEMPT_PROCEDURES_OPTION = "exempt_procedures"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -23,53 +29,40 @@ def limit_key(part: str) -> str:
     return f"{part}{LIMIT_SUFFIX}"
 
 
-def _limits_problems(limits: Any, where: str, complete: bool) -> List[str]:
-    """Report what is wrong with an object of limits: a missing key when it must be complete, an unknown key, or a value that is not a whole number above zero."""
-    if not isinstance(limits, dict):
-        return [f"{where} must be an object"]
+def _is_usable_limits(value: Any, complete: bool) -> bool:
+    """Tell whether a value is an object of limits: each key limits a part of a load, each value is a whole number above zero, and with `complete` every part has its key."""
     known = [limit_key(part) for part in LOAD_PARTS]
-    problems = [f"{where} lacks {key}" for key in known if complete and key not in limits]
-    problems += [f"{where} has {key}, which limits no part of a load" for key in limits if key not in known]
-    problems += [f"{where}.{key} must be a whole number above zero" for key in known if key in limits and not is_count(limits[key], 1)]
-    return problems
+    if not isinstance(value, dict) or not set(value) <= set(known):
+        return False
+    return all(is_count(limit, 1) for limit in value.values()) and (not complete or set(value) == set(known))
 
 
-def _content_type_limits_problems(value: Any) -> List[str]:
-    """Report what is wrong with the option `content_type_limits`: an object of partial limits objects by content-type."""
-    if not isinstance(value, dict):
-        return ["content_type_limits must be an object"]
-    problems: List[str] = []
-    for content_type, limits in value.items():
-        problems += _limits_problems(limits, f"content_type_limits.{content_type}", complete=False)
-    return problems
+def _is_usable_load_limits(value: Any) -> bool:
+    """Tell whether a value of the option `load_limits` is usable: an object of limits that holds every key."""
+    return _is_usable_limits(value, complete=True)
 
 
-def _headroom_problems(value: Any) -> List[str]:
-    """Report what is wrong with the option `headroom_percent`."""
-    if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < PERCENT:
-        return []
-    return [f"headroom_percent must be a number from 0 up to {PERCENT}"]
+def _is_usable_content_type_limits(value: Any) -> bool:
+    """Tell whether a value of the option `content_type_limits` is usable: an object of partial objects of limits by content-type."""
+    return isinstance(value, dict) and all(_is_usable_limits(limits, complete=False) for limits in value.values())
 
 
-def _exempt_problems(value: Any) -> List[str]:
-    """Report what is wrong with the option `exempt_procedures`."""
-    if isinstance(value, list) and all(isinstance(name, str) and name for name in value):
-        return []
-    return ["exempt_procedures must be a list of names"]
-
-
-def reporting_threshold(limit: int, headroom_percent: float) -> float:
-    """Give the size above which a load is reported: its limit less the headroom."""
-    return limit * (PERCENT - headroom_percent) / PERCENT
+# The options, each by its check.
+OPTION_CHECKS = {
+    LOAD_LIMITS_OPTION: OptionCheck(_is_usable_load_limits, "an object"),
+    CONTENT_TYPE_LIMITS_OPTION: OptionCheck(_is_usable_content_type_limits, "an object"),
+    HEADROOM_PERCENT_OPTION: OptionCheck(is_headroom_percent, HEADROOM_PERCENT_TEXT),
+    EXEMPT_PROCEDURES_OPTION: OptionCheck(lambda value: isinstance(value, list) and all(is_text(name) for name in value), "a list of texts"),
+}
 
 
 def piece_limit(options: Mapping[str, Any], content_type: str, part: str) -> Optional[int]:
-    """Give the limit of one part of a load of a content-type: the content-type's own limit, else the general one. A piece of the always-on text has only its content-type's own limit, since the general one limits each file's whole always-on text."""
+    """Give the limit of one part of a load of a content-type: the content-type's own limit, else the general one. A piece of the always-on text has only its content-type's own limit, since the general one limits each file's whole always-on text. A part with no limit has none."""
     key = limit_key(part)
-    own = options["content_type_limits"].get(content_type, {})
+    own = options[CONTENT_TYPE_LIMITS_OPTION].get(content_type, {})
     if key in own:
         return own[key]
-    return None if part == PART_ALWAYS_ON else options["load_limits"][key]
+    return None if part == PART_ALWAYS_ON else options[LOAD_LIMITS_OPTION].get(key)
 
 
 def is_exempt(load: MeasuredLoad, exempt_procedures: Sequence[str]) -> bool:
@@ -77,33 +70,26 @@ def is_exempt(load: MeasuredLoad, exempt_procedures: Sequence[str]) -> bool:
     return load.part == PART_BODY and load.content_type == PROCEDURES_TEXT_TYPE and load.name in exempt_procedures
 
 
-def _is_over(size: int, limit: Optional[int], headroom_percent: float) -> bool:
+def _is_over(size: int, limit: Optional[int], headroom_percent: int) -> bool:
     """Tell whether a size is over its limit less the headroom. No limit is never over."""
-    return limit is not None and size > reporting_threshold(limit, headroom_percent)
+    return limit is not None and size > with_headroom(limit, headroom_percent)
 
 
 # CORE - OPTIONS ---------------------------------------------------------------- #
 
 
-def option_problems(options: Mapping[str, Any]) -> List[str]:
-    """List every problem of the options of the module, or none when they can be used."""
-    problems: List[str] = []
-    if "load_limits" in options:
-        problems += _limits_problems(options["load_limits"], "load_limits", complete=True)
-    else:
-        problems.append("load_limits is missing")
-    for name, check in (("content_type_limits", _content_type_limits_problems), ("headroom_percent", _headroom_problems), ("exempt_procedures", _exempt_problems)):
-        problems += check(options[name]) if name in options else [f"{name} is missing"]
-    return problems
+def checked_options(options: Mapping[str, Any], defaults: Mapping[str, Any]) -> CheckedOptions:
+    """Check the module's options: an option of the wrong form, or a missing one, takes its default, with one problem."""
+    return check_options(options, OPTION_CHECKS, defaults)
 
 
 # CORE - JUDGMENT ---------------------------------------------------------------- #
 
 
 def judge_load(load: MeasuredLoad, options: Mapping[str, Any]) -> Dict[str, Any]:
-    """Give a measured load with its limit, whether it is exempt, and whether it is over its limit less the headroom."""
+    """Give a measured load with its limit, whether it is exempt, and whether it is over its limit less the headroom, from checked options."""
     limit = piece_limit(options, load.content_type, load.part)
-    exempt = is_exempt(load, options["exempt_procedures"])
+    exempt = is_exempt(load, options[EXEMPT_PROCEDURES_OPTION])
     return {
         "path": load.path,
         "module": load.module,
@@ -112,31 +98,33 @@ def judge_load(load: MeasuredLoad, options: Mapping[str, Any]) -> Dict[str, Any]
         "chars": load.size,
         "limit": limit,
         "exempt": exempt,
-        "over": not exempt and _is_over(load.size, limit, options["headroom_percent"]),
+        "over": not exempt and _is_over(load.size, limit, options[HEADROOM_PERCENT_OPTION]),
     }
 
 
 def judge_always_on_totals(loads: Sequence[MeasuredLoad], options: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    """Give, for each file that holds always-on text, its whole always-on size with the general limit and whether it is over that limit less the headroom, in the order of the loads."""
+    """Give, for each file that holds always-on text, its whole always-on size with the general limit and whether it is over that limit less the headroom, in the order of the loads, from checked options. With no general limit for the always-on text there is nothing to judge, and the list is empty."""
+    limit = options[LOAD_LIMITS_OPTION].get(limit_key(PART_ALWAYS_ON))
+    if limit is None:
+        return []
     totals: Dict[str, int] = {}
     for load in loads:
         if load.part == PART_ALWAYS_ON:
             totals[load.path] = totals.get(load.path, 0) + load.size
-    limit = options["load_limits"][limit_key(PART_ALWAYS_ON)]
-    return [{"path": path, "chars": chars, "limit": limit, "over": _is_over(chars, limit, options["headroom_percent"])} for path, chars in totals.items()]
+    return [{"path": path, "chars": chars, "limit": limit, "over": _is_over(chars, limit, options[HEADROOM_PERCENT_OPTION])} for path, chars in totals.items()]
 
 
-def over_text(judged: Mapping[str, Any], headroom_percent: float) -> str:
-    """Say in a sentence that a judged load is over its limit less the headroom."""
+def over_text(judged: Mapping[str, Any], headroom_percent: int, module_text: str) -> str:
+    """Say in a sentence that a judged load is over its limit less the headroom, naming its module by the text given."""
     return (
-        f"the {judged['part']} of {judged['content_type']} from module {judged['module']} in {judged['path']} is {judged['chars']} characters, "
-        f"over its limit of {judged['limit']} less a headroom of {headroom_percent:g} percent ({reporting_threshold(judged['limit'], headroom_percent):g})"
+        f"the {judged['part']} of {judged['content_type']} from {module_text} in {judged['path']} is {judged['chars']} characters, "
+        f"over its limit of {judged['limit']} less a headroom of {headroom_percent} percent ({with_headroom(judged['limit'], headroom_percent)})"
     )
 
 
-def total_over_text(total: Mapping[str, Any], headroom_percent: float) -> str:
+def total_over_text(total: Mapping[str, Any], headroom_percent: int) -> str:
     """Say in a sentence that a file's always-on text is over its limit less the headroom."""
     return (
         f"the always-on text in {total['path']} is {total['chars']} characters, "
-        f"over its limit of {total['limit']} less a headroom of {headroom_percent:g} percent ({reporting_threshold(total['limit'], headroom_percent):g})"
+        f"over its limit of {total['limit']} less a headroom of {headroom_percent} percent ({with_headroom(total['limit'], headroom_percent)})"
     )

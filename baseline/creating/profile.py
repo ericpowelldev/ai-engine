@@ -8,15 +8,14 @@ import os
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence
 
 from baseline.connectors.wiring_load import brand_problem
-from baseline.creating.module import folder_problem, relative_path, remove_written
-from baseline.file_names import LOAD_ORDER_FILE_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, TEMPLATES_FOLDER_NAME
-from baseline.launching.path_entry import Machine
+from baseline.creating.module import folder_problem, remove_written
+from baseline.file_names import LOAD_ORDER_FILE_NAME, LOAD_ORDER_MODULES_KEY, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, TEMPLATES_FOLDER_NAME
+from baseline.launching.machine import Machine
 from baseline.launching.ready import ReadyProfile, ready_profile
-from baseline.profiles.known import list_known_profiles
-from baseline.profiles.profile_file import default_profile_name
+from baseline.profiles.profile_file import path_text
 from lib.files.files import read_json_object, render_json_object, write_whole
 from lib.names.names import is_valid_path_name
 
@@ -38,14 +37,10 @@ TEMPLATE_PARTS = (TEMPLATES_FOLDER_NAME, "profile")
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _name_problems(name: str, folder: Path, engine_root: Path) -> List[str]:
-    """Say why a profile cannot have a name: its form, or another known profile that has it."""
+def _name_problems(name: str) -> List[str]:
+    """Say why a profile cannot have a name: a form that cannot be the second word of its launchers."""
     if not is_valid_path_name(name):
         return [f"the name {name!r} must be lowercase letters and digits joined by single hyphens"]
-    known, _lines = list_known_profiles(engine_root)
-    taken = next((entry for entry in known if entry.name == name and entry.path != str(folder)), None)
-    if taken is not None:
-        return [f"the known profile {taken.path} has the name {name!r} already"]
     return []
 
 
@@ -89,7 +84,7 @@ def create_project_profile(project_folder: Path, name: str, description: str, en
     profile_folder = Path(project_folder) / PROJECT_PROFILE_FOLDER_NAME
     write_whole(profile_folder / PROFILE_FILE_NAME, render_json_object({"name": name, "description": description}))
     if entries:
-        write_whole(profile_folder / LOAD_ORDER_FILE_NAME, render_json_object({"modules": entries}))
+        write_whole(profile_folder / LOAD_ORDER_FILE_NAME, render_json_object({LOAD_ORDER_MODULES_KEY: entries}))
     return profile_folder
 
 
@@ -102,31 +97,31 @@ def create_profile(
     *,
     engine_root: Path,
     machine: Machine,
-    name: Optional[str] = None,
+    environ: Mapping[str, str],
+    name: str,
     description: Optional[str] = None,
     extends: Optional[str] = None,
 ) -> CreatedProfile:
-    """Create a profile in a folder for the brands given, with the description when given, add it to the known profiles, wire each brand, and write its launchers. Problems found before anything is written come back as texts."""
+    """Create a profile in a folder with the name and the brands given, with the description when given, add it to the known profiles, wire each brand, and write its launchers. Problems found before anything is written come back as texts."""
     result = CreatedProfile()
     engine_root = Path(engine_root)
     target = Path(os.path.abspath(folder))
-    profile_name = name if name is not None else default_profile_name(str(target))
     brands = list(dict.fromkeys(brands))
     extends_folder = Path(os.path.abspath(extends)) if extends is not None else None
     target_problem = folder_problem(target)
     extends_problem = _extends_problem(extends_folder)
     result.problems += [problem for problem in (target_problem, extends_problem) if problem]
-    result.problems += _name_problems(profile_name, target, engine_root) + _brand_problems(brands)
+    result.problems += _name_problems(name) + _brand_problems(brands)
     if result.problems:
         return result
 
     existed = target.exists()
-    extends_text = relative_path(extends_folder, target) if extends_folder is not None else None
+    extends_text = path_text(str(extends_folder), str(target), str(engine_root)) if extends_folder is not None else None
     try:
-        _write_profile(engine_root, target, _render_profile_file(engine_root, profile_name, brands, description, extends_text))
+        _write_profile(engine_root, target, _render_profile_file(engine_root, name, brands, description, extends_text))
     except (OSError, ValueError) as error:
         remove_written(target, existed)
         result.problems.append(f"cannot create the profile: {error}")
         return result
-    result.ready = ready_profile(str(target), engine_root=engine_root, machine=machine)
+    result.ready = ready_profile(str(target), engine_root=engine_root, machine=machine, environ=environ)
     return result

@@ -10,13 +10,11 @@ from lib.forms.procedure import PROCEDURE
 CLOSE_TILL = {
     "name": "close-till",
     "description": "Close the till at the end of the day.",
-    "started_by": "both",
     "body": "Count the till, compare it with the day's sales, and report the difference.",
 }
 OPEN_TILL = {
     "name": "open-till",
     "description": "Open.",
-    "started_by": "both",
     "body": "Count the float, write it in the book, and unlock the drawer for the day.",
 }
 GREETING = {"text": "Greet each guest by name.", "place": 10, "content_type": "notes"}

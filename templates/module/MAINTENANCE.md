@@ -2,7 +2,7 @@
 
 ## Tests
 
-Write what the module's `__tests__/` folder holds (the tests sit in the module's own folder structure, and the fixtures in `__fixtures__/` in the same structure), what each test file proves, and that each `test_*.py` file runs alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Write what the module's `__tests__/` folder holds (the tests sit in the module's own folder structure, and the fixtures in `__fixtures__/` in the same structure), what each test file proves, and the line: Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 ## Generated files
 

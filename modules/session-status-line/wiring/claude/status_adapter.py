@@ -2,7 +2,7 @@
 
 Claude's input, a JSON object, arrives on standard input: the folder the session works in, the model with its effort level, and the session's identifier are read from it, and each handed group's command receives it as it is. The groups share one line when the terminal is wide enough, the width being `COLUMNS` less the columns that Claude keeps beside the status line. Input that is no JSON object shows the handed groups only, and nothing but a line of groups is ever printed.
 
-Usage: run.sh run --wired <wired folder> <entry name> status-line <parts file>
+Usage: engine.py run --wired <wired folder> <module path> status-line <parts file>
 """
 
 # IMPORTS ---------------------------------------------------------------- #

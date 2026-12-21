@@ -63,7 +63,7 @@ class ValidAmendmentTest(unittest.TestCase):
     def test_a_folder_gives_one_entry_for_each_file_with_the_folder_in_its_target(self) -> None:
         entries, problems = run_on(FIXTURES / "order")
         self.assertEqual(problems, [])
-        self.assertEqual([entry["fields"]["target"] for entry in entries], ["order:README", "order:take"])
+        self.assertEqual([entry["fields"]["target"] for entry in entries], ["order--README", "order--take"])
 
 
 class InvalidAmendmentTest(unittest.TestCase):

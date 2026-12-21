@@ -36,7 +36,7 @@ def fill_procedure_names(text, facts, issues):
 def write_procedures(context):
     """Write each procedure as one command file."""
     for name, procedure in context.contributions.procedures.items():
-        text = f"{procedure.description}\nstarted by: {procedure.started_by}\n\n{procedure.body}"
+        text = f"{procedure.description}\nstarted by: {procedure.started_by or 'anyone'}\n\n{procedure.body}"
         context.writer.write(f"{PROCEDURES_FOLDER}/{name}.txt", text, Load("procedures", PART_BODY))
 
 

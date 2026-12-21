@@ -1,4 +1,4 @@
-"""Test of the tray count of a fixture module."""
+"""Test of the tray count of a fixture module, which loaves_per_tray gives."""
 
 # IMPORTS ---------------------------------------------------------------- #
 

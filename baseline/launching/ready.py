@@ -14,8 +14,8 @@ from baseline.file_names import LAUNCH_FACTS_FILE_NAME, WIRING_LOG_FILE_NAME, st
 from baseline.issues.issues import Issues
 from baseline.launching.launch_facts import LaunchFacts, read_launch_facts
 from baseline.launching.launcher_texts import CMD_SUFFIX
-from baseline.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY, write_profile_launchers
-from baseline.launching.path_entry import PATH_KEY, Machine, load_record
+from baseline.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY, load_record, write_profile_launchers
+from baseline.launching.machine import Machine
 from baseline.profiles.known import add_known_profile
 from baseline.profiles.profile_file import read_profile_file
 from baseline.wired_folder.location import wired_folder_of
@@ -26,24 +26,17 @@ from lib.files.files import read_json_object
 
 @dataclass
 class ReadyProfile:
-    """What making a profile ready did: its name and folder, the brands wired, its launchers by brand, whether the first launcher put the launcher folder on the machine's path, and the lines to show. A profile that cannot be read has a problem and nothing else."""
+    """What making a profile ready did: its name and folder, the brands wired, its launchers by brand, and the lines to show. A profile that cannot be read has a problem and nothing else."""
 
     folder: str
     name: str = ""
     problem: Optional[str] = None
     wired_brands: List[str] = field(default_factory=list)
     launchers: Dict[str, str] = field(default_factory=dict)
-    path_added: bool = False
     lines: List[str] = field(default_factory=list)
 
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def _has_path_entry(engine_root: Path) -> bool:
-    """Tell whether the record holds the entry on the machine's path."""
-    record, _lines = load_record(engine_root)
-    return bool(record and record.get(PATH_KEY))
 
 
 def _launchers_of(engine_root: Path, folder: str) -> Dict[str, str]:
@@ -59,7 +52,7 @@ def _launchers_of(engine_root: Path, folder: str) -> Dict[str, str]:
     return found
 
 
-def _wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Machine) -> Optional[LaunchFacts]:
+def _wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Machine, environ: Mapping[str, str]) -> Optional[LaunchFacts]:
     """Wire the profile for one brand, adding a line for a failure or for the wiring's issues, and give the launch facts that the wiring handed."""
     try:
         result = wire_profile(
@@ -69,6 +62,7 @@ def _wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Mac
             stock_profile_folder=stock_profile_folder_of(str(engine_root)),
             home_folder=str(machine.home),
             platform=machine.platform,
+            environ=environ,
         )
     except (OSError, ValueError) as error:
         ready.lines.append(f"the profile {ready.name!r} is not wired for the brand {brand!r}: {error}")
@@ -82,9 +76,9 @@ def _wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Mac
 # CORE - READY PROFILE ---------------------------------------------------------------- #
 
 
-def stored_launch_facts(profile_folder: str, profile_name: str, brand: str) -> Optional[LaunchFacts]:
+def stored_launch_facts(profile_folder: str, brand: str) -> Optional[LaunchFacts]:
     """Read the launch facts that the last wiring of a profile's own wired folder for a brand left, or give None when there are none to use."""
-    file = wired_folder_of(Path(profile_folder), brand, profile_name) / LAUNCH_FACTS_FILE_NAME
+    file = wired_folder_of(Path(profile_folder), brand) / LAUNCH_FACTS_FILE_NAME
     try:
         facts, _problem = read_launch_facts(read_json_object(file))
     except (OSError, ValueError):
@@ -93,17 +87,15 @@ def stored_launch_facts(profile_folder: str, profile_name: str, brand: str) -> O
 
 
 def write_ready_launchers(ready: ReadyProfile, engine_root: Path, brands: Sequence[str], facts: Mapping[str, LaunchFacts], machine: Machine) -> None:
-    """Write the launchers of a ready profile for its brands from the launch facts by brand, and note its launchers, whether the launcher folder went on the machine's path, and the lines."""
-    had_path_entry = _has_path_entry(engine_root)
+    """Write the launchers of a ready profile for its brands from the launch facts by brand, and note its launchers and the lines."""
     ready.lines += write_profile_launchers(engine_root, Path(ready.folder), ready.name, brands, facts, machine)
     ready.launchers = _launchers_of(engine_root, ready.folder)
-    ready.path_added = not had_path_entry and _has_path_entry(engine_root)
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def ready_profile(profile_folder: str, *, engine_root: Path, machine: Machine) -> ReadyProfile:
+def ready_profile(profile_folder: str, *, engine_root: Path, machine: Machine, environ: Mapping[str, str]) -> ReadyProfile:
     """Add a profile to the known profiles and, when it lists brands, wire it for each and write its launchers. A brand with no launch facts gets a line and no launcher, and the rest still happens."""
     issues = Issues()
     folder = os.path.abspath(profile_folder)
@@ -111,12 +103,12 @@ def ready_profile(profile_folder: str, *, engine_root: Path, machine: Machine) -
     if profile is None:
         return ReadyProfile(folder, problem="; ".join(issue.message for issue in issues))
     ready = ReadyProfile(folder, profile.name, lines=[f"{issue.source}: {issue.message}" for issue in issues])
-    ready.lines += add_known_profile(engine_root, profile.name, Path(folder))
+    ready.lines += add_known_profile(engine_root, Path(folder))
     if not profile.brands:
         return ready
     facts: Dict[str, LaunchFacts] = {}
     for brand in profile.brands:
-        handed = _wire_brand(ready, brand, engine_root, machine)
+        handed = _wire_brand(ready, brand, engine_root, machine, environ)
         if handed is not None:
             facts[brand] = handed
     write_ready_launchers(ready, engine_root, profile.brands, facts, machine)

@@ -2,7 +2,7 @@
 
 ## Tests
 
-Run each `test_*.py` file of the module alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
 - `__tests__/utils/amendments/test_validate.py` runs the validator through the baseline's validator runner on the fixtures of `__fixtures__/utils/amendments/`.
 - `__tests__/wiring/shared/test_amended_parts.py` tests the final text of a part and the amending of a text's marked parts.
@@ -14,11 +14,10 @@ None.
 
 ## Forms that others rely on
 
-- **A content step** of the amend stage, which every text of a wiring passes through. It knows a text only by its name, so a module that wants its texts amended names them as the README's section *Where an amendment sits*, under *Forms handed and read*, says.
+- **A content step** of the amend stage, which every text of a wiring passes through. It knows a text only by its name, so a module that wants its texts amended names them as `docs/forms.md`, section *Where an amendment sits*, says.
 - **The marker** `<!-- amendable: <part> -->`, which the texts of other modules use, read through the library's documents.
-- **Handed:** `always_on_text` of the content-type `compaction`, from a brand's wiring folder, in the hand phase.
-- **Read:** the routed content of `amendments` in the hand phase.
+- **Read:** the routed content of `amendments`, from the context that the baseline passes to the content step.
 
 ## The engine's maintenance
 
-The engine's rules for module code, tests, and texts apply as they stand. The hand connector, the content step, and the read connector share the amendments of one run, keyed by the run's issues, so a change to how one of them is called reaches the other two.
+The engine's rules for module code, tests, and texts apply as they stand. The content step is the module's only connector point: it applies the amendments and reports the part that a text does not mark, and it keeps no state between calls.

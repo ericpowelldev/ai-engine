@@ -2,6 +2,7 @@
   "name": "session-values",
   "engine_version": "1.0.0",
   "options": {},
+  "content_types": [],
   "scripts": {
     "get": "utils/values/get_value.py",
     "session-start": "wiring/{brand}/session_start.py",

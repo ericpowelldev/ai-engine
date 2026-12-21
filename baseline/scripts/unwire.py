@@ -1,10 +1,10 @@
 """unwire.py: take back what wiring wrote, for one profile or for everything this machine knows.
 
-With `--profile`, it removes that profile's wired folders (only those of one brand when `--brand` names it), its launchers, and the desktop-app settings that point at it (of that brand only, likewise).
-With `--all`, it removes the wired folders of every known profile, every launcher, the entry on the machine's path, and the desktop-app settings, from the record, so that the engine's `.local/` holds only the list of known profiles.
+With `--profile`, it removes that profile's wired folders, its own and each project's (only those of one brand when `--brand` names it), and its launchers.
+With `--all`, it removes the wired folders of every known profile and every launcher, so that the engine's `.local/` holds only the list of known profiles.
 
-Usage: run.sh unwire --profile <folder> [--brand <brand>]
-       run.sh unwire --all
+Usage: engine.py unwire --profile <folder> [--brand <brand>]
+       engine.py unwire --all
 
 It prints one line per removed path (`removed <path>`) and one line per wiring issue (`issue: <source>: <message>`). Other lines go to stderr. It exits 1 when the command is refused or a wiring issue is left.
 """
@@ -20,15 +20,13 @@ from pathlib import Path
 from typing import List, Optional, Sequence
 
 from baseline.connectors.wiring_load import brand_problem
-from baseline.file_names import ENGINE_ROOT, LOCAL_FOLDER_NAME, RECORD_FILE_NAME, WIRED_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import ENGINE_ROOT, LOCAL_FOLDER_NAME, RECORD_FILE_NAME
 from baseline.issues.issues import Issues
-from baseline.launching import windows_path
-from baseline.launching.desktop import DESKTOP_KEY, DesktopRefusal, clear_desktop_settings, clear_profile_desktop_settings
-from baseline.launching.launchers import remove_all_launchers, remove_profile_launchers
-from baseline.launching.path_entry import bin_folder_of, load_record, remove_path_entry
+from baseline.launching.launchers import load_record, remove_all_launchers, remove_profile_launchers
+from baseline.launching.machine import bin_folder_of
 from baseline.profiles.known import list_known_profiles
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, say
-from baseline.wired_folder.unwire import unwire_all, unwire_folder
+from baseline.wired_folder.unwire import unwire_wired_folders
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -51,37 +49,15 @@ SCRIPT_NAME = "unwire"
 
 def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     """Read the command line of `unwire`."""
-    parser = argparse.ArgumentParser(prog=f"run.sh {SCRIPT_NAME}", description="Take back what wiring wrote, for one profile or for everything.", allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}", description="Take back what wiring wrote, for one profile or for everything.", allow_abbrev=False)
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--profile", help="the profile's folder")
-    target.add_argument("--all", action="store_true", help="every known profile, every launcher, the entry on the machine's path, and the desktop-app settings")
+    target.add_argument("--all", action="store_true", help="every known profile, and every launcher")
     parser.add_argument("--brand", help="with --profile, only this brand's wired folders and launchers")
     arguments = parser.parse_args(argv)
     if arguments.brand is not None and arguments.profile is None:
         parser.error("--brand goes with --profile")
     return arguments
-
-
-def wired_root_of(profile_folder: str) -> Path:
-    """Give the folder that holds a profile's wired folders, by brand."""
-    return Path(profile_folder) / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME
-
-
-def unwire_brand(wired_root: Path, brand: str, unwiring: Unwiring) -> None:
-    """Unwire each wired folder of one brand under a profile's wired root."""
-    for log_path in sorted((wired_root / brand).glob(f"*/{WIRING_LOG_FILE_NAME}")):
-        unwire_folder(log_path, wired_root, unwiring.issues, unwiring.removed)
-
-
-def clear_recorded_desktop_settings(engine_root: Path, run: windows_path.PowerShellRunner) -> List[str]:
-    """Undo every recorded desktop-app setting, giving no line when none is recorded."""
-    record, lines = load_record(engine_root)
-    if record is None or not record.get(DESKTOP_KEY):
-        return lines
-    try:
-        return clear_desktop_settings(engine_root, None, run)
-    except DesktopRefusal as refusal:
-        return [str(refusal)]
 
 
 def tidy_engine_local(engine_root: Path) -> List[str]:
@@ -106,36 +82,21 @@ def tidy_engine_local(engine_root: Path) -> List[str]:
 # CORE - UNWIRING ---------------------------------------------------------------- #
 
 
-def clear_profile_desktop(engine_root: Path, profile_folder: str, brand: Optional[str], run: windows_path.PowerShellRunner) -> List[str]:
-    """Undo each recorded desktop-app setting that points at the profile's wired folders, only the one of a brand when it is named."""
-    try:
-        return clear_profile_desktop_settings(engine_root, Path(profile_folder), brand, run)
-    except DesktopRefusal as refusal:
-        return [str(refusal)]
-
-
-def unwire_profile(engine_root: Path, profile_folder: str, brand: Optional[str], run: windows_path.PowerShellRunner) -> Unwiring:
-    """Remove a profile's wired folders, its launchers, and the desktop-app settings that point at it, only those of one brand when it is named."""
+def unwire_profile(engine_root: Path, profile_folder: str, brand: Optional[str]) -> Unwiring:
+    """Remove a profile's wired folders, its own and each project's, and its launchers, only those of one brand when it is named."""
     unwiring = Unwiring()
-    wired_root = wired_root_of(profile_folder)
-    if brand is None:
-        unwiring.removed += unwire_all(wired_root, unwiring.issues)
-    else:
-        unwire_brand(wired_root, brand, unwiring)
+    unwiring.removed += unwire_wired_folders(Path(profile_folder), brand, unwiring.issues)
     unwiring.lines += remove_profile_launchers(engine_root, Path(profile_folder), brand)
-    unwiring.lines += clear_profile_desktop(engine_root, profile_folder, brand, run)
     return unwiring
 
 
-def unwire_everything(engine_root: Path, run: windows_path.PowerShellRunner) -> Unwiring:
-    """Remove the wired folders of every known profile, every launcher, the entry on the machine's path, and the desktop-app settings, leaving only the list of known profiles."""
+def unwire_everything(engine_root: Path) -> Unwiring:
+    """Remove the wired folders of every known profile and every launcher, leaving only the list of known profiles."""
     unwiring = Unwiring()
     known, unwiring.lines = list_known_profiles(engine_root)
     for profile in known:
-        unwiring.removed += unwire_all(wired_root_of(profile.path), unwiring.issues)
+        unwiring.removed += unwire_wired_folders(Path(profile.path), None, unwiring.issues)
     unwiring.lines += remove_all_launchers(engine_root)
-    unwiring.lines += remove_path_entry(engine_root, run)
-    unwiring.lines += clear_recorded_desktop_settings(engine_root, run)
     unwiring.lines += tidy_engine_local(engine_root)
     return unwiring
 
@@ -143,16 +104,12 @@ def unwire_everything(engine_root: Path, run: windows_path.PowerShellRunner) -> 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def main(
-    argv: Optional[Sequence[str]] = None,
-    engine_root: Optional[str] = None,
-    run: windows_path.PowerShellRunner = windows_path.run_powershell,
-) -> int:
+def main(argv: Optional[Sequence[str]] = None, engine_root: Optional[str] = None) -> int:
     """Unwire one profile or everything, and print what was removed and each issue."""
     arguments = parse_arguments(argv)
     root = Path(engine_root or ENGINE_ROOT)
     if arguments.all:
-        unwiring = unwire_everything(root, run)
+        unwiring = unwire_everything(root)
     else:
         folder = os.path.abspath(arguments.profile)
         problem = brand_problem(arguments.brand) if arguments.brand is not None else None
@@ -161,7 +118,7 @@ def main(
         if problem:
             say(SCRIPT_NAME, problem)
             return FAILURE_EXIT_CODE
-        unwiring = unwire_profile(root, folder, arguments.brand, run)
+        unwiring = unwire_profile(root, folder, arguments.brand)
     for path in unwiring.removed:
         print(f"removed {path}")
     for issue in unwiring.issues:

@@ -2,17 +2,16 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import importlib.util
 import json
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Dict, List
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_brand, wire_temporary_profile
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_brand, wire_temporary_profile, wiring_file
 from baseline.connectors.wire_profile import WireProfileResult
+from lib.files.python_file import load_python_file
 from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -21,7 +20,7 @@ MODULE_FOLDER = Path(__file__).resolve().parents[3]
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "wiring" / "shared" / "bakery-notes"
 BRAND = stock_brand()
 # The key that the engine keys this module by: the one made from its folder's path.
-ENTRY_NAME = path_key(MODULE_FOLDER)
+MODULE_KEY = path_key(MODULE_FOLDER)
 SOURCE = module_source(MODULE_FOLDER)
 
 # Settings under which the fixture's greeting, the description and body of `close-till`, and the body of `open-till` are over their limits less the headroom, and `open-till` is exempt.
@@ -36,26 +35,10 @@ SETTINGS = {
 # HELPERS ---------------------------------------------------------------- #
 
 
-def load_file(name: str, path: Path):
-    """Import a file by its path, writing no bytecode beside it."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    loaded = importlib.util.module_from_spec(spec)
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(loaded)
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-    return loaded
-
-
 def over_message(part: str, content_type: str, path: str, size: int, limit: int) -> str:
-    """Write the issue of one load over its limit less the headroom."""
-    threshold = limit * (100 - HEADROOM_PERCENT) / 100
-    return (
-        f"the {part} of {content_type} from {module_source(FIXTURE_MODULE)} in {path} is {size} characters, "
-        f"over its limit of {limit} less a headroom of {HEADROOM_PERCENT} percent ({threshold:g})"
-    )
+    """Give the issue of one load over its limit less the headroom, as the module writes it."""
+    judged = {"part": part, "content_type": content_type, "path": path, "chars": size, "limit": limit}
+    return LIMITS.over_text(judged, HEADROOM_PERCENT, module_source(FIXTURE_MODULE))
 
 
 def path_of(loads: List[dict], content_type: str, part: str, name: str = "") -> str:
@@ -67,28 +50,29 @@ def path_of(loads: List[dict], content_type: str, part: str, name: str = "") -> 
 
 # VARIABLES ---------------------------------------------------------------- #
 
-FIXTURE = load_file("content_budgets_fixture_connectors", FIXTURE_MODULE / "wiring" / "shared" / "connectors.py")
-LOADS_FILE_FORM = load_file("content_budgets_loads_file", MODULE_FOLDER / "utils" / "loads" / "loads_file.py")
-LOADS_FILE = LOADS_FILE_FORM.loads_path(ENTRY_NAME)
+FIXTURE = load_python_file(FIXTURE_MODULE / "wiring" / "shared" / "connectors.py", once=True)
+LOADS_FILE_FORM = load_python_file(MODULE_FOLDER / "utils" / "loads" / "loads_file.py", once=True)
+LOADS_FILE = LOADS_FILE_FORM.loads_path(MODULE_KEY)
+LIMITS = wiring_file(MODULE_FOLDER, "shared", "limits")
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
 
 class BudgetsWiringTest(unittest.TestCase):
-    def wire(self, settings: Dict) -> WireProfileResult:
-        """Wire the profile with the given settings of this module, the agent module installing no plugin."""
+    def wire(self, settings: Dict, with_fixture: bool = True) -> WireProfileResult:
+        """Wire the profile with the given settings of this module, the agent module installing no plugin, and the fixture module unless told otherwise."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         modules = [
-            LoadedModule(MODULE_FOLDER, settings=settings),
-            LoadedModule(FIXTURE_MODULE),
-            LoadedModule(agent_module_folder(BRAND), settings={"install_plugins": False}),
+            LoadedModule(MODULE_FOLDER, options=settings),
+            *([LoadedModule(FIXTURE_MODULE)] if with_fixture else []),
+            LoadedModule(agent_module_folder(BRAND)),
         ]
         return wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules).result
 
     def test_the_loads_over_their_limits_are_the_listed_issues_and_the_loads_file_lists_every_load(self) -> None:
         result = self.wire(SETTINGS)
-        data = LOADS_FILE_FORM.read_loads(result.wired_folder, ENTRY_NAME)
+        data = LOADS_FILE_FORM.read_loads(result.wired_folder, MODULE_KEY)
         loads = data["loads"]
         greeting_path = path_of(loads, "notes", "always_on")
         close_description_path = path_of(loads, "procedures", "description", FIXTURE.CLOSE_TILL["name"])
@@ -100,17 +84,27 @@ class BudgetsWiringTest(unittest.TestCase):
             over_message("body", "procedures", close_body_path, len(FIXTURE.CLOSE_TILL["body"]), limits["body_chars"]),
         ]
         self.assertEqual(result.issues.as_dicts(), [{"source": SOURCE, "message": message} for message in expected])
+        self.assertTrue(all(path_key(FIXTURE_MODULE) not in issue["message"] for issue in result.issues.as_dicts()))
+        self.assertTrue(all(load["module_folder"] and "module_label" in load for load in loads))
         exempt_body = [load for load in loads if load["exempt"]]
         self.assertEqual([load["path"] for load in exempt_body], [path_of(loads, "procedures", "body", FIXTURE.OPEN_TILL["name"])])
         self.assertFalse(exempt_body[0]["over"])
         self.assertEqual(data["always_on_totals"], [{"path": greeting_path, "chars": len(FIXTURE.GREETING["text"]), "limit": limits["always_on_chars"], "over": False}])
 
-    def test_options_that_cannot_be_used_are_an_issue_each_and_no_load_is_judged(self) -> None:
-        result = self.wire({**SETTINGS, "headroom_percent": 100, "exempt_procedures": "open-till"})
-        own = [issue for issue in result.issues.as_dicts() if issue["source"] == SOURCE]
-        self.assertEqual(len(own), 2)
-        self.assertTrue(all(issue["message"].endswith("so no load is judged") for issue in own))
-        self.assertFalse((result.wired_folder / LOADS_FILE).exists())
+    def test_a_wiring_with_no_load_to_judge_over_its_limit_still_writes_the_loads_file_with_the_loads_it_measured(self) -> None:
+        result = self.wire(SETTINGS, with_fixture=False)
+        data = LOADS_FILE_FORM.read_loads(result.wired_folder, MODULE_KEY)
+        self.assertIsNotNone(data)
+        self.assertEqual(data["loads"], [])
+
+    def test_an_option_with_a_wrong_part_takes_its_whole_default_with_one_issue_and_the_rest_is_judged(self) -> None:
+        settings = {**SETTINGS, "content_type_limits": {**SETTINGS["content_type_limits"], "procedures": "wrong"}}
+        result = self.wire(settings)
+        own = [issue["message"] for issue in result.issues.as_dicts() if issue["source"] == SOURCE]
+        self.assertIn("content_type_limits", own[0])
+        self.assertIn("so its default applies", own[0])
+        self.assertEqual(len(own), 3)
+        self.assertTrue((result.wired_folder / LOADS_FILE).exists())
 
 
 if __name__ == "__main__":

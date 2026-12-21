@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Dict, List, Sequence
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_json, write_stock_profile, write_text
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_CONFIG_FILE_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
-from baseline.launching.variables import ENGINE_ROOT_VARIABLE, ENTRY_NAME_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
+from baseline.launching.variables import ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.wired_folder.places import places_of
 from lib.files.files import render_json_object
 from lib.names.names import path_key
@@ -66,12 +66,12 @@ def make_audit_session(loaded: Sequence[str]) -> AuditSession:
     write_json(profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, "brands": [BRAND]})
     entries: List[dict] = [{"path": str(folder), **({"options": {"test_timeout_seconds": TEST_TIMEOUT_SECONDS}} if folder == MODULE_FOLDER else {})} for folder in folders.values()]
     write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": entries})
-    write_json(profile / LOCAL_FOLDER_NAME / MODULE_CONFIG_FILE_NAME, {"envs": ENVS, "secret_envs": SECRET_ENVS})
+    write_json(profile / LOCAL_FOLDER_NAME / ENVS_FILE_NAME, {"envs": ENVS, "secret_envs": SECRET_ENVS})
     wired = root / "wired"
     write_text(wired / PLACES_FILE_NAME, render_json_object(places_of(profile, engine, folders).to_dict()))
     environ = {
         ENGINE_ROOT_VARIABLE: str(engine),
-        ENTRY_NAME_VARIABLE: path_key(MODULE_FOLDER),
+        MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER),
         "HOME": str(home),
         "PATH": os.environ.get("PATH", ""),
         PROFILE_FOLDER_VARIABLE: str(profile),

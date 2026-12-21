@@ -3,7 +3,7 @@
 The hook's JSON arrives on standard input. A Stop or SessionEnd input names the session and its transcript. A SubagentStop input also names the subagent's transcript, its id, and its type, and the subagent's metadata beside its transcript names the launch that started it.
 It prints nothing and always exits 0, so that it never holds a session up or blocks it.
 
-Usage: run.sh run --wired <wired folder> <entry name> collect <wired folder> <lock wait seconds>
+Usage: engine.py run --wired <wired folder> <module path> collect <lock wait seconds>
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -16,7 +16,9 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from lib.files.python_file import load_python_file
+from lib.forms.handed import text_of
 from lib.transcripts.readers import load_reader
 
 LEDGER_FOLDER = Path(__file__).resolve().parents[2] / "utils" / "ledger"
@@ -34,12 +36,6 @@ TURN_EVENTS = ("Stop", "SessionEnd")
 SUBAGENT_STOP_EVENT = "SubagentStop"
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def text_of(data: dict, key: str) -> str:
-    """Give a text field of the hook's input, or an empty text."""
-    value = data.get(key)
-    return value if isinstance(value, str) else ""
 
 
 def subagent_meta(settings: dict, subagent_transcript: str) -> dict:
@@ -69,8 +65,8 @@ def event_of(data: dict, settings: dict) -> Optional[UsageEvent]:
 def main() -> None:
     """Collect the hook's event into the ledger that the settings of the script's entry in the wired folder given name. Anything of no use, or any failure outside the collector, does nothing."""
     try:
-        wired_folder, lock_wait = Path(sys.argv[1]), float(sys.argv[2])
-        settings = script_usage_settings(wired_folder, os.environ)
+        lock_wait = float(sys.argv[1])
+        settings = script_usage_settings(Path(os.environ[WIRED_FOLDER_VARIABLE]), os.environ)
         data = json.loads(sys.stdin.read())
         if settings is not None and isinstance(data, dict):
             collect_event(event_of(data, settings), settings, lock_wait)

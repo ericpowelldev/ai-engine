@@ -14,5 +14,5 @@ READER_FILE = Path(__file__).resolve().with_name("transcripts.py")
 
 
 def hand_transcript_reader(context) -> None:
-    """Hand, as an offer, the brand of this wiring and the absolute path of its transcript reader."""
-    context.handoffs.hand(TRANSCRIPT_READER, build_transcript_reader(context.brand, READER_FILE), offer=True)
+    """Hand the brand of this wiring and the absolute path of its transcript reader."""
+    context.handoffs.hand(TRANSCRIPT_READER, build_transcript_reader(context.brand, READER_FILE))

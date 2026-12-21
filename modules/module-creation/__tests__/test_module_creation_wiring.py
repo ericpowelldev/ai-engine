@@ -1,4 +1,4 @@
-"""Test of wiring this module: a temporary profile that loads it and the agent module of a brand wires on a temporary engine root and a temporary home with no issue, and the procedure `create-module` reaches the wired folder."""
+"""Test of wiring this module: a temporary profile that loads it, the module that fills placeholders, and the agent module of a brand wires on a temporary engine root and a temporary home with no issue, and the procedure `create-module` reaches the wired folder with its script calls filled and no placeholder left in any document."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,13 +7,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, stock_brand, wire_temporary_profile
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, LoadedModule, agent_module_folder, stock_brand, wire_temporary_profile
+from baseline.file_names import MODULES_FOLDER_NAME
+from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[1]
 BRAND = stock_brand()
+PLACEHOLDERS_MODULE_FOLDER = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / "content-placeholders"
 PROCEDURE_NAME = "create-module"
+SCRIPT_NAME = "engine-word"
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -22,9 +26,15 @@ class ModuleCreationWiringTest(unittest.TestCase):
     def test_a_profile_that_loads_the_module_wires_with_no_issue_and_writes_the_procedure(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        result = wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, [LoadedModule(MODULE_FOLDER), LoadedModule(agent_module_folder(BRAND))]).result
+        modules = [LoadedModule(PLACEHOLDERS_MODULE_FOLDER), LoadedModule(MODULE_FOLDER), LoadedModule(agent_module_folder(BRAND))]
+        wiring = wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules)
+        result = wiring.result
         self.assertEqual(result.issues.as_dicts(), [])
-        self.assertTrue(any(PROCEDURE_NAME in Path(path).parts or Path(path).stem == PROCEDURE_NAME for path in files_under(result.wired_folder)))
+        texts = {path: path.read_text(encoding="utf-8") for path in result.wired_folder.rglob("*.md")}
+        filled = [path for path, text in texts.items() if run_line(str(wiring.engine), result.wired_folder, MODULE_FOLDER, SCRIPT_NAME) in text]
+        self.assertEqual(len([path for path in texts if path.stem == PROCEDURE_NAME]), 1)
+        self.assertEqual([path.stem for path in filled], [PROCEDURE_NAME])
+        self.assertFalse(any("{{SCRIPT:" in text for text in texts.values()))
 
 
 if __name__ == "__main__":

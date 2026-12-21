@@ -3,5 +3,7 @@
   "engine_version": "1.0.0",
   "options": {},
   "content_types": [],
-  "scripts": {}
+  "scripts": {
+    "tables": "utils/tables/count.py"
+  }
 }

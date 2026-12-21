@@ -1,6 +1,6 @@
 """load_order.py: print a profile's resolved load order: each entry in order with its folder and label, whether it loads, the file each field and each option comes from, then each skipped entry with its reason, then the warnings.
 
-Usage: run.sh load-order --profile <folder> [--project-profile <folder>]
+Usage: engine.py load-order --profile <folder> [--project-profile <folder>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -15,10 +15,10 @@ from typing import Dict, List, Mapping, Optional, Sequence
 
 from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME
 from baseline.issues.issues import Issues, module_text
-from baseline.launching.path_entry import home_folder_of, machine_platform
+from baseline.launching.machine import home_folder_of, machine_platform
 from baseline.profiles.load_order import FIELD_ENABLED, FIELD_OPTIONS, FIELD_PATH, FIELD_PLACE, LoadOrderEntry
 from baseline.profiles.resolve import LoadedModule, ProfileFolderError, ResolvedProfile, SkippedEntry, resolve_profile_folder
-from baseline.scripts.script_output import USAGE_EXIT_CODE, say
+from baseline.scripts.script_output import FAILURE_EXIT_CODE, say
 from lib.names.names import real_path
 from lib.options.stack_lines import setting_lines
 
@@ -93,7 +93,7 @@ def render_load_order(resolved: ResolvedProfile, issues: Issues) -> str:
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the arguments: the profile's folder, and optionally a project's profile folder."""
-    parser = argparse.ArgumentParser(prog=f"run.sh {SCRIPT_NAME}",description="Print a profile's resolved load order.", allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}",description="Print a profile's resolved load order.", allow_abbrev=False)
     parser.add_argument("--profile", required=True, help="the profile's folder")
     parser.add_argument("--project-profile", help="a project's profile folder to lay over the profile")
     return parser.parse_args(list(argv))
@@ -103,19 +103,19 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
 
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None, engine_root: Optional[str] = None) -> int:
-    """Print the resolved load order and give 0, or print why the profile cannot be read and give 2."""
+    """Print the resolved load order and give 0, or print why the profile cannot be read and give 1."""
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
     issues = Issues()
     home_folder = home_folder_of(environ, machine_platform(platform.system()))
     if home_folder is None:
         say(SCRIPT_NAME, "the home folder is not known")
-        return USAGE_EXIT_CODE
+        return FAILURE_EXIT_CODE
     try:
-        resolved = resolve_profile_folder(os.path.abspath(arguments.profile), arguments.project_profile, engine_root or ENGINE_ROOT, home_folder, issues)
+        resolved = resolve_profile_folder(os.path.abspath(arguments.profile), arguments.project_profile, engine_root or ENGINE_ROOT, home_folder, issues, environ=environ)
     except ProfileFolderError as error:
         say(SCRIPT_NAME, str(error))
-        return USAGE_EXIT_CODE
+        return FAILURE_EXIT_CODE
     sys.stdout.write(render_load_order(resolved, issues))
     return 0
 

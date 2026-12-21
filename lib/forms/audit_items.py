@@ -18,11 +18,6 @@ AUDIT_ITEM_FIELDS = ("name", "question", "evidence")
 # CORE - AUDIT ITEMS ---------------------------------------------------------------- #
 
 
-def build_audit_item(name: str, question: str, evidence: str) -> dict:
-    """Build one item of an audit: its name, the question it asks, and the evidence that answers it."""
-    return {"name": name, "question": question, "evidence": evidence}
-
-
 def audit_item_problem(value: Any) -> Optional[str]:
     """Return what is wrong with one item of an audit, or None."""
     return text_fields_problem(value, AUDIT_ITEM_FIELDS)

@@ -1,10 +1,10 @@
 """content_links.py: list every place in the session's loaded modules that names a piece of content.
 
-A content link is the name of one piece of content in a form that a script recognizes: `{{PROCEDURE:<name>}}` (a procedure, or an entry that a module turns into one), `{{INCLUDE:<file>#<heading>}}` (a document of the module, by its file), and the `see` field of a JSON document of `content/` (an entry). `scan_module` also finds the placeholders that name no content (`{{ENV:<name>}}` and `{{SCRIPT:<name>}}`), which the audit `references` resolves with the links. Only the texts of a module's `content/` and `procedures/` are read, its tests left out. A placeholder inside a code fence is literal text and is not found. The session is read from the places file of the wired folder given with `--wired`, else of the session's wired folder.
+A content link is the name of one piece of content in a form that a script recognizes: `{{PROCEDURE:<name>}}` (a procedure, or an entry that a module turns into one), `{{INCLUDE:<file>#<heading>}}` (a document of the module, by its file), and the `see` field of a JSON document of `content/` (an entry). `scan_module` also finds the placeholders that name no content (`{{ENV:<name>}}`, `{{SCRIPT:<name>}}`, and `{{UTIL:<path>}}`), which the audit `references` resolves with the links. Only the texts of a module's `content/` and `procedures/` are read, its tests left out. A placeholder inside a code fence is literal text and is not found. The session is read from the places file of the wired folder given with `--wired`, else of the session's wired folder.
 
 It prints one line for each place, as `<name>: <module>: <file>:<line>: <form>`, name by name in the order given, and nothing when no place names a name. An include is found by its file, or by its file with its heading. Exit 0, and 2 for no name or a session that cannot be read.
 
-Usage: run.sh run <entry name> links <name>... [--wired <folder>]
+Usage: engine.py run <module path> links <name>...
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -28,7 +28,6 @@ from lib.files.python_file import load_python_file
 
 AUDITS_FOLDER = Path(__file__).resolve().parents[1] / "audits"
 audit_session = load_python_file(AUDITS_FOLDER / "audit_session.py", once=True)
-add_wired_option = audit_session.add_wired_option
 module_folders = audit_session.module_folders
 read_session = audit_session.read_session
 
@@ -58,13 +57,15 @@ FORM_INCLUDE = "include"
 FORM_PROCEDURE = "procedure"
 FORM_SCRIPT = "script"
 FORM_SEE = "see"
+FORM_UTIL = "util"
 CONTENT_LINK_FORMS = (FORM_INCLUDE, FORM_PROCEDURE, FORM_SEE)
 # The placeholders as a module that fills placeholders writes them.
 ENV_PATTERN = re.compile(r"\{\{ENV:([A-Za-z_][A-Za-z0-9_]*)\}\}")
 INCLUDE_PATTERN = re.compile(r"\{\{INCLUDE:([^{}#\s]+)(?:#([^{}]+))?\}\}")
 SCRIPT_PATTERN = re.compile(r"\{\{SCRIPT:([^{}\s]+)\}\}")
+UTIL_PATTERN = re.compile(r"\{\{UTIL:([^{}\s]+)\}\}")
 SEE_FIELD = re.compile(r'"see"\s*:\s*"([^"]+)"')
-UNFENCED_FORMS: Tuple[Tuple[str, "re.Pattern[str]"], ...] = ((FORM_ENV, ENV_PATTERN), (FORM_PROCEDURE, PROCEDURE_REFERENCE), (FORM_SCRIPT, SCRIPT_PATTERN))
+UNFENCED_FORMS: Tuple[Tuple[str, "re.Pattern[str]"], ...] = ((FORM_ENV, ENV_PATTERN), (FORM_PROCEDURE, PROCEDURE_REFERENCE), (FORM_SCRIPT, SCRIPT_PATTERN), (FORM_UTIL, UTIL_PATTERN))
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -110,7 +111,6 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line of `links`."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="List every place that names a piece of content.")
     parser.add_argument("names", nargs="*", help="a name of a piece of content")
-    add_wired_option(parser)
     return parser.parse_args(list(argv))
 
 
@@ -154,7 +154,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     if not arguments.names:
         say(SCRIPT_NAME, "give at least one name")
         return USAGE_EXIT_CODE
-    session, problem = read_session(arguments.wired, os.environ if environ is None else environ)
+    session, problem = read_session(os.environ if environ is None else environ)
     if session is None:
         say(SCRIPT_NAME, problem)
         return USAGE_EXIT_CODE

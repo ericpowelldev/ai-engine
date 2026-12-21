@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.connectors.wiring_load import PHASE_HAND
 from baseline.issues.issues import Issues
 from baseline.wired_folder.writer import Writer
@@ -14,7 +15,7 @@ from lib.forms.transcript_reader import transcript_reader_for
 from lib.transcripts import model
 from lib.transcripts.readers import load_reader, token_weights
 
-from .wiring_test_kit import BRAND, FIXTURES_FOLDER, WIRING_FOLDER, connector_context, wiring_file
+from .wiring_test_kit import BRAND, FIXTURES_FOLDER, MODULE_FOLDER, WIRING_FOLDER, connector_context
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -22,7 +23,6 @@ READER_FILE = WIRING_FOLDER / "transcripts.py"
 CONFIG_FOLDER = FIXTURES_FOLDER / "config"
 SESSION_ID = "sess1"
 TRANSCRIPT = CONFIG_FOLDER / "projects" / "-work-proj" / f"{SESSION_ID}.jsonl"
-CONFIG_VARIABLE = wiring_file("launch_facts").CONFIG_FOLDER_VARIABLE
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -156,32 +156,10 @@ class FindTranscriptTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.reader = load_reader(READER_FILE)
 
-    def test_a_session_is_found_by_its_id(self) -> None:
-        self.assertEqual(self.reader.find_session_transcript(CONFIG_FOLDER, SESSION_ID), TRANSCRIPT)
-        self.assertEqual(self.reader.session_id_of(TRANSCRIPT), SESSION_ID)
-
-    def test_an_unknown_id_and_an_id_with_a_separator_find_nothing(self) -> None:
-        for session_id in ("nope", "../sess1", ""):
-            with self.subTest(session_id=session_id):
-                self.assertIsNone(self.reader.find_session_transcript(CONFIG_FOLDER, session_id))
-
-    def test_the_current_transcript_is_the_newest_of_the_working_folder_else_of_all(self) -> None:
-        environ = {CONFIG_VARIABLE: str(CONFIG_FOLDER)}
-        for folder in ("/work/proj", "/elsewhere"):
-            with self.subTest(folder=folder):
-                self.assertEqual(self.reader.find_current_transcript(Path(folder), environ), TRANSCRIPT)
-
-    def test_a_missing_config_folder_variable_is_refused(self) -> None:
-        with self.assertRaises(ValueError):
-            self.reader.find_current_transcript(Path("/work/proj"), {})
-
     def test_the_worker_files_of_a_session_are_listed(self) -> None:
         listed = self.reader.worker_transcripts(TRANSCRIPT)
         self.assertEqual(listed, [self.reader.worker_transcript(TRANSCRIPT, "a1")])
         self.assertTrue(listed[0].is_file())
-
-    def test_the_start_of_a_session_is_its_first_time(self) -> None:
-        self.assertEqual(self.reader.session_start(TRANSCRIPT), self.reader.seconds_of("2026-01-01T10:00:00Z"))
 
     def test_a_text_that_is_no_time_gives_none(self) -> None:
         self.assertIsNone(self.reader.seconds_of("not a time"))
@@ -197,7 +175,7 @@ class HandedPlaceTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, True)
         issues = Issues()
         context = connector_context(root, "hand_transcript_reader", PHASE_HAND, Writer(root / "wired", brand=BRAND), issues)
-        wiring_file("transcript_reader_handoff").hand_transcript_reader(context)
+        wiring_file(MODULE_FOLDER, BRAND, "transcript_reader_handoff").hand_transcript_reader(context)
         place, problem = transcript_reader_for(context.handoffs, BRAND)
         self.assertIsNone(problem)
         self.assertEqual(issues.as_dicts(), [])

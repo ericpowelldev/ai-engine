@@ -6,7 +6,7 @@ A wiring run wires one profile for one brand: it resolves the profile, loads eac
 
 A module's wiring is in its `wiring/` folder. `wiring/shared/connectors.py` runs for every brand, and `wiring/<brand>/connectors.py` runs only when that brand is wired. `shared` is never a brand, and a brand is lowercase letters and digits joined by single hyphens (`brand_problem` of `baseline/connectors/wiring_load.py`). A module may have either file, both, or none, and a missing file is no issue.
 
-`load_wiring` loads, for each loaded module in load order, its `shared` file and then its brand's file. Each module's `wiring/` folder is loaded as a package of its own, named for its place in the load order and its entry name, so the files of two modules never clash, and a connectors file can import its siblings and `..shared` relatively. A file that fails to load is a wiring issue, and the files that its module wrote in the last run are kept (`wired-folder.md`).
+`load_wiring` loads, for each loaded module in load order, its `shared` file and then its brand's file. Each module's `wiring/` folder is loaded as a package of its own, named from its module key (`profiles.md`), so the files of two module folders never clash, and a connectors file can import its siblings and `..shared` relatively. A file that fails to load is a wiring issue, and the files that its module wrote in the last run are kept (`wired-folder.md`).
 
 A connectors file states up to six lists, each optional:
 
@@ -22,7 +22,7 @@ The brands that the loaded modules have wiring for are the names of their `wirin
 
 ## The order of a run
 
-1. Resolve the profile, with a project's profile laid over it (`profiles.md`). A brand, or a name of the launched profile or the project's profile, that cannot name a wired folder, or an unusable version file of the engine, raises `ValueError`, and nothing is written.
+1. Resolve the profile, with a project's profile laid over it (`profiles.md`). A brand that cannot name a wired folder, or an unusable version file of the engine, raises `ValueError`, and nothing is written.
 2. Open the writer of the wired folder (`wired-folder.md`), load the wiring of every loaded module, gather and route the content (`content.md`), and order the content steps.
 3. **Hand.** Each module's connectors hand their values and contributions.
 4. Collect the contributions that were handed with those the baseline gathered, check the names of procedures, and run the content steps once over every text (`content.md`).
@@ -30,11 +30,11 @@ The brands that the loaded modules have wiring for are the names of their `wirin
 6. **Write.** Connectors read the contributions and write them in that agent's form, and a module's wiring writes its own files.
 7. **Last.** Connectors that need the finished result run, with the measured loads.
 8. Read the launch facts, and write the places file and the launch facts file.
-9. Report what nothing read, then write the files and the wiring's log.
+9. Write the files and the wiring's log.
 
 Each phase runs the connectors of every loaded module in load order, and for one module its `shared` connectors before its brand's. The phases exist so that a module that reads a handed form sees what every module hands, wherever each is in the load order.
 
-A connector that raises is a wiring issue that names its module, its connector, and the phase. The files that connector wrote in the last run are kept, and the run goes on.
+A connector that raises is a wiring issue that names its module (as its folder with its label, `issues.md`), its connector, and the phase. The files that connector wrote in the last run are kept, and the run goes on.
 
 ## The context
 
@@ -43,12 +43,13 @@ Every connector receives one context, a `SessionContext` of `baseline/connectors
 | Member | What it is |
 |---|---|
 | `phase` | The phase it runs in |
-| `module`, `connector` | Its module's entry name, and its own name |
+| `module_key`, `module_folder`, `connector` | Its module's key and folder, and its own name |
 | `places` | The places of the run (below) |
 | `profile`, `project_profile` | The launched profile's and the project's profile's name and folder; `project_profile` is None when none is laid over |
-| `modules` | Each loaded module's entry name and folder, in load order |
+| `modules` | Each loaded module's key, folder, and label (`ModuleFacts`), in load order |
 | `brand`, `platform` | The wired brand, and the machine's platform |
 | `options` | A copy of its module's resolved settings |
+| `option_defaults` | A copy of the options in its module's `module.json`, the values a bad option takes (`check_options`) |
 | `envs` | The envs of the session without the values of the secret ones, with `is_secret(name)` |
 | `writer` | Its writer: it writes in its module's and its own name (`wired-folder.md`) |
 | `issues` | The run's wiring issues, with `add(source, message)` (`issues.md`) |
@@ -58,9 +59,9 @@ Every connector receives one context, a `SessionContext` of `baseline/connectors
 | `contributions` | The contributions, in the write phase only, else None |
 | `measured_loads` | The measured loads, in the last phase only, else None |
 
-Reading the entries of a content-type in `content`, in any phase, notes that content-type as read. Asking whether a content-type is there, or listing the content-types, notes nothing. Each entry has `name`, `module`, `fields`, and the lists of its routing fields.
+Each entry of `content` has `name`, `module` (the module key of the module that brings it), `fields`, and the lists of its routing fields.
 
-The same facts of the run, a `SessionFacts`, are the `context` of every content step. Beside what a connector sees, they hold each loaded module's resolved settings, read-only, which `settings_of(<entry name>)` gives as a plain copy.
+A connector reads the settings of its own module only, through `options`. The same facts of the run, a `SessionFacts`, are the `context` of every content step, and a content step reads the settings of the module that brings its text only (`content.md`).
 
 ### The contributions
 
@@ -74,7 +75,7 @@ In the write phase, `contributions` has five members, each text after the conten
 | `on_demand` | The pieces of content loaded on demand |
 | `content` | The routed content by content-type |
 
-Reading a member notes it as read, and reading `always_on_pieces` counts as reading `always_on`. After the write phase, each member that holds something and that no connector read is a warning (`contribution <member>`). The content is one warning that names each content-type with entries that no connector read in any phase; a content-type loaded on demand is left to the warning of `on_demand`. So a brand's wiring that lacks a feature leaves a warning, and nothing fails.
+A member, or a content-type, that no connector reads is passed over silently. So a brand's wiring that lacks a feature gives no warning, and nothing fails.
 
 ## Handoffs
 
@@ -82,24 +83,23 @@ A connector hands a value to other modules' connectors by a name, and reads ever
 
 | Call | What it does |
 |---|---|
-| `context.handoffs.hand(name, value)` | Hands a value in its module's name, for a reader that some module is meant to be |
-| `context.handoffs.hand(name, value, offer=True)` | Hands a value as an offer, for a reader that may be absent |
-| `context.handoffs.get(name)` | Gives every value handed under the name, in the order handed, and notes the name as read |
-| `context.handoffs.get_with_modules(name)` | The same, each value with the entry name of the module that handed it |
+| `context.handoffs.hand(name, value)` | Hands a value in its module's name |
+| `context.handoffs.get(name)` | Gives every value handed under the name, in the order handed |
+| `context.handoffs.get_with_modules(name)` | The same, each value with the module key of the module that handed it |
 
-A value handed in one phase is there for every later connector, so a form handed in the hand phase is read in the read phase or later. Once the phases are done, each name that some module handed as more than an offer and that no connector read is a warning that names the modules that handed it. A name handed only as offers is silent when nothing reads it. The baseline reads the collected forms of the contributions and the launch facts itself, so those are no warning.
+A value handed in one phase is there for every later connector, so a form handed in the hand phase is read in the read phase or later. A value that no connector reads is passed over silently, also when the module that would read it is not loaded. No warning ties one module to another.
 
-The neutral forms that modules hand each other are stated in `lib/forms/`, and `lib/forms/forms.md` lists them. A brand's own handoffs are handed among the wiring code of that brand, each under a name of that brand, and that brand's wiring documents state them.
+The neutral forms that modules hand each other are stated in `lib/forms/`, and `lib/forms/forms.md` lists them. A form names the module that brings it in the field `module_folder` (`MODULE_FOLDER_FIELD` of `lib/forms/handed.py`), the module's absolute folder, which the baseline turns into the module key with `path_key`. A procedure states who starts it in `started_by`: absent, anyone starts it; its one value, `STARTED_BY_ARCHITECT` of `lib/forms/procedure.py`, means only the architect starts it. A brand's own handoffs are handed among the wiring code of that brand, each under a name of that brand, and that brand's wiring documents state them.
 
 ## Amendments
 
 An amendment lets a module change a part that another module's connector declares, without either naming the other.
 
-- A connector declares a part with `context.amender.declare(name, check)`, or declares it and passes a value through its amendments with `context.amender.amend(name, value)`, which gives the amended value.
+- A connector declares a part with `context.amender.declare(name, check)`, where the check is required and each amended value must pass it, or declares it and passes a value through its amendments with `context.amender.amend(name, value)`, which gives the amended value.
 - A module lists `(name, function)` in its `AMENDMENTS`. The function receives a copy of the value and gives the changed value.
-- Only a module that loads after the declaring module amends its part. Any other amendment is a warning and is not applied.
+- Only a module that loads after the declaring module amends its part. An amendment from any other module is passed over silently, as one of a part that no connector declared is. This order rule holds for the amendments of wiring code; the amendments of a text apply in load order from any module (`content-type-amendments`).
 - A function that raises, or whose result fails the part's check, is a wiring issue, and the value before it goes on.
-- An amendment of a part that no connector declared is a warning, once the phases are done. So an amendment of a text that may be absent costs nothing but that warning.
+- An amendment of a part that no connector declared is passed over silently, so an amendment of a text that may be absent costs nothing.
 
 ## The launch facts
 
@@ -125,9 +125,9 @@ Every wired folder holds a places file, `places.json` (`PLACES_FILE_NAME` of `ba
 |---|---|
 | `profile_folder` | The launched profile's folder |
 | `state_folder` | The profile's `.local/state/`, where each session leaves what it keeps |
-| `module_data_folder` | The profile's `.local/modules/`, each module's own data under its entry name |
+| `module_data_folder` | The profile's `.local/modules/`, each module's own data under its module key |
 | `project_profile_folder` | The project's profile's folder, or `null` |
 | `engine_root` | The engine's root |
-| `module_folders` | Each loaded module's folder by its entry name |
+| `module_folders` | Each loaded module's folder by its module key |
 
 Each path is absolute. `read_places` raises `PlacesError` for a file that is missing or not in this form. A script reads it through `session_places` of `baseline/scripts/script_session.py` (`scripts.md`).

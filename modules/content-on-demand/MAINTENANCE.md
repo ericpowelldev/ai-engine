@@ -2,14 +2,14 @@
 
 ## Tests
 
-Run each `test_*.py` file of the module alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
-- `__tests__/utils/loading/test_loading.py` tests the loaded log, the guard's check of the pieces file, and the script `prompt-line`.
+- `__tests__/utils/loading/test_loaded_log.py` tests the loaded log, `test_pieces.py` the guard's check of the pieces file, and `test_prompt_line.py` the script `prompt-line`.
 - `__tests__/wiring/<brand>/test_loading_wiring.py` wires a temporary profile that loads this module, the fixture module of `__fixtures__/wiring/<brand>/`, which hands pieces loaded on demand, and the brand's agent module, on a temporary engine root and a temporary home, and lists the issues of that wiring exactly. It runs the written actions as the agent runs them, through the engine's entry script with a sample of the event's input, and proves the loaded log in the session's folder.
 
 ## Generated files
 
-None in the module. A wiring writes `<entry name>/prompt-line.txt` and `<entry name>/pieces.json` into the wired folder. The scripts write `loaded-log.json`, and briefly the lock folder `loaded-log.lock`, in a session's folder of the profile's state folder.
+None in the module. A wiring writes `<module key>/prompt-line.txt` and `<module key>/pieces.json` into the wired folder. The scripts write `loaded-log.json`, and briefly the lock folder `loaded-log.lock`, in a session's folder of the profile's state folder.
 
 ## Forms that others rely on
 

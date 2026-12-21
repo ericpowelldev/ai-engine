@@ -1,25 +1,23 @@
-"""The orientation report of a session: the issues of the wiring, from a wiring run again or from the wiring's log, then each part of the parts file, a script part run with the folder the session started in."""
+"""The orientation report of a session: its header, the issues of the last wiring from the wiring's log, then each part of the parts file, a script part run in the folder the session started in. Making the report writes nothing."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
 import os
-import platform
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional
+from typing import Callable, Dict, List, Mapping, Optional
 
-from baseline.connectors.wire_profile import wire_profile
-from baseline.file_names import WIRING_LOG_FILE_NAME, stock_profile_folder_of
-from baseline.launching.path_entry import this_machine
+from baseline.file_names import WIRING_LOG_FILE_NAME
 from baseline.launching.variables import BRAND_VARIABLE, WIRED_FOLDER_VARIABLE
-from baseline.scripts.script_session import ScriptSessionError, script_entry_name
+from baseline.scripts.script_session import ScriptSessionError, script_module_key
 from baseline.wired_folder.log import WiringLog, read_log
 from baseline.wired_folder.places import Places, PlacesError, read_places
 from lib.files.python_file import load_python_file
-from lib.forms.orientation_report_part import is_script_part, script_part_line
+from lib.forms.orientation_report_part import is_script_part, script_part_words
 from lib.sessions.values import SESSION_ID_VARIABLE, is_valid_session_id
 
 parts_file = load_python_file(Path(__file__).resolve().parent / "parts_file.py", once=True)
@@ -40,12 +38,11 @@ class ReportError(Exception):
 
 @dataclass(frozen=True)
 class SessionStart:
-    """What the report of one session needs: the session's wired folder, the folder the session started in, the session's identifier when one is known, and whether the profile is wired again first."""
+    """What the report of one session needs: the session's wired folder, the folder the session started in, the session's identifier when one is known."""
 
     wired_folder: Path
     start_folder: str
     session_id: Optional[str]
-    wire_again: bool
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -53,8 +50,8 @@ class SessionStart:
 # The longest that the script of one part may run.
 SCRIPT_PART_TIMEOUT_SECONDS = 10
 
-WIRING_SOURCE = "wiring"
-SHELL_PROGRAM = "bash"
+# The longest that all script parts together may run. It stays under the time limit that a brand's wiring gives the command that prints the report, so the report is never cut off.
+REPORT_BUDGET_SECONDS = 45
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -92,24 +89,6 @@ def script_environment(environ: Mapping[str, str], wired_folder: Path, brand: st
 # CORE - ISSUES ---------------------------------------------------------------- #
 
 
-def wire_again(places: Places, brand: str, environ: Mapping[str, str]) -> List[Dict[str, str]]:
-    """Wire the profile of the places again for the brand, with the project's profile laid over it, and give the issues of that run. A run that fails is one issue."""
-    try:
-        machine = this_machine(environ, platform.system())
-        result = wire_profile(
-            places.profile_folder,
-            brand,
-            engine_root=places.engine_root,
-            stock_profile_folder=stock_profile_folder_of(places.engine_root),
-            home_folder=str(machine.home),
-            platform=machine.platform,
-            project_profile_folder=places.project_profile_folder,
-        )
-    except (OSError, ValueError) as error:
-        return [{"source": WIRING_SOURCE, "message": f"the wiring run at the start of the session failed: {error}"}]
-    return result.issues.as_dicts()
-
-
 def wiring_log_of(wired_folder: Path) -> WiringLog:
     """Read the wiring's log of the wired folder, raising ReportError when it has none that names a brand."""
     log = read_log(wired_folder / WIRING_LOG_FILE_NAME)
@@ -118,32 +97,25 @@ def wiring_log_of(wired_folder: Path) -> WiringLog:
     return log
 
 
-def wiring_issues(start: SessionStart, log: WiringLog, environ: Mapping[str, str]) -> List[Dict[str, str]]:
-    """Give the issues of the wiring: those of a run made now when the start asks for one, else those that the wiring's log holds."""
-    if start.wire_again:
-        return wire_again(_places_of(start.wired_folder), log.brand, environ)
-    return _logged_issues(log.issues)
-
-
 # CORE - PARTS ---------------------------------------------------------------- #
 
 
-def run_script_part(engine_root: str, wired_folder: Path, part: dict, start_folder: str, environment: Mapping[str, str]) -> str:
-    """Run a script part of the wired folder through the engine's entry script, with the folder the session started in as its last argument, and give its output, or a line that says why it gave none."""
-    line = script_part_line(engine_root, wired_folder, part, start_folder)
+def run_script_part(engine_root: str, wired_folder: Path, part: dict, start_folder: str, environment: Mapping[str, str], timeout_seconds: float = SCRIPT_PART_TIMEOUT_SECONDS) -> str:
+    """Run a script part of the wired folder through the engine's entry script, in the folder the session started in, and give its output, or a line that says why it gave none."""
+    words = script_part_words(engine_root, wired_folder, part)
     working_folder = start_folder if os.path.isdir(start_folder) else None
     try:
         done = subprocess.run(
-            [SHELL_PROGRAM, "-c", line],
+            words,
             cwd=working_folder,
             env=dict(environment),
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
-            timeout=SCRIPT_PART_TIMEOUT_SECONDS,
+            timeout=timeout_seconds,
         )
     except subprocess.TimeoutExpired:
-        return _part_failure(f"its script ran over {SCRIPT_PART_TIMEOUT_SECONDS} seconds")
+        return _part_failure(f"its script ran over {timeout_seconds:g} seconds")
     except OSError as error:
         return _part_failure(f"its script did not start: {error}")
     if done.returncode != 0:
@@ -152,11 +124,19 @@ def run_script_part(engine_root: str, wired_folder: Path, part: dict, start_fold
     return done.stdout
 
 
-def part_texts(parts: List[dict], places: Places, start: SessionStart, environment: Mapping[str, str]) -> List[Dict[str, str]]:
-    """Give each part as a name and a text, a script part by running its script."""
+def part_texts(parts: List[dict], places: Places, start: SessionStart, environment: Mapping[str, str], clock: Callable[[], float] = time.monotonic) -> List[Dict[str, str]]:
+    """Give each part as a name and a text, a script part by running its script. Each script gets the time left of the report's budget, measured by the clock, up to its own limit, and none once the budget is spent."""
     texts = []
+    started = clock()
     for part in parts:
-        text = run_script_part(places.engine_root, start.wired_folder, part, start.start_folder, environment) if is_script_part(part) else part["text"]
+        if not is_script_part(part):
+            text = part["text"]
+        else:
+            time_left = REPORT_BUDGET_SECONDS - (clock() - started)
+            if time_left <= 0:
+                text = _part_failure("the report ran out of time")
+            else:
+                text = run_script_part(places.engine_root, start.wired_folder, part, start.start_folder, environment, min(SCRIPT_PART_TIMEOUT_SECONDS, time_left))
         texts.append({"name": part["name"], "text": text})
     return texts
 
@@ -165,14 +145,13 @@ def part_texts(parts: List[dict], places: Places, start: SessionStart, environme
 
 
 def start_report(start: SessionStart, environ: Mapping[str, str]) -> str:
-    """Give the orientation report of a session: the part `issues`, then the parts of the parts file, as the wiring chose and cut them. Raises ReportError when the wired folder cannot give a report."""
+    """Give the orientation report of a session: the header that names the folder the session started in, the part `issues` from the wiring's log, then the parts of the parts file, as the wiring chose and cut them. Raises ReportError when the wired folder cannot give a report."""
     log = wiring_log_of(start.wired_folder)
-    issues = wiring_issues(start, log, environ)
     places = _places_of(start.wired_folder)
     try:
-        report_parts = read_parts(start.wired_folder / parts_file_path(script_entry_name(environ)))
+        report_parts = read_parts(start.wired_folder / parts_file_path(script_module_key(environ)))
     except (PartsFileError, ScriptSessionError) as error:
         raise ReportError(str(error)) from error
     environment = script_environment(environ, start.wired_folder, log.brand, start.session_id)
-    parts = [{"name": PART_NAME_ISSUES, "text": issues_part_text(issues)}] + part_texts(report_parts.parts, places, start, environment)
-    return render_report(parts, report_parts.shown_parts, report_parts.part_chars, WIRING_LOG_FILE_NAME)
+    parts = [{"name": PART_NAME_ISSUES, "text": issues_part_text(_logged_issues(log.issues))}] + part_texts(report_parts.parts, places, start, environment)
+    return render_report(parts, report_parts.shown_parts, report_parts.part_chars, WIRING_LOG_FILE_NAME, start.start_folder)

@@ -9,7 +9,6 @@ from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, LoadedModule, agent_module_folder, stock_brand, wire_temporary_profile
 from baseline.file_names import MODULES_FOLDER_NAME
-from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -32,7 +31,7 @@ class ProfileCreationWiringTest(unittest.TestCase):
         engine, result = wiring.engine, wiring.result
         self.assertEqual(result.issues.as_dicts(), [])
         texts = {path: path.read_text(encoding="utf-8") for path in result.wired_folder.rglob("*.md")}
-        filled = [path for path, text in texts.items() if run_line(str(engine), result.wired_folder, path_key(MODULE_FOLDER), SCRIPT_NAME) in text]
+        filled = [path for path, text in texts.items() if run_line(str(engine), result.wired_folder, MODULE_FOLDER, SCRIPT_NAME) in text]
         self.assertEqual(len(filled), 1)
         self.assertTrue(PROCEDURE_NAME in filled[0].parts or filled[0].stem == PROCEDURE_NAME, filled)
         self.assertFalse(any("{{SCRIPT:" in text for text in texts.values()))

@@ -7,3 +7,5 @@ A module of the bakery with nothing wrong in it.
 This module has no options.
 
 <!-- /generated -->
+
+`docs/` holds one document per concept.

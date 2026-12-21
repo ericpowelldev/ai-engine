@@ -3,12 +3,10 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,6 +18,7 @@ from baseline.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.scripts.script_output import USAGE_EXIT_CODE
 from baseline.wired_folder.places import places_of
 from lib.files.files import render_json_object
+from lib.files.python_file import load_python_file
 from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -38,19 +37,6 @@ EXAMPLE_TERM = "Sample term"
 # HELPERS ---------------------------------------------------------------- #
 
 
-def load_script():
-    """Import the script by its path, writing no bytecode into the module's folder."""
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec = importlib.util.spec_from_file_location("profile_creation_examples", SCRIPT)
-        loaded = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(loaded)
-        return loaded
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
-
-
 def write_module(folder: Path) -> Path:
     """Write a module folder that holds a copy of the fixture content, and give its `content/` folder."""
     shutil.copytree(FIXTURE_CONTENT, folder / "content")
@@ -60,7 +46,7 @@ def write_module(folder: Path) -> Path:
 
 # VARIABLES ---------------------------------------------------------------- #
 
-EXAMPLES = load_script()
+EXAMPLES = load_python_file(SCRIPT, "profile_creation_examples", once=True)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 

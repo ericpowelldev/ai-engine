@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
@@ -15,9 +14,8 @@ from lib.files.python_file import load_python_file
 
 def load_validator(path: Path) -> Tuple[Optional[Callable], Optional[str]]:
     """Load `validate` from a Python file, giving the function or a problem text."""
-    digest = hashlib.sha1(str(path).encode("utf-8")).hexdigest()[:12]
     try:
-        module = load_python_file(path, f"engine_validator_{digest}")
+        module = load_python_file(path)
     except Exception as error:  # a validator is outside code, and any failure to load is reported
         return None, f"validator failed to load: {error!r}"
     function = getattr(module, "validate", None)

@@ -23,7 +23,7 @@ module_folders = audit_session.module_folders
 
 @dataclass(frozen=True)
 class Definition:
-    """One name a module defines: the kind (a content-type's name, or the procedures' kind), the name, the module's name, and its fields."""
+    """One name a module defines: the kind (a content-type's name, or the procedures' kind), the name, the module's key, and its fields."""
 
     kind: str
     name: str
@@ -72,8 +72,8 @@ def entry_definitions(content_type: ContentType, modules: Sequence[Tuple[str, Pa
 def audited_modules(session: ModuleSession, target: AuditTarget) -> List[Tuple[str, Path]]:
     """List the session's loaded modules in load order, with the audited module last when the profile does not load it."""
     modules = module_folders(session)
-    if not any(folder.resolve() == target.folder for _name, folder in modules):
-        modules.append((target.name, target.folder))
+    if not any(folder.resolve() == target.folder for _key, folder in modules):
+        modules.append((target.key, target.folder))
     return modules
 
 

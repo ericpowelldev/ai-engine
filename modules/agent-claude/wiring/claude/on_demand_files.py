@@ -3,7 +3,6 @@
 # IMPORTS ---------------------------------------------------------------- #
 
 import json
-import re
 from typing import Dict, List, Optional
 
 from baseline.content.entry import entry_source
@@ -23,7 +22,6 @@ RULE_PATH = "rules/{name}.md"
 DEFAULT_POINTER_LINE = "Before you work on this file, load {name}."
 POINTER_NAME_MARKER = "{name}"
 
-PIECE_NAME_FORM = re.compile(r"[A-Za-z0-9:_-]+")
 UNSAFE_PATTERN_CHARACTERS = ("\t", "\n", "\r")
 
 # HELPERS ---------------------------------------------------------------- #
@@ -31,8 +29,6 @@ UNSAFE_PATTERN_CHARACTERS = ("\t", "\n", "\r")
 
 def piece_problem(piece: OnDemandPiece) -> Optional[str]:
     """Return what keeps a piece from being written, or None."""
-    if not PIECE_NAME_FORM.fullmatch(piece.name):
-        return "has a name that is not letters, digits, colons, hyphens, and underscores, so it is not loaded on demand"
     if any(character in pattern for pattern in piece.filetypes for character in UNSAFE_PATTERN_CHARACTERS):
         return "has a file pattern with a tab or a line break, so it is not loaded on demand"
     return None
@@ -80,7 +76,7 @@ def pointer_line_of(context) -> Optional[str]:
     """Give the pointer line from the last handed pointers in their form, None when they are off, or the default line when none are handed. Each handed value out of the form is an issue."""
     values, problems = handed_forms(context.handoffs, ON_DEMAND_POINTERS, on_demand_pointers_problem)
     for problem in problems:
-        context.issues.add(f"module {context.module}", f"{problem}, so it is not used")
+        context.issues.add(context.issues.module_source(context.module_key), f"{problem}, so it is not used")
     if not values:
         return DEFAULT_POINTER_LINE
     pointers = values[-1]
@@ -92,7 +88,7 @@ def pieces_to_write(context) -> List[OnDemandPiece]:
     kept: List[OnDemandPiece] = []
     names = set()
     for piece in context.contributions.on_demand:
-        source = entry_source(piece.module, piece.content_type, piece.name)
+        source = entry_source(context.issues.module_source(piece.module), piece.content_type, piece.name)
         problem = piece_problem(piece)
         if problem is None and piece.name in names:
             problem = "has the name of an earlier piece loaded on demand, so it is not loaded on demand"

@@ -1,0 +1,67 @@
+"""The helpers of the wrap scripts' tests: a temporary wired folder with a session's state, and a runner that runs a script's main in this process."""
+
+# IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from baseline.file_names import PLACES_FILE_NAME
+from baseline.launching.variables import WIRED_FOLDER_VARIABLE
+from baseline.wired_folder.places import places_of
+from lib.files.files import render_json_object
+from lib.files.python_file import load_python_file
+from lib.sessions.values import SESSION_ID_VARIABLE
+
+MODULE_FOLDER = Path(__file__).resolve().parents[3]
+WRAP_FOLDER = MODULE_FOLDER / "utils" / "wrap"
+
+notes = load_python_file(WRAP_FOLDER / "notes.py", once=True)
+wrap_state = load_python_file(WRAP_FOLDER / "wrap_state.py", once=True)
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+SESSION = "sess1"
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def write(path: Path, text: str = "text") -> Path:
+    """Write a file, creating the folders above it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+# CORE - TEST CASE ---------------------------------------------------------------- #
+
+
+class WrapTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(os.path.realpath(temporary.name))
+        profile = self.root / "profile"
+        places = places_of(profile, self.root / "engine", {})
+        self.state = Path(places.state_folder)
+        self.wired = write(self.root / "wired" / PLACES_FILE_NAME, render_json_object(places.to_dict())).parent
+        (self.state / SESSION).mkdir(parents=True)
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.environ = {WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION}
+        current = os.getcwd()
+        os.chdir(self.work)
+        self.addCleanup(os.chdir, current)
+
+    def run_script(self, script, argv, environ=None, stdin_text: str = ""):
+        """Run a script's main in this process, giving its exit code, standard output, and standard error."""
+        out, error = io.StringIO(), io.StringIO()
+        arguments = {"stdin": io.StringIO(stdin_text)} if script is notes else {}
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(error):
+            code = script.main(argv, self.environ if environ is None else environ, **arguments)
+        return code, out.getvalue(), error.getvalue()

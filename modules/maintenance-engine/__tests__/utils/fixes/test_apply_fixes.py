@@ -7,7 +7,6 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -122,8 +121,8 @@ class ApplyFixesTest(unittest.TestCase):
     def test_a_proof_that_cannot_start_or_runs_past_its_time_limit_puts_the_file_back(self) -> None:
         before = self.read("greeting.py")
         fix = apply_fixes.Fix(file="greeting.py", old='"hello"', new='"hi"', proof_test=PROOF_TEST, proof_seconds=PROOF_SECONDS)
-        for failure, wording in ((OSError("no interpreter"), "could not start"), (subprocess.TimeoutExpired(cmd="unittest", timeout=PROOF_SECONDS), "past its time limit")):
-            with self.subTest(wording=wording), mock.patch.object(apply_fixes.subprocess, "run", side_effect=failure):
+        for result, wording in (({"side_effect": OSError("no interpreter")}, "could not start"), ({"return_value": "ran over its time limit of 1 seconds"}, "time limit")):
+            with self.subTest(wording=wording), mock.patch.object(apply_fixes, "run_test_file", **result):
                 outcome = apply_fixes.apply_fix(self.engine, fix)
             self.assertTrue(outcome.startswith("restored, the proof failed"), outcome)
             self.assertIn(wording, outcome)

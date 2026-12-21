@@ -38,7 +38,6 @@
         "place": "int"
       },
       "content-type-amendments": {
-        "compaction_place": "int",
         "limits": {}
       },
       "content-type-checks": {
@@ -51,7 +50,6 @@
       },
       "content-type-glossary": {
         "limits": {},
-        "place": "int",
         "see_content_type": "str"
       },
       "content-type-guides": {
@@ -63,7 +61,6 @@
       },
       "maintenance-engine": {
         "area_chars": "int",
-        "test_timeout_seconds": "int",
         "tiers": {
           "reader": "str",
           "verifier": "str"
@@ -128,17 +125,19 @@
         "give_up_seconds": "int",
         "idle_seconds": "int"
       },
-      "worker-limits": {
+      "settings-documents": {
+        "model": "null"
+      },
+      "worker-controls": {
+        "brand_tiers": {},
         "guard": "bool",
+        "headroom_percent": "int",
+        "place": "int",
         "soft_token_limit": "int",
         "soft_token_step": "int",
+        "tier_content_types": {},
         "tier_limits": {},
         "turn_limit": "int"
-      },
-      "worker-tiers": {
-        "brand_tiers": {},
-        "place": "int",
-        "tier_content_types": {}
       }
     },
     "content_types": {
@@ -198,6 +197,70 @@
           "validator": "str"
         }
       }
+    },
+    "context": {
+      "amender": "ModuleAmender",
+      "brand": "str",
+      "connector": "str",
+      "content": "RoutedContent",
+      "contributions": "Any",
+      "envs": "SessionEnvs",
+      "handoffs": "ModuleHandoffs",
+      "issues": "Issues",
+      "measured_loads": "Optional[Tuple[MeasuredLoad, ...]]",
+      "module_folder": "str",
+      "module_key": "str",
+      "modules": "Tuple[ModuleFacts, ...]",
+      "option_defaults": "dict",
+      "options": "dict",
+      "phase": "str",
+      "places": "Places",
+      "platform": "str",
+      "profile": "ProfileFacts",
+      "project_profile": "Optional[ProfileFacts]",
+      "writer": "ConnectorWriter"
+    },
+    "entry_documents": {
+      "documents": "text"
+    },
+    "handed": {
+      "module_folder": "text"
+    },
+    "load_order": {
+      "after": "text",
+      "before": "text",
+      "enabled": "text",
+      "options": "text",
+      "path": "text",
+      "remove": "text"
+    },
+    "module": {
+      "content_types": "List[dict]",
+      "engine_version": "Optional[Version]",
+      "folder": "Path",
+      "name": "str",
+      "options": "dict",
+      "scripts": "Dict[str, str]"
+    },
+    "procedure": {
+      "body": "str",
+      "brand_keys": "Mapping[str, Mapping[str, Any]]",
+      "description": "str",
+      "input": "Optional[str]",
+      "module": "str",
+      "name": "str",
+      "started_by": "Optional[str]",
+      "text_name": "Optional[str]"
+    },
+    "profile": {
+      "brands": "List[str]",
+      "description": "str",
+      "extends": "Optional[str]",
+      "folder": "str",
+      "name": "str"
+    },
+    "started_by": {
+      "architect": "text"
     }
   }
 }

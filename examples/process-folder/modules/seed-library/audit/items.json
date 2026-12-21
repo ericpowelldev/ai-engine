@@ -1,0 +1,12 @@
+[
+  {
+    "name": "labels-match-style",
+    "question": "Does each label step of the procedure and of the instructions show exactly the fields that its value of label_style says?",
+    "evidence": "Each label step, quoted, with the value of label_style it belongs to"
+  },
+  {
+    "name": "varieties-teach-one-variety",
+    "question": "Does each document of the varieties content-type teach the saving and storing of one variety, with a description that says when to load it?",
+    "evidence": "The description and first lines of each variety document, quoted"
+  }
+]

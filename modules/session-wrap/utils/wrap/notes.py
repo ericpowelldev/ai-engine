@@ -1,6 +1,6 @@
 """notes.py: keep a session's notes, the file `notes.md` in the session's folder of the state folder.
 
-Usage: notes.py append [<text>] [--session <identifier>]
+Usage: engine.py run <module path> notes append [<text>] [--session <identifier>]
 `append` adds the text as a new dated entry at the end of `notes.md`, and takes the text from standard input when none is given.
 The session defaults to the session's identifier variable, and its state folder comes from the places file of the session's wired folder.
 It exits 2 when there is no session to write to, and 1 when the text is empty.
@@ -17,13 +17,13 @@ import time
 from pathlib import Path
 from typing import List, Mapping, Optional, TextIO
 
+from baseline.scripts.script_session import ScriptSessionError, session_state_folder
 from lib.files.python_file import load_python_file
+from lib.sessions.values import given_session_id
 
 wrap_session = load_python_file(Path(__file__).resolve().parent / "wrap_session.py", once=True)
 SessionError = wrap_session.SessionError
 existing_session_folder = wrap_session.existing_session_folder
-given_session_id = wrap_session.given_session_id
-state_folder_of = wrap_session.state_folder_of
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -50,11 +50,11 @@ def entry_text(heading_time: float, text: str) -> str:
 
 
 def notes_folder(given_session: Optional[str], environ: Mapping[str, str]) -> Path:
-    """Give the folder of the session whose notes are kept. Raises SessionError when there is none."""
+    """Give the folder of the session whose notes are kept. Raises SessionError when there is none, and ValueError or ScriptSessionError for an identifier or a state folder that cannot be used."""
     session_id = given_session_id(given_session, environ)
     if session_id is None:
         raise SessionError("no session's identifier is known: give --session, or run the script in a session")
-    return existing_session_folder(state_folder_of(environ), session_id)
+    return existing_session_folder(session_state_folder(environ), session_id)
 
 
 # CORE - NOTES ---------------------------------------------------------------- #
@@ -74,7 +74,7 @@ def main(argv: Optional[List[str]] = None, environ: Optional[Mapping[str, str]] 
     arguments = parse_arguments(argv)
     try:
         folder = notes_folder(arguments.session, os.environ if environ is None else environ)
-    except SessionError as error:
+    except (SessionError, ScriptSessionError, ValueError) as error:
         print(f"notes.py: no session: {error}", file=sys.stderr)
         return NO_SESSION_EXIT_CODE
     text = arguments.text if arguments.text is not None else (stdin or sys.stdin).read()

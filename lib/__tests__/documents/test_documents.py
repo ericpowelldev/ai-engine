@@ -2,12 +2,14 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+from __future__ import annotations
+
 import tempfile
 import unittest
 from pathlib import Path
 
 from lib.documents.documents import read_document, read_json_document
-from lib.documents.routing import filetype_problem, wiring_problem
+from lib.documents.routing import count_limit, filetype_problem, filetypes_problem, wiring_problem
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -71,6 +73,9 @@ class WiringProblemTest(unittest.TestCase):
     def test_another_key_must_be_a_group_for_one_brand(self) -> None:
         self.assertIn("group for one brand", wiring_problem({"brand": ["a"]}, LISTS))
 
+    def test_a_brand_group_must_be_named_as_a_path_name(self) -> None:
+        self.assertIn("is no brand's name", wiring_problem({"Bad Name": {"x": 1}}, LISTS))
+
     def test_a_list_of_other_scopes_does_not_apply(self) -> None:
         self.assertIn("does not apply", wiring_problem({"second_list": ["a"]}, ("first_list",), LISTS))
         self.assertIsNone(wiring_problem({"second_list": ["a"]}, LISTS, LISTS))
@@ -87,6 +92,30 @@ class FiletypeProblemTest(unittest.TestCase):
 
     def test_a_pattern_that_starts_in_the_current_folder_is_a_problem(self) -> None:
         self.assertIn("relative to the project folder", filetype_problem("./src/*.py"))
+
+
+class CountLimitTest(unittest.TestCase):
+    def test_a_whole_number_is_the_limit(self) -> None:
+        self.assertEqual(7, count_limit({"size": 7}, "size"))
+
+    def test_anything_else_means_no_limit(self) -> None:
+        for limits in ({}, {"size": True}, {"size": 1.5}, {"size": "7"}, [], None):
+            with self.subTest(limits=limits):
+                self.assertIsNone(count_limit(limits, "size"))
+
+
+class FiletypesProblemTest(unittest.TestCase):
+    def test_a_list_of_plain_patterns_has_no_problem(self) -> None:
+        self.assertIsNone(filetypes_problem(["*.py", "src/**/*.ts"]))
+        self.assertIsNone(filetypes_problem([]))
+
+    def test_a_value_that_is_no_list_of_text_is_a_problem(self) -> None:
+        for value in ("*.py", [""], [1], None):
+            with self.subTest(value=value):
+                self.assertIn("list of text", filetypes_problem(value))
+
+    def test_a_pattern_that_can_never_match_is_a_problem(self) -> None:
+        self.assertIn("brace", filetypes_problem(["*.{js,ts}"]))
 
 
 if __name__ == "__main__":

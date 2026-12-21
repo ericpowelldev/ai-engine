@@ -2,9 +2,9 @@
 
 ## Tests
 
-Run each `test_*.py` file of the module alone from the engine's root, with the time limit that the engine's `MAINTENANCE.md` names: `timeout <seconds> python3 -m unittest <path of the file>`.
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says.
 
-The test of the script works on git repositories in a temporary folder only: a bare origin, a working repository that publishes versions to it, and a clone that stands for the engine, with a temporary home and an empty git configuration. No test reaches a real remote or the engine's own folder. The test in `__tests__/` wires a temporary profile that loads this module and a brand's agent module.
+The test of the script works on git repositories in a temporary folder only: a bare origin, a working repository that publishes versions to it, and a clone that stands for the engine, with a temporary home and an empty git configuration. No test reaches a real remote or the engine's own folder.
 
 ## Generated files
 

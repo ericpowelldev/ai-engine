@@ -2,7 +2,7 @@
 
 It reads the hook's JSON on standard input, takes from it the file that the action writes, the command it runs, the project's folder, and the session's identifier, runs the check through the module's check runner, and prints the answer in the form of the hook's event. It always exits 0, so a check that cannot run never stops the action: a blocking finding stops it through the printed answer.
 
-Usage: run.sh run --wired <wired folder> <entry name> check <declaration file>
+Usage: engine.py run --wired <wired folder> <module path> check <declaration file>
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -17,11 +17,11 @@ from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 from lib.files.python_file import load_python_file
 
-# CONSTANTS ---------------------------------------------------------------- #
-
 WIRING_FOLDER = Path(__file__).resolve().parent
-CHECK_RUN_FILE = WIRING_FOLDER.parents[1] / "utils" / "checks" / "check_run.py"
-MOMENT_EVENTS_FILE = WIRING_FOLDER / "moment_events.py"
+check_run = load_python_file(WIRING_FOLDER.parents[1] / "utils" / "checks" / "check_run.py", once=True)
+when_events = load_python_file(WIRING_FOLDER / "when_events.py", once=True)
+
+# CONSTANTS ---------------------------------------------------------------- #
 
 PROJECT_FOLDER_VARIABLE = "CLAUDE_PROJECT_DIR"
 WRITTEN_FILE_KEYS = ("file_path", "notebook_path")
@@ -64,7 +64,7 @@ def hook_output(event: str, fields: dict) -> str:
 # CORE - ANSWER ---------------------------------------------------------------- #
 
 
-def action_of(hook_input: Dict[str, Any], environ: Mapping[str, str], check_run) -> Any:
+def action_of(hook_input: Dict[str, Any], environ: Mapping[str, str]) -> Any:
     """Build the action of the check runner from the hook's input: the project's folder is the one that Claude names in its environment, else the input's working folder."""
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
     return check_run.Action(
@@ -87,12 +87,12 @@ def finding_answer(event: str, on_finding: str, message: str) -> Tuple[str, str]
     return "", message
 
 
-def answer_for(declaration: dict, outcome, check_run, moment_events) -> Tuple[str, str]:
-    """Give the standard output and the standard error of a check's outcome: nothing for a pass, one line for a failure, and the finding in the form of the moment's event."""
+def answer_for(declaration: dict, outcome) -> Tuple[str, str]:
+    """Give the standard output and the standard error of a check's outcome: nothing for a pass, one line for a failure, and the finding in the form of the event of the value of `when`."""
     if outcome.kind == check_run.OUTCOME_PASS:
         return "", ""
     if outcome.kind == check_run.OUTCOME_FINDING:
-        found = moment_events.event_of(declaration["moment"])
+        found = when_events.event_of(declaration["when"])
         return finding_answer(found[0] if found else "", declaration["on_finding"], outcome.message)
     return outcome.message, ""
 
@@ -105,12 +105,10 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     arguments = list(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
     try:
-        check_run = load_python_file(CHECK_RUN_FILE, "content_type_checks_check_run")
-        moment_events = load_python_file(MOMENT_EVENTS_FILE, "content_type_checks_moment_events")
         declaration = check_run.read_declaration(Path(arguments[0]))
         hook_input = read_json_object_from_text(sys.stdin.read() if input_text is None else input_text)
-        outcome = check_run.outcome_for(declaration, action_of(hook_input, environ, check_run), environ)
-        out, err = answer_for(declaration, outcome, check_run, moment_events)
+        outcome = check_run.outcome_for(declaration, action_of(hook_input, environ), environ)
+        out, err = answer_for(declaration, outcome)
     except Exception as error:  # a hook never fails the session
         print(f"check adapter could not run: {type(error).__name__}: {error}")
         return 0

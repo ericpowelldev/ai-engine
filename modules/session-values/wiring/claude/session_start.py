@@ -1,8 +1,8 @@
 """session_start.py: the action at the start of a Claude session, which gives the session's identifier to every later command of the session and makes the session's folder.
 
-It reads the event's JSON on standard input. When that holds a valid `session_id`, it appends the export of the session's identifier variable to the file that `CLAUDE_ENV_FILE` names, and makes the session's folder in the state folder given, leaving an existing one as it is. It prints nothing and always exits 0, so the session never sees it.
+It reads the event's JSON on standard input. When that holds a valid `session_id`, it appends the export of the session's identifier variable to the file that `CLAUDE_ENV_FILE` names, and makes the session's folder in the state folder of the session's wired folder, leaving an existing one as it is. It prints nothing and always exits 0, so the session never sees it.
 
-Usage: run.sh run --wired <wired folder> <entry name> session-start <state folder>
+Usage: engine.py run --wired <wired folder> <module path> session-start
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -14,8 +14,9 @@ import os
 import shlex
 import sys
 from pathlib import Path
-from typing import Mapping, Optional, Sequence
+from typing import Mapping, Optional
 
+from baseline.scripts.script_session import ScriptSessionError, session_state_folder
 from lib.sessions.values import SESSION_ID_VARIABLE, is_valid_session_id, session_folder
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -51,9 +52,12 @@ def append_export(env_file: str, session_id: str) -> None:
         pass
 
 
-def make_session_folder(state_folder: str, session_id: str) -> None:
-    """Make the session's folder in the state folder, leaving an existing one, or one that cannot be made, as it is."""
-    folder = session_folder(Path(state_folder), session_id)
+def make_session_folder(environ: Mapping[str, str], session_id: str) -> None:
+    """Make the session's folder in the state folder of the session's wired folder, leaving an existing one, or one that cannot be made, as it is."""
+    try:
+        folder = session_folder(session_state_folder(environ), session_id)
+    except ScriptSessionError:
+        return
     if folder is None:
         return
     try:
@@ -65,9 +69,8 @@ def make_session_folder(state_folder: str, session_id: str) -> None:
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None, event_text: Optional[str] = None) -> int:
+def main(environ: Optional[Mapping[str, str]] = None, event_text: Optional[str] = None) -> int:
     """Read the event, export the session's identifier, make the session's folder, and give 0 whatever happens."""
-    arguments = list(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
     session_id = session_id_in(sys.stdin.read() if event_text is None else event_text)
     if session_id is None:
@@ -75,8 +78,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     env_file = environ.get(ENV_FILE_VARIABLE, "")
     if env_file:
         append_export(env_file, session_id)
-    if arguments and arguments[0]:
-        make_session_folder(arguments[0], session_id)
+    make_session_folder(environ, session_id)
     return 0
 
 

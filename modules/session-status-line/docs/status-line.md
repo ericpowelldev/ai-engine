@@ -1,10 +1,20 @@
 # How the status line is drawn
 
-The status line is drawn in two moments. At each wiring, the shared wiring settles the groups and writes them to the parts file. Each time the agent draws its status line, the brand's script reads the agent's input and the parts file and prints the groups. The README of this module gives the groups and the option, and the document `groups.md` gives how they are laid out and run; this document gives the detail of each moment.
+The status line is drawn in two moments. At each wiring, the shared wiring settles the groups and writes them to the parts file. Each time the agent draws its status line, the brand's script reads the agent's input and the parts file and prints the groups. The README of this module gives the option, and the document `groups.md` gives the built-in groups; this document gives the detail of each moment.
+
+## The script
+
+The script `status-line` prints the status line for the agent's input on standard input, in the agent's own form:
+
+```
+engine.py run engine:modules/session-status-line status-line <parts file>
+```
+
+Each brand's wiring hands the agent a line that starts it, with the absolute path of the parts file as its argument.
 
 ## The parts file
 
-The last connector of `wiring/shared/status_parts.py` writes the parts file, `<entry name>/status-line.json` in the wired folder, where `<entry name>` is the module's entry name in the load order. Its form belongs to `utils/status/status_parts_file.py`:
+The last connector of `wiring/shared/status_parts.py` writes the parts file, `<module key>/status-line.json` in the wired folder. Its form is set in `utils/status/status_parts_file.py`:
 
 ```json
 {
@@ -17,8 +27,8 @@ The last connector of `wiring/shared/status_parts.py` writes the parts file, `<e
 }
 ```
 
-- `groups` holds the groups that show, in the order they show: the built-in groups of `BUILTIN_GROUPS` of `utils/status/status_line.py`, then each part handed in the form `status_line_part` of the engine's library, in the order handed. `lib/forms/forms.md` gives the form of a part.
-- The option `groups` keeps the groups it names, in the order of the groups, not of the option. An option that is no list of texts is a wiring issue, and every group shows.
+- `groups` lists the groups that show, in the order they show: the built-in groups of `BUILTIN_GROUPS` of `utils/status/status_line.py`, then each part handed in the form `status_line_part` of the engine's library, in the order handed. `lib/forms/forms.md` gives the form of a part.
+- With the option `groups`, only the groups it names show, in the order of the groups, not of the option. An option that is no list of texts is a wiring issue, and every group shows.
 - `wired_folder` and `brand` are those of the wiring, which a group's command receives in its environment.
 
 When the file is read, a group without a text name, or with a command that is no text, is left out, and a file that is missing or cannot be read gives no group, so the status line never shows an error.

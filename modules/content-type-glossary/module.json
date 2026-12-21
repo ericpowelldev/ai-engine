@@ -3,7 +3,6 @@
   "engine_version": "1.0.0",
   "options": {
     "limits": {},
-    "place": 30,
     "see_content_type": ""
   },
   "content_types": [

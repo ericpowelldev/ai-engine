@@ -7,6 +7,8 @@ from __future__ import annotations
 import copy
 from typing import Any, Dict
 
+from lib.options.options_table import option_rows
+
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -15,10 +17,10 @@ def is_empty_value(value: Any) -> bool:
     return value is None or value == "" or value == {}
 
 
-def _leaf_paths(value: Any, path: str) -> list:
+def leaf_paths(value: Any, path: str) -> list:
     """List the dotted paths of the leaves of a value: a non-empty object is split, anything else is one leaf."""
     if isinstance(value, dict) and value:
-        return [leaf for key, item in value.items() for leaf in _leaf_paths(item, f"{path}.{key}" if path else key)]
+        return [f"{path}.{name}" if path else name for name, _ in option_rows(value)]
     return [path]
 
 
@@ -44,5 +46,5 @@ def lay_over(
             continue
         _forget_sources(sources, here)
         base[key] = copy.deepcopy(item)
-        for leaf in _leaf_paths(item, here):
+        for leaf in leaf_paths(item, here):
             sources[leaf] = source
