@@ -1,0 +1,7 @@
+{
+  "name": "late-check",
+  "when": "at_midnight",
+  "on_finding": "warns",
+  "script": "check.sh",
+  "enabled": false
+}

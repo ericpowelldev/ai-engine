@@ -1,0 +1,4 @@
+{"time": 1010, "prompt": "split the work"}
+{"time": 1020, "call": "call-1", "tool": "start", "launch": true}
+{"time": 1030, "result": "call-1"}
+{"time": 1040, "call": "call-2", "tool": "build"}

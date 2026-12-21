@@ -1,0 +1,7 @@
+{
+  "name": "bakery",
+  "options": {},
+  "scripts": {
+    "drive": "utils/drive/drive.py"
+  }
+}

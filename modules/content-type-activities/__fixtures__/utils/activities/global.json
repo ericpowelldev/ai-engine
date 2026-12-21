@@ -1,0 +1,6 @@
+{
+  "name": "global",
+  "always_on": true,
+  "rules": [{ "name": "global-first-rule", "statement": "Keep it short." }],
+  "gotchas": []
+}

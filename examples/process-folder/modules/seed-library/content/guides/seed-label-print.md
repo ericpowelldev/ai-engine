@@ -1,0 +1,13 @@
+---
+description: Print the labels for a batch of packets. Use by name before a swap.
+input: the batch name
+trigger: by_name
+---
+
+# Seed label print
+
+Count the packets of the batch first, then print one label for each.
+
+<!-- amendable: Checks -->
+Read each printed label once against its packet.
+<!-- /amendable -->

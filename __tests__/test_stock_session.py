@@ -1,0 +1,521 @@
+"""End-to-end test of a session on every stock module through one brand's wiring, in a temporary engine root and a temporary home, with only a fake agent program and the tools the entry script needs on the path: create a profile, start its launcher in a project whose profile is laid over it, run the agent's actions as the agent would run them, and unwire everything."""
+
+# IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
+
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, refuse_windows_shell, session_env_file_variable, stock_brand, write_json, write_program, write_text
+from baseline.connectors.wiring_load import load_wiring
+from baseline.contributions.procedures import gather_procedures
+from baseline.file_names import (
+    BASELINE_FOLDER_NAME,
+    ENGINE_BIN_FOLDER_NAME,
+    ENGINE_VERSION_FILE_NAME,
+    LIB_FOLDER_NAME,
+    LOAD_ORDER_FILE_NAME,
+    LOCAL_FOLDER_NAME,
+    MODULE_CONFIG_FILE_NAME,
+    MODULES_FOLDER_NAME,
+    PROFILE_FILE_NAME,
+    PROFILES_FOLDER_NAME,
+    PROJECT_PROFILE_FOLDER_NAME,
+    TEMPLATES_FOLDER_NAME,
+    WIRING_LOG_FILE_NAME,
+)
+from baseline.issues.issues import Issues
+from baseline.launching.path_entry import Machine, machine_platform, startup_file_for
+from baseline.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE
+from baseline.profiles.resolve import resolve_profile_folder
+from baseline.scripts.script_output import START_FAILURE_EXIT_CODE
+from baseline.wired_folder.location import wired_folder_of
+from baseline.wired_folder.log import read_log
+from baseline.wired_folder.places import read_places
+from lib.forms.orientation_report_part import script_part_line
+from lib.forms.worker_tiers import WORKER_TIERS
+from lib.runs.runs import WIRED_OPTION, run_line
+from lib.sessions.values import SESSION_ID_VARIABLE
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+BRAND = stock_brand()
+PROFILE_NAME = "bakery"
+PROJECT_NAME = "shop"
+SESSION_ID = "session-1"
+# The session that no launcher started, with every variable of the engine taken out of the agent's environment.
+UNLAUNCHED_SESSION_ID = "session-2"
+ENGINE_VARIABLE_PREFIX = "ENGINE_"
+FIXTURE_MODULE = Path(__file__).resolve().parent / "__fixtures__" / "stock" / "orders"
+LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
+# The programs that the entry script, a launcher, and the agent's actions call, besides Python.
+SHELL_TOOLS = ("bash", "dirname", "tr")
+STARTUP_TEXT_BEFORE = "# a line of the architect's own\nexport GREETING=hello\n"
+TIMEOUT_SECONDS = 60
+# A file of the project that the fixture's activity governs by its file pattern.
+GOVERNED_FILE = "cakes/wedding.md"
+PROJECT_PROMPT_LINE = "Name the cake's tiers before you work on a file."
+# The flow of the fixture module, which a session selects.
+FLOW_NAME = "order"
+# The hang check's wait, short enough that its watcher wakes the session during the test.
+HANG_SECONDS = 1
+BACKGROUND_COMMAND = "bake-timer"
+# The status line's input, as the agent gives it.
+MODEL_NAME = "Model Test"
+CONTEXT_WINDOW = {"used_percentage": 42, "context_window_size": 200000, "total_input_tokens": 84000}
+
+# The modules whose actions the settings file starts at the agent's events, a watcher counted to the module that brings it.
+EVENT_MODULES = {
+    "agent-claude",
+    "content-on-demand",
+    "session-hang-check",
+    "session-orientation",
+    "session-status-line",
+    "session-usage",
+    "session-values",
+    "session-wrap",
+    "worker-limits",
+}
+ON_DEMAND_MODULE = "content-on-demand"
+FLOWS_MODULE = "content-type-flows"
+ATLAS_MODULE = "project-atlas"
+BUDGETS_MODULE = "content-budgets"
+ORIENTATION_MODULE = "session-orientation"
+STATUS_LINE_MODULE = "session-status-line"
+BUDGETS_SCRIPT = "loads"
+FLOW_SELECT_SCRIPT = "select"
+STOCK_MODULES_FOLDER = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME
+
+# A fake agent: writes its environment as JSON to the file named by its first argument.
+FAKE_AGENT = '#!{python}\nimport json, os, sys\nopen(sys.argv[1], "w").write(json.dumps(dict(os.environ)))\n'
+PYTHON_WRAPPER = '#!/bin/sh\nexec "{python}" "$@"\n'
+ANSI_CODE = re.compile(r"\x1b\[[0-9;]*m")
+NO_BREAK_SPACE = "\xa0"
+EXPORT_LINE = re.compile(r"^export (\w+)=(\S+)$")
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def wiring_files(wanted: Sequence[Tuple[str, str, str]]) -> Dict[str, ModuleType]:
+    """Import files of the wiring of stock modules, each given as its module, its wiring folder, and its file, as the loader imports a connectors file, so that their relative imports work, writing no bytecode into a module's folder. They are given by file name."""
+    modules = list(dict.fromkeys(module for module, _folder, _file in wanted))
+    writes_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        wirings = load_wiring([SimpleNamespace(name=name, folder=str(ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / name)) for name in modules], BRAND, Issues())
+        roots = {wiring.name: next(c for cs in wiring.connectors.values() for c in cs).function.__module__.rsplit(".", 2)[0] for wiring in wirings}
+        return {file: importlib.import_module(f"{roots[module]}.{folder}.{file}") for module, folder, file in wanted}
+    finally:
+        sys.dont_write_bytecode = writes_bytecode
+
+
+def script_file(path: Path) -> ModuleType:
+    """Import a script file of a stock module by its path, writing no bytecode into the module's folder."""
+    writes_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location(f"stock_session_{path.stem}", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.dont_write_bytecode = writes_bytecode
+
+
+def plain(text: str) -> str:
+    """Give a text without its terminal color codes, with each no-break space, which the status line puts between the words of a group, as a space."""
+    return ANSI_CODE.sub("", text).replace(NO_BREAK_SPACE, " ")
+
+
+def command_modules(command: str) -> List[str]:
+    """Give the modules whose script a command of the settings file starts: the module after the brand, and for the wake adapter, the watcher's module too, its last word."""
+    words = command.split()
+    module = words[words.index(WIRED_OPTION) + 2]
+    return [module, words[-1]] if words[words.index(WIRED_OPTION) + 3] == "wake" else [module]
+
+
+def hooks_of(settings: Mapping, event: str, tool: str = "") -> Iterator[dict]:
+    """Give each hook of an event in the settings file, only those whose matcher matches the tool when a tool is given."""
+    for group in settings["hooks"].get(event, []):
+        if tool and group.get("matcher") and not re.fullmatch(group["matcher"], tool):
+            continue
+        yield from group["hooks"]
+
+
+# VARIABLES ---------------------------------------------------------------- #
+
+FILES = wiring_files(
+    [
+        ("agent-claude", BRAND, "launch_facts"),
+        ("agent-claude", BRAND, "always_on_file"),
+        ("agent-claude", BRAND, "on_demand_files"),
+        ("agent-claude", BRAND, "procedure_files"),
+        ("agent-claude", BRAND, "settings_file"),
+        ("agent-claude", BRAND, "skill_files"),
+        (ON_DEMAND_MODULE, "shared", "loading_files"),
+        ("worker-tiers", BRAND, "worker_definitions"),
+    ]
+)
+LAUNCH_FACTS = FILES["launch_facts"]
+REPORT_PARTS_FILE = script_file(STOCK_MODULES_FOLDER / ORIENTATION_MODULE / "utils" / "report" / "parts_file.py")
+STATUS_PARTS_FILE = script_file(STOCK_MODULES_FOLDER / STATUS_LINE_MODULE / "utils" / "status" / "status_parts_file.py")
+LOADS_FILE = script_file(STOCK_MODULES_FOLDER / BUDGETS_MODULE / "utils" / "loads" / "loads_file.py")
+
+# CORE - END-TO-END SESSION TESTS ---------------------------------------------------------------- #
+
+
+class StockSessionTest(unittest.TestCase):
+    """The whole session runs once, through the entry script, a launcher, and the commands of the settings file in subprocesses, and each test checks one part of what it left."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temporary.cleanup)
+        cls.base = Path(os.path.realpath(temporary.name))
+        cls.make_machine()
+        cls.make_engine()
+        cls.profile = cls.base / "profiles" / PROFILE_NAME
+        cls.project = cls.base / "projects" / PROJECT_NAME
+        cls.project_profile = cls.project / PROJECT_PROFILE_FOLDER_NAME
+        cls.run_flow()
+
+    # Setup //
+
+    @classmethod
+    def make_machine(cls) -> None:
+        """Make the temporary home with its startup file, and the folder of programs that is the whole path: the fake agent, Python, and the shell tools."""
+        cls.home = cls.base / "home"
+        cls.programs = cls.base / "programs"
+        for folder in (cls.home, cls.programs):
+            folder.mkdir()
+        cls.startup_file = startup_file_for(Machine(machine_platform(platform.system()), cls.home, "/bin/zsh", refuse_windows_shell))
+        cls.startup_file.write_text(STARTUP_TEXT_BEFORE, encoding="utf-8")
+        write_program(cls.programs / LAUNCH_FACTS.PROGRAM, FAKE_AGENT.format(python=sys.executable))
+        write_program(cls.programs / "python3", PYTHON_WRAPPER.format(python=sys.executable))
+        for tool in SHELL_TOOLS:
+            (cls.programs / tool).symlink_to(shutil.which(tool))
+        cls.environment = {"HOME": str(cls.home), "PATH": str(cls.programs), "SHELL": "/bin/zsh", "PYTHONDONTWRITEBYTECODE": "1"}
+
+    @classmethod
+    def make_engine(cls) -> None:
+        """Make the temporary engine root of links to the real parts, with its own `.local/`, and stop unless its code names that root as the engine's root."""
+        cls.engine = link_engine_parts(cls.base / "engine", LINKED_PARTS)
+        cls.entry_script = cls.engine / "baseline" / "scripts" / "run.sh"
+        cls.bin_folder = cls.engine / LOCAL_FOLDER_NAME / ENGINE_BIN_FOLDER_NAME
+        command = [sys.executable, "-c", "from baseline.file_names import ENGINE_ROOT; print(ENGINE_ROOT)"]
+        finished = subprocess.run(command, cwd=str(cls.base), env={**cls.environment, "PYTHONPATH": str(cls.engine)}, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        if finished.stdout.strip() != str(cls.engine):
+            raise AssertionError(f"the engine's root is not the temporary one: {finished.stdout.strip()!r} {finished.stderr}")
+
+    @classmethod
+    def make_project(cls) -> None:
+        """Make the project: an atlas with its own profile that changes a setting, a README, and a file that the fixture's activity governs."""
+        write_json(cls.project_profile / PROFILE_FILE_NAME, {"name": PROJECT_NAME})
+        write_json(cls.project_profile / MODULE_CONFIG_FILE_NAME, {"modules": {"project-atlas": {"project": PROJECT_NAME}, ON_DEMAND_MODULE: {"prompt_line_text": PROJECT_PROMPT_LINE}}})
+        write_text(cls.project / "README.md", "# The shop\n")
+        write_text(cls.project / GOVERNED_FILE, "# A wedding cake\n")
+
+    # Runs //
+
+    @classmethod
+    def run_words(cls, *words: str, cwd: Optional[Path] = None) -> subprocess.CompletedProcess:
+        """Run the temporary engine's entry script with words, in the temporary environment."""
+        return subprocess.run(["bash", str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+
+    @classmethod
+    def launch(cls, cwd: Path, output_name: str) -> Dict[str, object]:
+        """Start the profile's launcher in a folder, and give its exit code, its stderr, and the environment that the fake agent received."""
+        output = cls.base / output_name
+        finished = subprocess.run([str(cls.bin_folder / f"{BRAND}-{PROFILE_NAME}"), str(output)], cwd=str(cwd), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        seen = json.loads(output.read_text(encoding="utf-8")) if output.exists() else {}
+        return {"code": finished.returncode, "stderr": finished.stderr, "environment": seen}
+
+    @classmethod
+    def act(cls, command: str, event: object = None, extra: Optional[Mapping[str, str]] = None) -> subprocess.CompletedProcess:
+        """Run a command as the agent runs an action: by the shell, in the project, with the agent's environment and the session's exported values, and an event as JSON on standard input."""
+        return cls.act_in({**cls.agent_environment, **cls.exported, **(extra or {})}, command, event)
+
+    @classmethod
+    def act_in(cls, environment: Mapping[str, str], command: str, event: object = None) -> subprocess.CompletedProcess:
+        """Run a command as the agent runs an action, by the shell, in the project, with an environment and an event as JSON on standard input."""
+        stdin = "" if event is None else json.dumps(event)
+        return subprocess.run(["bash", "-c", command], cwd=str(cls.project), env=dict(environment), input=stdin, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+
+    # Flow //
+
+    @classmethod
+    def run_flow(cls) -> None:
+        """Create the profile with the fixture module, launch it in the project and alone, run the session's actions, and unwire everything."""
+        cls.profile.parent.mkdir()
+        cls.created = cls.run_words("create-profile", "--folder", str(cls.profile), "--brand", BRAND)
+        if cls.created.returncode:
+            raise AssertionError(f"the profile was not created: {cls.created.stderr}")
+        shutil.copytree(FIXTURE_MODULE, cls.base / MODULES_FOLDER_NAME / FIXTURE_MODULE.name)
+        write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"name": FIXTURE_MODULE.name, "path": f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"}]})
+        write_json(cls.profile / MODULE_CONFIG_FILE_NAME, {"modules": {"session-hang-check": {"hang_seconds": HANG_SECONDS}}})
+        cls.make_project()
+        cls.registered = cls.run_words("register", str(cls.project_profile))
+
+        cls.launched = cls.launch(cls.project, "launched-in-project.json")
+        cls.launched_alone = cls.launch(cls.base, "launched-alone.json")
+        cls.agent_environment = cls.launched["environment"]
+        cls.wired_folder = Path(cls.agent_environment[LAUNCH_FACTS.CONFIG_FOLDER_VARIABLE])
+        cls.alone_folder = Path(cls.launched_alone["environment"][LAUNCH_FACTS.CONFIG_FOLDER_VARIABLE])
+        cls.read_wired_folder()
+        cls.run_session()
+        cls.run_unlaunched_session()
+        cls.unwired = cls.run_words("unwire", "--all")
+
+    @classmethod
+    def read_wired_folder(cls) -> None:
+        """Read what the launch in the project wrote: its files, log, places, settings, loads, and the profile as resolved."""
+        cls.wired_files = files_under(cls.wired_folder)
+        cls.log = read_log(cls.wired_folder / WIRING_LOG_FILE_NAME)
+        cls.alone_log = read_log(cls.alone_folder / WIRING_LOG_FILE_NAME)
+        cls.places = read_places(cls.wired_folder)
+        cls.settings = json.loads((cls.wired_folder / FILES["settings_file"].SETTINGS_FILE).read_text(encoding="utf-8"))
+        cls.resolved = resolve_profile_folder(str(cls.profile), str(cls.project_profile), str(cls.engine), str(cls.home), Issues())
+        wrap = gather_procedures(cls.resolved.modules, Issues())["wrap"]
+        cls.wrap_text = (cls.wired_folder / FILES["procedure_files"].procedure_path(wrap)).read_text(encoding="utf-8")
+        cls.loads = LOADS_FILE.read_loads(cls.wired_folder, BUDGETS_MODULE)["loads"]
+        cls.pieces = json.loads((cls.wired_folder / FILES["loading_files"].pieces_path(ON_DEMAND_MODULE)).read_text(encoding="utf-8"))["pieces"]
+        cls.report_parts = json.loads((cls.wired_folder / REPORT_PARTS_FILE.parts_file_path(ORIENTATION_MODULE)).read_text(encoding="utf-8"))["parts"]
+        cls.status_parts = json.loads((cls.wired_folder / STATUS_PARTS_FILE.parts_file_path(STATUS_LINE_MODULE)).read_text(encoding="utf-8"))
+        cls.pointers = {name: (cls.wired_folder / FILES["on_demand_files"].RULE_PATH.format(name=name)).read_text(encoding="utf-8") for name in cls.pieces}
+        prompt_line = FILES["loading_files"].prompt_line_path(ON_DEMAND_MODULE)
+        cls.prompt_lines = [(folder / prompt_line).read_text(encoding="utf-8") for folder in (cls.wired_folder, cls.alone_folder)]
+
+    @classmethod
+    def run_session(cls) -> None:
+        """Run the actions of a session's start, the report's script parts, the status line, a guarded edit before and after its piece loads, a watcher, and the budgets report."""
+        cls.exported: Dict[str, str] = {}
+        env_file = cls.base / "agent-env-file"
+        env_file.write_text("", encoding="utf-8")
+        start = {"hook_event_name": "SessionStart", "session_id": SESSION_ID, "cwd": str(cls.project), "source": "startup", "transcript_path": str(cls.base / "transcript.jsonl")}
+        start_hooks = [hook for hook in hooks_of(cls.settings, "SessionStart") if not hook.get("asyncRewake")]
+        cls.start_runs = [cls.act(hook["command"], start, {session_env_file_variable(BRAND): str(env_file)}) for hook in start_hooks]
+        cls.exported = dict(match.groups() for match in map(EXPORT_LINE.match, env_file.read_text(encoding="utf-8").splitlines()) if match)
+        cls.script_part_runs = {part["name"]: cls.act(script_part_line(cls.engine, cls.wired_folder, part, cls.project)) for part in cls.report_parts if "script" in part}
+
+        cls.selected = cls.act(run_line(cls.engine, cls.wired_folder, FLOWS_MODULE, FLOW_SELECT_SCRIPT, [FLOW_NAME]))
+        status_input = {"cwd": str(cls.project), "session_id": SESSION_ID, "model": {"display_name": MODEL_NAME}, "context_window": CONTEXT_WINDOW}
+        without_identifier = {name: value for name, value in cls.agent_environment.items() if name != SESSION_ID_VARIABLE}
+        cls.status_line = subprocess.run(["bash", "-c", cls.settings["statusLine"]["command"]], cwd=str(cls.project), env=without_identifier, input=json.dumps(status_input), capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        cls.status_group_runs = {group["name"]: cls.act(group["command"], status_input) for group in cls.status_parts["groups"] if "command" in group}
+
+        edit = {"hook_event_name": "PreToolUse", "session_id": SESSION_ID, "cwd": str(cls.project), "tool_name": "Edit", "tool_input": {"file_path": str(cls.project / GOVERNED_FILE)}}
+        cls.edit_before = [cls.act(hook["command"], edit) for hook in hooks_of(cls.settings, "PreToolUse", "Edit")]
+        cls.loaded_piece = next(iter(cls.pieces))
+        skill = {"hook_event_name": "PostToolUse", "session_id": SESSION_ID, "cwd": str(cls.project), "tool_name": "Skill", "tool_input": {"skill": cls.loaded_piece}}
+        cls.load_runs = [cls.act(hook["command"], skill) for hook in hooks_of(cls.settings, "PostToolUse", "Skill")]
+        cls.edit_after = [cls.act(hook["command"], edit) for hook in hooks_of(cls.settings, "PreToolUse", "Edit")]
+
+        stop = {**start, "hook_event_name": "Stop", "background_tasks": [{"id": BACKGROUND_COMMAND, "status": "running"}]}
+        cls.wake_runs = [cls.act(hook["command"], stop) for hook in hooks_of(cls.settings, "Stop") if hook.get("asyncRewake")]
+        cls.budgets_report = cls.act(run_line(cls.engine, cls.wired_folder, BUDGETS_MODULE, BUDGETS_SCRIPT))
+
+    @classmethod
+    def run_unlaunched_session(cls) -> None:
+        """Run the actions of the settings file as in a session that no launcher started, its agent pointed at the wired folder alone: the session's start, the status line, and a guarded edit before and after its piece loads."""
+        bare = {name: value for name, value in cls.agent_environment.items() if not name.startswith(ENGINE_VARIABLE_PREFIX)}
+        env_file = cls.base / "unlaunched-env-file"
+        env_file.write_text("", encoding="utf-8")
+        start = {"hook_event_name": "SessionStart", "session_id": UNLAUNCHED_SESSION_ID, "cwd": str(cls.project), "source": "startup"}
+        start_hooks = [hook for hook in hooks_of(cls.settings, "SessionStart") if not hook.get("asyncRewake")]
+        start_runs = [cls.act_in({**bare, session_env_file_variable(BRAND): str(env_file)}, hook["command"], start) for hook in start_hooks]
+        exported = dict(match.groups() for match in map(EXPORT_LINE.match, env_file.read_text(encoding="utf-8").splitlines()) if match)
+        session = {**bare, **exported}
+        status_input = {"cwd": str(cls.project), "session_id": UNLAUNCHED_SESSION_ID, "model": {"display_name": MODEL_NAME}, "context_window": CONTEXT_WINDOW}
+        edit = {"hook_event_name": "PreToolUse", "session_id": UNLAUNCHED_SESSION_ID, "cwd": str(cls.project), "tool_name": "Edit", "tool_input": {"file_path": str(cls.project / GOVERNED_FILE)}}
+        skill = {"hook_event_name": "PostToolUse", "session_id": UNLAUNCHED_SESSION_ID, "cwd": str(cls.project), "tool_name": "Skill", "tool_input": {"skill": cls.loaded_piece}}
+        edit_before = [cls.act_in(session, hook["command"], edit) for hook in hooks_of(cls.settings, "PreToolUse", "Edit")]
+        load_runs = [cls.act_in(session, hook["command"], skill) for hook in hooks_of(cls.settings, "PostToolUse", "Skill")]
+        edit_after = [cls.act_in(session, hook["command"], edit) for hook in hooks_of(cls.settings, "PreToolUse", "Edit")]
+        other_events = [event for event in cls.settings["hooks"] if event != "SessionStart"]
+        every_run = {
+            (event, hook["command"]): cls.act_in(session, hook["command"], {"hook_event_name": event, "session_id": UNLAUNCHED_SESSION_ID, "cwd": str(cls.project)})
+            for event in other_events
+            for hook in hooks_of(cls.settings, event)
+        }
+        cls.unlaunched = SimpleNamespace(
+            every_run=every_run,
+            environment=bare,
+            start_runs=start_runs,
+            exported=exported,
+            status_line=cls.act_in(bare, cls.settings["statusLine"]["command"], status_input),
+            edit_before=edit_before,
+            load_runs=load_runs,
+            edit_after=edit_after,
+        )
+
+    # Tests: Wiring //
+
+    def test_the_profile_is_created_and_launched_in_the_project_and_alone(self) -> None:
+        self.assertEqual((0, ""), (self.created.returncode, self.created.stderr))
+        self.assertEqual(0, self.registered.returncode, self.registered.stderr)
+        for launched in (self.launched, self.launched_alone):
+            self.assertEqual((0, ""), (launched["code"], launched["stderr"]))
+
+    def test_the_wiring_loads_every_stock_module_not_marked_off_and_has_no_issue(self) -> None:
+        self.assertEqual([], self.log.issues)
+        self.assertEqual([], self.alone_log.issues)
+        loaded = [module.name for module in self.resolved.modules]
+        skipped = [entry.name for entry in self.resolved.skipped]
+        stock = sorted(path.name for path in STOCK_MODULES_FOLDER.iterdir() if path.is_dir())
+        self.assertEqual(stock, sorted(set(loaded + skipped) - {FIXTURE_MODULE.name}))
+        self.assertEqual(sorted(loaded), sorted(self.places.module_folders))
+        self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_FILE_NAME}, set(self.wired_files))
+
+    def test_the_wired_folder_holds_every_procedure_and_the_always_on_file_with_pieces_of_several_modules(self) -> None:
+        procedures = gather_procedures(self.resolved.modules, Issues())
+        self.assertTrue(procedures)
+        for procedure in procedures.values():
+            self.assertIn(FILES["procedure_files"].procedure_path(procedure), self.wired_files)
+        instruction_file = FILES["always_on_file"].INSTRUCTION_FILE
+        self.assertIn(instruction_file, self.wired_files)
+        always_on_modules = {load["module"] for load in self.loads if load["path"] == instruction_file and load["part"] == "always_on"}
+        self.assertGreater(len(always_on_modules), 1)
+
+    def test_the_wired_wrap_holds_the_additions_of_the_flows_module_and_the_atlas_module_under_records_in_that_order(self) -> None:
+        records = re.split(r"^## ", self.wrap_text, flags=re.M)[1:]
+        records = next(part for part in records if part.startswith("Records"))
+        added = [re.split(r"^## .*$", (STOCK_MODULES_FOLDER / module / "content" / "amendments" / "wrap.md").read_text(encoding="utf-8"), flags=re.M)[1].strip() for module in (FLOWS_MODULE, ATLAS_MODULE)]
+        for addition in added:
+            self.assertIn(addition, records)
+        self.assertLess(records.index(added[0]), records.index(added[1]))
+
+    def test_each_piece_loaded_on_demand_has_its_file_and_a_pointer_with_its_file_patterns(self) -> None:
+        self.assertTrue(self.pieces)
+        for name, patterns in self.pieces.items():
+            self.assertIn(FILES["skill_files"].SKILL_PATH.format(name=name), self.wired_files)
+            for pattern in patterns:
+                self.assertIn(pattern, self.pointers[name])
+
+    def test_a_worker_is_written_for_every_tier_and_the_explorer(self) -> None:
+        workers = FILES["worker_definitions"]
+        for tier in WORKER_TIERS:
+            self.assertIn(workers.WORKER_FILE.format(tier=tier), self.wired_files)
+        self.assertIn(workers.EXPLORER_FILE, self.wired_files)
+
+    def test_the_settings_file_starts_the_actions_of_every_module_with_one_through_the_temporary_engine(self) -> None:
+        commands = [hook["command"] for groups in self.settings["hooks"].values() for group in groups for hook in group["hooks"]] + [self.settings["statusLine"]["command"]]
+        self.assertEqual(EVENT_MODULES, {module for command in commands for module in command_modules(command)})
+        for command in commands:
+            self.assertTrue(command.startswith(f"{self.entry_script} run "), command)
+
+    # Tests: Session //
+
+    def test_each_action_at_the_session_start_succeeds_and_the_session_identifier_is_exported(self) -> None:
+        self.assertTrue(self.start_runs)
+        for run in self.start_runs:
+            self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual({SESSION_ID_VARIABLE: SESSION_ID}, self.exported)
+
+    def test_the_orientation_report_prints_each_part_as_its_module_gives_it(self) -> None:
+        report = "".join(run.stdout for run in self.start_runs)
+        self.assertTrue(report.strip())
+        for part in self.report_parts:
+            run = self.script_part_runs.get(part["name"])
+            text = part["text"] if run is None else run.stdout
+            if run is not None:
+                self.assertEqual(0, run.returncode, run.stderr)
+            self.assertTrue(text.strip(), part["name"])
+            self.assertIn(f"## {part['name']}\n\n{text.strip()}", report)
+
+    def test_the_status_line_prints_the_folder_the_model_and_each_handed_group(self) -> None:
+        self.assertEqual(0, self.selected.returncode, self.selected.stderr)
+        self.assertEqual(0, self.status_line.returncode, self.status_line.stderr)
+        line = plain(self.status_line.stdout)
+        self.assertIn(PROJECT_NAME, line)
+        self.assertIn(MODEL_NAME, line)
+        self.assertGreater(len(self.status_group_runs), 1)
+        for name, run in self.status_group_runs.items():
+            self.assertTrue(run.stdout.strip(), name)
+            self.assertIn(plain(run.stdout).strip(), line)
+        self.assertIn(FLOW_NAME, line)
+
+    def test_a_guarded_edit_is_blocked_until_its_piece_is_loaded(self) -> None:
+        blocked = [run for run in self.edit_before if run.returncode == 2]
+        self.assertEqual(1, len(blocked))
+        self.assertIn(self.loaded_piece, blocked[0].stderr)
+        self.assertEqual([0] * len(self.load_runs), [run.returncode for run in self.load_runs])
+        self.assertTrue(self.load_runs)
+        self.assertEqual([0] * len(self.edit_after), [run.returncode for run in self.edit_after])
+
+    def test_each_event_action_works_in_a_session_that_no_launcher_started(self) -> None:
+        unlaunched = self.unlaunched
+        self.assertFalse([name for name in unlaunched.environment if name.startswith(ENGINE_VARIABLE_PREFIX)])
+        self.assertTrue(unlaunched.start_runs)
+        for run in unlaunched.start_runs:
+            self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual({SESSION_ID_VARIABLE: UNLAUNCHED_SESSION_ID}, unlaunched.exported)
+        report = "".join(run.stdout for run in unlaunched.start_runs)
+        for part in self.report_parts:
+            self.assertIn(f"## {part['name']}\n", report)
+        self.assertEqual(0, unlaunched.status_line.returncode, unlaunched.status_line.stderr)
+        self.assertIn(PROJECT_NAME, plain(unlaunched.status_line.stdout))
+        self.assertEqual(1, len([run for run in unlaunched.edit_before if run.returncode == 2]))
+        self.assertTrue(unlaunched.load_runs)
+        self.assertEqual([0] * len(unlaunched.load_runs), [run.returncode for run in unlaunched.load_runs])
+        self.assertEqual([0] * len(unlaunched.edit_after), [run.returncode for run in unlaunched.edit_after])
+        self.assertTrue(unlaunched.every_run)
+        for (event, command), run in unlaunched.every_run.items():
+            self.assertNotEqual(START_FAILURE_EXIT_CODE, run.returncode, f"{event}: {command}: {run.stderr}")
+
+    def test_a_watcher_wakes_the_session_through_the_wake_adapter(self) -> None:
+        woken = [run for run in self.wake_runs if run.returncode == 2]
+        self.assertEqual(1, len(woken))
+        self.assertIn(BACKGROUND_COMMAND, woken[0].stderr)
+
+    def test_the_budgets_report_sees_a_procedure_description_and_body_apart(self) -> None:
+        self.assertEqual(0, self.budgets_report.returncode, self.budgets_report.stderr)
+        parts_by_path: Dict[str, set] = {}
+        for load in self.loads:
+            if load["content_type"] == "procedures":
+                parts_by_path.setdefault(load["path"], set()).add(load["part"])
+        self.assertTrue(parts_by_path)
+        for path, parts in parts_by_path.items():
+            self.assertEqual({"description", "body"}, parts, path)
+            self.assertEqual(2, sum(path in line for line in self.budgets_report.stdout.splitlines()), path)
+
+    def test_the_exempt_procedures_of_the_engine_profile_are_exempt_in_the_loads(self) -> None:
+        exempt = {load["path"] for load in self.loads if load["exempt"]}
+        budgets = next(module for module in self.resolved.modules if module.name == BUDGETS_MODULE)
+        procedures = gather_procedures(self.resolved.modules, Issues())
+        expected = {FILES["procedure_files"].procedure_path(procedures[name]) for name in budgets.settings["exempt_procedures"]}
+        self.assertTrue(expected)
+        self.assertEqual(expected, exempt)
+
+    # Tests: Project And Unwiring //
+
+    def test_the_project_profile_is_laid_over_the_profile_when_the_launcher_starts_in_the_project(self) -> None:
+        self.assertEqual(wired_folder_of(self.profile, BRAND, PROFILE_NAME, PROJECT_NAME), self.wired_folder)
+        self.assertEqual(wired_folder_of(self.profile, BRAND, PROFILE_NAME), self.alone_folder)
+        self.assertEqual(str(self.project_profile), self.agent_environment[PROJECT_PROFILE_FOLDER_VARIABLE])
+        self.assertNotIn(PROJECT_PROFILE_FOLDER_VARIABLE, self.launched_alone["environment"])
+        in_project, alone = self.prompt_lines
+        self.assertIn(PROJECT_PROMPT_LINE, in_project)
+        self.assertNotIn(PROJECT_PROMPT_LINE, alone)
+
+    def test_unwiring_everything_leaves_the_startup_file_as_it_was_and_takes_back_the_launchers_and_wired_folders(self) -> None:
+        self.assertEqual(0, self.unwired.returncode, self.unwired.stdout + self.unwired.stderr)
+        self.assertEqual(STARTUP_TEXT_BEFORE, self.startup_file.read_text(encoding="utf-8"))
+        self.assertFalse(self.bin_folder.exists())
+        self.assertEqual([], files_under(self.wired_folder.parent.parent))
+
+
+if __name__ == "__main__":
+    unittest.main()

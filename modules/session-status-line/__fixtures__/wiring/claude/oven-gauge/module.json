@@ -1,0 +1,8 @@
+{
+  "name": "oven-gauge",
+  "engine_version": "1.0.0",
+  "options": {},
+  "scripts": {
+    "gauge": "utils/gauge/gauge.py"
+  }
+}

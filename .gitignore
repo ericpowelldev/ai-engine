@@ -1,0 +1,11 @@
+# What the engine writes for one machine: launchers, known profiles, wired folders, and state
+.local/
+
+# Python's caches
+__pycache__/
+
+# The temporary file of a write that was interrupted
+.engine-*.tmp
+
+# Files that macOS adds to a folder
+.DS_Store

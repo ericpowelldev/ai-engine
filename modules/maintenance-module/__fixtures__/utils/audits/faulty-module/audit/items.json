@@ -1,0 +1,4 @@
+[
+  { "name": "loaf-named", "question": "Is every loaf named?", "evidence": "The name of each loaf, quoted" },
+  { "name": "no-question", "evidence": "Nothing" }
+]

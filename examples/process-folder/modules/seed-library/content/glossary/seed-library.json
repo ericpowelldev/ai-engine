@@ -1,0 +1,14 @@
+{
+  "terms": [
+    {
+      "term": "packet",
+      "also": ["packets", "seed packet"],
+      "meaning": "One paper envelope of seeds of a single variety and harvest year."
+    },
+    {
+      "term": "donor",
+      "also": ["donors"],
+      "meaning": "The member who returned the seeds of a packet from their own harvest."
+    }
+  ]
+}

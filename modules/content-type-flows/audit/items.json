@@ -1,0 +1,37 @@
+[
+  {
+    "name": "flow-readme-explains-the-flow",
+    "question": "Does the README of each flow explain every document in the flow and say when the agent reads each one?",
+    "evidence": "The README body, quoted, with the list of the documents in the flow folder"
+  },
+  {
+    "name": "flow-description-offers-a-choice",
+    "question": "Does the description of each flow tell the architect what the flow is for, in terms that tell it apart from the other flows?",
+    "evidence": "The description of each flow README, quoted"
+  },
+  {
+    "name": "flow-guides-have-frontmatter",
+    "question": "Does each guide of a flow have a description and a trigger that fit its use, and does each background document have no frontmatter?",
+    "evidence": "The frontmatter of each document of the flow, quoted"
+  },
+  {
+    "name": "flow-start-says-first-steps",
+    "question": "Does start.md say which records the agent reads, what it asks the architect, and which guide usually comes first?",
+    "evidence": "The body of start.md, quoted"
+  },
+  {
+    "name": "flow-end-says-closing-state",
+    "question": "Does end.md say what must be true before a session closes: the records brought up to date, the closing report, and what happens with version control?",
+    "evidence": "The body of end.md, quoted"
+  },
+  {
+    "name": "flow-pointers-resolve",
+    "question": "Does each pointer from a flow document to another document of the flow name a document that exists?",
+    "evidence": "Each pointer, quoted, with the path it resolves to"
+  },
+  {
+    "name": "flow-is-freeform-inside",
+    "question": "Does the flow keep to the structure that the engine needs and leave the way of working to its own guides?",
+    "evidence": "The folder listing of each flow and the README body, quoted"
+  }
+]

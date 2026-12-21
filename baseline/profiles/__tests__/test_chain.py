@@ -1,0 +1,83 @@
+"""Tests of following the `extends` of a profile to the engine's own profile."""
+
+# IMPORTS ---------------------------------------------------------------- #
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Optional
+
+from baseline.issues.issues import Issues
+from baseline.profiles.chain import read_chain
+
+# CORE - CHAIN TESTS ---------------------------------------------------------------- #
+
+
+class ReadChainTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._temp.cleanup)
+        self.root = os.path.abspath(self._temp.name)
+        self.home = os.path.join(self.root, "home")
+        self.issues = Issues()
+        self.stock = self.make("stock", {"name": "stock"})
+
+    def make(self, name: str, data: Optional[dict]) -> str:
+        folder = Path(self.root) / name
+        folder.mkdir(parents=True, exist_ok=True)
+        if data is not None:
+            (folder / "profile.json").write_text(json.dumps(data), encoding="utf-8")
+        return str(folder)
+
+    def chain(self, launched: str) -> list:
+        return [profile.name for profile in read_chain(launched, self.stock, self.home, self.issues)]
+
+    def test_a_profile_without_extends_builds_on_the_engines_profile(self) -> None:
+        self.assertEqual(self.chain(self.make("a", {})), ["stock", "a"])
+        self.assertEqual(len(self.issues), 0)
+
+    def test_extends_are_followed_base_first(self) -> None:
+        self.make("c", {})
+        self.make("b", {"extends": "../c"})
+        launched = self.make("a", {"extends": "../b"})
+        self.assertEqual(self.chain(launched), ["stock", "c", "b", "a"])
+
+    def test_extending_the_engines_profile_is_not_repeated(self) -> None:
+        launched = self.make("a", {"extends": "../stock"})
+        self.assertEqual(self.chain(launched), ["stock", "a"])
+        self.assertEqual(len(self.issues), 0)
+
+    def test_the_engines_profile_is_its_own_chain(self) -> None:
+        self.assertEqual(self.chain(self.stock), ["stock"])
+
+    def test_a_chain_that_comes_back_ends_there_with_a_warning(self) -> None:
+        self.make("b", {"extends": "../a"})
+        launched = self.make("a", {"extends": "../b"})
+        self.assertEqual(self.chain(launched), ["stock", "b", "a"])
+        self.assertEqual(len(self.issues), 1)
+
+    def test_a_profile_that_extends_itself_ends_there(self) -> None:
+        launched = self.make("a", {"extends": "."})
+        self.assertEqual(self.chain(launched), ["stock", "a"])
+        self.assertEqual(len(self.issues), 1)
+
+    def test_an_extends_without_a_profile_file_goes_to_the_engines_profile(self) -> None:
+        self.make("gone", None)
+        launched = self.make("a", {"extends": "../gone"})
+        self.assertEqual(self.chain(launched), ["stock", "a"])
+        self.assertGreaterEqual(len(self.issues), 1)
+
+    def test_an_extends_to_a_missing_folder_goes_to_the_engines_profile(self) -> None:
+        launched = self.make("a", {"extends": "../nowhere"})
+        self.assertEqual(self.chain(launched), ["stock", "a"])
+        self.assertGreaterEqual(len(self.issues), 1)
+
+    def test_a_chain_goes_on_past_a_missing_profile_to_the_engines_profile_only(self) -> None:
+        self.assertEqual(self.chain(self.make("none", None)), ["stock"])
+        self.assertGreaterEqual(len(self.issues), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

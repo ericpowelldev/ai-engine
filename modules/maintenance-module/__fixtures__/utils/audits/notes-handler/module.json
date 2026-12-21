@@ -1,0 +1,10 @@
+{
+  "name": "notes-handler",
+  "engine_version": "1.0.0",
+  "options": {
+    "limits": {}
+  },
+  "content_types": [
+    { "name": "notes", "path": "content/notes", "validator": "utils/notes/validate.py" }
+  ]
+}

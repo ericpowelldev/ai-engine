@@ -1,0 +1,7 @@
+{
+  "name": "packing-list",
+  "engine_version": "1.0.0",
+  "options": {
+    "hand_malformed_part": false
+  }
+}

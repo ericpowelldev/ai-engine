@@ -1,0 +1,19 @@
+{
+  "enforce": [
+    {
+      "why": "Reading the catalogue never asks first.",
+      "settings": { "permissions": { "allow": ["Read(catalogue/**)"] } }
+    },
+    {
+      "why": "A session fetches no outside page, and the library's page is known by its env.",
+      "settings": {
+        "permissions": { "deny": ["WebFetch"] },
+        "env": { "SEED_LIBRARY_SITE": "{{ENV:SEED_LIBRARY_SITE}}" }
+      },
+      "replace": ["permissions.deny"]
+    }
+  ],
+  "ignore": [
+    { "why": "The agent writes this state itself.", "patterns": ["feedbackSurveyState"] }
+  ]
+}

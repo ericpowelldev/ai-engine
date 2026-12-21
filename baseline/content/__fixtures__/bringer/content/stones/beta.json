@@ -1,0 +1,15 @@
+{
+  "stones": [
+    {
+      "name": "alpha",
+      "description": "The first stone, replaced.",
+      "body": "Alpha from the bringer.",
+      "wiring": { "agent_brands": ["brandx"] }
+    },
+    {
+      "name": "beta",
+      "description": "The second stone.",
+      "body": "Beta from the bringer."
+    }
+  ]
+}

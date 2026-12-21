@@ -1,0 +1,35 @@
+# content-on-demand: the wiring for Claude
+
+For Claude, loading on demand runs through Claude Code's hooks: commands that Claude Code runs at its events, with the event's JSON on standard input. This folder hands those hooks and holds the scripts that the hooks run.
+
+## The hooks it hands
+
+In the hand phase, `loading_hooks.py` hands one value under the handoff `claude_settings`, in the form `{"settings": {"hooks": <hooks by event>}}`, which the wiring that writes Claude's settings file merges into that file. It hands nothing when every option below is off. Each hook is a `command` hook with the time limit `HOOK_TIMEOUT_SECONDS` of `loading_hooks.py`, and its command runs one of this module's scripts through the engine's entry script, `run.sh run --wired <wired folder> <entry name> <script> <arguments>`, so that it works in a session that no launcher started.
+
+| Event | Matcher | Script | Turned on by |
+|---|---|---|---|
+| `UserPromptSubmit` | none | `prompt-line`, with the file of the line | `prompt_line` |
+| `SessionStart` | none | `session-start`, with the state folder and `loaded_log_keep_days` | `loaded_log` |
+| `PostToolUse` | `Skill` | `loaded-log`, with the state folder | `loaded_log` |
+| `UserPromptExpansion` | none | `loaded-log`, with the state folder | `loaded_log` |
+| `PreToolUse` | `Write\|Edit\|MultiEdit\|NotebookEdit` | `guard`, with the state folder and the pieces file | `guard` |
+
+What `prompt-line` prints at `UserPromptSubmit` is added to the prompt as context.
+
+## The scripts of this folder
+
+The scripts `loaded-log`, `guard`, and `session-start` of `module.json` have the path `wiring/{brand}/...`, so for Claude they are the files of this folder. `event_input.py` reads the hook's JSON and the fields that they use.
+
+- **`loaded_log_hook.py`:** after the tool `Skill`, the name is the skill of the tool's input (`tool_input.skill`); when a prompt expands a slash command, it is the event's `command_name`. The name is added to the loaded log of the event's `session_id`.
+- **`guard.py`:** the written file is the tool input's `file_path`, else its `notebook_path`. Its path is taken relative to the folder in `CLAUDE_PROJECT_DIR`, else the event's `cwd`. A stopped write exits 2 with the line on standard error, which Claude Code shows the agent as the reason the tool call was blocked. Every other outcome exits 0.
+- **`session_start.py`:** the event's `source` says how the session started: at `clear` or `compact`, the session's own log is removed; at `startup`, every old log is removed; at `resume`, nothing.
+
+A call from a subagent carries an `agent_id` in its input, and both the loaded log and the guard leave it alone.
+
+## Claude Code features used
+
+- Hooks in the settings file, of type `command`, with a matcher for the tool events.
+- The events `UserPromptSubmit`, `SessionStart`, `PostToolUse`, `PreToolUse`, and `UserPromptExpansion`, with the input fields `session_id`, `cwd`, `source`, `tool_input`, `command_name`, and `agent_id`.
+- Exit code 2 of a `PreToolUse` hook, which blocks the tool call.
+- The variable `CLAUDE_PROJECT_DIR`, which Claude Code sets for a hook.
+- Skills and slash commands as the pieces that a session loads.

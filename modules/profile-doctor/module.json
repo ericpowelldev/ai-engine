@@ -1,0 +1,8 @@
+{
+  "name": "profile-doctor",
+  "engine_version": "1.0.0",
+  "options": {},
+  "scripts": {
+    "doctor": "utils/doctor/doctor.py"
+  }
+}

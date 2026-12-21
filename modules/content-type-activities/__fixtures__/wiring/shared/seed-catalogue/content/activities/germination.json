@@ -1,0 +1,10 @@
+{
+  "name": "germination",
+  "load_when": "Load when planning a germination test for returned seeds.",
+  "rules": [
+    {
+      "name": "germination-count-trays",
+      "statement": "Count the sprouted seeds of each tray on the seventh day."
+    }
+  ]
+}

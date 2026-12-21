@@ -1,0 +1,5 @@
+{
+  "plants": [
+    { "name": "mint", "care": "Cut it back each month." }
+  ]
+}

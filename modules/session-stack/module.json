@@ -1,0 +1,8 @@
+{
+  "name": "session-stack",
+  "engine_version": "1.0.0",
+  "options": {},
+  "scripts": {
+    "stack": "utils/stack/stack.py"
+  }
+}

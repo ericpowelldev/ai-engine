@@ -1,0 +1,8 @@
+{
+  "name": "content-lookup",
+  "engine_version": "1.0.0",
+  "options": {},
+  "scripts": {
+    "lookup": "utils/lookup/lookup.py"
+  }
+}

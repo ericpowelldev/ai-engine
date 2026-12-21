@@ -1,0 +1,26 @@
+{
+  "stones": [
+    {
+      "name": "alpha",
+      "description": "The first stone.",
+      "body": "Alpha from the handler.",
+      "filetypes": ["**/*.stone"]
+    },
+    {
+      "name": "gamma",
+      "body": "Gamma for one platform.",
+      "wiring": { "platforms": ["mac"] }
+    },
+    {
+      "name": "delta",
+      "body": "Delta for an unknown brand.",
+      "wiring": { "agent_brands": ["brandz"] }
+    },
+    {
+      "name": "epsilon",
+      "body": "Epsilon with a pattern that never matches.",
+      "filetypes": ["./src/*.stone"]
+    },
+    { "body": "A stone without a name." }
+  ]
+}

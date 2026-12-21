@@ -1,0 +1,10 @@
+{
+  "name": "session-values",
+  "engine_version": "1.0.0",
+  "options": {},
+  "scripts": {
+    "get": "utils/values/get_value.py",
+    "session-start": "wiring/{brand}/session_start.py",
+    "set": "utils/values/set_value.py"
+  }
+}

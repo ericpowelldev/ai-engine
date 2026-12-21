@@ -1,0 +1,102 @@
+[
+  {
+    "name": "brand-in-its-wiring-only",
+    "question": "Does any code, document, or test outside a folder wiring/<brand>/ name a brand of agent or use a word of one brand's product, or treat one brand as the default?",
+    "evidence": "Each place outside a brand's wiring that names a brand or a word of its product, quoted, or the line that makes a brand a default"
+  },
+  {
+    "name": "baseline-names-no-content-type",
+    "question": "Does the baseline name a content-type, a brand, or a module, or does it leave each to the module that brings it?",
+    "evidence": "The lines of the baseline that name a content-type, a brand, or a module, quoted, or the statement that it names none"
+  },
+  {
+    "name": "module-names-no-module",
+    "question": "Does any module name another module in its code, its defaults, or its documents, or import another module's code, instead of meeting it through a neutral form or the library?",
+    "evidence": "The lines that name or import another module, quoted, and the neutral form or library function that carries what is shared"
+  },
+  {
+    "name": "form-stated-once",
+    "question": "Is each neutral form that modules hand each other stated once in the library's forms, and does each module that hands or reads it use the library's functions for it?",
+    "evidence": "The library's statement of the form, quoted, and each line that hands or reads it"
+  },
+  {
+    "name": "library-does-no-work",
+    "question": "Does the library hold only functions with an input and an output, with no wiring, no content, and no script that runs a whole job?",
+    "evidence": "Each part of the library that wires, holds content, or runs a job, quoted, or the statement that there is none"
+  },
+  {
+    "name": "default-stated-once",
+    "question": "Is each default value stated once, in the module.json of its module, and read from there by code, documents, and tests?",
+    "evidence": "The default in module.json and each other place that states a value equal to it, quoted"
+  },
+  {
+    "name": "document-matches-code",
+    "question": "Does each document describe what its code does now, and name only scripts, options, procedures, and forms that exist?",
+    "evidence": "The statement of the document and the lines of the code that show it holds or fails, quoted"
+  },
+  {
+    "name": "statements-agree",
+    "question": "Do any two statements of the engine's documents contradict each other, and does each claim about another document match that document?",
+    "evidence": "The two statements, quoted, or the claim and the line of the document it is about"
+  },
+  {
+    "name": "terms-defined-once",
+    "question": "Is each term or mechanism that a document relies on defined in one document of the engine, and does one concept have one name everywhere?",
+    "evidence": "The definition, quoted, and any place that uses a different name for the same concept"
+  },
+  {
+    "name": "readme-own-level",
+    "question": "Does each README name only what sits directly beneath it and leave the contents of those folders to their own documents?",
+    "evidence": "The lines of the README that name a thing deeper than its own level, quoted, or the statement that there are none"
+  },
+  {
+    "name": "says-what-it-does",
+    "question": "Does each document and comment say what a thing does, and not what it does not do, or how it was before?",
+    "evidence": "Each sentence that states an absence, a history, a plan, or a progress, quoted"
+  },
+  {
+    "name": "no-legacy-support",
+    "question": "Does any code or document keep support for an older name or form, such as a shim, an alias, a fallback, or a migration?",
+    "evidence": "The lines that keep an older name or form, quoted, and the thing that still needs it, if any"
+  },
+  {
+    "name": "examples-are-invented",
+    "question": "Does each example, fixture, and test use invented data, and do the example's contents follow the rules they show?",
+    "evidence": "The names, paths, and addresses of the examples and fixtures, quoted, with the rule each one shows"
+  },
+  {
+    "name": "no-dead-code",
+    "question": "Is each function, method, option, and file used by something other than itself?",
+    "evidence": "The definition, quoted, and the line that uses it"
+  },
+  {
+    "name": "wiring-test-per-brand",
+    "question": "Does each module that wires for a brand have a test of that wiring, and does each script that a module names have a test of its own?",
+    "evidence": "The wiring file or script, and the test file that covers it, quoted by its first lines"
+  },
+  {
+    "name": "test-can-fail",
+    "question": "Can each test fail, does it test behavior and not a pinned value, and does it swap out only what is unpredictable?",
+    "evidence": "The assertions of the test, quoted, and what would make each one fail"
+  },
+  {
+    "name": "tests-under-temporary-folders",
+    "question": "Does every test that wires, launches, or writes a home folder use a temporary home and a temporary engine root, write nothing outside the folders it made, and find or start no real agent?",
+    "evidence": "The setup of the test, quoted, where it sets the home, the engine root, and the path of programs"
+  },
+  {
+    "name": "problem-is-an-issue",
+    "question": "Does each problem found while wiring become a wiring issue and never stop a session?",
+    "evidence": "The code that handles each failure of the wiring, quoted, and the issue it adds"
+  },
+  {
+    "name": "version-follows-form",
+    "question": "Does a change in the form of a module's options or content-types come with a new version and a changelog entry?",
+    "evidence": "The changed form, the version in version.json, and the entry of changelog.md, quoted"
+  },
+  {
+    "name": "maintenance-document-complete",
+    "question": "Does each module's MAINTENANCE.md say how its tests run, which of its files are generated, which forms it hands or reads that others rely on, and which parts of the engine's maintenance apply to it?",
+    "evidence": "The four sections of the document, quoted, or the part that is missing"
+  }
+]

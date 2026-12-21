@@ -1,0 +1,21 @@
+{
+  "name": "cataloguing",
+  "load_when": "Load when adding packets to the seed catalogue or correcting an entry in it.",
+  "filetypes": ["catalogue/**/*.csv"],
+  "rules": [
+    {
+      "name": "cataloguing-one-row-per-variety",
+      "statement": "Give each variety one row in the catalogue, never one row per packet.",
+      "parts": [{ "label": "Count", "text": "Add the packet count to the row's count column." }],
+      "why": "A member looks a variety up by name, so one row answers the question."
+    }
+  ],
+  "gotchas": [
+    {
+      "name": "cataloguing-same-name-different-plant",
+      "trap": "Two packets with the same common name are logged as one variety.",
+      "cause": "A common name such as `mint` covers several plants.",
+      "do": "Log the species name next to the common name, and give each species its own row."
+    }
+  ]
+}

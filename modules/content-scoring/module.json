@@ -1,0 +1,8 @@
+{
+  "name": "content-scoring",
+  "engine_version": "1.0.0",
+  "options": {
+    "probation_days": 90,
+    "admit_from_impact": 3
+  }
+}

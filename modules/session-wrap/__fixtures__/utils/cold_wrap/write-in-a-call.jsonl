@@ -1,0 +1,2 @@
+{"time": 1000, "prompt": "write the notes file"}
+{"time": 1010, "call": "t1", "tool": "write", "writes": "/work/notes.txt"}

@@ -1,0 +1,16 @@
+{
+  "name": "content-type-guides",
+  "engine_version": "1.0.0",
+  "options": {
+    "limits": {}
+  },
+  "content_types": [
+    {
+      "name": "guides",
+      "path": "content/guides",
+      "on_demand": false,
+      "validator": "utils/guides/validate.py"
+    }
+  ],
+  "scripts": {}
+}

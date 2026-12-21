@@ -1,0 +1,2 @@
+{"type":"user","isSidechain":true,"timestamp":"2026-01-01T10:00:10Z","message":{"role":"user","content":"run the build"}}
+{"type":"assistant","timestamp":"2026-01-01T10:00:20Z","message":{"id":"w1","model":"model-small","usage":{"input_tokens":3,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":4},"content":[{"type":"tool_use","id":"call-1","name":"Bash","input":{"command":"make build"}}]}}

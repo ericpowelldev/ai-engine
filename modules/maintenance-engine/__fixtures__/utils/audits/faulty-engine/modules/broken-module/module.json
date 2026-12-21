@@ -1,0 +1,8 @@
+{
+  "name": "broken-module",
+  "engine_version": "1.0.0",
+  "dependencies": [],
+  "options": {
+    "limit": 7
+  }
+}

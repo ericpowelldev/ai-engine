@@ -1,0 +1,3 @@
+{"kind": "meta", "worker_type": "worker-sm", "launch_id": "t1"}
+{"kind": "call", "id": "w-m1", "model": "model-b", "input": 5, "cache_write": 50, "cache_read": 0, "output": 4}
+{"kind": "read", "path": "/b.txt", "chars": 10}

@@ -1,0 +1,12 @@
+{
+  "name": "brandx",
+  "always_on": true,
+  "rules": [
+    {
+      "name": "brandx-first-rule",
+      "statement": "Say what you did.",
+      "wiring": { "agent_roles": ["main"] }
+    }
+  ],
+  "gotchas": []
+}

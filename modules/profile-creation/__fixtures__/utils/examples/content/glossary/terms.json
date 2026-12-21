@@ -1,0 +1,18 @@
+{
+  "terms": [
+    {
+      "term": "Packet",
+      "meaning": "One paper envelope of seeds."
+    },
+    {
+      "term": "Sample term",
+      "meaning": "A term that the interview wrote.",
+      "metadata": { "example": true }
+    },
+    {
+      "term": "Tray label",
+      "meaning": "The marker stuck in a tray.",
+      "metadata": { "date": "2026-03-02" }
+    }
+  ]
+}

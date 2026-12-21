@@ -1,0 +1,23 @@
+{
+  "name": "maintenance-engine",
+  "engine_version": "1.0.0",
+  "options": {
+    "area_chars": 300000,
+    "test_timeout_seconds": 120,
+    "tiers": {
+      "reader": "xl",
+      "verifier": "xl"
+    }
+  },
+  "scripts": {
+    "audits": "utils/audits/run_engine_audits.py",
+    "changelog": "utils/version/changelog.py",
+    "fixes": "utils/fixes/apply_fixes.py",
+    "forms": "utils/version/forms.py",
+    "gate": "utils/audit_run/gate.py",
+    "inventory": "utils/audit_run/inventory.py",
+    "options-table": "utils/options_table/options_table.py",
+    "run-folder": "utils/audit_run/run_folder.py",
+    "settings": "utils/audit_run/settings.py"
+  }
+}

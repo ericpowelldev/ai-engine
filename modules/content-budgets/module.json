@@ -1,0 +1,17 @@
+{
+  "name": "content-budgets",
+  "engine_version": "1.0.0",
+  "options": {
+    "load_limits": {
+      "always_on_chars": 8000,
+      "description_chars": 320,
+      "body_chars": 20000
+    },
+    "content_type_limits": {},
+    "headroom_percent": 10,
+    "exempt_procedures": []
+  },
+  "scripts": {
+    "loads": "utils/loads/print_loads.py"
+  }
+}

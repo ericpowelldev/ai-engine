@@ -1,0 +1,9 @@
+{
+  "terms": [
+    {
+      "term": "swap host",
+      "also": ["swap hosts"],
+      "meaning": "The member who runs the swap day: sets up the tables, greets each member, and closes the count."
+    }
+  ]
+}

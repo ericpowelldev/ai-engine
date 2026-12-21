@@ -1,0 +1,32 @@
+[
+  {
+    "name": "check-answers-one-question",
+    "question": "Does each check answer one yes-or-no question, as its README states, and does its script answer only that question?",
+    "evidence": "The question in the README of each check and the decision lines of its script, quoted"
+  },
+  {
+    "name": "check-moment-fits-question",
+    "question": "Is the moment of each check the earliest one at which its question can be answered, and does on_finding match how serious a finding is?",
+    "evidence": "The when and on_finding of each check.json, quoted, with the question it answers"
+  },
+  {
+    "name": "check-filetypes-narrow",
+    "question": "Do the filetypes of each check match only the files its question concerns?",
+    "evidence": "The filetypes of each check.json, quoted, with the files its question concerns"
+  },
+  {
+    "name": "check-rule-label-fits",
+    "question": "When a check has a rule, does that label name what the check enforces?",
+    "evidence": "The rule field of the check.json, quoted, with the question the check answers"
+  },
+  {
+    "name": "check-script-reads-the-fixed-facts",
+    "question": "Does the script of each check read only the fixed set of facts of an action, and does it finish inside its time limit with no side effects beyond its answer?",
+    "evidence": "The lines of the script that read the environment and write output, quoted"
+  },
+  {
+    "name": "check-has-tests-and-fixtures",
+    "question": "Does each check have tests that cover a finding and a pass, and fixtures made up for them?",
+    "evidence": "The names of the tests and of the fixtures of each check"
+  }
+]

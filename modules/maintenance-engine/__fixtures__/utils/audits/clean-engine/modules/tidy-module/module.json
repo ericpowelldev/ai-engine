@@ -1,0 +1,7 @@
+{
+  "name": "tidy-module",
+  "engine_version": "1.2.3",
+  "options": {
+    "limit": 3
+  }
+}

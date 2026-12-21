@@ -1,0 +1,9 @@
+{
+  "name": "report-notes",
+  "engine_version": "1.0.0",
+  "options": {},
+  "scripts": {
+    "fails": "utils/notes/fails.py",
+    "greet": "utils/notes/greet.py"
+  }
+}

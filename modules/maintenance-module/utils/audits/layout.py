@@ -1,0 +1,155 @@
+"""The audit `layout`: what breaks the form of a module: its `module.json`, its root, its `wiring/` folder, the tests of its `utils/` topics, the place of its tests and fixtures, and its audit items."""
+
+# IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import List
+
+from baseline.file_names import MODULE_FILE_NAME
+from baseline.issues.issues import Issues
+from baseline.modules.declaration import read_declaration
+from baseline.modules.engine_version import read_engine_version
+from lib.audits.findings import Finding
+from lib.audits.inventory import CACHE_FOLDER, FIXTURES_FOLDER, TESTS_FOLDER
+from lib.audits.neutral_parts import WIRING_FOLDER
+from lib.forms.audit_items import AUDIT_ITEMS_FILE, read_audit_items
+
+from audit_context import AuditContext
+from audit_session import declared_object
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+AUDIT_NAME = "layout"
+DECLARED_FIELDS = ("content_types", "engine_version", "name", "options", "scripts")
+KNOWN_ENTRIES = (FIXTURES_FOLDER, TESTS_FOLDER, "audit", "content", "docs", "MAINTENANCE.md", MODULE_FILE_NAME, "procedures", "README.md", "utils", WIRING_FOLDER)
+REQUIRED_FILES = (MODULE_FILE_NAME, "README.md", "MAINTENANCE.md")
+SCRIPT_SUFFIXES = (".py", ".sh")
+TEST_FILE_PATTERN = "test_*.py"
+UTILS_FOLDER = "utils"
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def _is_skipped(name: str) -> bool:
+    """Tell whether an entry is a cache or hidden, which no audit judges."""
+    return name == CACHE_FOLDER or name.startswith(".")
+
+
+def required_file_findings(folder: Path) -> List[Finding]:
+    """Report each file that every module has and this one lacks."""
+    return [Finding(AUDIT_NAME, name, 0, f"the module has no {name}") for name in REQUIRED_FILES if not (folder / name).is_file()]
+
+
+def root_findings(folder: Path) -> List[Finding]:
+    """Report each entry at the module's root that no module has."""
+    return [
+        Finding(AUDIT_NAME, entry.name, 0, "a module has no such file or folder at its root")
+        for entry in sorted(folder.iterdir())
+        if entry.name not in KNOWN_ENTRIES and not _is_skipped(entry.name)
+    ]
+
+
+def declaration_findings(folder: Path, context: AuditContext) -> List[Finding]:
+    """Report each field of `module.json` that a module never has, and each problem the engine finds when it reads the declaration."""
+    if not (folder / MODULE_FILE_NAME).is_file():
+        return []
+    findings = [
+        Finding(AUDIT_NAME, MODULE_FILE_NAME, 0, f"a module has no field {field}")
+        for field in sorted(declared_object(folder))
+        if field not in DECLARED_FIELDS
+    ]
+    issues = Issues()
+    try:
+        read_declaration(folder, read_engine_version(str(context.engine_root)), issues)
+    except ValueError as error:
+        return findings + [Finding(AUDIT_NAME, MODULE_FILE_NAME, 0, f"the engine's version cannot be read: {error}")]
+    return findings + [Finding(AUDIT_NAME, MODULE_FILE_NAME, 0, issue.message) for issue in issues]
+
+
+def wiring_findings(folder: Path) -> List[Finding]:
+    """Report each file directly in `wiring/`, which holds only folders, one for every brand and one for each brand."""
+    wiring = folder / WIRING_FOLDER
+    if not wiring.is_dir():
+        return []
+    return [
+        Finding(AUDIT_NAME, f"{WIRING_FOLDER}/{entry.name}", 0, f"{WIRING_FOLDER}/ holds only folders")
+        for entry in sorted(wiring.iterdir())
+        if not entry.is_dir() and not _is_skipped(entry.name)
+    ]
+
+
+def holds_script(topic: Path) -> bool:
+    """Tell whether a topic folder holds a script anywhere outside its tests."""
+    return any(
+        path.suffix in SCRIPT_SUFFIXES and TESTS_FOLDER not in path.relative_to(topic).parts and CACHE_FOLDER not in path.parts
+        for path in topic.rglob("*")
+        if path.is_file()
+    )
+
+
+def topic_findings(folder: Path) -> List[Finding]:
+    """Report each file directly in `utils/`, which holds only topic folders, and each topic of `utils/` that holds a script and has no tests in the module's `__tests__/utils/<topic>/`."""
+    utils = folder / UTILS_FOLDER
+    if not utils.is_dir():
+        return []
+    stray = [
+        Finding(AUDIT_NAME, f"{UTILS_FOLDER}/{entry.name}", 0, f"{UTILS_FOLDER}/ holds only topic folders")
+        for entry in sorted(utils.iterdir())
+        if not entry.is_dir() and not _is_skipped(entry.name)
+    ]
+    untested = [
+        Finding(AUDIT_NAME, f"{UTILS_FOLDER}/{topic.name}", 0, f"the topic has scripts and no tests in {TESTS_FOLDER}/{UTILS_FOLDER}/{topic.name}")
+        for topic in sorted(utils.iterdir())
+        if topic.is_dir() and not _is_skipped(topic.name) and holds_script(topic) and not has_tests(folder, topic.name)
+    ]
+    return stray + untested
+
+
+def has_tests(folder: Path, topic_name: str) -> bool:
+    """Tell whether the module's `__tests__/utils/<topic>/` holds a test file."""
+    tests = folder / TESTS_FOLDER / UTILS_FOLDER / topic_name
+    return tests.is_dir() and any(tests.rglob(TEST_FILE_PATTERN))
+
+
+def misplaced_findings(folder: Path) -> List[Finding]:
+    """Report each `__tests__/` or `__fixtures__/` folder deeper than the module's root, and look inside neither it nor the root's `__fixtures__/`."""
+    findings: List[Finding] = []
+    for current, names, _files in os.walk(folder):
+        here = Path(current)
+        kept: List[str] = []
+        for name in sorted(names):
+            if _is_skipped(name):
+                continue
+            if name in (TESTS_FOLDER, FIXTURES_FOLDER) and here != folder:
+                relative = (here / name).relative_to(folder).as_posix()
+                findings.append(Finding(AUDIT_NAME, relative, 0, f"{name} belongs at the module's root, mirroring the module's folders"))
+            elif not (name == FIXTURES_FOLDER and here == folder):
+                kept.append(name)
+        names[:] = kept
+    return findings
+
+
+def items_findings(folder: Path) -> List[Finding]:
+    """Report each problem of the module's audit items."""
+    _items, problems = read_audit_items(folder)
+    return [Finding(AUDIT_NAME, AUDIT_ITEMS_FILE.as_posix(), 0, problem) for problem in problems]
+
+
+# CORE - ORCHESTRATORS ---------------------------------------------------------------- #
+
+
+def run(context: AuditContext) -> List[Finding]:
+    """Find what breaks the form of a module."""
+    folder = context.target.folder
+    return (
+        required_file_findings(folder)
+        + root_findings(folder)
+        + declaration_findings(folder, context)
+        + wiring_findings(folder)
+        + topic_findings(folder)
+        + misplaced_findings(folder)
+        + items_findings(folder)
+    )

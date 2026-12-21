@@ -1,0 +1,16 @@
+{
+  "enforce": [
+    {
+      "why": "Reading a recipe never asks first.",
+      "settings": { "permissions": { "allow": ["Read(/recipes/**)"] } }
+    },
+    {
+      "why": "Only the bakery's own tools.",
+      "settings": { "permissions": { "deny": ["WebFetch"] } },
+      "replace": ["permissions.deny"]
+    }
+  ],
+  "ignore": [
+    { "why": "The program writes these itself.", "patterns": ["feedbackSurveyState"] }
+  ]
+}

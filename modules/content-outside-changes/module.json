@@ -1,0 +1,8 @@
+{
+  "name": "content-outside-changes",
+  "engine_version": "1.0.0",
+  "options": {
+    "compare": true,
+    "ignore": []
+  }
+}

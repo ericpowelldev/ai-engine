@@ -1,0 +1,42 @@
+[
+  {
+    "name": "rule-one-action",
+    "question": "Does each rule ask the agent for one action, or for one way of working, and not for several unrelated things?",
+    "evidence": "The statement and the parts of each rule, quoted"
+  },
+  {
+    "name": "rule-statement-is-self-contained",
+    "question": "Can the agent follow each rule from its statement and parts alone, without opening another document?",
+    "evidence": "The statement of each rule, quoted, with any reference to another document that it needs"
+  },
+  {
+    "name": "rule-why-gives-the-cost",
+    "question": "When a rule has a why, does it say what goes wrong without the rule, and is it free of history and of the story of how the rule came about?",
+    "evidence": "The why of each rule, quoted"
+  },
+  {
+    "name": "example-matches-entry",
+    "question": "Does each prefer example show the entry's point done right, and each avoid example the same case done wrong, in the declared type?",
+    "evidence": "The prefer and avoid lines of each entry, quoted, with the entry's statement or do beside them"
+  },
+  {
+    "name": "gotcha-trap-cause-do",
+    "question": "Does each gotcha state a trap, its real cause, and a do that avoids the trap, each in one line?",
+    "evidence": "The trap, cause, and do of each gotcha, quoted"
+  },
+  {
+    "name": "activity-load-when-fits-entries",
+    "question": "Does the load_when of each activity name the work that its entries cover, and do the entries all belong to that work?",
+    "evidence": "The load_when and the names of the entries of each activity, quoted"
+  },
+  {
+    "name": "wiring-routes-as-intended",
+    "question": "Does the wiring group of each entry send it only to the roles, brands, and platforms that it concerns, and are the lists left empty where the entry concerns all?",
+    "evidence": "The wiring group of each entry that has one, quoted, with the reason it narrows delivery"
+  },
+  {
+    "name": "entry-names-unique-and-prefixed",
+    "question": "Is each entry name unique among the applied modules, and does it start with the name of its activity?",
+    "evidence": "The names of the entries of each activity, quoted, and any name that two entries share"
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "name": "bread",
+  "description": "How the bread is baked.",
+  "body": "Bake the bread, then follow {{PROCEDURE:close-till}}.",
+  "filetypes": ["*.dough"]
+}

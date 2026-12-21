@@ -1,0 +1,10 @@
+{
+  "name": "session-status-line",
+  "engine_version": "1.0.0",
+  "options": {
+    "groups": []
+  },
+  "scripts": {
+    "status-line": "wiring/{brand}/status_adapter.py"
+  }
+}

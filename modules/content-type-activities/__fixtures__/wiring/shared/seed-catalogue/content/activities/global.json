@@ -1,0 +1,16 @@
+{
+  "name": "global",
+  "always_on": true,
+  "rules": [
+    {
+      "name": "global-keep-it-short",
+      "statement": "Keep each answer to the member short.",
+      "wiring": { "agent_roles": ["main"] }
+    },
+    {
+      "name": "global-report-changes",
+      "statement": "Report each record you changed in one line.",
+      "wiring": { "agent_roles": ["workers"] }
+    }
+  ]
+}

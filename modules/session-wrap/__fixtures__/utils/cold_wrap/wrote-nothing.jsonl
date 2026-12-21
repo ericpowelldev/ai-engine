@@ -1,0 +1,4 @@
+{"time": 1000, "prompt": "what is in the folder"}
+{"time": 1010, "call": "t1", "tool": "read"}
+{"time": 1011, "result": "t1"}
+{"time": 1020}

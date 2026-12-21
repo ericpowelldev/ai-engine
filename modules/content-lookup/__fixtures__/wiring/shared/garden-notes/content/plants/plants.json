@@ -1,0 +1,6 @@
+{
+  "plants": [
+    { "name": "basil", "care": "Water at the base, never the leaves." },
+    { "name": "mint", "care": "Grow it in a pot of its own." }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "modules": {
+    "seed-library": { "label_style": "dated" },
+    "session-hang-check": { "hang_seconds": 900 }
+  },
+  "envs": {
+    "SEED_LIBRARY_SITE": "https://seed-library.example"
+  }
+}

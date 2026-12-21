@@ -1,0 +1,37 @@
+[
+  {
+    "name": "enforce-group-has-a-why",
+    "question": "Does each enforce group have a why that says what the setting protects or allows?",
+    "evidence": "The why of each enforce group, quoted"
+  },
+  {
+    "name": "enforce-group-one-concern",
+    "question": "Does each enforce group hold settings of one concern, so that its why covers all of them?",
+    "evidence": "The why and the settings of each group, quoted"
+  },
+  {
+    "name": "enforce-settings-are-valid-for-the-agent",
+    "question": "Is each setting a real setting of the agent whose wiring folder holds the document, in that agent's own format?",
+    "evidence": "Each setting key, quoted, with the agent's documentation for it"
+  },
+  {
+    "name": "enforce-permissions-narrow",
+    "question": "Does each allowed permission cover only what the work needs, and does each deny entry hold across the modules that merge with it?",
+    "evidence": "Each permissions entry, quoted, with the work it serves"
+  },
+  {
+    "name": "enforce-replace-is-deliberate",
+    "question": "Is each replace path used only where the group must override the lists of earlier modules, and not where a joined list would do?",
+    "evidence": "Each replace list, quoted, with the group it belongs to"
+  },
+  {
+    "name": "ignore-patterns-are-narrow",
+    "question": "Does each ignore pattern match only settings that the agent writes itself, and does each have a why?",
+    "evidence": "Each ignore entry, quoted, with the settings its pattern matches"
+  },
+  {
+    "name": "settings-use-envs-by-name",
+    "question": "Does each setting that needs a machine-specific path use an env placeholder and not a typed path?",
+    "evidence": "Each setting that holds a path, quoted"
+  }
+]

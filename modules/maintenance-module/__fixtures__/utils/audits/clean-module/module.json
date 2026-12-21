@@ -1,0 +1,8 @@
+{
+  "name": "clean-module",
+  "engine_version": "1.0.0",
+  "options": {},
+  "scripts": {
+    "tally": "utils/topic/script.py"
+  }
+}

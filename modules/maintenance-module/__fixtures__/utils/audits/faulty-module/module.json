@@ -1,0 +1,9 @@
+{
+  "name": "faulty-module",
+  "engine_version": "1.0.0",
+  "type": "content",
+  "options": {
+    "loaves": 4
+  },
+  "scripts": {}
+}

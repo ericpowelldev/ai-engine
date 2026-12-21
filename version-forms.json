@@ -1,0 +1,203 @@
+{
+  "version": "1.0.0",
+  "forms": {
+    "options": {
+      "agent-claude": {
+        "install_plugins": "bool",
+        "plugin_install_seconds": "int"
+      },
+      "content-budgets": {
+        "content_type_limits": {},
+        "exempt_procedures": "list",
+        "headroom_percent": "int",
+        "load_limits": {
+          "always_on_chars": "int",
+          "body_chars": "int",
+          "description_chars": "int"
+        }
+      },
+      "content-on-demand": {
+        "file_pointers": "bool",
+        "guard": "bool",
+        "loaded_log": "bool",
+        "loaded_log_keep_days": "int",
+        "pointer_line": "str",
+        "prompt_line": "bool",
+        "prompt_line_text": "str"
+      },
+      "content-outside-changes": {
+        "compare": "bool",
+        "ignore": "list"
+      },
+      "content-scoring": {
+        "admit_from_impact": "int",
+        "probation_days": "int"
+      },
+      "content-type-activities": {
+        "limits": {},
+        "place": "int"
+      },
+      "content-type-amendments": {
+        "compaction_place": "int",
+        "limits": {}
+      },
+      "content-type-checks": {
+        "each": {},
+        "timeout_seconds": "int"
+      },
+      "content-type-flows": {
+        "default_flow": "str",
+        "limits": {}
+      },
+      "content-type-glossary": {
+        "limits": {},
+        "place": "int",
+        "see_content_type": "str"
+      },
+      "content-type-guides": {
+        "limits": {}
+      },
+      "content-type-instructions": {
+        "limits": {},
+        "place": "int"
+      },
+      "maintenance-engine": {
+        "area_chars": "int",
+        "test_timeout_seconds": "int",
+        "tiers": {
+          "reader": "str",
+          "verifier": "str"
+        }
+      },
+      "maintenance-module": {
+        "area_chars": "int",
+        "scripted_audits": {},
+        "test_timeout_seconds": "int",
+        "tiers": {
+          "reader": "str",
+          "verifier": "str"
+        }
+      },
+      "project-atlas": {
+        "project": "str",
+        "records": {
+          "assets": {
+            "path": "str",
+            "store": "str"
+          },
+          "blueprint": {
+            "path": "str",
+            "store": "str"
+          },
+          "log": {
+            "path": "str",
+            "store": "str"
+          },
+          "notes": {
+            "path": "str",
+            "store": "str"
+          },
+          "plans": {
+            "path": "str",
+            "store": "str"
+          },
+          "research": {
+            "path": "str",
+            "store": "str"
+          },
+          "tasks": {
+            "path": "str",
+            "store": "str"
+          }
+        },
+        "statuses": "list"
+      },
+      "session-hang-check": {
+        "give_up_seconds": "int",
+        "hang_seconds": "int",
+        "repeat_seconds": "int"
+      },
+      "session-orientation": {
+        "part_chars": "int",
+        "shown_parts": "list"
+      },
+      "session-status-line": {
+        "groups": "list"
+      },
+      "session-wrap": {
+        "give_up_seconds": "int",
+        "idle_seconds": "int"
+      },
+      "worker-limits": {
+        "guard": "bool",
+        "soft_token_limit": "int",
+        "soft_token_step": "int",
+        "tier_limits": {},
+        "turn_limit": "int"
+      },
+      "worker-tiers": {
+        "brand_tiers": {},
+        "place": "int",
+        "tier_content_types": {}
+      }
+    },
+    "content_types": {
+      "content-type-activities": {
+        "activities": {
+          "name": "str",
+          "on_demand": "bool",
+          "path": "str",
+          "validator": "str"
+        }
+      },
+      "content-type-amendments": {
+        "amendments": {
+          "name": "str",
+          "on_demand": "bool",
+          "path": "str",
+          "validator": "str"
+        }
+      },
+      "content-type-checks": {
+        "checks": {
+          "name": "str",
+          "on_demand": "bool",
+          "path": "str",
+          "validator": "str"
+        }
+      },
+      "content-type-flows": {
+        "flows": {
+          "name": "str",
+          "on_demand": "bool",
+          "path": "str",
+          "validator": "str"
+        }
+      },
+      "content-type-glossary": {
+        "glossary": {
+          "name": "str",
+          "on_demand": "bool",
+          "path": "str",
+          "validator": "str"
+        }
+      },
+      "content-type-guides": {
+        "guides": {
+          "name": "str",
+          "on_demand": "bool",
+          "path": "str",
+          "validator": "str"
+        }
+      },
+      "content-type-instructions": {
+        "instructions": {
+          "name": "str",
+          "on_demand": "bool",
+          "path": "str",
+          "validator": "str"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "label-library",
+  "engine_version": "1.0.0",
+  "options": {
+    "label_style": "plain"
+  },
+  "content_types": [],
+  "scripts": {}
+}

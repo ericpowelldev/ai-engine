@@ -1,0 +1,8 @@
+{
+  "name": "garden-notes",
+  "engine_version": "1.0.0",
+  "options": {},
+  "content_types": [
+    { "name": "plants", "path": "content/plants", "on_demand": false, "validator": "utils/plants/validate.py" }
+  ]
+}

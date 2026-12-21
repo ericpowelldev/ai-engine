@@ -1,0 +1,37 @@
+[
+  {
+    "name": "guide-description-says-when",
+    "question": "Does the description of each guide say what the guide is for and the work it fits, so that an agent can tell when to load or start it?",
+    "evidence": "The description of each guide, quoted"
+  },
+  {
+    "name": "guide-trigger-fits-use",
+    "question": "Does the trigger of each guide match how it should start: auto for work the agent recognizes, by_name for a guide started by name, manual for a guide that only the architect starts?",
+    "evidence": "The trigger and the description of each guide, quoted"
+  },
+  {
+    "name": "guide-one-job",
+    "question": "Does each guide cover one job or one subject, with steps that follow one another?",
+    "evidence": "The headings and the steps of each guide, quoted"
+  },
+  {
+    "name": "guide-background-is-pointed-to",
+    "question": "Is each background document of a guide folder pointed to by a guide or another background document of that folder, and does each pointer name an existing document?",
+    "evidence": "Each pointer, quoted, and the list of the documents in the folder"
+  },
+  {
+    "name": "guide-amendable-parts-are-named",
+    "question": "Does each amendable part of a guide mark a stretch that another module could sensibly add to, remove, or replace, under a name that says what the part is?",
+    "evidence": "Each amendable marker, quoted, with the stretch it wraps"
+  },
+  {
+    "name": "guide-wiring-routes-as-intended",
+    "question": "Does the wiring group of each guide send it only to the roles, brands, and platforms it concerns?",
+    "evidence": "The wiring group of each guide that has one, quoted"
+  },
+  {
+    "name": "guide-brand-keys-fit-steps",
+    "question": "Do the keys per brand of each guide, such as the tools it may use, cover what its steps do, and no more?",
+    "evidence": "The keys per brand and the steps of each guide, quoted"
+  }
+]

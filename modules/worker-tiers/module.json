@@ -1,0 +1,10 @@
+{
+  "name": "worker-tiers",
+  "engine_version": "1.0.0",
+  "options": {
+    "brand_tiers": {},
+    "place": 40,
+    "tier_content_types": {}
+  },
+  "scripts": {}
+}

@@ -1,0 +1,8 @@
+{
+  "name": "content-entry",
+  "engine_version": "1.0.0",
+  "options": {},
+  "scripts": {
+    "context": "utils/entry/entry_context.py"
+  }
+}

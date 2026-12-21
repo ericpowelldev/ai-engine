@@ -1,0 +1,11 @@
+{
+  "name": "agent-claude",
+  "engine_version": "1.0.0",
+  "options": {
+    "install_plugins": true,
+    "plugin_install_seconds": 30
+  },
+  "scripts": {
+    "wake": "wiring/{brand}/wake.py"
+  }
+}

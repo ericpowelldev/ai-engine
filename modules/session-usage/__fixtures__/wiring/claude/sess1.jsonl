@@ -1,0 +1,4 @@
+{"type":"user","timestamp":"2026-01-01T10:00:00Z","message":{"role":"user","content":"start"}}
+{"type":"assistant","timestamp":"2026-01-01T10:00:05Z","message":{"id":"m1","model":"model-a","usage":{"input_tokens":10,"cache_creation_input_tokens":100,"cache_read_input_tokens":0,"output_tokens":5},"content":[{"type":"tool_use","id":"t1","name":"Agent","input":{"prompt":"look"}}]}}
+{"type":"user","timestamp":"2026-01-01T10:00:30Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"found"}]}}
+{"type":"assistant","timestamp":"2026-01-01T10:00:35Z","message":{"id":"m2","model":"model-a","usage":{"input_tokens":2,"cache_creation_input_tokens":0,"cache_read_input_tokens":110,"output_tokens":8},"content":[{"type":"text","text":"done"}]}}

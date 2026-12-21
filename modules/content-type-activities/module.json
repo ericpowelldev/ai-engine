@@ -1,0 +1,19 @@
+{
+  "name": "content-type-activities",
+  "engine_version": "1.0.0",
+  "options": {
+    "limits": {},
+    "place": 20
+  },
+  "content_types": [
+    {
+      "name": "activities",
+      "path": "content/activities",
+      "on_demand": false,
+      "validator": "utils/activities/validate.py"
+    }
+  ],
+  "scripts": {
+    "predict": "utils/activities/predict.py"
+  }
+}

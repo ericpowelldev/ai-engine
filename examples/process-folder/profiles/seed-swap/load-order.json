@@ -1,0 +1,6 @@
+{
+  "modules": [
+    { "name": "seed-library", "path": "../../modules/seed-library" },
+    { "name": "project-atlas", "enabled": false }
+  ]
+}

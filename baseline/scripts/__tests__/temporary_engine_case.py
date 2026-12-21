@@ -1,0 +1,82 @@
+"""The test case of the engine's scripts: a temporary engine root of links to the real engine with a fixture module that hands launch facts, a temporary home, and a temporary folder of programs as the whole path."""
+
+# IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from baseline.__tests__.engine_test_helpers import link_engine_parts, refuse_windows_shell, write_json, write_stock_profile
+from baseline.file_names import (
+    BASELINE_FOLDER_NAME,
+    ENGINE_VERSION_FILE_NAME,
+    LIB_FOLDER_NAME,
+    LOCAL_FOLDER_NAME,
+    MODULES_FOLDER_NAME,
+    PROFILE_FILE_NAME,
+    TEMPLATES_FOLDER_NAME,
+    WIRED_FOLDER_NAME,
+)
+from baseline.launching.path_entry import MAC, Machine
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+BRAND = "brandx"
+BRAND_WITHOUT_FACTS = "brandy"
+FIXTURE_MODULE = Path(__file__).resolve().parent.parent / "__fixtures__" / "launch" / "brandx-launch"
+LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME)
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def fixture_launch_facts() -> dict:
+    """Read the launch facts that the fixture module hands from its own connectors file."""
+    spec = importlib.util.spec_from_file_location("fixture_launch_connectors", FIXTURE_MODULE / "wiring" / BRAND / "connectors.py")
+    connectors = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(connectors)
+    return dict(connectors.LAUNCH_FACTS)
+
+
+# VARIABLES ---------------------------------------------------------------- #
+
+FIXTURE_FACTS = fixture_launch_facts()
+
+# CORE - TEST CASE ---------------------------------------------------------------- #
+
+
+class TemporaryEngineTestCase(unittest.TestCase):
+    """Each test has a temporary engine root (links to the real code, its own engine's profile and `.local/`), a temporary home that `HOME` names too, and a temporary folder of programs as the whole of `PATH`."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.base = Path(os.path.abspath(temporary.name))
+        self.home = self.base / "home"
+        self.programs = self.base / "programs"
+        for folder in (self.home, self.programs):
+            folder.mkdir()
+        self.engine = link_engine_parts(self.base / "engine", LINKED_PARTS)
+        shutil.copytree(FIXTURE_MODULE, self.engine / MODULES_FOLDER_NAME / FIXTURE_MODULE.name, ignore=shutil.ignore_patterns("__pycache__"))
+        write_stock_profile(self.engine, [(FIXTURE_MODULE.name, f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}")])
+        patcher = mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home), "PATH": str(self.programs)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def machine(self) -> Machine:
+        """Describe the temporary machine."""
+        return Machine(MAC, self.home, "/bin/zsh", refuse_windows_shell)
+
+    def make_profile(self, folder: Path, data: dict) -> Path:
+        """Write a profile file into a folder."""
+        write_json(folder / PROFILE_FILE_NAME, data)
+        return folder
+
+    def wired_folder(self, profile: Path, name: str, brand: str = BRAND) -> Path:
+        """Give a wired folder of a profile."""
+        return profile / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME / brand / name
