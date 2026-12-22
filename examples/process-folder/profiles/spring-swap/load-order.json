@@ -1,8 +1,0 @@
-{
-  "modules": [
-    { "path": "../../modules/swap-organizer", "after": "engine:modules/content" },
-    { "path": "engine:modules/flows", "options": { "default_flow": "swap-day" } },
-    { "path": "engine:modules/authoring", "options": { "features": { "study": false } } },
-    { "path": "engine:modules/usage", "remove": true }
-  ]
-}

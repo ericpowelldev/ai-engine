@@ -6,10 +6,14 @@ import unittest
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from baseline.__tests__.engine_test_helpers import module_text_of
-from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
+from baseline.__tests__.engine_test_helpers import module_text_of, write_json, write_text
+from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
+from baseline.features.wired_folder.places import places_of
+from baseline.file_names import PLACES_PATH
 from lib.audits.findings import render_finding
+from lib.files.files import render_json_object
+from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 AUDIT_FOLDER = MODULE_FOLDER / "features" / "audits"
@@ -64,7 +68,7 @@ EXPECTED = {
         "content/skills/study/README.md:8: the file docs/absent.md is not a file",
     ],
     "repeated_functions": ["features/checked/twin.py:4: the function twice_the_gains has the same body as features/weights/twin.py:4", "features/weights/twin.py:4: the function double_positive"],
-    "unused_options": ["module.json: no code of the module names the option loaves"],
+    "unused_options": ["module.json: no code of the module names the option weights.loaves"],
     "work_markers": ["README.md:3"],
     "writing": ["docs/dashes.md:1: an em-dash"],
 }
@@ -149,6 +153,18 @@ class ModuleAuditsTest(unittest.TestCase):
     def test_validity_gives_the_wiring_issue_of_a_module_that_the_profile_does_not_load(self) -> None:
         self.assertTrue(any("loose" in line for line in faulty_lines["validity"]), faulty_lines["validity"])
 
+    def test_validity_reports_a_module_that_the_order_of_a_projects_profile_leaves_out(self) -> None:
+        own = audit_session_case.make_audit_session([HANDLER, CLEAN])
+        self.addCleanup(own.temporary.cleanup)
+        project = own.root / "cakes" / ".profile"
+        write_json(project / "profile.json", {"load_order": ["maintenance", f"agent-{BRAND}"]})
+        profile, engine = Path(own.environ[PROFILE_FOLDER_VARIABLE]), Path(own.environ[ENGINE_ROOT_VARIABLE])
+        loaded = (own.modules[HANDLER], own.modules[CLEAN], own.root / "modules" / f"agent-{BRAND}", MODULE_FOLDER)
+        folders = {path_key(folder): folder for folder in loaded}
+        write_text(own.wired / PLACES_PATH, render_json_object(places_of(profile, engine, folders, project).to_dict()))
+        found = lines_of(own.modules[CLEAN], "validity", environ=own.environ)
+        self.assertTrue(any(wired_copy.NOT_LOADED in line for line in found.get("validity", [])), found)
+
     def test_validity_checks_what_is_off_whether_the_module_is_listed_or_not(self) -> None:
         listed = audit_session_case.make_audit_session([HANDLER, OFF], disabled=[OFF])
         self.addCleanup(listed.temporary.cleanup)
@@ -202,7 +218,7 @@ class ModuleAuditsTest(unittest.TestCase):
         own = audit_session_case.make_audit_session([HANDLER, CLEAN])
         self.addCleanup(own.temporary.cleanup)
         module = own.modules[FAULTY]
-        marked = "<!-- when: loaves=2 -->\nBake a second loaf.\n<!-- /when -->\n"
+        marked = "<!-- when: weights.loaves=2 -->\nBake a second loaf.\n<!-- /when -->\n"
         (module / "docs" / "marked.md").write_text(marked, encoding="utf-8")
         self.assertIn("unused_options", lines_of(module, "unused_options", environ=own.environ))
         skill = module / "content" / "skills" / "study" / "README.md"

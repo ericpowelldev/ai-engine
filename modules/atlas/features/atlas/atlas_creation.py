@@ -44,6 +44,8 @@ REMINDERS_NAME = "agent-reminders.md"
 CARD_TEMPLATE_NAME = "card.md"
 LOG_TEMPLATE_NAME = "log.md"
 ROOT_TEMPLATE_NAMES = (README_NAME, ENTRY_DOCUMENT_NAME)
+# The short name by which an atlas's profile names this module.
+MODULE_NAME = "engine-atlas"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -54,9 +56,10 @@ def render_template(file_name: str, **values: str) -> str:
 
 
 def write_profile(folder: Path, name: str, project: str, module_folder: str, engine_root: str) -> None:
-    """Write the atlas's profile: its name and description, and the load order entry of this module that names its project."""
-    entry = {"path": path_text(module_folder, str(project_profile_folder_of(folder)), engine_root), "options": {"project": project}}
-    create_project_profile(folder, name, f"The atlas of the project {project}.", [entry])
+    """Write the atlas's profile: its name and description, this module's name and path, and the configuration of it that names the project."""
+    modules = {MODULE_NAME: path_text(module_folder, str(project_profile_folder_of(folder)), engine_root)}
+    configuration = {MODULE_NAME: {"options": {"project": project}}}
+    create_project_profile(folder, name, f"The atlas of the project {project}.", modules=modules, configuration=configuration)
 
 
 def write_own_module(folder: Path, name: str, engine_root: str, home_folder: str) -> None:

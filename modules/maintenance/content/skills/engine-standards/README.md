@@ -12,13 +12,13 @@ How the engine's own files are written. The scripted audits of the skill `audit-
 
 A file of the engine speaks only of the engine and what it does. It holds nothing personal: no person's name, mail address, home folder, or user name in a remote address. Examples and tests use invented names, and mail addresses at a domain reserved for examples. No file holds a host name or a folder path that one machine records, and a path in code is built from where the code runs.
 
-The engine names no other engine and no other product. Code or words of one brand of agent sit only in a module's `wiring/<brand>/` and the tests and fixtures that mirror it, and no brand is a default anywhere. A brand's own module, `agent-<brand>`, is named where a path or a load order needs it.
+The engine names no other engine and no other product. Code or words of one brand of agent sit only in a module's `wiring/<brand>/` and the tests and fixtures that mirror it, and no brand is a default anywhere. A brand's own module, `agent-<brand>`, is named where a path or a profile needs it.
 
 Each concept has one name. A part that is renamed or removed leaves no trace of its old name, and nothing supports an older name or form: no shim, alias, fallback, or migration. No file holds an em-dash.
 
 ## Modules
 
-A module is a folder with a `module.json`, with its content in `content/<type>/`, its code in `features/<topic>/`, and a switch for each feature in `features` of `module.json`. A default value is stated once, in the `module.json` of its module, and code reads it from there. Whether a module loads is said only by a load order entry.
+A module is a folder with a `module.json`, with its content in `content/<type>/`, its code in `features/<topic>/`, and a switch for each feature in `features` of `module.json`. A default value is stated once, in the `module.json` of its module, and code reads it from there. A module with several features holds each option under the feature that owns it, as `options.<feature>.<option>`, and `envs` lists each env that a text of the module names. Whether a module loads is said only by a profile, in `load_order` and `configuration`.
 
 A module may name another module, for example to amend its skill or carry a marker for it, without depending on it; it imports no other module's code. What modules share goes through the forms of the library's `forms/` and through the library.
 

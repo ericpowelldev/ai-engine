@@ -1,4 +1,4 @@
-"""Write connector: writes the definition file of the worker of each tier, and of the explorer, in the folder of Claude's agents, with the parts that each tier carries."""
+"""Last connector: writes the definition file of the worker of each tier, and of the explorer, in the folder of Claude's agents, with the parts that each tier carries."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,10 +7,10 @@ from __future__ import annotations
 import json
 from typing import List
 
-from lib.options.settings_file import add_issue
+from lib.options.settings_file import add_issue, read_group
 
 from ..shared.tier_guidance import EXPLORER_PURPOSE, EXPLORER_TIER, TIER_PURPOSES
-from ..shared.tier_parts import tier_texts
+from ..shared.tier_parts import OPTION_GROUP, tier_texts
 from .tier_models import EFFORT_KEY, MODEL_KEY, tier_models
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -59,9 +59,10 @@ def explorer_text(entry: dict, texts: List[str]) -> str:
 
 
 def write_worker_definitions(context) -> None:
-    """Write the definition of each tier's worker that has a model and a usable entry of the option `tier_content_types`, and the explorer when its tier has both, reporting each problem of the options or the handed parts."""
+    """Write the definition of each tier's worker that has a model and a usable entry of the option `tiers.tier_content_types`, and the explorer when its tier has both, reporting each problem of the options or the handed parts."""
     texts = tier_texts(context)
-    models, problems = tier_models(context.options, context.brand, context.option_defaults)
+    options, defaults = read_group(context, OPTION_GROUP, reports=False)
+    models, problems = tier_models(options, context.brand, defaults)
     for problem in problems:
         add_issue(context, problem)
     for tier, entry in models.items():

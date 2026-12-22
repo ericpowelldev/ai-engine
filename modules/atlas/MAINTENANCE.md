@@ -18,7 +18,7 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 ## Forms that others rely on
 
 - It hands a part for the orientation report (`lib/forms/orientation_report_part.py`) that names its script `atlas` with the action `orientation`. A module that reads that form runs it in the folder the session started in.
-- The settings of an atlas are the options of this module's entry in the atlas's `.profile/load-order.json`, the entry whose path reaches this module's folder.
+- The settings of an atlas are the `options` of this module's `configuration` in the atlas's `.profile/profile.json`, under a name that `modules` gives to this module's folder.
 - The amendments `content/amendments/wrap.md` and `content/amendments/cold-wrap.md` amend the part `Records` of the skills named `wrap` and `cold-wrap`, each of which must keep that part marked as amendable. It names the atlas script in plain words, since a placeholder for a script is filled with the scripts of the module that brings the amended text.
 - A tooling of an outside type is written `{"module": <path>, "script": <script name>}`: a script that the `module.json` of the module at that path names, started with the action's arguments and `--atlas <folder>`, and exiting with `LACKS_EXIT_CODE` of `features/atlas/scripts/atlas.py` when it lacks the action.
 

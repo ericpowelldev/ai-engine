@@ -2,7 +2,7 @@
 
 The work of a community seed library: its instructions and terms for every session, the rules of cataloguing, a skill that prints labels, a skill that logs returned seeds, a check on label files, seed varieties that a session loads when it needs them, a script that prints the library's status, and the settings of its sessions.
 
-- `module.json` declares the module, its options, its features, its content-type `varieties`, and its script.
+- `module.json` declares the module, its features, its options, its envs, its content-type `varieties`, and its script.
 - `content/` holds the module's content of the content-types `instructions`, `glossary`, `activities`, `skills`, `checks`, and `varieties`, the module's own, and its agent settings document in `settings/<brand>.json`.
 - `features/` holds the module's code, one folder per feature.
 - `audit/` holds `items.json`, what an audit of the module checks.
@@ -54,11 +54,11 @@ For each brand, `content/settings/<brand>.json` states them:
 
 - Reading the catalogue never asks first.
 - A session fetches no outside page.
-- The env `SEED_LIBRARY_SITE` of the profile reaches the session's own environment.
+- The env `SEED_LIBRARY_SITE` of the machine reaches the session's own environment.
 - The agent writes `feedbackSurveyState` itself, so a change to it is left unreported.
 
 ## Forms handed and read
 
 This module hands each variety as a skill, in the form `skill` of the engine's library (`lib/forms/forms.md`).
 
-The instructions fill the env `SEED_LIBRARY_SITE` of the profile, the library's public page.
+The instructions fill the env `SEED_LIBRARY_SITE`, the library's public page, which each machine states in a profile's `.local/env.json`.

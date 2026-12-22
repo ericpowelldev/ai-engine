@@ -1,8 +1,8 @@
-"""create_module.py: create a module from the template in a folder, and optionally add it to the load order of a profile.
+"""create_module.py: create a module from the template in a folder, and optionally name it in a profile, last in its load order.
 
 Usage: engine.py create-module --folder <folder> --name <name> [--profile <profile folder>]
 
-It prints what it created and, when a profile is named, the entry it added to that profile's load order. It exits 1 with the problem when it creates nothing.
+It prints what it created and, when a profile is named, the short name it added to that profile. It exits 1 with the problem when it creates nothing.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -30,7 +30,7 @@ def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}", description="Create a module from the template.", allow_abbrev=False)
     parser.add_argument("--folder", required=True, help="the folder to create the module in (its parent must exist)")
     parser.add_argument("--name", required=True, help="the module's label, written as name in its module.json")
-    parser.add_argument("--profile", help="a profile folder whose load order gets an entry for the module")
+    parser.add_argument("--profile", help="a profile folder whose profile.json names the module, last in its load order")
     return parser.parse_args(argv)
 
 
@@ -45,14 +45,14 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     if home_folder is None:
         say(SCRIPT_NAME, "the home folder is not known")
         return FAILURE_EXIT_CODE
-    result = create_module(arguments.folder, arguments.name, arguments.profile, home_folder=home_folder)
+    result = create_module(arguments.folder, arguments.name, arguments.profile, home_folder=home_folder, environ=environ)
     if result.problems:
         for problem in result.problems:
             say(SCRIPT_NAME, problem)
         return FAILURE_EXIT_CODE
     print(f"Created the module in {os.path.abspath(arguments.folder)}")
-    if result.entry is not None:
-        print(f"Added to the load order of {os.path.abspath(arguments.profile)}: path {result.entry['path']}")
+    if result.short_name:
+        print(f"Added to the profile {os.path.abspath(arguments.profile)}: {result.short_name}")
     return 0
 
 

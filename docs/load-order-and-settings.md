@@ -1,109 +1,181 @@
 # Load order and settings
 
-A profile states which modules load, in which order, and with which settings in its `load-order.json`, and named values in its `envs.json`. Both are laid over what the profile inherits, so a profile states only what differs.
+A profile states in its `profile.json` which modules it names, in which order they load, and with which settings. It is laid over what the profile inherits, so a profile states only what differs. It is the same on every machine: what differs between machines goes in envs, in `.local/env.json`.
 
-## The load order
+## The profile file
 
 ```json
 {
-  "modules": [
-    { "path": "../../modules/seed-library", "options": { "label_style": "dated" }, "after": "engine:modules/content" },
-    { "path": "engine:modules/atlas", "enabled": false },
-    { "path": "engine:modules/workers", "options": { "hang_seconds": 900, "features": { "limits": false } } },
-    { "path": "engine:modules/statusline", "remove": true }
-  ]
+  "name": "seed-swap",
+  "description": "Everyday work of a community seed library.",
+  "extends": "../base",
+  "modules": {
+    "seed-library": "../../modules/seed-library",
+    "till": "{{ENV:PATH_SHOP_TILL}}"
+  },
+  "load_order": ["engine-content", "engine-checks", "...", "seed-library", "till"],
+  "configuration": {
+    "engine-atlas": { "enabled": false },
+    "till": { "enabled": "{{ENV:TILL_ON}}" },
+    "seed-library": { "options": { "label_style": "dated" } },
+    "engine-workers": { "features": { "limits": false }, "options": { "hang_check": { "hang_seconds": 900 } } }
+  }
 }
 ```
 
-A module that the load order lacks does not load. Where two modules bring the same thing, the later one wins.
+This profile builds on the profile in the sibling folder `base/`. It names two modules of its own, loads `engine-content` and `engine-checks` first, then every other inherited module, then its own two. It turns off `engine-atlas`, sets options of `seed-library` and `engine-workers`, and switches off one feature of `engine-workers`. Where the module `till` is, and whether it loads, differs between machines, so each machine states both in its `.local/env.json`:
 
-| Field of an entry | What it is | Default |
-|---|---|---|
-| `path` | The folder of the module, in one of the four forms of a path (below). Required | |
-| `enabled` | Whether the module loads. An entry that is off keeps its place in the list | `true` for an entry that introduces a module, else the inherited value |
-| `options` | The module's settings, laid over what is there | Nothing changes |
-| `after`, `before` | The path of a module to put this one right after or right before | A new entry goes last, and an entry laid over another keeps its place |
-| `remove` | `true` takes the module at this path out of the list. When the list has no such module, nothing happens | Nothing is removed |
+```json
+{
+  "envs": { "PATH_SHOP_TILL": "/Volumes/shop/till", "TILL_ON": true },
+  "secrets": { "SEED_LIBRARY_TOKEN": "<the secret value>" }
+}
+```
 
-The entries of a file are applied to the inherited list in the order written. An entry whose path reaches a listed module is laid over that module's entry, and any other introduces its module. Beside the list, `"inherit": false` makes the file replace the inherited list whole, with the options that it set for the baseline too.
+The fields `name`, `description`, and `extends` are the profile's own (`profiles.md`). The others are described below.
 
-**The baseline** is the first module of every profile. A load order need not list it, and cannot turn it off, move it, or remove it. An entry with the path `engine:baseline` sets its options. Its features are fixed.
+## Names
+
+`modules` gives a module's folder a short name: lowercase letters and digits joined by single hyphens. The name is a label for the profile's own text. It is turned into the folder at once, and everything after that goes by the folder.
+
+- **Names are inherited,** so a profile uses the names of the profiles beneath it. The engine's own profile names every stock module and the baseline, each with the prefix `engine-`. Give a module of your own a name without that prefix, so that the two never clash.
+- **Another folder for an inherited name:** the profile uses the new folder in its own `load_order` and `configuration`, with a wiring issue. What lies beneath keeps the old folder.
+- **A second name for a folder** that already has one, in the same file or beneath, is an alias of it. Two names for one folder in one file are a wiring issue, and both reach the folder.
+- **A named module that is in no load order** does not load, with a wiring issue.
+
+## The load order
+
+`load_order` is a list of names. Where two modules bring the same thing, the later one wins.
+
+- **Missing, `null`, or empty:** the inherited order.
+- **`"..."`** stands for every inherited module that the list does not name, in the inherited order. It stands once: a further one is ignored, with a wiring issue.
+- **Without `"..."`,** the list is the whole order. The inherited modules that it lacks do not load, and one wiring issue names them, leaving out each whose `enabled` is `false`.
+- **A name** that is unknown, or listed twice, is skipped, with a wiring issue.
+
+So a profile that adds a module writes `["...", "<name>"]`, and one that moves a module names it where it goes, on either side of `"..."`. A module that is left out of the order, or turned off in the configuration, does not load.
+
+**The baseline** is the first module of every profile and is fixed. A load order need not list it, and `engine-baseline` in a list is ignored, with a wiring issue.
 
 ### Paths
 
-A path is written in one of four forms, and in no other. The same forms hold for `after`, `before`, and `extends` (`profiles.md`).
+A path is written in one of four forms, and in no other. The same forms hold for `extends` (`profiles.md`).
 
 | Form | Example | Resolved |
 |---|---|---|
-| Relative | `../../modules/seed-library` | From the folder of the file that states it, so a path in `.local/load-order.json` is from `.local/` |
+| Relative | `../../modules/seed-library` | From the profile's folder |
 | Absolute | `/Volumes/shop/till` | As written |
 | Home | `~/process/modules/recipes` | From the home folder |
 | Engine | `engine:modules/usage` | From the engine's own folder, written with `/` |
 
-A path has no variables and no other named folders. Two paths are one module when they reach one folder, once `~` is expanded and links are followed.
+A path may hold the placeholder of an env (*Envs in a profile*, below), and has no other variables or named folders. Two paths are one module when they reach one folder, once `~` is expanded and links are followed.
 
-## The settings
+## The configuration
 
-A module's settings are its options and the switches of its features. Their defaults are in the module's `module.json`, and its README describes them. A value that no file states takes its default silently.
+`configuration` is an object by name. Each of its objects has any of these three fields, which mirror `module.json` (`modules.md`):
 
-- **An option** is set in `options.<option>` of the module's entry.
-- **A feature** is switched in `options.features.<feature>`, with `true` or `false` (`modules.md`, *Features*).
+| Field | What it is | When no profile states it |
+|---|---|---|
+| `enabled` | Whether the module loads. A module that is off keeps its place in the order | It loads |
+| `features` | Feature switches, `true` or `false` | The switches of the module's `module.json` |
+| `options` | The module's options | The defaults of the module's `module.json` |
+
+The baseline takes `options` only: it cannot be turned off, and its features are fixed.
+
+A module's settings are its options and the switches of its features. Their defaults are in its `module.json`, and its README describes them. A value that no file states takes its default silently.
+
+- **Options by feature:** a module with several features has each option of one feature under that feature's name, as `options.<feature>.<option>`. A module with one feature has its options flat.
 - **By content-type:** in a module that handles content-types, `limits` is an object by content-type, and so are some other options, as the module's README says:
 
 ```json
-{ "path": "engine:modules/content", "options": { "limits": { "skills": { "description_chars": 500 } } } }
+"engine-content": { "options": { "limits": { "skills": { "description_chars": 500 } } } }
 ```
 
-## The envs
+## Envs
+
+An env is a named value of one machine or of one person. Each profile of the chain can have envs in its `.local/env.json`:
 
 ```json
 {
   "envs": { "SEED_LIBRARY_SITE": "https://seed-library.example" },
-  "secret_envs": ["SEED_LIBRARY_TOKEN"]
+  "secrets": { "SEED_LIBRARY_TOKEN": "<the secret value>" }
 }
 ```
 
-| Part of `envs.json` | What it is |
-|---|---|
-| `envs` | Named text values that every script the engine runs through `engine.py run` gets as environment variables, and that a module's wiring can use, such as the placeholder `{{ENV:<name>}}` in a text (`content.md`) |
-| `secret_envs` | The names of the envs whose values are secrets |
+A value is a text, a number, `true`, `false`, or `null`. `.local/` belongs to one machine and is never shared, so the file holds paths that are valid there only, and every secret.
 
-- **Only scripts get them.** A launch sets no env into the agent's environment, so a secret never enters it.
-- **A secret's value** is also withheld from every module's wiring, so it never reaches a wired folder.
-- **The names in `secret_envs`** are joined from every file, so a profile adds secret names and never clears one that a profile beneath it names. A `secret_envs` that is not a list of texts makes every env a secret, with a warning.
-- **An env whose value is empty,** or a secret env that no file states, takes the value of the real environment variable of its name, as in a cloud session with no local file. When the environment lacks it too, the env is left out, with no issue.
-- **Each value is used as written.** A `~` or a relative path in it is not expanded.
-- **Never set for a script:** an env that would replace a variable of the session, or one of the machine that `MACHINE_VARIABLES` in `baseline/features/launching/variables.py` lists, compared without case. Neither is an env whose name is not letters, digits, and underscores with no digit first, or whose value holds a null character. Standard error has a line for each.
+An env is used in three places:
 
-## The local files
+- **Scripts** that the engine runs through `engine.py run` get every env as an environment variable, secrets included. Each is text, with `true` and `false` in lowercase, and is used as written: a `~` or a relative path in it is not expanded.
+- **A profile's values** can be filled from envs (*Envs in a profile*, below).
+- **Texts** that an agent reads, and agent settings documents, can be filled with `{{ENV:<name>}}` (`content.md`).
 
-`.local/load-order.json` and `.local/envs.json` have the same form as the shared files, and hold what belongs to one machine: a path that is valid there only, and every secret, since `.local/` is never shared:
+A module lists in `envs` of its `module.json` each env that its texts name, with a description (`modules.md`). An env that only a profile's value uses needs no listing.
 
-```json
-{
-  "modules": [
-    { "path": "/Volumes/shop/till", "after": "engine:modules/content" },
-    { "path": "~/process/modules/recipes", "options": { "api_key": "<the secret value>" } }
-  ]
-}
-```
+### Not set and empty
+
+An env is **not set** when no file has its name, or its value is `null`. It is **empty** when its value is `""`, which says that the machine lacks the thing.
+
+Either way, the env takes the value of the real environment variable of its name when that has one, as in a cloud session with no local file. Otherwise, a use of an env that is not set is a wiring issue, and a use of an empty one is silent.
+
+A value from the real environment is a text. Where it fills a whole value that replaces a number, `true`, or `false`, and in `enabled` and a feature switch, it is converted to that type. One that cannot be converted is left out, with a wiring issue.
+
+### Secrets
+
+An env is a secret when any file of the chain names it under `secrets`, or a loaded module declares it `secret` in its `module.json`, wherever its value comes from.
+
+- **Only scripts get a secret.** A launch sets no env into the agent's environment, so a secret never enters it.
+- **A secret's value** is withheld from every module's wiring, so it never reaches a wired folder.
+- **A secret is never filled** into a profile or a text. In a profile, the value that names it is left out, with a wiring issue.
+
+### Names a script never gets
+
+An env is not set for a script when it would replace a variable of the session, or one of the machine that `MACHINE_VARIABLES` in `baseline/features/launching/variables.py` lists, compared without case. Neither is an env whose name is not letters, digits, and underscores with no digit first, or whose value holds a null character. Standard error has a line for each.
+
+### Envs in a profile
+
+`{{ENV:<name>}}` works in every text value of `profile.json`: `name`, `description`, `extends`, a path, a name in `load_order`, `enabled`, a feature switch, and an option at any depth. It does not work in a key.
+
+- **A value that is only the placeholder** takes the env's value with its type. Inside a longer text, the value is written as text.
+- **An env without a value** leaves that value out, so the inherited one or the default holds. A module whose path has no value is skipped, and so is its place in the order. A `load_order` list keeps its other names. Any other list with such a value is left out whole.
+- **`extends`** is filled first, from the envs of the profiles read so far, from the launched one down to the one that states it.
+- **`name` and `description`** are filled last, once the secrets of every env file and of every loaded module are known: from the envs of the whole chain, and those of a project's profile with its own envs over them. A `name` whose env has no value is the folder's name.
+- **Everything else** is filled from the merged envs of every file. A value that was filled before its env was known to be a secret is a wiring issue.
+
+In a text and in an agent settings document, an env without a value becomes "not on this machine".
+
+## The order of resolution
+
+1. The chain, following each `extends`, then a project's profile (`project-profiles.md`).
+2. The merged envs of their `.local/env.json` files, and the secrets that those files name.
+3. The names to folders, `load_order`, and `enabled`.
+4. The `module.json` of each module that loads, with the envs and secrets it declares.
+5. Features and options.
+6. Texts.
+
+The lookup of a profile's brands (`brands.md`) follows the same order, with the environment.
 
 ## The order of merging
 
-Load orders, settings, and envs all merge in one order, from the weakest to the strongest:
+Configuration and envs merge from the weakest to the strongest:
 
-1. The defaults of each module's `module.json`.
-2. For each profile, from the engine's own profile to the launched one: its shared file, then its file in `.local/`.
-3. A project's profile laid over the launched one: its shared file, then its file in `.local/` (`project-profiles.md`).
+1. For configuration, the defaults of each module's `module.json`.
+2. Each profile, from the engine's own profile to the launched one: its `configuration`, and for envs its `.local/env.json`.
+3. A project's profile laid over the launched one (`project-profiles.md`).
 
-So a local file wins over the shared file of its own profile, and never over a profile that extends it.
+The load order of each profile is laid over the order beneath it in the same sequence.
 
-Settings and envs merge by one rule:
+Configuration and envs merge by one rule:
 
 - **An object** is merged key by key, to any depth.
 - **A list replaces the list beneath it whole,** and an empty list does too.
 - **`false` and `0`** are values, and replace.
 - **An empty value never replaces anything.** An empty text, an empty object, and `null` leave the value beneath them as it is.
+
+## A new machine
+
+`engine.py register` adds to each profile's `.local/env.json` every env that the profile's values or its loaded modules name and that no file of the chain states, as `null`, and a declared secret under `secrets`. It never changes a value that is there, and it prints each name that is not set, with its description. A project's profile gets its own names only. The names are added before the profile is wired.
+
+A module whose path is not set does not load, so the envs that it declares are not known yet. Fill in the values and run `register` again, as its output says.
 
 ## Seeing the result
 
@@ -114,7 +186,7 @@ python3 "<engine>/engine.py" load-order [--profile <profile folder>] [--project-
 It prints what is in effect for a profile, each part with the file or the module it comes from, and writes nothing. In a session, the profile is the session's unless the call names one. It shows:
 
 - the chain of profiles, and a project's profile laid over it.
-- each module in load order, with its features and its settings, and the entries that do not load, with the reason.
+- each module in load order, with its description, its features, and its settings, and the modules that do not load, with the reason.
 - the flow: the session's, when the profile is the session's and one is selected, else the option `default_flow`.
 - what each module's agent settings document enforces or ignores for the session's brand (`lib/forms/forms.md`).
 - the envs, with each secret hidden.
@@ -122,14 +194,15 @@ It prints what is in effect for a profile, each part with the file or the module
 
 ## Wiring issues
 
-The entry or the value is skipped or ignored, the wiring goes on, and the agent still starts.
+The part that is wrong is skipped or ignored, the wiring goes on, and the agent still starts.
 
-- An entry that is not an object, has no `path`, or reaches a folder with no `module.json`.
-- One path listed twice in one file: the later entry is laid over the earlier.
-- An `after` or `before` that names a module the list lacks, or the entry itself: the entry goes last. An entry that states both: `before` is ignored.
-- A field of the wrong form, such as an `enabled` that is not `true` or `false`, or `options` that is not an object.
-- An entry that tries to turn off, move, or remove the baseline, to place a module before it, or to switch one of its features.
-- A load order with `"inherit": false` that lacks a stock module of the engine's own profile: one line names the paths of those modules, since a later engine version may have added them.
+- A part of `profile.json` of the wrong form, such as a `load_order` that is not a list, an `enabled` that is not `true` or `false`, or `options` that is not an object.
+- A name of the wrong form, a path to a folder with no `module.json`, two names for one folder in one file, or an inherited name that is given another folder.
+- A named module that is in no load order.
+- In `load_order`: an unknown name, a name listed twice, a further `"..."`, or `engine-baseline`.
+- A list without `"..."` that lacks inherited modules that are not turned off: one issue names them all.
+- In `configuration`: an unknown name, an unknown field, or anything but `options` for `engine-baseline`.
+- A setting that is not an option of the module, also inside a feature's group, or a switch of a feature that it does not have, most often a typing mistake.
+- A use of an env that is not set, a secret named in a profile, or a value of the real environment that cannot be converted.
+- A text that names an env which no loaded module lists in `envs`.
 - A module written for another breaking version of the engine (`upkeep.md`). It still loads.
-- A setting that is not an option of the module, or a switch of a feature it does not have, most often a typing mistake.
-- A secret env whose value a shared `envs.json` states.

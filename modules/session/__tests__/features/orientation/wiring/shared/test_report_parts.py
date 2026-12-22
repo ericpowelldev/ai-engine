@@ -154,7 +154,7 @@ class ReportTest(unittest.TestCase):
 
     def test_options_of_the_wrong_kind_are_issues_and_then_every_part_shows_and_the_size_limit_takes_its_default(self) -> None:
         issues = Issues()
-        context = SimpleNamespace(module_key=MODULE_NAME, issues=issues, options={"shown_parts": "notes", "part_chars": -1}, option_defaults={"part_chars": 7})
+        context = SimpleNamespace(module_key=MODULE_NAME, issues=issues, options={"orientation": {"shown_parts": "notes", "part_chars": -1}}, option_defaults={"orientation": {"part_chars": 7, "shown_parts": []}})
         self.assertEqual((REPORT_PARTS.shown_parts_option(context), REPORT_PARTS.part_chars_option(context)), ([], 7))
         self.assertEqual([issue["source"] for issue in issues.as_dicts()], [f"module {MODULE_NAME}"] * 2)
 

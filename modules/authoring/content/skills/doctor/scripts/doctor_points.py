@@ -10,17 +10,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from baseline.features.wiring.wire_profile import wire_profile
-from baseline.file_names import WIRING_LOG_PATH, stock_profile_folder_of
+from baseline.features.entry.python_version import MINIMUM_PYTHON_VERSION
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY, load_record
 from baseline.features.launching.machine import bin_folder_of
 from baseline.features.profiles.brands import brands_of_profile
+from baseline.features.profiles.env_file import env_file_path
 from baseline.features.profiles.known import is_known_folder, read_known_profiles
+from baseline.features.profiles.named_envs import named_envs, unset_envs
 from baseline.features.profiles.resolve import ResolvedProfile
-from baseline.features.entry.python_version import MINIMUM_PYTHON_VERSION
 from baseline.features.wired_folder.location import wired_folder_of, wired_folders_in
 from baseline.features.wired_folder.log import read_log
+from baseline.features.wiring.wire_profile import wire_profile
+from baseline.file_names import WIRING_LOG_PATH, stock_profile_folder_of
 from lib.names.names import same_folder
 
 # TYPES ---------------------------------------------------------------- #
@@ -53,6 +55,7 @@ PYTHON_POINT = "Python"
 PROFILE_POINT = "profile"
 KNOWN_POINT = "known"
 LAUNCHERS_POINT = "launchers"
+ENVS_POINT = "envs"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -133,6 +136,16 @@ def profile_point(resolved: ResolvedProfile, issues: Issues) -> Point:
     return issues_point(PROFILE_POINT, issues, f"the profile {resolved.profile.name} resolves with no issue", repair)
 
 
+def envs_point(resolved: ResolvedProfile) -> Point:
+    """Check that each env that the profile names is set on this machine, an empty one counting as set."""
+    unset = unset_envs(resolved, named_envs(resolved))
+    if not unset:
+        return Point(ENVS_POINT, True, "each env that the profile names is set on this machine")
+    named = "; ".join(f"{name} ({description})" if description else name for name, description in unset.items())
+    file = env_file_path(resolved.profile.folder)
+    return Point(ENVS_POINT, False, f"not set: {named}. State each in {file}, as an empty text when this machine lacks the thing.")
+
+
 def known_point(engine_root: str, profile_folder: str) -> Point:
     """Check that the profile is one of the engine's known profiles."""
     known, lines = read_known_profiles(Path(engine_root))
@@ -209,6 +222,7 @@ def check_points(resolved: ResolvedProfile, resolve_issues: Issues, machine: Doc
     points = [
         python_point(),
         profile_point(resolved, resolve_issues),
+        envs_point(resolved),
         known_point(machine.engine_root, profile.folder),
         launchers_point(machine.engine_root, profile.folder, brands),
     ]

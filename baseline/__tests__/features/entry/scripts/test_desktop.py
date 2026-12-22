@@ -48,7 +48,7 @@ class TestDesktopScript(LaunchingTestCase):
         before = self.everything()
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            done = desktop_script.main(["--profile", str(profile), "--brand", "brandx"], str(self.root), self.environ)
+            done = desktop_script.main(["--profile", str(profile), "--brand", "brandx"], self.environ)
         self.assertEqual(done, 0)
         self.assertIn(str(wired_folder_of(profile, "brandx")), output.getvalue())
         self.assertEqual(self.everything(), before)
@@ -57,13 +57,13 @@ class TestDesktopScript(LaunchingTestCase):
     def test_the_script_refuses_an_unwired_profile(self) -> None:
         profile = self.wired("bakery", None)
         with contextlib.redirect_stderr(io.StringIO()):
-            done = desktop_script.main(["--profile", str(profile), "--brand", "brandx"], str(self.root), self.environ)
+            done = desktop_script.main(["--profile", str(profile), "--brand", "brandx"], self.environ)
         self.assertEqual(done, FAILURE_EXIT_CODE)
 
     def test_the_script_fails_when_the_home_folder_is_not_known(self) -> None:
         profile = self.wired("bakery", None)
         with contextlib.redirect_stderr(io.StringIO()):
-            done = desktop_script.main(["--profile", str(profile), "--brand", "brandx"], str(self.root), {})
+            done = desktop_script.main(["--profile", str(profile), "--brand", "brandx"], {})
         self.assertEqual(done, FAILURE_EXIT_CODE)
 
     def test_an_abbreviated_option_is_refused_and_the_usage_names_the_entry_script(self) -> None:

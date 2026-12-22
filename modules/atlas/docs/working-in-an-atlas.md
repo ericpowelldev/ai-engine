@@ -2,7 +2,7 @@
 
 ## The atlas
 
-An atlas is the place where the records of a project are tracked. A folder is an atlas when its profile, in `.profile/`, names a project in the settings of the atlas module. Its map of records says where each type of record is stored, and the atlas script keeps its tasks and its log.
+An atlas is the place where the records of a project are tracked. A folder is an atlas when its profile, in `.profile/`, names a project in the configuration of the atlas module. Its map of records says where each type of record is stored, and the atlas script keeps its tasks and its log.
 
 Three skills cover the work in an atlas:
 

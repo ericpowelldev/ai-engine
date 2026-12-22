@@ -14,8 +14,8 @@ import unittest
 from pathlib import Path
 from typing import Optional
 
-from baseline.__tests__.engine_test_helpers import link_engine_parts, write_json, write_stock_profile, write_text
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENVS_FILE_NAME, LIB_FOLDER_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME, WIRING_LOG_PATH
+from baseline.__tests__.engine_test_helpers import link_engine_parts, profile_parts, write_json, write_stock_profile, write_text
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, LIB_FOLDER_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME, WIRING_LOG_PATH
 from baseline.features.launching.variables import (
     BRAND_VARIABLE,
     LAUNCHED_WIRED_FOLDER_VARIABLE,
@@ -23,9 +23,12 @@ from baseline.features.launching.variables import (
     PROFILE_FOLDER_VARIABLE,
     PROJECT_PROFILE_FOLDER_VARIABLE,
     WIRED_FOLDER_VARIABLE,
+    session_environment,
 )
+from baseline.features.issues.issues import Issues
 from baseline.features.modules.declaration import BRAND_PLACEHOLDER
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
+from baseline.features.profiles.resolve import resolve_profile_envs
 from baseline.features.entry.scripts.run import main
 from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.wired_folder.places import places_of
@@ -115,7 +118,6 @@ class RunScriptTest(unittest.TestCase):
         os.symlink(os.path.join(cls.root, "outside.py"), os.path.join(cls.module, "tools", "escape.py"))
         cls.profile = os.path.join(cls.root, "profiles", "bakery")
         write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), {})
-        write_json(os.path.join(cls.profile, LOAD_ORDER_FILE_NAME), {"modules": []})
         cls.engine_path = f"{ENGINE_PATH_PREFIX}{MODULES_FOLDER_NAME}/baker"
         cls.relative_path = os.path.join("engine", MODULES_FOLDER_NAME, "baker")
         cls.link = os.path.join(cls.root, "baker-link")
@@ -244,8 +246,7 @@ class RunScriptTest(unittest.TestCase):
         for path in paths.values():
             write_text(os.path.join(module, path), WITNESS_SCRIPT)
         profile = os.path.join(self._output.name, "shop-profile")
-        write_json(os.path.join(profile, PROFILE_FILE_NAME), {})
-        write_json(os.path.join(profile, LOAD_ORDER_FILE_NAME), {"modules": [{"path": module, "options": {"features": {"update": False}}}]})
+        write_json(os.path.join(profile, PROFILE_FILE_NAME), profile_parts([{"path": module, "options": {"features": {"update": False}}}]))
         for script in ("pull", paths["pull"]):
             errors = io.StringIO()
             with self.subTest(script=script), contextlib.redirect_stderr(errors):
@@ -271,24 +272,21 @@ class RunScriptTest(unittest.TestCase):
                 self.assertEqual(START_FAILURE_EXIT_CODE, self.run_main([self.module, relative, self.output], self.environ()))
                 self.assertFalse(os.path.exists(self.output))
 
-    def envs_profile(self, shared: dict, local: Optional[dict] = None) -> str:
-        """Write a profile of its own with the envs files given, and give its folder."""
+    def envs_profile(self, envs: dict, secrets: Optional[dict] = None) -> str:
+        """Write a profile of its own with an env file that states the values given, and give its folder."""
         folder = os.path.join(self._output.name, "envs-profile")
         write_json(os.path.join(folder, PROFILE_FILE_NAME), {})
-        write_json(os.path.join(folder, LOAD_ORDER_FILE_NAME), {"modules": []})
-        write_json(os.path.join(folder, ENVS_FILE_NAME), shared)
-        if local is not None:
-            write_json(os.path.join(folder, LOCAL_FOLDER_NAME, ENVS_FILE_NAME), local)
+        write_json(os.path.join(folder, LOCAL_FOLDER_NAME, "env.json"), {"envs": envs, "secrets": secrets or {}})
         return folder
 
     def test_a_script_receives_every_env_of_the_profile_secrets_included(self) -> None:
-        folder = self.envs_profile({"envs": {"REGION": "south"}, "secret_envs": ["KEY"]}, {"envs": {"KEY": "abc"}})
+        folder = self.envs_profile({"REGION": "south"}, {"KEY": "abc"})
         self.assertEqual(0, self.run_main(["--profile", folder, self.module, "echo", self.output], self.environ()))
         environment = self.written()["environment"]
         self.assertEqual(("south", "abc"), (environment["REGION"], environment["KEY"]))
 
     def test_no_env_replaces_a_variable_of_the_machine_or_of_the_session(self) -> None:
-        folder = self.envs_profile({"envs": {"PATH": "/replaced", "HOME": "/replaced", PROFILE_FOLDER_VARIABLE: "/replaced", "KEPT": "yes"}})
+        folder = self.envs_profile({"PATH": "/replaced", "HOME": "/replaced", PROFILE_FOLDER_VARIABLE: "/replaced", "KEPT": "yes"})
         environ = self.environ()
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
@@ -302,9 +300,19 @@ class RunScriptTest(unittest.TestCase):
             self.assertIn(f"env {name} ", stderr.getvalue())
 
     def test_an_env_with_no_value_takes_the_real_environment_variable(self) -> None:
-        folder = self.envs_profile({"envs": {"TOKEN": ""}})
+        folder = self.envs_profile({"TOKEN": ""})
         self.assertEqual(0, self.run_main(["--profile", folder, self.module, "echo", self.output], self.environ(TOKEN="from the environment")))
         self.assertEqual("from the environment", self.written()["environment"]["TOKEN"])
+
+    def test_a_resolving_inside_the_script_reads_no_env_of_a_file_as_one_of_the_machine(self) -> None:
+        folder = self.envs_profile({"REGION": "south", "TOKEN": ""})
+        self.assertEqual(0, self.run_main(["--profile", folder, self.module, "echo", self.output], self.environ(TOKEN="from the environment")))
+        environment = self.written()["environment"]
+        inner = self.envs_profile({"REGION": None, "TOKEN": None})
+        envs = resolve_profile_envs(inner, None, self.engine, self.home, Issues(), environ=environment)
+        self.assertEqual((None, "from the environment"), (envs.value_of("REGION"), envs.value_of("TOKEN")))
+        launched = session_environment(environment, {})
+        self.assertEqual((None, "from the environment"), (launched.get("REGION"), launched.get("TOKEN")))
 
     def test_a_second_wired_folder_in_either_spelling_starts_nothing(self) -> None:
         wired = self.wired_folder("wired")
@@ -375,8 +383,7 @@ class RunBrandScriptTest(unittest.TestCase):
         write_text(os.path.join(cls.root, "outside", "check.py"), WITNESS_SCRIPT)
         os.symlink(os.path.join(cls.root, "outside"), os.path.join(module, "wiring", "brandz"))
         cls.profile = os.path.join(cls.root, "profiles", "bakery")
-        write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), {})
-        write_json(os.path.join(cls.profile, LOAD_ORDER_FILE_NAME), {"modules": [{"path": "../../modules/baker"}]})
+        write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), profile_parts([{"path": "../../modules/baker"}]))
 
     @classmethod
     def tearDownClass(cls) -> None:

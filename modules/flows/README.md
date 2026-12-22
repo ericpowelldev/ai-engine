@@ -1,4 +1,4 @@
-# flows
+# engine-flows
 
 A flow is a way of working, such as preparing a seed swap day, that a session works in. The architect selects it before the session starts, with the option `default_flow`, or in the session.
 

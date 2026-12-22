@@ -1,4 +1,4 @@
-# checks
+# engine-checks
 
 The module of the content-type `checks`: a check is a script that runs at one time of a session and answers one yes-or-no question about the action at hand, and a blocking finding stops the action. `docs/` holds one document per concept.
 

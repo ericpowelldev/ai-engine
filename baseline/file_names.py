@@ -10,11 +10,22 @@ import os
 
 # A profile
 PROFILE_FILE_NAME = "profile.json"
-LOAD_ORDER_FILE_NAME = "load-order.json"
-ENVS_FILE_NAME = "envs.json"
 
-# The key of the list of entries in a profile's load order file
-LOAD_ORDER_MODULES_KEY = "modules"
+# The keys of a profile file
+PROFILE_NAME_KEY = "name"
+PROFILE_DESCRIPTION_KEY = "description"
+PROFILE_EXTENDS_KEY = "extends"
+PROFILE_MODULES_KEY = "modules"
+PROFILE_LOAD_ORDER_KEY = "load_order"
+PROFILE_CONFIGURATION_KEY = "configuration"
+
+# The mark in a load order that stands for every inherited module that the list does not name
+INHERITED_MODULES_MARK = "..."
+
+# The envs of one machine, in a profile's `.local/`, and its two keys
+ENV_FILE_NAME = "env.json"
+ENVS_KEY = "envs"
+SECRETS_KEY = "secrets"
 
 # The folders inside a profile's `.local/`
 LOCAL_FOLDER_NAME = ".local"

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from baseline.features.issues.issues import Issues
-from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX, default_profile_name, path_text, read_profile_file, resolve_path
+from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX, default_profile_name, in_profile_order, path_text, read_profile_file, resolve_path
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -30,7 +30,6 @@ class ReadProfileFileTest(unittest.TestCase):
         self._temp = tempfile.TemporaryDirectory()
         self.addCleanup(self._temp.cleanup)
         self.root = os.path.abspath(self._temp.name)
-        self.home = os.path.join(self.root, "home")
         self.issues = Issues()
 
     def make(self, relative: str, text: Optional[str]) -> str:
@@ -43,13 +42,14 @@ class ReadProfileFileTest(unittest.TestCase):
 
     def read(self, folder: str):
         """Read the profile file of a folder."""
-        return read_profile_file(folder, self.home, self.root, self.issues)
+        return read_profile_file(folder, self.issues)
 
-    def test_reads_every_part(self) -> None:
-        folder = self.make("bakery", json.dumps({"name": "shop", "description": "Daily.", "extends": "../base"}))
+    def test_reads_every_part_as_stated(self) -> None:
+        parts = {"name": "shop", "description": "Daily.", "extends": "../base", "modules": {"till": "../till"}, "load_order": ["till"], "configuration": {"till": {"enabled": False}}}
+        folder = self.make("bakery", json.dumps(parts))
         profile = self.read(folder)
-        self.assertEqual((profile.name, profile.description), ("shop", "Daily."))
-        self.assertEqual(profile.extends, os.path.join(self.root, "base"))
+        self.assertEqual({key: getattr(profile, key) for key in parts}, parts)
+        self.assertEqual(profile.file, os.path.join(folder, "profile.json"))
         self.assertEqual(len(self.issues), 0)
 
     def test_name_falls_back_to_the_folder(self) -> None:
@@ -61,18 +61,7 @@ class ReadProfileFileTest(unittest.TestCase):
 
     def test_missing_parts_take_their_defaults(self) -> None:
         profile = self.read(self.make("bakery", "{}"))
-        self.assertEqual((profile.description, profile.extends), ("", None))
-
-    def test_extends_resolves_absolute_and_home_paths(self) -> None:
-        absolute = os.path.join(self.root, "elsewhere")
-        profile = self.read(self.make("a", json.dumps({"extends": absolute})))
-        self.assertEqual(profile.extends, absolute)
-        profile = self.read(self.make("b", json.dumps({"extends": "~/profiles/x"})))
-        self.assertEqual(profile.extends, os.path.join(self.home, "profiles", "x"))
-
-    def test_an_extends_in_the_engine_form_resolves_from_the_engines_folder(self) -> None:
-        profile = self.read(self.make("shop", json.dumps({"name": "shop", "extends": f"{ENGINE_PATH_PREFIX}profiles/base"})))
-        self.assertEqual(profile.extends, os.path.join(self.root, "profiles", "base"))
+        self.assertEqual((profile.description, profile.extends, profile.modules, profile.load_order, profile.configuration), ("", None, {}, [], {}))
 
     def test_a_missing_file_is_an_issue(self) -> None:
         self.assertIsNone(self.read(self.make("bare", None)))
@@ -83,11 +72,17 @@ class ReadProfileFileTest(unittest.TestCase):
         self.assertIsNone(self.read(self.make("b", "[1]")))
         self.assertEqual(len(self.issues), 2)
 
-    def test_wrongly_typed_parts_are_reported_and_ignored(self) -> None:
-        folder = self.make("a", json.dumps({"name": 3, "description": [], "extends": 5}))
+    def test_wrongly_typed_parts_and_unknown_fields_are_reported_and_ignored(self) -> None:
+        folder = self.make("a", json.dumps({"name": 3, "description": [], "extends": 5, "modules": [], "load_order": {}, "configuration": "x", "inherits": True}))
         profile = self.read(folder)
         self.assertEqual((profile.name, profile.description, profile.extends), ("a", "", None))
-        self.assertEqual(len(self.issues), 3)
+        self.assertEqual((profile.modules, profile.load_order, profile.configuration), ({}, [], {}))
+        self.assertEqual(len(self.issues), 7)
+
+
+class ProfileOrderTest(unittest.TestCase):
+    def test_the_parts_come_in_the_order_of_a_profile_and_any_other_last(self) -> None:
+        self.assertEqual(list(in_profile_order({"own": 1, "load_order": [], "extends": "x", "name": "a"})), ["name", "extends", "load_order", "own"])
 
 
 class ResolvePathTest(unittest.TestCase):

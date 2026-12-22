@@ -19,7 +19,7 @@ from lib.forms.worker_tiers import WORKER_TIERS
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 LIMITS_FOLDER = MODULE_FOLDER / "features" / "limits"
 FIXTURE_READER = MODULE_FOLDER / "__fixtures__" / "features" / "limits" / "list_reader.py"
-DEFAULT_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
+DEFAULT_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]["limits"]
 SMALLEST, LARGEST = WORKER_TIERS[0], WORKER_TIERS[-1]
 SESSION_ID = "session-1"
 WORKER_ID = "w1"

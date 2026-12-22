@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, wire_temporary_profile, wiring_file, write_json, write_text
+from baseline.features.placeholders.placeholders import NO_VALUE_TEXT
 from baseline.features.wiring.session_context import SessionEnvs
 from baseline.features.wiring.wire_profile import WireProfileResult
 
@@ -72,11 +73,11 @@ class ReadSettingsDocumentTest(unittest.TestCase):
                 found = self.read(text)
                 self.assertEqual((found.enforce, len(found.problems)), ([], 1))
 
-    def test_each_env_is_filled_at_any_depth_and_a_secret_or_missing_one_stays_with_a_problem(self) -> None:
+    def test_each_env_is_filled_at_any_depth_and_a_secret_stays_while_a_missing_one_says_so_each_with_a_problem(self) -> None:
         envs = SessionEnvs({"OVEN": "/oven", "KEY": "hidden"}, frozenset({"KEY"}))
         problems: list = []
         filled = DOCUMENTS.fill_envs({"{{ENV:OVEN}}": ["{{ENV:OVEN}}/a", {"b": "{{ENV:KEY}} {{ENV:NONE}}"}, 3]}, envs, problems)
-        self.assertEqual(filled, {"/oven": ["/oven/a", {"b": "{{ENV:KEY}} {{ENV:NONE}}"}, 3]})
+        self.assertEqual(filled, {"/oven": ["/oven/a", {"b": f"{{{{ENV:KEY}}}} {NO_VALUE_TEXT}"}, 3]})
         self.assertEqual(len(problems), 2)
         self.assertNotIn("hidden", " ".join(problems))
 
@@ -108,12 +109,12 @@ class SettingsWiringTest(unittest.TestCase):
 
     def test_a_set_model_is_written_as_the_model_key_and_an_absent_one_leaves_it_out(self) -> None:
         self.assertNotIn("model", self.read_settings(self.wire()))
-        result = self.wire(options={"model": "fast"})
+        result = self.wire(options={"settings": {"model": "fast"}})
         self.assertEqual(result.issues.as_dicts(), [])
         self.assertEqual(self.read_settings(result)["model"], "fast")
 
     def test_a_model_that_is_no_name_is_an_issue_and_leaves_the_key_out(self) -> None:
-        result = self.wire(options={"model": 7})
+        result = self.wire(options={"settings": {"model": 7}})
         self.assertEqual(len(result.issues.as_dicts()), 1)
         self.assertNotIn("model", self.read_settings(result))
 
@@ -190,7 +191,7 @@ class SettingsWiringTest(unittest.TestCase):
         self.assertEqual(settings["permissions"]["allow"], [*plain["permissions"]["allow"], "Read(/flour/**)"])
 
     def test_the_option_model_wins_over_a_document(self) -> None:
-        self.assertEqual(self.wire_over_hooks({"settings": {"model": "slow"}}, options={"model": "fast"})["model"], "fast")
+        self.assertEqual(self.wire_over_hooks({"settings": {"model": "slow"}}, options={"settings": {"model": "fast"}})["model"], "fast")
 
 
 if __name__ == "__main__":

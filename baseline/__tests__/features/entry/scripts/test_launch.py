@@ -17,7 +17,7 @@ from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import write_json, write_program
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, BRAND_WITHOUT_FACTS, FIXTURE_FACTS, TemporaryEngineTestCase
-from baseline.file_names import ENVS_FILE_NAME, LAUNCH_FACTS_PATH, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
+from baseline.file_names import LAUNCH_FACTS_PATH, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
 from baseline.features.launching.machine import MAC, WINDOWS
 from baseline.features.launching.variables import (
     BRAND_VARIABLE,
@@ -44,11 +44,9 @@ SECRET_VALUE = "secret-value-5f1c"
 # HELPERS ---------------------------------------------------------------- #
 
 
-def write_envs(profile: Path, envs: dict, secret_envs: Optional[List[str]] = None, local: bool = False) -> None:
-    """Write a profile's shared or `.local/` envs file holding only envs."""
-    folder = profile / LOCAL_FOLDER_NAME if local else profile
-    data = {"envs": envs} if secret_envs is None else {"envs": envs, "secret_envs": secret_envs}
-    write_json(folder / ENVS_FILE_NAME, data)
+def write_envs(profile: Path, envs: dict, secrets: Optional[dict] = None) -> None:
+    """Write a profile's `.local/env.json`."""
+    write_json(profile / LOCAL_FOLDER_NAME / "env.json", {"envs": envs, "secrets": secrets or {}})
 
 
 def files_holding(folder: Path, text: str) -> List[str]:
@@ -137,8 +135,7 @@ class LaunchTest(TemporaryEngineTestCase):
         self.assertNotIn(PROJECT_PROFILE_FOLDER_VARIABLE, self.started[0][2])
 
     def test_the_agent_receives_no_env_of_the_profile(self) -> None:
-        write_envs(self.profile, {PLAIN_ENV: "https://bakery.example"})
-        write_envs(self.profile, {SECRET_ENV: SECRET_VALUE}, [SECRET_ENV], local=True)
+        write_envs(self.profile, {PLAIN_ENV: "https://bakery.example"}, {SECRET_ENV: SECRET_VALUE})
         code, stderr = self.launch()
         self.assertEqual((code, stderr), (0, ""))
         environment = self.started[0][2]

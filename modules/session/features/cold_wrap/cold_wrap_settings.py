@@ -18,6 +18,9 @@ SETTINGS_FILE_NAME = "cold-wrap.json"
 
 IDLE_SECONDS = "idle_seconds"
 
+# The group of the module's options that holds those of the cold wrap.
+OPTION_GROUP = "cold_wrap"
+
 # The options of the module that the settings file carries, each with its check.
 OPTION_CHECKS: Dict[str, Callable[[Any], bool]] = {
     GIVE_UP_SECONDS: is_positive_number,

@@ -26,7 +26,7 @@ MODULE_NAME = path_key(MODULE_FOLDER)
 WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 BRAND = WIRING_FOLDER.name
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "on_demand" / "wiring" / "claude" / "seed-notes"
-DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
+DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]["on_demand"]
 SETTINGS_FILE_NAME = "settings.json"
 SESSION_ID = "session-1"
 # The settings that leave off the features of the module that write no part of loading on demand.
@@ -62,7 +62,7 @@ class LoadingWiringTest(unittest.TestCase):
 
     def wire(self, settings: Optional[dict] = None) -> WireProfileResult:
         """Wire the profile with the given settings of this module, the agent module installing no plugin."""
-        modules = [LoadedModule(MODULE_FOLDER, options={**LOADING_ONLY, **(settings or {})}), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND))]
+        modules = [LoadedModule(MODULE_FOLDER, options={**LOADING_ONLY, **({"on_demand": settings} if settings else {})}), LoadedModule(FIXTURE_MODULE), LoadedModule(agent_module_folder(BRAND))]
         wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="seeds")
         self.home, self.engine, self.profile = wiring.home, wiring.engine, wiring.profile
         return wiring.result
@@ -92,7 +92,7 @@ class LoadingWiringTest(unittest.TestCase):
         result = self.wire({"file_pointers": False, "guard": True, "prompt_line": False, "loaded_log": False, "loaded_log_keep_days": 0})
         found = [issue["message"] for issue in result.issues.as_dicts()]
         self.assertEqual(len(found), 2)
-        self.assertTrue(any("loaded_log_keep_days" in message for message in found))
+        self.assertTrue(any("on_demand.loaded_log_keep_days" in message for message in found))
         self.assertTrue(any("guard is off" in message for message in found))
         wired = result.wired_folder
         self.assertFalse((wired / "rules").exists())
@@ -103,7 +103,7 @@ class LoadingWiringTest(unittest.TestCase):
     def test_a_text_of_only_spaces_is_refused_and_the_default_applies(self) -> None:
         result = self.wire({"pointer_line": " "})
         [issue] = result.issues.as_dicts()
-        self.assertIn("pointer_line", issue["message"])
+        self.assertIn("on_demand.pointer_line", issue["message"])
         self.assertTrue(files_holding(result.wired_folder, DEFAULTS["pointer_line"].replace("{name}", "cataloguing")))
 
     # The Hooks As Claude Runs Them //

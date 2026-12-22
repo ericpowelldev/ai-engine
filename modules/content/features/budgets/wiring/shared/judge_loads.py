@@ -30,7 +30,7 @@ def loads_file_data(judged: Sequence[Dict[str, Any]], totals: Sequence[Dict[str,
 
 def judge_loads(context) -> None:
     """Report each option of the wrong form, which takes its default, then each load and each always-on text over its limit less the headroom, and write every judged load to the loads file, which holds an empty list when nothing was measured."""
-    options = read_options(context, limits.OPTION_CHECKS)
+    options = read_options(context, limits.OPTION_CHECKS, group=limits.OPTION_GROUP)
     headroom = options[limits.HEADROOM_PERCENT_OPTION]
     loads = context.measured_loads or ()
     modules = {module.key: module for module in context.modules}

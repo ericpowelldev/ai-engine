@@ -1,14 +1,16 @@
 {
-  "name": "statusline",
+  "name": "engine-statusline",
+  "description": "The status line of a session: a row of groups, its own and those that loaded modules hand, with the context and the rate limits in use among them.",
   "engine_version": "1.0.0",
-  "options": {
-    "groups": []
-  },
   "features": {
     "line": true,
     "limits": true
   },
-  "content_types": [],
+  "options": {
+    "line": {
+      "groups": []
+    }
+  },
   "scripts": {
     "limits-line": "features/limits/wiring/{brand}/figures.py",
     "status-line": "features/line/wiring/{brand}/status_adapter.py"

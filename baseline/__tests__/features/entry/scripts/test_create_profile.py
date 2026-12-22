@@ -13,7 +13,7 @@ import unittest
 from baseline.__tests__.features.creating.creating_test_case import CreatingTestCase
 from baseline.__tests__.engine_test_helpers import write_agent_module, write_stock_profile
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, BRAND_WITHOUT_FACTS, FIXTURE_MODULE
-from baseline.file_names import ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULES_FOLDER_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
+from baseline.file_names import MODULES_FOLDER_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
 from baseline.features.launching.launchers import LAUNCHERS_KEY, PROFILE_KEY, launcher_clash_line, load_record
 from baseline.features.launching.machine import bin_folder_of
 from baseline.features.profiles.profile_file import path_text
@@ -43,7 +43,6 @@ class CreateProfileScriptTest(CreatingTestCase):
         folder = self.profiles / "bakery"
         code, output, stderr = self.create("--folder", str(folder), "--name", "bakery")
         self.assertEqual((code, stderr), (0, ""))
-        self.assertTrue((folder / LOAD_ORDER_FILE_NAME).is_file() and (folder / ENVS_FILE_NAME).is_file())
         profile = self.read_profile(folder)
         self.assertEqual(profile["name"], "bakery")
         self.assertNotIn("extends", profile)

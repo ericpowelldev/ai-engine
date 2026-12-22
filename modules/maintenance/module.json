@@ -1,21 +1,20 @@
 {
-  "name": "maintenance",
+  "name": "engine-maintenance",
+  "description": "Auditing a module or the engine, and the tools for maintaining the engine.",
   "engine_version": "1.0.0",
-  "options": {
-    "area_chars": 300000,
-    "scripted_audits": {},
-    "test_timeout_seconds": 120,
-    "tiers": {
-      "reader": "xl",
-      "verifier": "xl"
-    }
-  },
   "features": {
     "audits": true,
     "module_audit": true,
     "engine_audit": false
   },
-  "content_types": [],
+  "options": {
+    "audits": {
+      "area_chars": 300000,
+      "scripted_audits": {},
+      "test_timeout_seconds": 120,
+      "tiers": { "reader": "xl", "verifier": "xl" }
+    }
+  },
   "scripts": {
     "audits": "features/audits/scripts/audits.py",
     "changelog": "features/engine_audit/scripts/changelog.py",

@@ -16,7 +16,7 @@ The next start of any launcher is on the new version. `changelog.md` at the engi
 
 A version with a new breaking number can change a form that profiles and modules rely on:
 
-- **A profile** states no engine version, and gets the stock modules of the new version, in their tested order, by itself. A load order with `"inherit": false` is the exception: it gets a warning that names the path of each stock module it lacks.
+- **A profile** states no engine version, and gets the stock modules of the new version by itself. A `load_order` without `"..."` is the exception: one wiring issue names the inherited modules it lacks, leaving out those that are turned off.
 - **A module** states the engine version it was written for, in `engine_version` of its `module.json`. A module written for another breaking version still loads, with a wiring issue that names both versions. Once the module is updated by what the changelog says, set its `engine_version` to the engine's.
 
 ## The doctor
@@ -46,6 +46,6 @@ A line that the architect added for a desktop app (`profiles.md`, *A desktop app
 
 ## Moving and removing
 
-- **Removing a profile:** unwire it, then delete its folder. Its entry in the known profiles is removed at the next read of the list, and so are the launchers of a profile whose folder is gone.
+- **Removing a profile:** unwire it, then delete its folder, with the `.local/env.json` in it. Its entry in the known profiles is removed at the next read of the list, and so are the launchers of a profile whose folder is gone.
 - **Moving a profile:** unwire it, move its folder, then run `register` on the new folder. Its launchers hold the profile's path, so they are written again.
 - **Moving the engine:** run `unwire --all`, move the engine's folder, then run `register` on each folder of profiles from the engine's new place. `register` also prints the line that puts the launcher folder's new place on the machine's path, which replaces the line added for the old place.

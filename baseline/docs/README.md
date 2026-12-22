@@ -10,7 +10,7 @@ The code sits in `baseline/features/`, one folder per mechanism:
 |---|---|---|
 | `entry/` | The scripts that `engine.py` runs by their words, and the helpers they share | `scripts.md` |
 | `creating/` | Creates a profile or a module from the engine's templates, and writes a project's `.profile/` | `scripts.md` |
-| `profiles/` | Reads a profile: its chain, its load order, its settings, its envs, and the known profiles | `profiles.md` |
+| `profiles/` | Reads a profile: its chain, its load order, its configuration, its envs, and the known profiles | `profiles.md` |
 | `modules/` | Reads a `module.json`, checks the engine version it was written for, and imports a module's code | `profiles.md`, `connectors.md` |
 | `wiring/` | Runs the loaded modules' connectors for one brand through the phases | `connectors.md` |
 | `issues/` | Collects the wiring issues | `connectors.md` |

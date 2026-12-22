@@ -13,7 +13,7 @@ from lib.audits.findings import Finding
 
 from .audit_context import AuditContext
 from .module_audits import MODULE_AUDITS, SESSION_AUDITS
-from .runner_settings import SCRIPTED_AUDITS_OPTION, TIMEOUT_OPTION, count_problems
+from .runner_settings import SCRIPTED_AUDITS_OPTION, TIMEOUT_OPTION, audit_options, count_problems
 from .session import own_settings, read_session
 from .shared_audits import SHARED_AUDITS, Audit
 from .target import AuditTarget, choose_target
@@ -77,8 +77,9 @@ def find_findings(
     problems = count_problems(settings, [TIMEOUT_OPTION])
     if problems:
         return None, problems[0]
+    options = audit_options(settings)
     session, session_problem = read_session(environ)
     engine_root = target.folder if target.is_engine else Path(root or (session.places.engine_root if session is not None else script_engine_root(environ))).resolve()
-    context = AuditContext(target, engine_root, session, settings[TIMEOUT_OPTION], session_problem, tuple(Path(limit).resolve() for limit in limits))
-    audits = audits_to_run(target, named, settings.get(SCRIPTED_AUDITS_OPTION))
+    context = AuditContext(target, engine_root, session, options[TIMEOUT_OPTION], session_problem, tuple(Path(limit).resolve() for limit in limits))
+    audits = audits_to_run(target, named, options.get(SCRIPTED_AUDITS_OPTION))
     return [finding for name, audit in audits.items() for finding in run_audit(name, audit, context)], ""

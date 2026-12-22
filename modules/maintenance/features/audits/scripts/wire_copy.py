@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
@@ -19,7 +20,7 @@ from baseline.features.launching.variables import BRAND_VARIABLE
 
 from ..session import read_session
 from ..target import resolve_target
-from ..wired_copy import copy_profile, every_feature_entry, issue_lines, profile_settings_entry, resolve_copy, set_copy_entry, wire_copy
+from ..wired_copy import copy_profile, every_feature_configuration, issue_lines, profile_settings_configuration, resolve_copy, set_copy_module, wire_copy
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -53,10 +54,10 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
         return USAGE_EXIT_CODE
     try:
         engine_root = session.places.engine_root
-        with copy_profile(session) as folder:
+        with copy_profile(session, Path(engine_root)) as folder:
             loaded = resolve_copy(folder, session, engine_root, None).modules
-            if profile_settings_entry(loaded, target) is not None:
-                set_copy_entry(folder, every_feature_entry(target))
+            if profile_settings_configuration(loaded, target) is not None:
+                set_copy_module(folder, target.folder, every_feature_configuration(target), session, Path(engine_root))
             result = wire_copy(folder, session, engine_root, session.brand)
     except (OSError, ValueError) as error:
         say(SCRIPT_NAME, f"the copy cannot be wired for {session.brand}: {error}")

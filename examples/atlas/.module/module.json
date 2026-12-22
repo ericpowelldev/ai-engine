@@ -1,7 +1,5 @@
 {
   "name": "spring-swap-atlas",
-  "engine_version": "1.0.0",
-  "options": {},
-  "content_types": [],
-  "scripts": {}
+  "description": "What only the atlas of the spring swap needs: its instructions.",
+  "engine_version": "1.0.0"
 }

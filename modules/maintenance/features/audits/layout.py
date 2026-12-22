@@ -13,7 +13,7 @@ from baseline.features.amendments.validate import AMENDMENTS_TYPE
 from baseline.features.content.item_feature import stated_fields
 from baseline.features.creating.module import TEMPLATE_PARTS
 from baseline.features.issues.issues import Issues
-from baseline.features.modules.declaration import BRAND_PLACEHOLDER, FEATURE_KEY, FEATURES_FOLDER_NAME, FEATURES_KEY, read_declaration
+from baseline.features.modules.declaration import BRAND_PLACEHOLDER, FEATURE_KEY, FEATURES_FOLDER_NAME, FEATURES_KEY, MODULE_FIELDS, read_declaration
 from baseline.features.modules.engine_version import read_engine_version
 from baseline.file_names import BASELINE_FOLDER_NAME, MODULE_FILE_NAME
 from lib.audits.file_name_literals import NAMES_FILE_LABEL
@@ -37,7 +37,6 @@ Problem = Tuple[str, str]
 
 LAYOUT = "layout"
 CONTENT_FOLDER = "content"
-DECLARED_FIELDS = ("content_types", "engine_version", FEATURES_KEY, "name", "options", "scripts")
 MAINTENANCE_FILE = "MAINTENANCE.md"
 REQUIRED_FILES = (MODULE_FILE_NAME, README_FILE, MAINTENANCE_FILE)
 DOCS_FOLDER = "docs"
@@ -84,7 +83,7 @@ def root_problems(folder: Path) -> Iterator[Problem]:
 def declaration_problems(folder: Path) -> Iterator[Problem]:
     """Find each field of `module.json` that a module never has, and each script it names that is no file of the module."""
     declared = declared_object(folder)
-    for field in sorted(set(declared) - set(DECLARED_FIELDS)):
+    for field in sorted(set(declared) - set(MODULE_FIELDS)):
         yield MODULE_FILE_NAME, f"a module has no field {field}"
     scripts = declared.get("scripts")
     for name, path in (scripts.items() if isinstance(scripts, dict) else ()):

@@ -2,7 +2,7 @@
 
 An audit's finding is a candidate that a person judges. Each prints as `<audit>: <file>:<line>: <what it found>`.
 
-The option `scripted_audits` leaves an audit out of a run that names none, as in `{"tests": false}`, and a run that names it with `--audit` runs it anyway. `machine_paths` and `personal_data` run in every such run on the engine, whatever the option says.
+The option `audits.scripted_audits` leaves an audit out of a run that names none, as in `{"tests": false}`, and a run that names it with `--audit` runs it anyway. `machine_paths` and `personal_data` run in every such run on the engine, whatever the option says.
 
 ## Of a module and of the engine
 
@@ -32,8 +32,8 @@ The option `scripted_audits` leaves an audit out of a run that names none, as in
 | `module_imports` | A line that loads code of another module |
 | `name_clashes` | A name of the module's content, what is off included, that another loaded module defines for the same content-type |
 | `options_table` | A generated table of options in the `README.md` that differs from `module.json` |
-| `references` | A placeholder of a text in `content/`, whatever the profile loads, that names nothing: a `SKILL` that names no skill of a loaded module with every feature on, for any of the session's brands on any platform, a text name with `--` included, a `SCRIPT` that is no script of the item or the module, a `FILE` or an `INCLUDE` that is no file of them or has no such heading, an `ENV` that the profile lacks or that is a secret, and any of these inside an included section. A code fence is passed over. The files and scripts that an amendment names are left to `validity`, since they are those of the text it changes. Without a session, the skills and the envs are not judged, and one line says so |
-| `tests` | A test file that fails or runs over the option `test_timeout_seconds` |
+| `references` | A placeholder of a text in `content/`, whatever the profile loads, that names nothing: a `SKILL` that names no skill of a loaded module with every feature on, for any of the session's brands on any platform, a text name with `--` included, a `SCRIPT` that is no script of the item or the module, a `FILE` or an `INCLUDE` that is no file of them or has no such heading, an `ENV` that is not set for the profile, that no loaded module lists in its `envs`, or that is a secret, and any of these inside an included section. A code fence is passed over. The files and scripts that an amendment names are left to `validity`, since they are those of the text it changes. Without a session, the skills and the envs are not judged, and one line says so |
+| `tests` | A test file that fails or runs over the option `audits.test_timeout_seconds` |
 | `unused_options` | An option that no code of the module names, itself or by a constant of `lib/` that holds its name, and no `when` marker in the markdown of its content names |
 | `validity` | Each wiring issue about the module, and a brand that cannot be wired, in a dry run of a temporary profile that extends the session's, for each brand: with the profile's settings, or the module's defaults when the profile does not load it, and then with every feature of it on. An issue that only the second wiring gives says so |
 

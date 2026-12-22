@@ -1,7 +1,0 @@
-{
-  "modules": [
-    { "path": "../../modules/seed-library", "options": { "label_style": "dated" } },
-    { "path": "engine:modules/atlas", "enabled": false },
-    { "path": "engine:modules/workers", "options": { "hang_seconds": 900 } }
-  ]
-}

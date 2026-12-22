@@ -54,7 +54,7 @@ def read_record(path: Path) -> Optional[Set[str]]:
 
 def defined_names(session, audited) -> Tuple[Optional[str], Set[str], Set[str]]:
     """Give the written module's label, the names that it defines, what is off included (its skills and the documents that its skills share), and each skill name that any module brings. The module is read in the session's profile, whether the profile loads it or not, and all three are empty when it cannot be loaded."""
-    with wired_copy.copy_profile(session, wired_copy.every_feature_entry(audited)) as folder:
+    with wired_copy.copy_profile(session, Path(session.places.engine_root), audited.folder, wired_copy.every_feature_configuration(audited)) as folder:
         resolved = wired_copy.resolve_copy(folder, session, session.places.engine_root, session.places.project_profile_folder)
         written = next((loaded for loaded in resolved.modules if loaded.key == audited.key), None)
         if written is None:

@@ -17,6 +17,7 @@ from baseline.features.amendments.amendments import PART_SEPARATOR, TextAmendmen
 from baseline.features.amendments.validate import ACTION_ADDS, ACTION_REMOVES, ACTION_REPLACES
 from baseline.features.content.entry import Entry
 from baseline.features.issues.issues import Issues
+from baseline.features.placeholders.placeholders import NO_VALUE_TEXT
 from baseline.features.wired_folder.log import read_log
 from baseline.file_names import MODULE_FILE_NAME, WIRING_LOG_PATH
 
@@ -104,7 +105,7 @@ class AmendmentsWiringTest(unittest.TestCase):
         root = Path(os.path.realpath(cls._temp.name))
         cls.extra = root / "shop-extra"
         cls.place = cls.extra / "content" / "amendments"
-        write_json(cls.extra / MODULE_FILE_NAME, {"name": "shop-extra", "features": {"evening": False, "morning": True}})
+        write_json(cls.extra / MODULE_FILE_NAME, {"name": "shop-extra", "features": {"evening": False, "morning": True}, "envs": {"SHOP": {"description": "The shop."}}})
         for file, target in targets.items():
             write_text(cls.place / file, f"---\nfeature: morning\n---\n\n## Tip (adds)\n\nAmended {target} for {{{{ENV:SHOP}}}}.\n")
         write_text(cls.place / "swap-day" / "end.md", "---\nfeature: evening\n---\n\n## Tip (adds)\n\nLock up.\n")
@@ -118,7 +119,7 @@ class AmendmentsWiringTest(unittest.TestCase):
         self.assertEqual(set(self.seen), set(targets.values()))
         for target in targets.values():
             with self.subTest(target=target):
-                self.assertTrue(self.seen[target].rstrip().endswith(f"\n\nAmended {target} for {{{{ENV:SHOP}}}}."), self.seen[target])
+                self.assertTrue(self.seen[target].rstrip().endswith(f"\n\nAmended {target} for {NO_VALUE_TEXT}."), self.seen[target])
         unfilled = [issue for issue in self.result.issues.as_dicts() if "SHOP" in issue["message"]]
         self.assertEqual(len(unfilled), len(targets))
         self.assertFalse(any(module_source(self.extra) in issue["source"] for issue in unfilled))

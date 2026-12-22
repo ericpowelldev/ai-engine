@@ -8,27 +8,31 @@ A project can have a profile of its own, the project's profile, in a `.profile/`
 spring-swap/                     the project
 ├── .profile/                    the project's profile: an ordinary profile folder (`profiles.md`)
 │   ├── profile.json
-│   ├── load-order.json
-│   ├── envs.json
-│   └── .local/                  this machine's part of the load order and the envs, when needed
+│   └── .local/env.json          this machine's envs, when needed
 ├── .module/                     the project's own module, when it has one (`modules.md`)
 │   ├── module.json
 │   └── content/
 └── ...                          the project's own files
 ```
 
+A project's `.profile/.local/` holds paths and secrets of one machine, so keep it out of version control.
+
 `examples/project/` is a filled-in one. When `profile.json` has no `name`, the name is the project folder's name.
 
-`.profile/load-order.json` introduces the project's module by its path, relative to the file, and sets the options of the modules it changes:
+`.profile/profile.json` names the project's module by its path, relative to `.profile/`, adds it to the order, and configures the modules it changes:
 
 ```json
 {
-  "modules": [
-    { "path": "../.module" },
-    { "path": "../../process-folder/modules/seed-library", "options": { "label_style": "swap" } }
-  ]
+  "name": "spring-swap-plan",
+  "modules": { "spring-swap-plan": "../.module" },
+  "load_order": ["...", "spring-swap-plan"],
+  "configuration": {
+    "seed-library": { "options": { "label_style": "swap" } }
+  }
 }
 ```
+
+The name `seed-library` is one that the launched profile gives. With `"..."`, the project's profile follows every change of the launched profile's load order. A list without it is the whole order of a session in the project.
 
 ## How a launcher picks it up
 
@@ -47,7 +51,7 @@ A project's profile gets no launcher of its own.
 ## Laid over a launched profile
 
 - The launched profile is its base, and any `extends` in it is ignored.
-- Its load order, settings, and envs are laid over those of the launched profile's whole chain, last (`load-order-and-settings.md`, *The order of merging*).
+- Its names, load order, configuration, and envs are laid over those of the launched profile's whole chain, last (`load-order-and-settings.md`, *The order of merging*).
 - The session's variable `ENGINE_PROJECT_PROFILE_FOLDER` names its folder.
 
 `engine.py load-order --profile <profile folder> --project-profile <project folder>/.profile` shows the result.
@@ -64,14 +68,15 @@ So two projects never share a wired folder, even when their profiles have one na
 
 ## An atlas
 
-An atlas is a project folder where the records of a project are tracked, with a map that says where each type of record is stored. It is a project whose profile sets the option `project` of the stock module `atlas`, and whose option `records` of that module is the map:
+An atlas is a project folder where the records of a project are tracked, with a map that says where each type of record is stored. It is a project whose profile sets the option `project` of the stock module `engine-atlas`, and whose option `records` of that module is the map:
 
 ```json
 {
-  "modules": [
-    { "path": "../.module" },
-    {
-      "path": "engine:modules/atlas",
+  "name": "spring-swap-atlas",
+  "modules": { "engine-atlas": "engine:modules/atlas", "spring-swap-atlas": "../.module" },
+  "load_order": ["...", "spring-swap-atlas"],
+  "configuration": {
+    "engine-atlas": {
       "options": {
         "project": "The spring seed swap",
         "records": {
@@ -83,9 +88,11 @@ An atlas is a project folder where the records of a project are tracked, with a 
         }
       }
     }
-  ]
+  }
 }
 ```
+
+The profile has a `load_order` only when the atlas has a module of its own.
 
 An atlas is created with the skill `create-atlas` in a session, or with the module's script:
 

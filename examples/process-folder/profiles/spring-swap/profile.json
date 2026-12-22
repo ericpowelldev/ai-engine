@@ -1,5 +1,14 @@
 {
   "name": "spring-swap",
   "description": "The seed library's spring swap day: everything of seed-swap, with the swap organizer's terms and its reminder at the start of a session.",
-  "extends": "../seed-swap"
+  "extends": "../seed-swap",
+  "modules": {
+    "swap-organizer": "../../modules/swap-organizer"
+  },
+  "load_order": ["engine-content", "swap-organizer", "..."],
+  "configuration": {
+    "engine-flows": { "options": { "default_flow": "swap-day" } },
+    "engine-authoring": { "features": { "study": false } },
+    "engine-usage": { "enabled": false }
+  }
 }

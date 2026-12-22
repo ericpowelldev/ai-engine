@@ -19,6 +19,9 @@ SETTINGS_FILE_NAME = "hang-check.json"
 HANG_SECONDS = "hang_seconds"
 REPEAT_SECONDS = "repeat_seconds"
 
+# The group of the module's options that holds those of the hang check.
+OPTION_GROUP = "hang_check"
+
 # The options of the module that the settings file carries, each with its check.
 OPTION_CHECKS: Dict[str, Callable[[Any], bool]] = {
     GIVE_UP_SECONDS: is_positive_number,

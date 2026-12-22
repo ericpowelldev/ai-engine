@@ -40,8 +40,8 @@ class BashCheckTest(unittest.TestCase):
         return run_bash_script(self.write_script(body), {"PATH": os.environ["PATH"], **(environ or {})}, overrides)
 
     def test_the_variables_of_a_check_reach_the_script_as_check_variables(self):
-        body = 'echo "$CHECK_COMMAND|$CHECK_FILE|$CHECK_SESSION|$CHECK_DIR|$CHECK_FOLDER_NOTES|$CHECK_RANGE|$CHECK_LEFT" >&2; exit 2'
-        environ = {COMMAND_VARIABLE: "ls -a", FILE_VARIABLE: "/a//b\\c.md", SESSION_ID_VARIABLE: "s1", "FOLDER_NOTES": "/n", "CHECK_LEFT": "x", "CHECK_RANGE": "1:2"}
+        body = 'echo "$CHECK_COMMAND|$CHECK_FILE|$CHECK_SESSION|$CHECK_DIR|$PATH_NOTES|$CHECK_RANGE|$CHECK_LEFT" >&2; exit 2'
+        environ = {COMMAND_VARIABLE: "ls -a", FILE_VARIABLE: "/a//b\\c.md", SESSION_ID_VARIABLE: "s1", "PATH_NOTES": "/n", "CHECK_LEFT": "x", "CHECK_RANGE": "1:2"}
         self.assertEqual(self.run_body(body, environ), (FINDING_CODE, f"ls -a|/a/b/c.md|s1|{clean_path(os.getcwd())}|/n||"))
 
     def test_an_override_wins(self):

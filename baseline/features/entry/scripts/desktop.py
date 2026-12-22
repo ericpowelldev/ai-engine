@@ -15,7 +15,7 @@ import platform
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
-from baseline.file_names import ENGINE_ROOT, LAUNCH_FACTS_PATH
+from baseline.file_names import LAUNCH_FACTS_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.desktop import DesktopRefusal, desktop_lines
 from baseline.features.launching.launch_facts import DesktopFacts, read_launch_facts
@@ -59,10 +59,10 @@ def read_desktop_facts(wired_folder: Path, brand: str) -> DesktopFacts:
 # CORE - DESKTOP LINES SCRIPT ---------------------------------------------------------------- #
 
 
-def lines_for_profile(engine_root: Path, profile_folder: Path, brand: str, home_folder: str, platform_kind: str) -> List[str]:
+def lines_for_profile(profile_folder: Path, brand: str, platform_kind: str) -> List[str]:
     """Give the lines that point the brand's desktop app at the profile's own wired folder for the brand."""
     issues = Issues()
-    profile = read_profile_file(str(profile_folder), home_folder, str(engine_root), issues)
+    profile = read_profile_file(str(profile_folder), issues)
     if profile is None:
         raise DesktopRefusal("; ".join(issue.message for issue in issues))
     wired_folder = wired_folder_of(Path(profile.folder), brand)
@@ -73,18 +73,16 @@ def lines_for_profile(engine_root: Path, profile_folder: Path, brand: str, home_
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def main(argv: Optional[Sequence[str]] = None, engine_root: Optional[str] = None, environ: Optional[Mapping[str, str]] = None) -> int:
-    """Print the lines for the engine's root, or the one given, printing the reason and returning 1 when the command is refused."""
+def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
+    """Print the lines, printing the reason and returning 1 when the command is refused."""
     arguments = parse_arguments(argv)
     environ = os.environ if environ is None else environ
-    root = Path(engine_root or ENGINE_ROOT)
     platform_kind = machine_platform(platform.system())
-    home_folder = home_folder_of(environ, platform_kind)
-    if home_folder is None:
+    if home_folder_of(environ, platform_kind) is None:
         say(SCRIPT_NAME, "the home folder is not known")
         return FAILURE_EXIT_CODE
     try:
-        lines = lines_for_profile(root, Path(arguments.profile), arguments.brand, home_folder, platform_kind)
+        lines = lines_for_profile(Path(arguments.profile), arguments.brand, platform_kind)
     except DesktopRefusal as refusal:
         say(SCRIPT_NAME, str(refusal))
         return FAILURE_EXIT_CODE

@@ -14,7 +14,7 @@ from ... import limit_settings as LIMIT_SETTINGS
 
 def write_limits_settings(context) -> None:
     """Report each option of the wrong form, which takes its default, and a missing transcript reader for the brand, and otherwise write the settings file."""
-    options = read_options(context, LIMIT_SETTINGS.OPTION_CHECKS)
+    options = read_options(context, LIMIT_SETTINGS.OPTION_CHECKS, group=LIMIT_SETTINGS.OPTION_GROUP)
     reader, reader_problem = transcript_reader_for(context.handoffs, context.brand)
     if reader is None:
         add_issue(context, f"{reader_problem}, so the soft token limit and the turn limit are not wired")

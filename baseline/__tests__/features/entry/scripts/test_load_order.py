@@ -16,7 +16,7 @@ from baseline.__tests__.engine_test_helpers import write_json
 from baseline.file_names import ENGINE_VERSION_FILE_NAME
 from baseline.features.issues.issues import module_text
 from baseline.features.launching.variables import BRAND_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
-from baseline.features.profiles.resolve import REASON_NO_MODULE, REASON_OFF, REASON_UNREADABLE
+from baseline.features.profiles.loaded_modules import REASON_NO_MODULE, REASON_OFF, REASON_UNREADABLE
 from baseline.features.entry.scripts.load_order import AGENT_SETTINGS_TITLE, FLOW_TITLE, HIDDEN_TEXT, NONE_TEXT, SCRIPT_NAME, main, parse_arguments
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.wired_folder.places import places_of
@@ -28,9 +28,17 @@ from lib.sessions.values import SESSION_ID_VARIABLE, set_value
 # HELPERS ---------------------------------------------------------------- #
 
 
-def module_order(name: str) -> dict:
-    """Give an entry that introduces a module of the temporary root's modules folder."""
-    return {"path": f"../../modules/{name}"}
+def write_profile(folder: str, modules: Optional[Dict[str, str]] = None, listed: Optional[List[str]] = None, configuration: Optional[Dict[str, dict]] = None) -> str:
+    """Write a profile that names and lists the modules of the temporary root's modules folder after the inherited ones, unless a load order is given, and give the path of its file."""
+    file = os.path.join(folder, "profile.json")
+    modules = modules or {}
+    write_json(file, {"name": os.path.basename(folder), "modules": modules, "load_order": listed or ["...", *modules], "configuration": configuration or {}})
+    return file
+
+
+def module_paths(*names: str) -> Dict[str, str]:
+    """Name each module of the temporary root's modules folder, from a profile two folders deep."""
+    return {name: f"../../modules/{name}" for name in names}
 
 
 # CORE - LOAD ORDER SCRIPT TESTS ---------------------------------------------------------------- #
@@ -47,22 +55,16 @@ class LoadOrderScriptTest(unittest.TestCase):
         write_json(os.path.join(cls.engine, ENGINE_VERSION_FILE_NAME), {"version": "1.0.0"})
         write_json(os.path.join(cls.engine, "baseline", "module.json"), {"name": "The baseline", "features": {"core": True}, "options": {"width": 1}})
         cls.stock = os.path.join(cls.engine, "profiles", "stock")
-        write_json(os.path.join(cls.stock, "profile.json"), {"name": "stock"})
-        write_json(os.path.join(cls.stock, "load-order.json"), {"modules": [{"path": "../../../modules/flour"}]})
+        write_json(os.path.join(cls.stock, "profile.json"), {"name": "stock", "modules": {"flour": "../../../modules/flour"}, "load_order": ["flour"]})
         for name in ("flour", "baker", "shop-tools"):
             write_json(os.path.join(cls.root, "modules", name, "module.json"), {"name": f"The {name}"})
         os.makedirs(os.path.join(cls.root, "modules", "cracked"))
         Path(cls.root, "modules", "cracked", "module.json").write_text("[]", encoding="utf-8")
         os.makedirs(os.path.join(cls.root, "modules", "empty"))
         cls.profile = os.path.join(cls.root, "profiles", "bakery")
-        write_json(os.path.join(cls.profile, "profile.json"), {"name": "bakery"})
-        cls.shared_order = os.path.join(cls.profile, "load-order.json")
-        write_json(cls.shared_order, {"modules": [module_order("baker"), {"enabled": True}, module_order("empty"), module_order("cracked")]})
-        cls.local_order = os.path.join(cls.profile, ".local", "load-order.json")
-        write_json(cls.local_order, {"modules": [{"path": "../../../modules/flour", "enabled": False}]})
+        cls.profile_file = write_profile(cls.profile, module_paths("baker", "empty", "cracked"), ["...", "baker", "empty", "cracked", "ghost"], {"flour": {"enabled": False}})
         cls.project = os.path.join(cls.root, "projects", "shop", ".profile")
-        write_json(os.path.join(cls.project, "profile.json"), {})
-        write_json(os.path.join(cls.project, "load-order.json"), {"modules": [{"path": "../../../modules/shop-tools", "options": {}}]})
+        write_json(os.path.join(cls.project, "profile.json"), {"modules": {"shop-tools": "../../../modules/shop-tools"}, "load_order": ["...", "shop-tools"]})
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -89,27 +91,25 @@ class LoadOrderScriptTest(unittest.TestCase):
         modules = [title for title in sections if title[:1].isdigit()]
         self.assertEqual(len(modules), 2)
         self.assertTrue(modules[0].startswith("1. ") and "(The baseline)" in modules[0])
-        self.assertEqual(modules[1], f"2. {module_text(os.path.join(self.root, 'modules', 'baker'), 'The baker')}  [{self.shared_order}]")
+        self.assertEqual(modules[1], f"2. {module_text(os.path.join(self.root, 'modules', 'baker'), 'The baker')}  [{self.profile_file}]")
 
     def test_the_entries_that_do_not_load_with_their_reasons_and_files_and_the_issues(self) -> None:
         sections = self.sections(self.printed(["--profile", self.profile]))
-        expected = [("flour", REASON_OFF, self.local_order), ("empty", REASON_NO_MODULE, self.shared_order), ("cracked", REASON_UNREADABLE, os.path.join(self.root, "modules", "cracked", "module.json"))]
+        expected = [("flour", REASON_OFF, self.profile_file), ("empty", REASON_NO_MODULE, self.profile_file), ("cracked", REASON_UNREADABLE, os.path.join(self.root, "modules", "cracked", "module.json"))]
         lines = [f"{os.path.join(self.root, 'modules', name)}: {reason}  [{file}]" for name, reason, file in expected]
         self.assertEqual(sorted(sections["Entries that do not load:"]), sorted(lines))
-        self.assertEqual(2, len([line for line in sections["Issues:"] if self.shared_order in line]))
+        self.assertEqual(2, len([line for line in sections["Issues:"] if self.profile_file in line]))
 
     def test_the_features_and_the_settings_in_effect_with_the_file_of_each(self) -> None:
         oven = os.path.join(self.root, "modules", "oven")
         declared = os.path.join(oven, "module.json")
-        write_json(declared, {"name": "oven", "options": {"crust": "thin", "rack": {"height": 2}}, "features": {"steam": True, "timer": True}})
+        write_json(declared, {"name": "oven", "description": "Heats.", "options": {"crust": "thin", "rack": {"height": 2}}, "features": {"steam": True, "timer": True}})
         second = os.path.join(self.root, "profiles", "bakery-two")
-        write_json(os.path.join(second, "profile.json"), {"name": "bakery-two"})
-        order = os.path.join(second, "load-order.json")
-        write_json(order, {"modules": [{"path": "../../modules/oven", "options": {"crust": "thick", "features": {"steam": False}}}]})
+        file = write_profile(second, module_paths("oven"), configuration={"oven": {"options": {"crust": "thick"}, "features": {"steam": False}}})
         sections = self.sections(self.printed(["--profile", second]))
         self.assertEqual(
             next(lines for title, lines in sections.items() if f"{oven} (" in title),
-            [f"feature steam: off  [{order}]", f"feature timer: on  [{declared}]", f'crust = "thick"  [{order}]', f"rack.height = 2  [{declared}]"],
+            ["Heats.", f"feature steam: off  [{file}]", f"feature timer: on  [{declared}]", f'crust = "thick"  [{file}]', f"rack.height = 2  [{declared}]"],
         )
 
     def test_the_baseline_lists_its_options_and_no_feature_switch(self) -> None:
@@ -119,12 +119,11 @@ class LoadOrderScriptTest(unittest.TestCase):
 
     def test_the_envs_with_their_sources_and_no_secret(self) -> None:
         third = os.path.join(self.root, "profiles", "bakery-three")
-        shared, local = os.path.join(third, "envs.json"), os.path.join(third, ".local", "envs.json")
-        write_json(os.path.join(third, "profile.json"), {"name": "bakery-three"})
-        write_json(shared, {"envs": {"OVEN": "hot"}})
-        write_json(local, {"envs": {"TOKEN": "do-not-print"}, "secret_envs": ["TOKEN"]})
+        write_profile(third)
+        file = os.path.join(third, ".local", "env.json")
+        write_json(file, {"envs": {"OVEN": "hot"}, "secrets": {"TOKEN": "do-not-print"}})
         text = self.printed(["--profile", third])
-        self.assertEqual(self.sections(text)["Envs:"], [f'OVEN = "hot"  [{shared}]', f"TOKEN = {HIDDEN_TEXT}  [{local}]"])
+        self.assertEqual(self.sections(text)["Envs:"], [f'OVEN = "hot"  [{file}]', f"TOKEN = {HIDDEN_TEXT}  [{file}]"])
         self.assertNotIn("do-not-print", text)
 
     def test_a_project_profile_is_laid_over_last_and_the_session_gives_both_when_none_is_given(self) -> None:
@@ -137,14 +136,13 @@ class LoadOrderScriptTest(unittest.TestCase):
 
     def test_the_session_flow_wins_for_the_session_profile_and_a_given_profile_shows_each_default_flow(self) -> None:
         swap = os.path.join(self.root, "modules", "swap")
-        content_type = {"name": FLOWS_CONTENT_TYPE, "path": "content/flows", "validator": "validate.py"}
-        write_json(os.path.join(swap, "module.json"), {"name": "swap", "options": {"default_flow": ""}, "content_types": [content_type]})
+        content_types = {FLOWS_CONTENT_TYPE: {"path": "content/flows", "validator": "validate.py"}}
+        write_json(os.path.join(swap, "module.json"), {"name": "swap", "options": {"default_flow": ""}, "content_types": content_types})
         plain = os.path.join(self.root, "modules", "plain")
         write_json(os.path.join(plain, "module.json"), {"name": "plain", "options": {"default_flow": ""}})
         profile = os.path.join(self.root, "profiles", "spring")
-        write_json(os.path.join(profile, "profile.json"), {"name": "spring"})
-        entries = [{"path": "../../modules/swap", "options": {"default_flow": "swap-day"}}, {"path": "../../modules/plain", "options": {"default_flow": "plain-day"}}]
-        write_json(os.path.join(profile, "load-order.json"), {"modules": entries})
+        configuration = {"swap": {"options": {"default_flow": "swap-day"}}, "plain": {"options": {"default_flow": "plain-day"}}}
+        write_profile(profile, module_paths("swap", "plain"), configuration=configuration)
         wired = os.path.join(self.root, "wired")
         places = places_of(Path(profile), Path(self.engine), {})
         write_json(os.path.join(wired, PLACES_PATH), places.to_dict())
@@ -170,8 +168,7 @@ class LoadOrderScriptTest(unittest.TestCase):
         )
         write_json(os.path.join(mixer, DOCUMENT_PATH.format(brand="brandy")), {"ignore": [{"why": "e", "patterns": ["other"]}]})
         profile = os.path.join(self.root, "profiles", "mixing")
-        write_json(os.path.join(profile, "profile.json"), {"name": "mixing"})
-        write_json(os.path.join(profile, "load-order.json"), {"modules": [{"path": "../../modules/mixer"}]})
+        write_profile(profile, module_paths("mixer"))
         lines = self.sections(self.printed(["--profile", profile], session={BRAND_VARIABLE: "brandx"}))[AGENT_SETTINGS_TITLE]
         source = module_text(mixer, "mixer")
         self.assertEqual(lines, [f'enforce env.SITE = "s"  [{source}]', f'enforce permissions.allow = ["Read(x)"]  [{source}]', f"ignore state  [{source}]"])

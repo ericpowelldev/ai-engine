@@ -25,6 +25,6 @@ WHAT = "cold wrap"
 
 def hand_cold_wrap_hook(context) -> None:
     """Write the watcher's settings file and hand the hook at each prompt, when the options, the transcript reader, and the wake adapter allow it."""
-    handler = watcher_handler_for(context, WAKE_HANDOFF, WATCHER_FILE, cold_wrap_settings.OPTION_CHECKS, cold_wrap_settings.SETTINGS_FILE_NAME, WHAT)
+    handler = watcher_handler_for(context, WAKE_HANDOFF, WATCHER_FILE, cold_wrap_settings.OPTION_CHECKS, cold_wrap_settings.SETTINGS_FILE_NAME, WHAT, cold_wrap_settings.OPTION_GROUP)
     if handler is not None:
         context.handoffs.hand(SETTINGS_HANDOFF, {"settings": {"hooks": {PROMPT_EVENT: [{"hooks": [handler]}]}}})

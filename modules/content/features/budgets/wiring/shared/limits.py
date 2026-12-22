@@ -17,6 +17,9 @@ from lib.options.settings_file import OptionCheck
 LIMIT_SUFFIX = "_chars"
 LOAD_LIMITS_OPTION = "load_limits"
 CONTENT_TYPE_LIMITS_OPTION = "content_type_limits"
+# The group of the module's options that holds those of the budgets.
+OPTION_GROUP = "budgets"
+
 HEADROOM_PERCENT_OPTION = "headroom_percent"
 EXEMPT_SKILLS_OPTION = "exempt_skills"
 
@@ -37,12 +40,12 @@ def _is_usable_limits(value: Any, complete: bool) -> bool:
 
 
 def _is_usable_load_limits(value: Any) -> bool:
-    """Tell whether a value of the option `load_limits` is usable: an object of limits that holds every key."""
+    """Tell whether a value of the option `budgets.load_limits` is usable: an object of limits that holds every key."""
     return _is_usable_limits(value, complete=True)
 
 
 def _is_usable_content_type_limits(value: Any) -> bool:
-    """Tell whether a value of the option `content_type_limits` is usable: an object of partial objects of limits by content-type."""
+    """Tell whether a value of the option `budgets.content_type_limits` is usable: an object of partial objects of limits by content-type."""
     return isinstance(value, dict) and all(_is_usable_limits(limits, complete=False) for limits in value.values())
 
 

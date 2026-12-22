@@ -1,4 +1,4 @@
-"""Hand connectors of the parts that show the flows, handed while at least one flow is routed: two parts of the orientation report, and one of the status line."""
+"""Connectors of the parts that show the flows, handed while at least one flow is routed: two parts of the orientation report, from the texts that the content steps finished, and one of the status line."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -21,12 +21,12 @@ FLOW_LIST_LINE = "- {flow}: {description} (the skill `{skill}`)"
 CURRENT_SCRIPT = "current"
 NAME_OPTION = "--name"
 
-# CORE - HAND CONNECTORS ---------------------------------------------------------------- #
+# CORE - CONNECTORS ---------------------------------------------------------------- #
 
 
 def hand_orientation_parts(context) -> None:
     """Hand the text that lists each flow with its description and its skill, and the script that prints the session's flow."""
-    flows = flows_in_name_order(context.content)
+    flows = flows_in_name_order(context.texts.content)
     if flows:
         text = "\n".join(FLOW_LIST_LINE.format(flow=entry.name, description=entry.fields["description"], skill=flow_skill_name(entry.name)) for entry in flows)
         context.handoffs.hand(ORIENTATION_REPORT_PART, build_text_part(FLOWS_PART_NAME, text))

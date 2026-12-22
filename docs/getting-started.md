@@ -30,7 +30,7 @@ Each profile gets a `.local/` folder for what belongs to one machine only, so a 
 
 ## 3. Know the brands
 
-The engine wires for each brand of agent that has a module `agent-<brand>` in `<engine>/modules/`. The README of that module's feature `launching`, `<engine>/modules/agent-<brand>/features/launching/wiring/<brand>/README.md`, shows the exact call below and the name of the launcher it writes. A profile gets a launcher for each of these brands, unless its load order turns the brand's module off.
+The engine wires for each brand of agent that has a module `agent-<brand>` in `<engine>/modules/`. The README of that module's feature `launching`, `<engine>/modules/agent-<brand>/features/launching/wiring/<brand>/README.md`, shows the exact call below and the name of the launcher it writes. A profile gets a launcher for each of these brands, unless it turns the brand's module off or leaves it out of its load order.
 
 ## 4. Create a profile
 
@@ -57,6 +57,10 @@ In any folder:
 ```
 
 The launcher wires the profile again, so every change to the profile or to its modules is in effect, then starts the agent on the wired folder (`profiles.md`, *Launching*).
+
+## Another machine
+
+A profile is the same on every machine. Copy the process folder and run `engine.py register <process folder>`: it adds to each profile's `.local/env.json` the name of each env that is not stated yet, and prints each one that is not set, with its description. Fill in the values and run it again (`load-order-and-settings.md`, *A new machine*).
 
 ## Next steps
 

@@ -19,7 +19,7 @@ from typing import Dict, Mapping, NoReturn, Optional, Sequence, Tuple
 from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, WIRING_LOG_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.machine import home_folder_of, machine_platform
-from baseline.features.launching.variables import BRAND_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, env_variables, session_variables
+from baseline.features.launching.variables import BRAND_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, env_variables, record_file_envs, session_variables
 from baseline.features.modules.declaration import BRAND_PLACEHOLDER, PYTHON_SUFFIX, is_startable_path, off_feature_of, read_declaration
 from baseline.features.modules.engine_version import Version, read_engine_version
 from baseline.features.profiles.profile_file import resolve_path
@@ -186,7 +186,7 @@ def refuse_off_feature(script_path: str, module_folder: str, environment: Mappin
     module = next((module for module in resolved.modules if module.key == path_key(module_folder)), None)
     feature = off_feature_of(os.path.relpath(script_path, module_folder), module.features) if module else None
     if feature:
-        raise ScriptRunError(f"the script {script_path} belongs to the feature {feature}, which is off in the profile {profile_folder}: turn it on in the options of {module_folder}, as features.{feature}")
+        raise ScriptRunError(f"the script {script_path} belongs to the feature {feature}, which is off in the profile {profile_folder}: turn it on in the configuration of {module_folder}, as features.{feature}")
 
 
 def given_profile_variables(environment: dict, profile_folder: Optional[str], project_folder: Optional[str]) -> None:
@@ -215,6 +215,7 @@ def add_profile_envs(environment: dict, engine_root: str) -> None:
     for line in lines:
         say(SCRIPT_NAME, line)
     environment.update(kept)
+    record_file_envs(environment, (name for name in kept if not envs.is_from_environment(name)))
 
 
 def script_environment(environ: Mapping[str, str], engine_root: str, module_folder: str, profile_folder: Optional[str] = None, project_folder: Optional[str] = None) -> dict:

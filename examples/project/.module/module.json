@@ -1,7 +1,5 @@
 {
   "name": "spring-swap-plan",
-  "engine_version": "1.0.0",
-  "options": {},
-  "content_types": [],
-  "scripts": {}
+  "description": "What only the plan for the spring swap needs: its terms.",
+  "engine_version": "1.0.0"
 }

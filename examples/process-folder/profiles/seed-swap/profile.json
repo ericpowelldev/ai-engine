@@ -1,4 +1,13 @@
 {
   "name": "seed-swap",
-  "description": "Everyday work of a community seed library: lending packets, logging returned seeds, and printing labels."
+  "description": "Everyday work of a community seed library: lending packets, logging returned seeds, and printing labels.",
+  "modules": {
+    "seed-library": "../../modules/seed-library"
+  },
+  "load_order": ["...", "seed-library"],
+  "configuration": {
+    "seed-library": { "options": { "label_style": "dated" } },
+    "engine-atlas": { "enabled": false },
+    "engine-workers": { "options": { "hang_check": { "hang_seconds": 900 } } }
+  }
 }

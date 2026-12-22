@@ -1,4 +1,22 @@
 {
   "name": "spring-swap-atlas",
-  "description": "The atlas of the project The spring seed swap."
+  "description": "The atlas of the project The spring seed swap.",
+  "modules": {
+    "spring-swap-atlas": "../.module"
+  },
+  "load_order": ["...", "spring-swap-atlas"],
+  "configuration": {
+    "engine-atlas": {
+      "options": {
+        "project": "The spring seed swap",
+        "records": {
+          "assets": {
+            "store": "outside",
+            "where": "the library's shared photo album",
+            "form": "photos of the table layout and the sign sheets"
+          }
+        }
+      }
+    }
+  }
 }

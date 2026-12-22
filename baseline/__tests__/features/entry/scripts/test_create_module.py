@@ -12,7 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME
+from baseline.__tests__.engine_test_helpers import write_json
+from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, PROFILE_FILE_NAME
 from baseline.features.entry.scripts import create_module as create_module_script
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 
@@ -32,13 +33,13 @@ class CreateModuleScriptTest(unittest.TestCase):
             cwd=str(ENGINE_ROOT), capture_output=True, text=True, timeout=TIMEOUT_SECONDS,
         )
 
-    def test_creates_the_module_and_prints_the_entry(self) -> None:
+    def test_creates_the_module_and_prints_its_name_in_the_profile(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / "profile").mkdir()
+            write_json(root / "profile" / PROFILE_FILE_NAME, {})
             done = self.run_script("--folder", str(root / "recipes"), "--name", "recipes", "--profile", str(root / "profile"))
             self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertIn("path ../recipes", done.stdout)
+            self.assertIn(": recipes", done.stdout)
             self.assertTrue((root / "recipes" / MODULE_FILE_NAME).is_file())
 
     def test_main_returns_the_code_and_does_not_exit(self) -> None:

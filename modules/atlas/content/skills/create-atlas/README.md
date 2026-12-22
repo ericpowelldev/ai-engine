@@ -22,12 +22,12 @@ Take the values from the input, and ask only for what is missing. Create nothing
 
 Run `{{SCRIPT:atlas}} create --folder <folder> --name <name> --project <project>`, with `--module` when the architect wants a module of its own. When the script refuses, tell the architect why in one line, ask for the value to change, and run it again.
 
-The script writes the atlas's profile in `.profile/`: its `profile.json` with the name, and its `load-order.json` with the entry of the atlas module, whose options name the project. With `--module`, it creates the module in `.module/` from the engine's template and adds it to the same load order. Then it adds the profile to the engine's known profiles, so that a launcher started in the atlas lays the atlas's profile over the profile it launches.
+The script writes the atlas's profile in `.profile/`: its `profile.json` with the name, the atlas module under `modules`, and a `configuration` of that module whose options name the project. With `--module`, it creates the module in `.module/` from the engine's template and adds it to the same file, under `modules` and in a `load_order` of the inherited modules and this one. Then it adds the profile to the engine's known profiles, so that a launcher started in the atlas lays the atlas's profile over the profile it launches.
 
 ## 3. Report
 
 Report what was created: the atlas's folder, its profile, and its module when it has one. Say these things:
 
 - A session started by a launcher in the atlas's folder works with the atlas's profile, and its orientation shows the atlas's status.
-- Where the project keeps records outside the atlas, the map in `.profile/load-order.json` says so. The skill {{SKILL:atlas-map}} explains the map.
+- Where the project keeps records outside the atlas, the map in `.profile/profile.json` says so. The skill {{SKILL:atlas-map}} explains the map.
 - The overview in the atlas's `README.md` is for the architect to write.

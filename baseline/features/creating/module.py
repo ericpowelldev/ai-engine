@@ -1,4 +1,4 @@
-"""Create a module from the template, and optionally add it to the load order of a profile."""
+"""Create a module from the template, and optionally name it in a profile, at the end of its load order."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,23 +8,24 @@ import os
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import List, Mapping, Optional
 
-from baseline.file_names import ENGINE_ROOT, LOAD_ORDER_FILE_NAME, LOAD_ORDER_MODULES_KEY, MODULE_FILE_NAME, TEMPLATES_FOLDER_NAME
+from baseline.features.creating.profile_modules import read_profile_for_module, with_module
+from baseline.features.modules.declaration import MODULE_FIELDS
 from baseline.features.modules.engine_version import read_engine_version
-from baseline.features.profiles.profile_file import path_text, resolve_path
-from lib.files.files import read_json_object, read_json_object_or_problem, render_json_object, write_whole
-from lib.names.names import real_path
+from baseline.features.profiles.profile_file import path_text
+from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
+from lib.files.files import read_json_object, render_json_object, write_whole
 
 # TYPES ---------------------------------------------------------------- #
 
 
 @dataclass
 class CreatedModule:
-    """What creating a module did: the problems that refused it (then nothing was written), and the entry added to a load order, if any."""
+    """What creating a module did: the problems that refused it (then nothing was written), and the short name that a profile got for it, or an empty text."""
 
     problems: List[str] = field(default_factory=list)
-    entry: Optional[Dict[str, str]] = None
+    short_name: str = ""
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -57,29 +58,10 @@ def remove_written(folder: Path, existed: bool) -> None:
             child.unlink()
 
 
-def _read_load_order(load_order_file: Path, folder: Path, home_folder: str, engine_root: Path) -> Tuple[Optional[dict], Optional[str]]:
-    """Read the load order file (an empty one when it is missing), or give a problem when it is unusable or already has an entry whose path reaches the folder."""
-    if not load_order_file.exists():
-        return {LOAD_ORDER_MODULES_KEY: []}, None
-    data, problem = read_json_object_or_problem(load_order_file)
-    if data is None:
-        return None, problem
-    modules = data.get(LOAD_ORDER_MODULES_KEY, [])
-    if not isinstance(modules, list):
-        return None, f"modules in {load_order_file} is not a list"
-    stated = [item["path"] for item in modules if isinstance(item, dict) and isinstance(item.get("path"), str) and item["path"].strip()]
-    reached = {real_path(resolve_path(text.strip(), str(load_order_file.parent), home_folder, str(engine_root))) for text in stated}
-    if real_path(folder) in reached:
-        return None, f"{load_order_file} already has an entry for {folder}"
-    return data, None
-
-
 def _render_module_file(engine_root: Path, name: str, engine_version: str) -> str:
-    """Render the template's `module.json` with the name and the engine version set."""
-    template = read_json_object(engine_root.joinpath(*TEMPLATE_PARTS, MODULE_FILE_NAME))
-    module = {"name": name, "engine_version": engine_version}
-    module.update({key: value for key, value in template.items() if key not in module})
-    return render_json_object(module)
+    """Render the template's `module.json` with the name and the engine version set, its fields in their order and without the empty ones."""
+    module = {**read_json_object(engine_root.joinpath(*TEMPLATE_PARTS, MODULE_FILE_NAME)), "name": name, "engine_version": engine_version}
+    return render_json_object({key: module[key] for key in MODULE_FIELDS if module.get(key)})
 
 
 def _write_module(engine_root: Path, folder: Path, module_text: str) -> None:
@@ -98,40 +80,34 @@ def create_module(
     engine_root: str = ENGINE_ROOT,
     *,
     home_folder: str,
+    environ: Optional[Mapping[str, str]] = None,
 ) -> CreatedModule:
-    """Create a module in a folder with the label given, and add an entry for it to the load order of a profile when one is named. Problems come back as texts with nothing written."""
+    """Create a module in a folder with the label given, and name it last in the load order of a profile when one is given, whose envs an environment fills, the process's own when none is given. Problems come back as texts with nothing written."""
     result = CreatedModule()
-    engine_root = Path(engine_root)
+    root = Path(engine_root)
     target = Path(os.path.abspath(folder))
+    profile = Path(os.path.abspath(profile_folder)) if profile_folder is not None else None
     target_problem = folder_problem(target)
     if target_problem:
         result.problems.append(target_problem)
     try:
-        engine_version = str(read_engine_version(str(engine_root)))
+        engine_version = str(read_engine_version(str(root)))
     except ValueError as error:
         result.problems.append(str(error))
-    load_order_file = None
-    load_order = None
-    if profile_folder is not None:
-        profile = Path(os.path.abspath(profile_folder))
-        load_order_file = profile / LOAD_ORDER_FILE_NAME
-        if not profile.is_dir():
-            result.problems.append(f"{profile} is not a folder")
-        else:
-            load_order, load_order_problem = _read_load_order(load_order_file, target, home_folder, engine_root)
-            if load_order_problem:
-                result.problems.append(load_order_problem)
+    if profile is not None:
+        profile_data, short_name, problem = read_profile_for_module(profile, target, root, home_folder, os.environ if environ is None else environ)
+        if problem:
+            result.problems.append(problem)
     if result.problems:
         return result
 
     existed = target.exists()
     try:
-        _write_module(engine_root, target, _render_module_file(engine_root, name, engine_version))
-        if load_order_file is not None and load_order is not None:
-            entry = {"path": path_text(str(target), str(load_order_file.parent), str(engine_root))}
-            load_order.setdefault(LOAD_ORDER_MODULES_KEY, []).append(entry)
-            write_whole(load_order_file, render_json_object(load_order))
-            result.entry = entry
+        _write_module(root, target, _render_module_file(root, name, engine_version))
+        if profile is not None:
+            path = path_text(str(target), str(profile), str(root))
+            write_whole(profile / PROFILE_FILE_NAME, render_json_object(with_module(profile_data, short_name, path)), keep_mode=True)
+            result.short_name = short_name
     except (OSError, ValueError) as error:
         remove_written(target, existed)
         result.problems.append(f"cannot create the module: {error}")

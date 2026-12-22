@@ -65,8 +65,8 @@ class OnDemandEntryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(os.path.realpath(temporary))
             module = root / "seed-library"
-            content_type = {"name": "varieties", "path": "content/varieties", "on_demand": True, "validator": "validate.py"}
-            write_json(module / "module.json", {"name": "seed-library", "features": {"day": True}, "content_types": [content_type]})
+            content_type = {"path": "content/varieties", "on_demand": True, "validator": "validate.py"}
+            write_json(module / "module.json", {"name": "seed-library", "features": {"day": True}, "content_types": {"varieties": content_type}})
             fields = '{"description": "How to sow beans.", "body": "Soak them first.", "filetypes": ["*.sow"]}'
             write_text(module / "validate.py", f"def validate(path, limits):\n    return [{{'name': path.stem, 'fields': {fields}}}], []\n")
             write_text(module / "content" / "varieties" / "beans.md", "beans\n")

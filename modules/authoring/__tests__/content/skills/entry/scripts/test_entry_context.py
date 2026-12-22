@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, module_text_of, write_json, write_stock_profile, write_text
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULES_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, module_text_of, profile_parts, write_json, write_stock_profile, write_text
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, MODULES_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
@@ -58,8 +58,7 @@ class EntryContextTest(unittest.TestCase):
         for name, folder in folders.items():
             shutil.copytree(FIXTURES / name, folder)
         self.profile = self.root / "profiles" / "bakery"
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(folder)} for folder in folders.values()]})
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts([{"path": str(folder)} for folder in folders.values()])})
         self.wired = self.root / "wired"
         write_text(self.wired / PLACES_PATH, render_json_object(places_of(self.profile, self.engine, {path_key(folder): folder for folder in folders.values()}).to_dict()))
         self.handler_text = module_text_of(folders[HANDLER])
@@ -99,7 +98,7 @@ class EntryContextTest(unittest.TestCase):
     def test_the_limits_in_effect_are_the_option_of_the_module_that_handles_the_content_type(self) -> None:
         self.assertEqual(self.section(self.run_script(CONTENT_TYPE)[1], "Limits"), ["(none)"])
         entries = [{"path": str(folder), **({"options": {"limits": {CONTENT_TYPE: {"text_chars": 77}}}} if name == HANDLER else {})} for name, folder in self.folders.items()]
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": entries})
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts(entries)})
         self.assertEqual(self.section(self.run_script(CONTENT_TYPE)[1], "Limits"), ["- text_chars: 77"])
 
     def test_the_entries_that_hold_every_word_of_the_keyword_show_whether_each_is_in_effect(self) -> None:

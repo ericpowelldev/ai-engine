@@ -35,7 +35,7 @@ Every connector receives one context:
 |---|---|
 | `phase` | The phase it runs in |
 | `module_key`, `module_folder`, `connector` | Its module's key and folder, and its own name, `<feature>.<function>` |
-| `options` | A copy of its module's resolved settings, with the switches of the features under `features`. An option by content-type is read as `options["<option>"]["<content-type>"]` |
+| `options` | A copy of its module's resolved settings, with the switches of the features under `features`. An option under a feature is read as `options["<feature>"]["<option>"]`, and one by content-type as `options["<option>"]["<content-type>"]` |
 | `option_defaults` | A copy of the options and features in its module's `module.json` |
 | `profile`, `project_profile` | The name and folder of the launched profile, and of the project's, or None |
 | `modules` | Each loaded module in load order: its key, folder, label, features with whether each is on, and the scripts that its `module.json` names |
@@ -71,7 +71,9 @@ In the write phase, `texts` has them after the content steps. A brand's wiring w
 
 ## Handed forms
 
-Modules hand each other values under the names of forms. A connector hands one with `context.handoffs.hand(<name>, <value>)`. `context.handoffs.get(<name>)` gives every value handed under a name, in the order handed, and `get_with_modules(<name>)` gives each with the module key of its module. Hand in the hand phase, and read in the read phase or later. A skill or a piece of the always-on text handed after the hand phase is not collected, with a warning.
+Modules hand each other values under the names of forms. A connector hands one with `context.handoffs.hand(<name>, <value>)`. `context.handoffs.get(<name>)` gives every value handed under a name, in the order handed, and `get_with_modules(<name>)` gives each with the module key of its module. Hand in the hand phase, and read in the read phase or later.
+
+A form that carries text of the content, `worker_part` or a text part of `orientation_report_part`, is different, since the content steps run after the hand phase. Hand it in the write phase from `context.texts.content`, so that its placeholders are filled and its amendments applied, and read it in the last phase. A skill or a piece of the always-on text handed after the hand phase is not collected, with a warning.
 
 `lib/forms/forms.md` describes each form, and its file in `lib/forms/` has a function that builds a value and one that gives what is wrong with a value:
 
@@ -79,10 +81,10 @@ Modules hand each other values under the names of forms. A connector hands one w
 |---|---|---|
 | `skill` | A text that an agent loads by its name | The baseline, for the brand's wiring |
 | `always_on_text` | A piece of the always-on text | The baseline, for the brand's wiring |
-| `worker_part` | A text that a worker carries, with its content-type | `workers` |
-| `status_line_part` | A group of the status line, shown from a shell command | `statusline` |
-| `orientation_report_part` | A part of the report printed at the start of a session: a text, or a module's script run in the folder the session started in | `session` |
-| `transcript_reader` | The place of the reader of one brand's transcripts | `session`, `usage`, and `workers`, whose scripts read a session's transcript |
+| `worker_part` | A text that a worker carries, with its content-type | `engine-workers` |
+| `status_line_part` | A group of the status line, shown from a shell command | `engine-statusline` |
+| `orientation_report_part` | A part of the report printed at the start of a session: a text, or a module's script run in the folder the session started in | `engine-session` |
+| `transcript_reader` | The place of the reader of one brand's transcripts | `engine-session`, `engine-usage`, and `engine-workers`, whose scripts read a session's transcript |
 | `on_demand_pointers` | Whether the files that point to skills are written, and their line | A brand's wiring |
 | `outside_changes_claim` | A place of the wired folder whose outside changes a module leaves to itself | The baseline |
 
@@ -196,7 +198,7 @@ An issue is a source and a message, both texts, and one that is added twice is k
 
 | Source | Where the issue is |
 |---|---|
-| A file's path | A file of a profile, such as its load order |
+| A file's path | A file of a profile, such as its `profile.json` |
 | `module <folder> (<label>)` | A module, or its `module.json`. `context.issues.module_source(<module key>)` gives this text |
 | `module <folder> (<label>), connector <connector>` | One connector |
 | `module <folder> (<label>) <content-type>/<entry>` | One entry, or one item of content |

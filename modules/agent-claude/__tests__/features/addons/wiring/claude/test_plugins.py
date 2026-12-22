@@ -31,7 +31,7 @@ from .....wiring_test_kit import BRAND, DECLARATION, MODULE_FOLDER, MODULE_KEY, 
 
 DAY = datetime.date(2030, 6, 15)
 NEXT_DAY = DAY + datetime.timedelta(days=1)
-OPTIONS = {"plugin_install_seconds": 30}
+OPTIONS = {"addons": {"plugin_install_seconds": 30}}
 WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 DEFAULT_OPTIONS = DECLARATION["options"]
 
@@ -206,7 +206,7 @@ class PluginsTest(unittest.TestCase):
 
     def test_a_spent_budget_stops_the_list_and_one_issue_names_the_plugins_left(self) -> None:
         self.set_environment(FAKE_PROGRAM_SLOW="install a@m")
-        issues = self.run_connector(written_settings({"a@m": True, "b@m": True, "c@m": True}), {**OPTIONS, "plugin_install_seconds": 0.5})
+        issues = self.run_connector(written_settings({"a@m": True, "b@m": True, "c@m": True}), {"addons": {"plugin_install_seconds": 0.5}})
         self.assertEqual(self.recorded_arguments(), ["plugin install a@m"])
         messages = [found["message"] for found in issues.as_dicts()]
         self.assertEqual(len(messages), 2)
@@ -220,7 +220,7 @@ class PluginsTest(unittest.TestCase):
     def test_a_budget_option_that_is_no_number_above_zero_takes_its_default_with_one_issue(self) -> None:
         for value in (0, -1, "30", True, None):
             with self.subTest(value=value):
-                issues = self.run_connector(written_settings({"a@m": True}), {**OPTIONS, "plugin_install_seconds": value})
+                issues = self.run_connector(written_settings({"a@m": True}), {"addons": {"plugin_install_seconds": value}})
                 self.assertEqual(len(issues), 1)
                 self.assertIn(self.plugins.BUDGET_OPTION, issues.as_dicts()[0]["message"])
                 self.assertIn("so its default applies", issues.as_dicts()[0]["message"])

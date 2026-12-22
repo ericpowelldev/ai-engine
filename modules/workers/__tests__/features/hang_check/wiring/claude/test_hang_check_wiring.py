@@ -35,7 +35,7 @@ MODULE_NAME = path_key(MODULE_FOLDER)
 BRAND = WIRING_FOLDER.name
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "hang_check" / "wiring" / "claude"
 WATCHER_FILE = WIRING_FOLDER / "hang_watcher.py"
-MODULE_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
+MODULE_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]["hang_check"]
 DEFAULTS = {name: MODULE_OPTIONS[name] for name in ("give_up_seconds", "hang_seconds", "repeat_seconds")}
 SETTINGS_FILE_NAME = "settings.json"
 HOOK_EVENTS = ("SessionStart", "Stop", "SubagentStart", "SubagentStop")
@@ -64,7 +64,7 @@ class HangCheckWiringTest(unittest.TestCase):
 
     def wire(self, settings: Optional[dict] = None) -> WireProfileResult:
         """Wire the profile with the given settings of this module, the agent module installing no plugin."""
-        modules = [LoadedModule(MODULE_FOLDER, options=settings or {}), LoadedModule(agent_module_folder(BRAND))]
+        modules = [LoadedModule(MODULE_FOLDER, options={"hang_check": settings} if settings else {}), LoadedModule(agent_module_folder(BRAND))]
         wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="workshop")
         self.home, self.profile = wiring.home, wiring.profile
         return wiring.result

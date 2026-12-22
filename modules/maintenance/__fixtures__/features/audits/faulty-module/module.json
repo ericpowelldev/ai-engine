@@ -3,13 +3,19 @@
   "engine_version": "1.0.0",
   "type": "content",
   "options": {
-    "give_up_seconds": 60,
-    "loaves": 4
+    "weights": {
+      "give_up_seconds": 60,
+      "loaves": 4
+    }
   },
   "features": {
     "checked": true,
     "empty": true,
     "weights": true
+  },
+  "envs": {
+    "NOT_SET": { "description": "An env that no profile states." },
+    "SECRET_KEY": { "description": "The key of the till.", "secret": true }
   },
   "scripts": {
     "absent": "features/weights/scripts/absent.py"

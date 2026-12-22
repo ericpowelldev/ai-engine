@@ -1,47 +1,49 @@
 # Profiles
 
-A profile is a folder with a `profile.json`. It lists which modules load, in which order, and with which settings, and an agent is launched from it. A profile can be anywhere on a machine, and an architect can have any number of them.
+A profile is a folder with a `profile.json`. It states which modules load, in which order, and with which settings, and an agent is launched from it. A profile can be anywhere on a machine, and an architect can have any number of them.
 
 ## The files of a profile
 
 ```
 seed-swap/
-├── profile.json             what makes the folder a profile
-├── load-order.json          the modules that load, in order, with their settings
-├── envs.json                the envs, and which envs are secrets
+├── profile.json             what makes the folder a profile, the same on every machine
 └── .local/                  what belongs to this machine only
-    ├── load-order.json      this machine's part of the load order, with secret settings
-    └── envs.json            this machine's envs, and the values of secret envs
+    └── env.json             this machine's envs and secrets
 ```
 
-Only `profile.json` is required. `load-order-and-settings.md` describes the load order and the envs.
+Only `profile.json` is required. `load-order-and-settings.md` shows a full one, and describes its modules, its load order, its configuration, and the envs.
 
 ```json
 {
   "name": "seed-swap",
-  "description": "Everyday work of a community seed library."
+  "description": "Everyday work of a community seed library.",
+  "modules": { "seed-library": "../../modules/seed-library" },
+  "load_order": ["...", "seed-library"]
 }
 ```
 
 | Field of `profile.json` | What it is | When it is missing |
 |---|---|---|
-| `name` | The profile's label, and the second word of its launchers, `<brand>-<profile name>`. Lowercase letters and digits joined by single hyphens. Two profiles may have the same name | The folder's name, never the name of the profile it extends |
+| `name` | The profile's label, and the second word of its launchers, `<brand>-<profile name>`. Lowercase letters and digits joined by single hyphens. Two profiles may have the same name | The folder's name, never the name of the profile it extends. So is a name whose env has no value |
 | `description` | What the profile is for | Empty |
 | `extends` | The one other profile it builds on, by the path of that profile's folder, in a form of `load-order-and-settings.md`. A relative path is from this profile's folder | It builds on the engine's own profile directly |
+| `modules` | Short names for module folders (`load-order-and-settings.md`, *Names*) | Only the inherited names |
+| `load_order` | The names of the modules that load, in order | The inherited order |
+| `configuration` | By name, whether each module loads, and its feature switches and options | The inherited configuration |
 
 ## The process folder
 
-One folder for all of an architect's own profiles and modules is recommended, with the same structure on every machine: `profiles/` with one folder per profile, and `modules/` with one folder per module. A load order in `profiles/seed-swap/` then names a module as `../../modules/seed-library`, `extends` names a sibling profile as `../seed-swap`, and both paths work on every machine. The engine requires no such folder and never looks for one. `examples/process-folder/` is a filled-in one.
+One folder for all of an architect's own profiles and modules is recommended, with the same structure on every machine: `profiles/` with one folder per profile, and `modules/` with one folder per module. `modules` in `profiles/seed-swap/profile.json` then names a module as `../../modules/seed-library`, `extends` names a sibling profile as `../seed-swap`, and both paths work on every machine. A folder whose place differs between machines is named by an env (`load-order-and-settings.md`, *Envs in a profile*). The engine requires no such folder and never looks for one. `examples/process-folder/` is a filled-in one.
 
 ## The chain
 
-Every profile builds on the engine's own profile, in `<engine>/profiles/stock/`, which lists the stock modules in their tested order. A profile with `extends` builds on the profile it names, whose own chain again ends at the engine's own profile:
+Every profile builds on the engine's own profile, in `<engine>/profiles/stock/`, which lists the stock modules in alphabetical order. A profile with `extends` builds on the profile it names, whose own chain again ends at the engine's own profile:
 
 ```
 engine's own profile  ←  seed-swap  ←  spring-swap
 ```
 
-Each profile is laid over the one it builds on, load order and envs alike. So a profile states only what differs, and it gets the stock modules of a later engine version by itself.
+Each profile is laid over the one it builds on: its names, its load order, its configuration, and its envs. So a profile states only what differs, and it gets the stock modules of a later engine version by itself, unless its load order is written without `"..."` (`load-order-and-settings.md`).
 
 When `extends` leads to a folder with no usable `profile.json`, or back to a profile already in the chain, the chain goes on to the engine's own profile from there, with a warning.
 
@@ -55,7 +57,7 @@ A profile is ready to launch when this machine knows it, it is wired for each of
 | `engine.py register <folder>` | Makes every profile under a folder ready, the folder itself included. It enters no `.local/` folder and follows no link to a folder. A project's `.profile/`, and a profile that loads no brand's module, is only added to the known profiles |
 | `engine.py wire --profile <folder> --brand <brand> [--project-profile <folder>] [--dry-run]` | Wires one profile for one brand, with a project's profile laid over it when given, then adds the profile to the known profiles and writes its launchers. It prints the wired folder, each change, and each wiring issue. With `--dry-run`, it writes nothing and lists the changes it would make |
 
-`register` is the call for a process folder copied to a new machine. A launcher holds the paths of the engine and of its profile, so after either moves, `register` writes the launchers again (`upkeep.md`).
+`register` is the call for a process folder copied to a new machine. It also adds to each profile's `.local/env.json` the names of the envs that are not stated there yet, and prints each name that is not set (`load-order-and-settings.md`, *A new machine*). A launcher holds the paths of the engine and of its profile, so after either moves, `register` writes the launchers again (`upkeep.md`).
 
 A profile gets no launcher for a brand, with a line that says so, in these cases:
 
@@ -96,7 +98,7 @@ Everything the engine writes for a profile is in the profile's own `.local/`, wh
 | `projects/<project key>/wired/<brand>/` | The wired folder for a brand when the profile is launched in a project that has its own profile (`project-profiles.md`) |
 | `state/` | What each session leaves, one folder per session |
 | `modules/<module key>/` | A module's own data for the profile, such as its record of usage (`modules.md`, *A module's data*) |
-| `~tmp/` | The agent's temporary files, which the stock module `session` tells it to put there. The engine writes nothing in it |
+| `~tmp/` | The agent's temporary files, which the stock module `engine-session` tells it to put there. The engine writes nothing in it |
 
 The engine's own folder has a `.local/` too, with only what the engine needs on this machine:
 
@@ -110,4 +112,4 @@ The engine's own folder has a `.local/` too, with only what the engine needs on 
 
 - A part of `profile.json` of the wrong form, such as an `extends` that is not text. That part is ignored.
 - An `extends` that leads nowhere, or back into the chain.
-- The issues of the load order and the settings (`load-order-and-settings.md`).
+- The issues of the names, the load order, the configuration, and the envs (`load-order-and-settings.md`).

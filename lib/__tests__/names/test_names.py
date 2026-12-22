@@ -13,8 +13,10 @@ from pathlib import Path
 from unittest import mock
 
 from baseline.features.issues.issues import Issues
-from baseline.features.profiles.load_order import lay_over_list, read_load_order_file
-from baseline.file_names import MODULE_FILE_NAME
+from baseline.features.profiles.envs import ResolvedEnvs
+from baseline.features.profiles.profile_file import read_profile_file
+from baseline.features.profiles.resolve import resolve_load_order
+from baseline.file_names import MODULE_FILE_NAME, PROFILE_FILE_NAME
 from lib.names.names import PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_names, path_hash, path_key, real_path, same_folder, stays_inside
 
 # CORE - NAMES TESTS ---------------------------------------------------------------- #
@@ -167,12 +169,13 @@ class OtherSpellingTest(unittest.TestCase):
             self.skipTest("the disk tells cases apart")
         (self.folder / MODULE_FILE_NAME).write_text("{}", encoding="utf-8")
         issues = Issues()
-        entries = []
-        for name, modules in (("first.json", [{"path": str(self.folder)}]), ("second.json", [{"path": str(self.other), "enabled": False}])):
-            file = self.root / name
-            file.write_text(json.dumps({"modules": modules}), encoding="utf-8")
-            entries = lay_over_list(entries, read_load_order_file(str(file), str(self.root), str(self.root), issues), issues)
-        self.assertEqual([entry.enabled for entry in entries], [False])
+        profiles = []
+        for name, parts in (("first", {"modules": {"first": str(self.folder)}, "load_order": ["first"]}), ("second", {"modules": {"second": str(self.other)}, "configuration": {"second": {"enabled": False}}})):
+            (self.root / name).mkdir()
+            (self.root / name / PROFILE_FILE_NAME).write_text(json.dumps(parts), encoding="utf-8")
+            profiles.append(read_profile_file(str(self.root / name), issues))
+        entries, _skipped = resolve_load_order(profiles, ResolvedEnvs(), str(self.root), str(self.root), issues)
+        self.assertEqual([entry.enabled for entry in entries if not entry.is_baseline], [False])
 
 
 class StaysInsideTest(unittest.TestCase):

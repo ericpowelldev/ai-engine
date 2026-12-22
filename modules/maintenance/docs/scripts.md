@@ -8,7 +8,7 @@ Each script starts through the engine's entry script, as `engine.py run <module 
 
 | Script | What it does |
 |---|---|
-| `audits ... [--audit <name>]... [--path <file or folder>]... [--out <file>]` | Runs the scripted audits and prints one line for each finding. `--audit` runs only the audits it names, those that the option `scripted_audits` turns off too. `--path` keeps the findings about a file, or the files of a folder, and every finding that names no file. `--out` writes the lines whole to a file and prints nothing |
+| `audits ... [--audit <name>]... [--path <file or folder>]... [--out <file>]` | Runs the scripted audits and prints one line for each finding. `--audit` runs only the audits it names, those that the option `audits.scripted_audits` turns off too. `--path` keeps the findings about a file, or the files of a folder, and every finding that names no file. `--out` writes the lines whole to a file and prints nothing |
 | `prepare ... [--items <file>]` | Makes a run folder with the inventory in it, and prints the folder, the worker tiers, and the areas |
 | `inventory ... [--items <file>] [--out <file>]` | Writes the inventory alone, to a file or to standard output. It needs no session |
 | `run-folder` | Makes a new empty folder for one audit run in this module's data folder of the session's profile, and prints its path |

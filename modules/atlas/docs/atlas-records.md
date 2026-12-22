@@ -9,8 +9,8 @@ An atlas is a folder with a profile of its own, its entry documents, and the pla
 ```
 <atlas>/
   .profile/
-    profile.json            the atlas's name, and a description that names its project
-    load-order.json         the entry of this module, whose options name the project
+    profile.json            the atlas's name, a description that names its project, this module's name,
+                            and its configuration, whose options name the project
   .module/                  only with `--module`: a module of its own, from the engine's template
   README.md                 an overview of the project, to fill in
   AGENTS.md                 the short entry document for the agent
@@ -26,13 +26,13 @@ An atlas is a folder with a profile of its own, its entry documents, and the pla
 
 A local type gets its folder, except the log, whose `path` is a file. The reminders are written into the place of the type `notes`, the log into the place of `log`, and the task list into the place of `tasks`, each only when the map keeps that type in the atlas. `README.md` and `AGENTS.md` are filled from the files of `features/atlas/template/`, with the project and the atlas's name. The project is the one that `--project` gives, and the name is the one that `--name` gives: a label, which is never compared with the name of another atlas or profile.
 
-A folder is an atlas when its `.profile/` has a `profile.json` and its `load-order.json` has an entry for this module's folder whose options name a project, a text with something in it. With `--module`, the atlas's profile adds `.module/` to the same load order. The atlas script works on the folder that `--atlas` names, else on the working folder, and refuses when that folder is not an atlas.
+A folder is an atlas when its `.profile/` has a `profile.json` that, laid over the profile the script runs under, sets this module's option `project` to a text with something in it. Its names and envs resolve as those of any profile do. With `--module`, the atlas's profile also names `.module/` and lists it in a `load_order` after the inherited modules. The atlas script works on the folder that `--atlas` names, else on the working folder, and refuses when that folder is not an atlas.
 
 When writing fails, what `create` wrote is removed, and nothing of the atlas is left.
 
 ## An entry of the map
 
-The map is the option `records`: one entry per type of record, by the type's name. It resolves like every option, with the atlas's own profile laid over the launched profile, so an atlas adds or changes entries in the options of this module's entry in its `.profile/load-order.json`. Objects merge key by key there: an entry that the atlas names keeps each key it does not state, so an entry moved from `local` to `outside` still carries its `path`, which the script then leaves unused.
+The map is the option `records`: one entry per type of record, by the type's name. It resolves like every option, with the atlas's own profile laid over the launched profile, so an atlas adds or changes entries in the `options` of this module's `configuration` in its `.profile/profile.json`. Objects merge key by key there: an entry that the atlas names keeps each key it does not state, so an entry moved from `local` to `outside` still carries its `path`, which the script then leaves unused.
 
 | Key | Meaning |
 |---|---|

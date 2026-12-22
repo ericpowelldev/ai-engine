@@ -10,12 +10,12 @@ Usage: engine.py run <module path> forms [--root <engine folder>] [--write]
 
 from __future__ import annotations
 
-import ast
 import argparse
+import ast
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
 from baseline.features.entry.script_session import script_engine_root
@@ -35,12 +35,12 @@ CLASS_FIELDS = "class_fields"
 CONSTANT_TEXTS = "constant_texts"
 TEXT_FORM = "text"
 CODE_FORMS = (
+    ("configuration", "baseline/features/profiles/configuration.py", CONSTANT_TEXTS, "CONFIGURATION_FIELDS"),
     ("context", "baseline/features/wiring/session_context.py", CLASS_FIELDS, "SessionContext"),
     ("entry_documents", "lib/documents/item.py", CONSTANT_TEXTS, "DOCUMENTS_FIELD"),
     ("handed", "lib/forms/handed.py", CONSTANT_TEXTS, "MODULE_FOLDER_FIELD"),
-    ("load_order", "baseline/features/profiles/load_order.py", CONSTANT_TEXTS, "ENTRY_FIELDS"),
     ("module", "baseline/features/modules/declaration.py", CLASS_FIELDS, "ModuleDeclaration"),
-    ("profile", "baseline/features/profiles/profile_file.py", CLASS_FIELDS, "ProfileFile"),
+    ("profile", "baseline/features/profiles/profile_file.py", CONSTANT_TEXTS, "PROFILE_FIELDS"),
     ("skill", "baseline/features/content/collect.py", CLASS_FIELDS, "Skill"),
     ("triggered_by", "lib/forms/skill.py", CONSTANT_TEXTS, "TRIGGERED_BY_VALUES"),
 )
@@ -71,8 +71,8 @@ def module_declarations(root: Path) -> Dict[str, dict]:
 def content_type_forms(declaration: dict) -> Dict[str, Any]:
     """Describe each content-type that a declaration states, by its name."""
     stated = declaration.get(CONTENT_TYPES_KEY)
-    entries = stated if isinstance(stated, list) else []
-    return {str(entry.get("name")): describe(entry) for entry in entries if isinstance(entry, dict)}
+    named = stated if isinstance(stated, dict) else {}
+    return {name: describe(entry) for name, entry in named.items() if isinstance(entry, dict)}
 
 
 def flatten(form: Any, prefix: str = "") -> Dict[str, str]:
@@ -96,15 +96,36 @@ def module_level_values(tree: ast.Module) -> Dict[str, ast.expr]:
     return values
 
 
-def texts_of(node: ast.expr, values: Mapping[str, ast.expr], where: str) -> List[str]:
-    """Give the texts that a constant is built from, following each name to its value in the same file."""
+def imported_names(tree: ast.Module) -> Dict[str, Tuple[str, str]]:
+    """Give, for each name that a file imports from a module by its full name, that module and the name it has there."""
+    return {alias.asname or alias.name: (statement.module, alias.name) for statement in tree.body if isinstance(statement, ast.ImportFrom) and statement.module and not statement.level for alias in statement.names}
+
+
+def parse_file(path: Path, where: str) -> ast.Module:
+    """Parse a Python file, raising ValueError for one that cannot be read as code."""
+    try:
+        return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except SyntaxError as error:
+        raise ValueError(f"{where} cannot be read: {error.msg}") from error
+
+
+def texts_of(node: ast.expr, root: Path, tree: ast.Module, where: str) -> List[str]:
+    """Give the texts that a constant of a parsed file is built from, following each name to its value, in the same file or in the file under the engine's root that it is imported from."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return [node.value]
     if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
-        return [text for member in node.elts for text in texts_of(member, values, where)]
-    if isinstance(node, ast.Name) and node.id in values:
-        return texts_of(values[node.id], values, where)
-    raise ValueError(f"{where} is not built from texts of its own file")
+        return [text for member in node.elts for text in texts_of(member, root, tree, where)]
+    if isinstance(node, ast.Name):
+        values, imports = module_level_values(tree), imported_names(tree)
+        if node.id in values:
+            return texts_of(values[node.id], root, tree, where)
+        if node.id in imports:
+            module, name = imports[node.id]
+            path = Path(root).joinpath(*module.split(".")).with_suffix(".py")
+            source = parse_file(path, where) if path.is_file() else None
+            if source is not None:
+                return texts_of(ast.Name(id=name), root, source, where)
+    raise ValueError(f"{where} is not built from texts of the engine's files")
 
 
 def class_fields(tree: ast.Module, symbol: str, where: str) -> Dict[str, str]:
@@ -122,16 +143,13 @@ def code_form(root: Path, relative_path: str, kind: str, symbol: str) -> Optiona
     if not path.is_file():
         return None
     where = f"{relative_path}: {symbol}"
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    except SyntaxError as error:
-        raise ValueError(f"{where} cannot be read: {error.msg}") from error
+    tree = parse_file(path, where)
     if kind == CLASS_FIELDS:
         return class_fields(tree, symbol, where)
     values = module_level_values(tree)
     if symbol not in values:
         raise ValueError(f"{where} is not a constant of the file")
-    return {text: TEXT_FORM for text in sorted(texts_of(values[symbol], values, where))}
+    return {text: TEXT_FORM for text in sorted(texts_of(values[symbol], root, tree, where))}
 
 
 # CORE - VERSION FORMS ---------------------------------------------------------------- #

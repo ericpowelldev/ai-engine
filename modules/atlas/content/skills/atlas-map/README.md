@@ -11,7 +11,7 @@ feature: atlas
 
 ## The map
 
-The map is the option `records` of the atlas module: one entry per type of record. The atlas sets it in its profile, under `records` in the `options` of the atlas module's entry in `.profile/load-order.json`. The settings of the profiles merge object by object, so name only the types that the atlas stores differently, and in each of them only the keys that differ: every other value comes from the profiles below.
+The map is the option `records` of the atlas module: one entry per type of record. The atlas sets it in its profile, `.profile/profile.json`, under `records` in the `options` of the atlas module's `configuration`. The settings of the profiles merge object by object, so name only the types that the atlas stores differently, and in each of them only the keys that differ: every other value comes from the profiles below.
 
 An entry has a `store`:
 

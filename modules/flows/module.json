@@ -1,18 +1,17 @@
 {
-  "name": "flows",
+  "name": "engine-flows",
+  "description": "Flows: ways of working that a session works in, selected before it starts or in it.",
   "engine_version": "1.0.0",
-  "options": {
-    "default_flow": "",
-    "limits": {
-      "flows": {}
-    }
-  },
   "features": {
     "flows": true
   },
-  "content_types": [
-    { "name": "flows", "path": "content/flows", "validator": "features/flows/validate.py", "feature": "flows" }
-  ],
+  "options": {
+    "default_flow": "",
+    "limits": { "flows": {} }
+  },
+  "content_types": {
+    "flows": { "feature": "flows" }
+  },
   "scripts": {
     "current": "features/flows/scripts/current_flow.py",
     "select": "features/flows/scripts/select_flow.py"

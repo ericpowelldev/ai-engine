@@ -58,7 +58,7 @@ def limit_hooks(context, options: dict, with_reader: bool) -> Dict[str, List[dic
 
 def hand_limit_hooks(context) -> None:
     """Hand the hooks of the limits, from the options with a default for each of the wrong form. The shared connector reports each problem."""
-    options = read_options(context, LIMIT_SETTINGS.OPTION_CHECKS, reports=False)
+    options = read_options(context, LIMIT_SETTINGS.OPTION_CHECKS, reports=False, group=LIMIT_SETTINGS.OPTION_GROUP)
     reader, _problem = transcript_reader_for(context.handoffs, context.brand)
     hooks = limit_hooks(context, options, reader is not None)
     if hooks:

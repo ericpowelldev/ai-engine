@@ -1,4 +1,4 @@
-"""Tests of wiring a temporary profile that loads the glossary, a fixture module with a glossary, a reader of the handed forms, and the agent module of a brand, on a temporary engine root and a temporary home, and of the terms that go to each agent role."""
+"""Tests of wiring a temporary profile that loads the glossary, a fixture module with a glossary and an always-on activity, a reader of the handed forms, the workers, and the agent module of a brand, on a temporary engine root and a temporary home, and of the terms that go to each agent role."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,16 +7,19 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Optional
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, instruction_file_name, stock_brand, wire_temporary_profile, wiring_file
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, instruction_file_name, stock_brand, wire_temporary_profile, wiring_file, write_json
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.content.entry import Entry
+from baseline.file_names import ENV_FILE_NAME, ENVS_KEY, LOCAL_FOLDER_NAME, SECRETS_KEY
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "glossary" / "wiring" / "shared" / "seed-library"
 READER_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "activities" / "wiring" / "shared" / "form-reader"
+WORKERS_MODULE = MODULE_FOLDER.parent / "workers"
 BRAND = stock_brand()
 INSTRUCTION_FILE = instruction_file_name(BRAND)
 
@@ -28,20 +31,29 @@ GLOSSARY_TEXT = wiring_file(MODULE_FOLDER, "glossary", "shared", "glossary_text"
 
 
 class GlossaryWiringTest(unittest.TestCase):
-    def wire(self) -> WireProfileResult:
-        """Wire the profile with this module, the fixture module, and the agent module installing no plugin."""
+    def wire(self, envs: Optional[dict] = None) -> WireProfileResult:
+        """Wire the profile, with the given env file, with this module, the fixture module, the workers, and the agent module installing no plugin."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        modules = [LoadedModule(MODULE_FOLDER), LoadedModule(FIXTURE_MODULE), LoadedModule(READER_MODULE), LoadedModule(agent_module_folder(BRAND))]
-        return wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules, profile_name="seeds").result
+        root = Path(os.path.realpath(temporary.name))
+        write_json(root / "profiles" / "seeds" / LOCAL_FOLDER_NAME / ENV_FILE_NAME, envs or {})
+        modules = [LoadedModule(folder) for folder in (MODULE_FOLDER, FIXTURE_MODULE, READER_MODULE, WORKERS_MODULE, agent_module_folder(BRAND))]
+        return wire_temporary_profile(root, BRAND, modules, profile_name="seeds").result
 
     def test_the_terms_for_the_main_agent_reach_the_report_part_glossary_and_not_the_always_on_text(self) -> None:
-        result = self.wire()
+        result = self.wire({ENVS_KEY: {"SEED_ROOM": "cellar"}, SECRETS_KEY: {"SEED_KEY": "hidden-value"}})
         handed = json.loads((result.wired_folder / "form-reader" / "handed.json").read_text(encoding="utf-8"))
         [glossary] = [part for part in handed["orientation_report_part"] if part["name"] == GLOSSARY_TEXT.GLOSSARY_PART_NAME]
         self.assertIn("- packet (also: packets): One paper envelope of seeds of a single variety and harvest year.", glossary["text"])
         self.assertIn("- swap day: The day each spring when members trade packets.", glossary["text"])
         self.assertNotIn("donor card", glossary["text"])
+        filled_term = "- seed room: The room cellar, locked with {{ENV:SEED_KEY}}."
+        self.assertIn(filled_term, glossary["text"])
+        definitions = [path.read_text(encoding="utf-8") for path in (result.wired_folder / "agents").glob("*.md")]
+        self.assertTrue(definitions)
+        for definition in definitions:
+            self.assertIn(filled_term, definition)
+            self.assertIn("Store every jar in the cellar, never beside {{ENV:SEED_KEY}}.", definition)
         instruction = result.wired_folder / INSTRUCTION_FILE
         self.assertNotIn("packet", instruction.read_text(encoding="utf-8") if instruction.exists() else "")
 

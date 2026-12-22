@@ -20,6 +20,7 @@ from ....settings.wiring.claude.settings_file import SETTINGS_WRITTEN_HANDOFF
 # CONSTANTS ---------------------------------------------------------------- #
 
 INSTALLED_FILE = "plugins/installed_plugins.json"
+OPTION_GROUP = "addons"
 BUDGET_OPTION = "plugin_install_seconds"
 FAILURES_FILE = "plugin-failures.json"
 FAILURES_KEY = "failures"
@@ -164,7 +165,7 @@ def install_plugins(context) -> None:
     if not written:
         return
     settings = written[-1]
-    options = read_options(context, OPTION_CHECKS)
+    options = read_options(context, OPTION_CHECKS, group=OPTION_GROUP)
     budget = float(options[BUDGET_OPTION])
     installed = _installed_ids(context.writer.wired_folder)
     missing = [plugin for plugin in _enabled_plugins(settings) if plugin not in installed]

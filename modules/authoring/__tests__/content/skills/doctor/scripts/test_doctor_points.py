@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import write_json, write_text
-from baseline.file_names import KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH
+from baseline.file_names import ENV_FILE_NAME, KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.log import read_log
 
@@ -41,6 +41,14 @@ class DoctorPointsTest(test_case.DoctorTestCase):
         self.assertFalse(point.holds)
         self.assertIn(str(missing), point.sentence)
         self.assertIn("load-order --profile", point.sentence)
+
+    def test_the_envs_point_fails_for_an_env_that_is_not_set_and_holds_for_an_empty_one(self) -> None:
+        write_json(self.module / MODULE_FILE_NAME, {"name": "bread", "envs": {"BREAD_OVEN": {"description": "The oven"}}})
+        point = doctor_points.envs_point(self.resolve()[0])
+        self.assertFalse(point.holds)
+        self.assertIn("BREAD_OVEN (The oven)", point.sentence)
+        write_json(self.profile / LOCAL_FOLDER_NAME / ENV_FILE_NAME, {"envs": {"BREAD_OVEN": ""}})
+        self.assertTrue(doctor_points.envs_point(self.resolve()[0]).holds)
 
     # Known Profiles //
 

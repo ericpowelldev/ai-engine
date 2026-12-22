@@ -1,4 +1,4 @@
-"""Hand connector: hands the routed terms for the main agent, whole, as the part `glossary` of the orientation report and the terms for workers as a part for a worker, one line per term."""
+"""Write connector: hands the routed terms, their texts finished by the content steps, for the main agent, whole, as the part `glossary` of the orientation report and the terms for workers as a part for a worker, one line per term."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -54,8 +54,8 @@ def hand_worker_terms(context, entries: Sequence) -> None:
 
 
 def hand_glossary(context) -> None:
-    """Hand the routed terms for the main agent and for workers."""
-    entries = context.content.get(CONTENT_TYPE, ())
+    """Hand the routed terms, their texts finished, for the main agent and for workers."""
+    entries = context.texts.content.get(CONTENT_TYPE, ())
     if not entries:
         return
     hand_main_terms(context, entries)

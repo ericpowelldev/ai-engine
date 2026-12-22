@@ -1,4 +1,4 @@
-# authoring
+# engine-authoring
 
 What an architect uses to write and care for profiles, modules, and content.
 

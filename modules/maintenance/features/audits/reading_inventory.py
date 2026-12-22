@@ -14,7 +14,7 @@ from lib.documents.documents import read_json_document
 from lib.forms.audit_items import TARGET_ENGINE, TARGET_FIELD, TARGET_MODULE, audit_items_of, read_audit_items
 from lib.names.names import path_key
 
-from .runner_settings import AREA_CHARS_OPTION, count_problems
+from .runner_settings import AREA_CHARS_OPTION, audit_options, count_problems
 from .session import OWN_MODULE_FOLDER, AuditSession, own_settings, read_session
 from .target import AuditTarget, choose_target
 
@@ -85,4 +85,4 @@ def make_inventory(folder: Optional[str], root: Optional[str], items_file: Optio
         items, left_out = target_items(read_session(environ)[0], target)
     if items is None or (left_out and target.is_engine and not items_file):
         return None, left_out
-    return folder_inventory(target.folder, target.key, items, settings[AREA_CHARS_OPTION], target.left_out), left_out
+    return folder_inventory(target.folder, target.key, items, audit_options(settings)[AREA_CHARS_OPTION], target.left_out), left_out

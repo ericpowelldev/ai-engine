@@ -12,7 +12,7 @@ from typing import Optional
 
 from baseline.file_names import MODULE_FILE_NAME
 from baseline.features.issues.issues import Issues
-from baseline.features.modules.declaration import BRAND_PLACEHOLDER, ModuleDeclaration, is_startable_path, read_declaration
+from baseline.features.modules.declaration import BRAND_PLACEHOLDER, DeclaredEnv, ModuleDeclaration, is_startable_path, read_declaration
 from baseline.features.modules.engine_version import Version, parse_version, same_breaking
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -66,16 +66,20 @@ class TestReadDeclaration(DeclarationTestCase):
         declaration = self.read(
             {
                 "name": "recipes",
+                "description": "The recipes of a bakery.",
                 "engine_version": str(ENGINE),
                 "options": {"rounding": {"to": 5}},
-                "content_types": [{"name": "recipes", "path": "content/recipes", "validator": "tools/v.py"}],
+                "envs": {"OVEN": {"description": "Where the oven is"}, "KEY": {"description": "The key", "secret": True}},
+                "content_types": {"recipes": {"path": "content/cakes", "validator": "tools/v.py"}},
                 "scripts": {"price": "tools/price.py"},
             }
         )
         self.assertEqual(declaration.name, "recipes")
         self.assertEqual(declaration.engine_version, ENGINE)
         self.assertEqual(declaration.options, {"rounding": {"to": 5}})
-        self.assertEqual(declaration.content_types[0]["name"], "recipes")
+        self.assertEqual(declaration.description, "The recipes of a bakery.")
+        self.assertEqual(declaration.envs, {"OVEN": DeclaredEnv("Where the oven is"), "KEY": DeclaredEnv("The key", True)})
+        self.assertEqual(declaration.content_types, [{"name": "recipes", "path": "content/cakes", "validator": "tools/v.py"}])
         self.assertEqual(declaration.scripts, {"price": "tools/price.py"})
         self.assertEqual(declaration.folder, self.folder)
         self.assertEqual(len(self.issues), 0)
@@ -130,21 +134,26 @@ class TestProblems(DeclarationTestCase):
         self.assertEqual(len(self.issues), 3)
 
     def test_a_bad_content_type_is_skipped_and_the_others_kept(self) -> None:
-        good = {"name": "good", "path": "content/good", "validator": "v.py"}
-        declaration = self.read(
-            {
-                "content_types": [
-                    5,
-                    {"name": "nopath", "validator": "v.py"},
-                    {"name": "out", "path": "../x", "validator": "v.py"},
-                    {"name": "abs", "path": "/x", "validator": "v.py"},
-                    good,
-                    dict(good),
-                ]
-            }
-        )
-        self.assertEqual(declaration.content_types, [good])
+        declared = {
+            "bare": 5,
+            "unchecked": {},
+            "number": {"path": 3, "validator": "v.py"},
+            "out": {"path": "../x", "validator": "v.py"},
+            "abs": {"path": "/x", "validator": "v.py"},
+            "good": {"validator": "v.py"},
+        }
+        self.assertEqual(self.read({"content_types": declared}).content_types, [{"name": "good", "path": "content/good", "validator": "v.py"}])
         self.assertEqual(len(self.issues), 5)
+
+    def test_a_content_type_takes_its_path_from_its_name_and_its_validator_from_its_feature(self) -> None:
+        declaration = self.read({"features": {"till": True}, "content_types": {"notes": {"feature": "till"}}})
+        self.assertEqual(declaration.content_types, [{"name": "notes", "path": "content/notes", "validator": "features/till/validate.py", "feature": "till"}])
+
+    def test_a_bad_description_or_env_is_an_issue_and_a_doubtful_secret_stays_one(self) -> None:
+        declaration = self.read({"description": 3, "envs": {"A-B": {}, "BARE": "x", "KEY": {"description": 4, "secret": "yes"}}})
+        self.assertEqual((declaration.description, declaration.envs), ("", {"KEY": DeclaredEnv("", True)}))
+        self.assertEqual(len(self.issues), 5)
+        self.assertEqual(self.read({"envs": ["KEY"]}).envs, {})
 
     def test_the_features_keep_their_order_and_each_bad_one_is_skipped(self) -> None:
         declaration = self.read({"options": {"size": 1}, "features": {"till": True, "oven": False, "hang-check": True, "Bread": True, "open": "yes"}})
@@ -157,20 +166,17 @@ class TestProblems(DeclarationTestCase):
         self.assertEqual(len(self.issues), 1)
 
     def test_a_content_type_names_a_feature_that_the_module_lists(self) -> None:
-        kept = {"name": "a", "path": "content/a", "validator": "v.py", "feature": "till"}
-        declaration = self.read({"features": {"till": False}, "content_types": [kept, dict(kept, name="b", feature="oven"), dict(kept, name="c", feature=["till"])]})
-        self.assertEqual(declaration.content_types, [kept])
+        declared = {"a": {"feature": "till"}, "b": {"feature": "oven"}, "c": {"feature": ["till"]}}
+        self.assertEqual([kept["name"] for kept in self.read({"features": {"till": False}, "content_types": declared}).content_types], ["a"])
         self.assertEqual(len(self.issues), 2)
 
     def test_on_demand_of_a_content_type_is_true_or_false(self) -> None:
-        kept = {"name": "a", "path": "content/a", "validator": "v.py", "on_demand": True}
-        declaration = self.read({"content_types": [kept, dict(kept, name="b", on_demand="yes")]})
-        self.assertEqual(declaration.content_types, [kept])
+        declared = {"a": {"validator": "v.py", "on_demand": True}, "b": {"validator": "v.py", "on_demand": "yes"}}
+        self.assertEqual([kept["name"] for kept in self.read({"content_types": declared}).content_types], ["a"])
         self.assertEqual(len(self.issues), 1)
 
-    def test_content_types_that_is_not_a_list_is_an_issue_and_empty(self) -> None:
-        declaration = self.read({"content_types": {}})
-        self.assertEqual(declaration.content_types, [])
+    def test_content_types_that_is_not_an_object_is_an_issue_and_empty(self) -> None:
+        self.assertEqual(self.read({"content_types": []}).content_types, [])
         self.assertEqual(len(self.issues), 1)
 
     def test_a_bad_script_is_skipped_and_the_others_kept(self) -> None:

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import List, Tuple
 
 from baseline.features.modules.declaration import FEATURES_KEY
 from baseline.file_names import MODULE_FILE_NAME
@@ -24,6 +25,21 @@ def declared_object(folder: Path) -> dict:
         return read_json_object(Path(folder) / MODULE_FILE_NAME)
     except (OSError, ValueError):
         return {}
+
+
+def option_names(declared: dict) -> List[Tuple[str, str]]:
+    """List each option as its dotted name and its own name. In a module with several features, an object under a feature's name is that feature's group, and its options are listed, not the group."""
+    options, features = declared.get(OPTIONS_FIELD), declared.get(FEATURES_KEY)
+    if not isinstance(options, dict):
+        return []
+    groups = features if isinstance(features, dict) and len(features) > 1 else {}
+    names: List[Tuple[str, str]] = []
+    for name, value in options.items():
+        if name in groups and isinstance(value, dict) and value:
+            names.extend((f"{name}.{inner}", inner) for inner in value)
+        else:
+            names.append((name, name))
+    return names
 
 
 def table_options(declared: dict) -> dict:

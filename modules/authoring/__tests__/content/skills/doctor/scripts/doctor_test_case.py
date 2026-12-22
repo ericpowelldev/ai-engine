@@ -13,9 +13,9 @@ import unittest
 from pathlib import Path
 from typing import Dict, List
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_agent_module, write_json, write_stock_profile, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, profile_parts, write_agent_module, write_json, write_stock_profile, write_text
 from baseline.features.wiring.wire_profile import wire_profile
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY, write_record
 from baseline.features.launching.machine import bin_folder_of
@@ -58,13 +58,12 @@ class DoctorTestCase(unittest.TestCase):
         self.module = self.root / "modules" / "bread"
         write_json(self.module / MODULE_FILE_NAME, {"name": "bread"})
         self.profile = self.root / "profiles" / PROFILE_NAME
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME})
         self.write_load_order([{"path": str(self.module)}])
         self.machine = doctor_points.DoctorMachine(str(self.engine), str(self.home), PLATFORM)
 
     def write_load_order(self, modules: List[dict]) -> None:
-        """Write the profile's local load order."""
-        write_json(self.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
+        """Write the profile with the modules that it loads."""
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, **profile_parts(modules)})
 
     def load_agent(self) -> None:
         """Make the profile load an agent module of the brand, which hands no launch facts."""

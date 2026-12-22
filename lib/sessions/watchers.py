@@ -64,9 +64,9 @@ def watcher_handler(wake: dict, watcher_file: Path, wired_folder: Path, module_k
     return dict(wake["handler"], command=command, timeout=math.ceil(give_up_seconds) + TIMEOUT_MARGIN_SECONDS)
 
 
-def write_watcher_settings(context, checks: Mapping[str, Callable[[Any], bool]], file_name: str, what: str) -> Optional[Dict[str, Any]]:
-    """Check the options named in `checks`, and write the settings file `file_name` into the module's folder of the wired folder with the options, the state folder, and the path of the transcript reader handed for the brand, and give its values. An option of the wrong form takes its default, with a wiring issue. With no transcript reader it reports it and gives None, so that no `what` is wired."""
-    options = read_options(context, {name: OptionCheck(check, SECONDS_WANTED) for name, check in checks.items()})
+def write_watcher_settings(context, checks: Mapping[str, Callable[[Any], bool]], file_name: str, what: str, group: str = "") -> Optional[Dict[str, Any]]:
+    """Check the options named in `checks`, in the feature's group `group` when there is one, and write the settings file `file_name` into the module's folder of the wired folder with the options, the state folder, and the path of the transcript reader handed for the brand, and give its values. An option of the wrong form takes its default, with a wiring issue. With no transcript reader it reports it and gives None, so that no `what` is wired."""
+    options = read_options(context, {name: OptionCheck(check, SECONDS_WANTED) for name, check in checks.items()}, group=group)
     reader, reader_problem = transcript_reader_for(context.handoffs, context.brand)
     if reader is None:
         add_issue(context, f"{reader_problem}, so no {what} is wired")
@@ -76,12 +76,12 @@ def write_watcher_settings(context, checks: Mapping[str, Callable[[Any], bool]],
     return values
 
 
-def watcher_handler_for(context, wake_name: str, watcher_file: Path, option_checks: Mapping[str, Callable[[Any], bool]], file_name: str, what: str) -> Optional[dict]:
+def watcher_handler_for(context, wake_name: str, watcher_file: Path, option_checks: Mapping[str, Callable[[Any], bool]], file_name: str, what: str, group: str = "") -> Optional[dict]:
     """Write the watcher's settings file, and give the handler that runs the watcher through the wake adapter handed under `wake_name`, or None when the adapter or the transcript reader is missing."""
     wake = last_handed_wake(context.handoffs, wake_name)
     if wake is None:
         report_missing_wake(context, wake_name, what)
-    settings = write_watcher_settings(context, option_checks, file_name, what)
+    settings = write_watcher_settings(context, option_checks, file_name, what, group)
     if wake is None or settings is None:
         return None
     return watcher_handler(wake, watcher_file, Path(context.writer.wired_folder), context.module_key, settings[GIVE_UP_SECONDS])

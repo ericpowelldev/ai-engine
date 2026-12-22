@@ -10,11 +10,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import write_json, write_stock_profile
-from baseline.file_names import ENGINE_ROOT, ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PLACES_PATH, PROFILE_FILE_NAME
+from baseline.__tests__.engine_test_helpers import profile_parts, write_json, write_stock_profile
+from baseline.file_names import ENGINE_ROOT, ENGINE_VERSION_FILE_NAME, MODULE_FILE_NAME, PLACES_PATH, PROFILE_FILE_NAME
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
-from baseline.features.profiles.resolve import LoadedModule
+from baseline.features.profiles.loaded_modules import LoadedModule
 from baseline.features.entry.script_session import (
     ScriptSessionError,
     resolve_script_profile,
@@ -86,8 +86,7 @@ class ScriptModuleTest(unittest.TestCase):
         cls.module = root / "modules" / "baker"
         write_json(cls.module / MODULE_FILE_NAME, {"name": "baker", "options": {"heat": 180}})
         cls.profile = root / "profiles" / "bakery"
-        write_json(cls.profile / PROFILE_FILE_NAME, {})
-        write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(cls.module)}]})
+        write_json(cls.profile / PROFILE_FILE_NAME, profile_parts([{"path": str(cls.module)}]))
         cls.other = root / "modules" / "pastry"
         write_json(cls.other / MODULE_FILE_NAME, {"name": "pastry"})
         cls.link = root / "baker-link"

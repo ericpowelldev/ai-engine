@@ -4,7 +4,7 @@ A watcher wakes the session when one of its workers or one of its background tas
 
 ## What counts as hung
 
-Every wait below is the option `hang_seconds`, counted from no earlier than the watcher's start or the machine's last wake.
+Every wait below is the option `hang_check.hang_seconds`, counted from no earlier than the watcher's start or the machine's last wake.
 
 - A worker that has started and not stopped, and whose transcript has had nothing new for the wait. A worker whose transcript shows a call that starts another worker, still waiting for its result, is not hung, since it waits on that worker.
 - A background task that the session's latest list of running tasks still shows, and that has been listed for the wait. A task that a later list leaves out has ended. Every kind of work that runs in the background is one, such as a shell command or a monitor, except a worker, which has its own record.
@@ -21,7 +21,7 @@ One watcher runs per session.
 
 ### The settings file
 
-What every watcher shares is in `lib/docs/watchers.md`. The settings file is `hang-check.json` in the module's folder of the wired folder. Its keys are the options `hang_seconds`, `repeat_seconds`, and `give_up_seconds`, named in `features/hang_check/hang_settings.py`, and those that every watcher has.
+What every watcher shares is in `lib/docs/watchers.md`. The settings file is `hang-check.json` in the module's folder of the wired folder. Its keys are `hang_seconds`, `repeat_seconds`, and `give_up_seconds`, the options of the group `hang_check`, named in `features/hang_check/hang_settings.py`, and those that every watcher has.
 
 ### The neutral event
 

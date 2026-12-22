@@ -1,20 +1,17 @@
 {
-  "name": "checks",
+  "name": "engine-checks",
+  "description": "Checks: scripts that each run at one time of a session and answer one yes-or-no question about the action at hand, where a blocking finding stops the action.",
   "engine_version": "1.0.0",
+  "features": {
+    "checks": true
+  },
   "options": {
     "each": {},
     "timeout_seconds": 30
   },
-  "features": {
-    "checks": true
+  "content_types": {
+    "checks": { "feature": "checks" }
   },
-  "content_types": [
-    {
-      "name": "checks",
-      "path": "content/checks",
-      "validator": "features/checks/validate.py"
-    }
-  ],
   "scripts": {
     "check": "features/checks/wiring/{brand}/check_adapter.py"
   }

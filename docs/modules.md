@@ -1,6 +1,6 @@
 # Modules
 
-A module is a folder with a `module.json`. Nothing else makes a folder a module. It brings content, scripts, and wiring for agents to a session, and it only adds: it changes nothing of the engine or of another module. A profile loads a module by the path of its folder (`load-order-and-settings.md`), so a module can be anywhere on a machine.
+A module is a folder with a `module.json`. Nothing else makes a folder a module. It brings content, scripts, and wiring for agents to a session, and it only adds: it changes nothing of the engine or of another module. A profile names the folder of a module and lists that name in its load order (`load-order-and-settings.md`), so a module can be anywhere on a machine.
 
 The baseline, the stock modules, and an architect's own modules all have the one form described here. `writing-a-module.md` goes through creating and filling one.
 
@@ -8,7 +8,7 @@ The baseline, the stock modules, and an architect's own modules all have the one
 
 ```
 seed-library/
-├── module.json                  what makes the folder a module: its options, features, content-types, and scripts
+├── module.json                  what makes the folder a module: its features, options, envs, content-types, and scripts
 ├── README.md                    what the module is, with its features and its options
 ├── MAINTENANCE.md               how the module is tested and maintained
 ├── docs/                        how the module works, one document per concept
@@ -29,38 +29,56 @@ Only `module.json` is required, and a module has only the folders it uses. Nothi
 ```json
 {
   "name": "seed-library",
+  "description": "The work of a community seed library.",
   "engine_version": "<the engine's version>",
-  "options": {
-    "label_style": "plain",
-    "limits": { "varieties": {} }
-  },
   "features": {
     "varieties": true,
     "status": true
   },
-  "content_types": [
-    { "name": "varieties", "path": "content/varieties", "validator": "features/varieties/validate.py", "feature": "varieties" }
-  ],
+  "options": {
+    "label_style": "plain",
+    "status": { "show_count": true },
+    "limits": { "varieties": {} }
+  },
+  "envs": {
+    "SEED_LIBRARY_SITE": { "description": "The library's public page" },
+    "SEED_LIBRARY_TOKEN": { "description": "The key of the library's catalogue service", "secret": true }
+  },
+  "content_types": {
+    "varieties": { "feature": "varieties" }
+  },
   "scripts": {
     "status": "features/status/wiring/{brand}/status.py"
   }
 }
 ```
 
+The fields are written in this order, and a field with nothing in it is left out.
+
 | Field | What it is | When it is missing |
 |---|---|---|
 | `name` | The module's label, shown beside its folder in messages. It identifies nothing: a module is identified by the path of its folder | The folder is shown alone |
+| `description` | What the module is, shown by `engine.py load-order` | Nothing is shown |
 | `engine_version` | The engine version the module was written for, in three numbers (`upkeep.md`) | No check |
-| `options` | Each option of the module with its default | No options |
 | `features` | Each feature of the module, with whether it is on by default | No features |
-| `content_types` | The content-types this module handles, for every loaded module | It handles none |
+| `options` | Each option of the module with its default | No options |
+| `envs` | The envs the module needs, by name | None |
+| `content_types` | The content-types this module handles, for every loaded module, by name | It handles none |
 | `scripts` | Scripts by name, each with its path relative to the module's folder | None is named |
 
-A module has no type, no version of its own, no list of dependencies, no `enabled` flag, and no settings for another module. Which modules load, and when, is the load order's concern.
+A module has no type, no version of its own, no list of dependencies, no `enabled` flag, and no settings for another module. Which modules load, and when, is the profile's concern.
+
+## Options
+
+A module with several features has each option of one feature under that feature's name in `options`, as `options.<feature>.<option>`. An option of no single feature, and `limits` by content-type, stay at the top. A module with one feature has its options flat. A profile states a value in the same shape, in `configuration.<name>.options` (`load-order-and-settings.md`), and an option in a condition of a text takes its dotted name (`content.md`).
+
+## Envs
+
+Each name in `envs` is an object with a `description` and an optional `secret`, `true` or `false`. A module lists each env that its texts name (`content.md`): a text that names an env which no loaded module lists is a wiring issue. A declared `secret` makes the env a secret wherever its value comes from. `load-order-and-settings.md` says where a machine states the values.
 
 ## Features
 
-A feature is one thing that a module does, with its code in `features/<feature>/`. A profile switches each one on or off (`load-order-and-settings.md`). Its name is lowercase letters, digits, and underscores, starting with a letter, since Python imports it. The order of `features` is the order in which a module's features run.
+A feature is one thing that a module does, with its code in `features/<feature>/`. A profile switches each one on or off in its configuration (`load-order-and-settings.md`). Its name is lowercase letters, digits, and underscores, starting with a letter, since Python imports it. The order of `features` is the order in which a module's features run.
 
 While a feature is off:
 
@@ -75,19 +93,20 @@ A feature has no manifest, options, or load order of its own: all of them are th
 
 A content-type is a kind of content, such as instructions or a glossary. One module handles it by declaring it in `content_types`, and any loaded module brings content of that type by having a folder `content/<type>/`.
 
-| Field of a declaration | What it is |
-|---|---|
-| `name` | The content-type's name: lowercase letters and digits joined by single hyphens |
-| `path` | Where a module has its items of this type, relative to its folder, usually `content/<type>`. Each entry of that folder is an item, hidden ones left out, and a path that names a file is one item |
-| `validator` | The Python file, relative to the module's folder, that reads one item (below) |
-| `feature` | Optional: the feature that handles the type |
-| `on_demand` | Optional, `true` or `false`: whether each entry is also a skill that the agent loads by its name. Without it, `false` |
+Each name in `content_types` is the content-type's name, lowercase letters and digits joined by single hyphens, and its value is an object:
+
+| Field of a declaration | What it is | When it is missing |
+|---|---|---|
+| `path` | Where a module has its items of this type, relative to its folder. Each entry of that folder is an item, hidden ones left out, and a path that names a file is one item | `content/<name>` |
+| `validator` | The Python file, relative to the module's folder, that reads one item (below) | `features/<feature>/validate.py`, when `feature` is stated |
+| `feature` | The feature that handles the type | The module handles it whatever its features |
+| `on_demand` | `true` or `false`: whether each entry is also a skill that the agent loads by its name | `false` |
 
 - **One handler:** when several loaded modules declare one content-type, the one that loads last handles it. The type `amendments` is always the baseline's, and another declaration of it is a wiring issue.
 - **Any order:** the handler can load before or after the modules that bring its content.
 - **No handler:** content of a type that no loaded module handles is passed over silently.
 - **Reaching a session:** handling a type only reads its items. With `on_demand`, each entry also reaches a session as a skill, with no wiring code: its name, its fields `description` and `body`, and its `filetypes` are the skill's. An entry without a body, or with a name of other characters than letters, digits, hyphens, and underscores, is a wiring issue and gives no skill. Otherwise the items reach a session when the module's wiring hands them on (`wiring.md`), as `examples/process-folder/modules/seed-library/` does with its feature `varieties`.
-- **With the module `content` off,** these skills still load by name and by description, since the brand's module writes them. The pointers by file pattern, the line added to each prompt, the loaded log, and the guard come from its feature `on_demand`.
+- **With the module `engine-content` off,** these skills still load by name and by description, since the brand's module writes them. The pointers by file pattern, the line added to each prompt, the loaded log, and the guard come from its feature `on_demand`.
 
 ### A validator
 
@@ -99,7 +118,7 @@ def validate(path, limits):
 ```
 
 - **`path`** is one item.
-- **`limits`** is the handler's option `limits.<type>` as the profile's settings resolve it, empty when there is none. So a profile sets the limits of a content-type in the entry of the module that handles it.
+- **`limits`** is the handler's option `limits.<type>` as the profile's settings resolve it, empty when there is none. So a profile sets the limits of a content-type in the configuration of the module that handles it.
 - **`entries`** is a list, each entry an object with `name`, a text, and `fields`, an object.
 - **`problems`** is a list of texts, each a wiring issue of that item.
 
@@ -130,7 +149,7 @@ python3 "<engine>/engine.py" run --wired <wired folder> <module path> <script> [
 
 ### What a script gets
 
-- **The environment:** the profile's envs, secrets included (`load-order-and-settings.md`), and the module's real folder in `ENGINE_MODULE_FOLDER`. Without a profile, no env is set.
+- **The environment:** the profile's envs as text, secrets included (`load-order-and-settings.md`), and the module's real folder in `ENGINE_MODULE_FOLDER`. Without a profile, no env is set.
 - **Its imports:** the engine's packages by name (`lib/docs/imports.md`), and other files of its module by relative imports (`lib/docs/own-files.md`).
 - **Its session,** through the functions of `baseline/features/entry/script_session.py` and in no other way. Each raises `ScriptSessionError` with the reason when what it needs is missing:
 
@@ -164,8 +183,10 @@ A module may name another module, such as to amend its skill, without depending 
 
 - A `module.json` that cannot be read or holds no object, a `name` that is no text, an `engine_version` that is not three numbers, or `options` that is no object or that lists `features`. The module does not load.
 - A module written for another breaking version of the engine. It still loads.
+- A `description` that is no text, and an entry of `envs` of the wrong form. The part is left out.
+- A text that names an env which no loaded module lists in `envs`.
 - A feature whose name or switch is of the wrong form, and a folder of `features/` that `module.json` does not list. Neither loads.
-- A content-type declaration of the wrong form, with a path that leaves the module's folder, with a feature that the module does not list, or declared twice in one `module.json`. That declaration is left out.
+- A content-type declaration of the wrong form, with a path that leaves the module's folder, or with a feature that the module does not list. That declaration is left out.
 - A script whose path is missing, leaves the module's folder, or holds a placeholder other than `{brand}`. That script is left out.
 - An item that its validator finds wrong, that states a feature its module does not list, or whose routing fields are wrong. It is left out.
 - A connectors file that fails to load, or a connector that raises (`wiring.md`).

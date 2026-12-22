@@ -20,7 +20,7 @@ from lib.options.options_table import START_LINE, replace_options_table
 from lib.runs.test_file_run import run_test_file
 
 from .audit_context import AuditContext
-from .declared import OPTIONS_FIELD, declared_object, table_options
+from .declared import OPTIONS_FIELD, declared_object, option_names, table_options
 from .layout import LAYOUT, find_layout
 from .module_imports import MODULE_IMPORTS, find_module_imports
 from .references import REFERENCES, find_references
@@ -87,17 +87,16 @@ def find_tests(context: AuditContext) -> List[Finding]:
 def find_unused_options(context: AuditContext) -> List[Finding]:
     """Report each option of the module that no code of it names, itself or by a constant of `lib/` that holds its name, and no `when` marker of its content names. The baseline reads the limits of a module that handles content-types."""
     declared = declared_object(context.target.folder)
-    options = declared.get(OPTIONS_FIELD)
-    if not isinstance(options, dict):
-        return []
     code = "\n".join(line for path in context.target.files(CODE_SUFFIXES, with_tests=False) for line in read_lines(path))
     read_by_baseline = (LIMITS_OPTION,) if declared.get("content_types") else ()
-    used_without_code = {*read_by_baseline, *_marked_options(context)}
+    marked = _marked_options(context)
     constants = _library_constants(context.engine_root)
     return [
-        Finding(UNUSED_OPTIONS, MODULE_FILE_NAME, 0, f"no code of the module names the option {name}")
-        for name in options
-        if name not in used_without_code and not any(re.search(rf"\b{re.escape(word)}\b", code) for word in (name, *constants.get(name, ())))
+        Finding(UNUSED_OPTIONS, MODULE_FILE_NAME, 0, f"no code of the module names the option {dotted}")
+        for dotted, name in option_names(declared)
+        if name not in read_by_baseline
+        and not any(mark == dotted or mark.startswith(f"{dotted}.") for mark in marked)
+        and not any(re.search(rf"\b{re.escape(word)}\b", code) for word in (name, *constants.get(name, ())))
     ]
 
 

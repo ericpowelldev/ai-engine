@@ -1,0 +1,10 @@
+{
+  "name": "global",
+  "always_on": true,
+  "rules": [
+    {
+      "name": "global-store-jars",
+      "statement": "Store every jar in the {{ENV:SEED_ROOM}}, never beside {{ENV:SEED_KEY}}."
+    }
+  ]
+}

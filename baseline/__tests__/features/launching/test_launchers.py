@@ -13,9 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import write_agent_module, write_json, write_program
+from baseline.__tests__.engine_test_helpers import profile_parts, write_agent_module, write_json, write_program
 from baseline.__tests__.features.launching.launching_test_case import LaunchingTestCase
-from baseline.file_names import LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, RECORD_FILE_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, RECORD_FILE_NAME
 from baseline.features.launching.launch_facts import LaunchFacts
 from baseline.features.launching.launcher_texts import CMD_SUFFIX, SHELL_PYTHON_COMMAND, WINDOWS_PYTHON_COMMAND, launch_words
 from baseline.features.launching.launchers import (
@@ -70,8 +70,7 @@ class LaunchersTestCase(LaunchingTestCase):
 
     def load_agent(self, folder: Path, name: str, brand: str) -> None:
         """Write a profile with a name that loads the agent module of a brand."""
-        write_json(folder / PROFILE_FILE_NAME, {"name": name})
-        write_json(folder / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(write_agent_module(self.base / "modules", brand))}]})
+        write_json(folder / PROFILE_FILE_NAME, {"name": name, **profile_parts([{"path": str(write_agent_module(self.base / "modules", brand))}])})
 
     def write(self, folder: Path, name: str, brands=("brandx",), platform: str = "mac") -> list:
         """Write the launchers of a profile on the temporary machine."""

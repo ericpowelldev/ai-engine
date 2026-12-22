@@ -10,9 +10,9 @@ python3 "<engine>/engine.py" create-module --folder <folder> --name <name> [--pr
 
 - `--folder` is a new or empty folder whose parent exists. Required. In the process folder, that is `modules/<name>/`, and a project's own module is the project's `.module/` (`project-profiles.md`).
 - `--name` is the module's label, written as `name` in its `module.json`. Required.
-- `--profile` adds an entry for the module, with the path of its folder, to that profile's `load-order.json`. The path is in the `engine:` form for a folder inside the engine, and otherwise relative to the profile's folder.
+- `--profile` adds the module to that profile's `profile.json`: a short name made from the module's folder in `modules`, with its path, and the name at the end of `load_order`. A profile with no `load_order` gets `["...", "<name>"]`. A name that is taken is refused. The path is in the `engine:` form for a folder inside the engine, and otherwise relative to the profile's folder.
 
-The new module has a `module.json` with its name and the engine's version, a `README.md` and a `MAINTENANCE.md` to fill in, the empty folders `content/` and `features/`, and `audit/items.json` with no items. Add any other folder of `modules.md` when the module gets something for it. In a session, the skill `create-module` makes the call.
+The new module has a `module.json` with its name and the engine's version (`modules.md` says what else it can state), a `README.md` and a `MAINTENANCE.md` to fill in, the empty folders `content/` and `features/`, and `audit/items.json` with no items. Add any other folder of `modules.md` when the module gets something for it. In a session, the skill `create-module` makes the call.
 
 ## 2. Add content
 
@@ -30,7 +30,7 @@ seed-library/
 
 A flow and a check are folders too, in the forms that `modules/flows/docs/forms.md` and `modules/checks/docs/checks.md` give.
 
-None of this needs code: the stock module `content` hands the instructions and the skill on, and every brand's wiring writes them in that agent's form. A module that needs a content-type of its own declares it in its `module.json`, with a validator (`modules.md`, *Content-types*). With `"on_demand": true` there, each entry is a skill, still with no more code.
+None of this needs code: the stock module `engine-content` hands the instructions and the skill on, and every brand's wiring writes them in that agent's form. A module that needs a content-type of its own declares it in its `module.json`, with a validator (`modules.md`, *Content-types*). With `"on_demand": true` there, each entry is a skill, still with no more code.
 
 ## 3. Add a script with its test
 
@@ -58,7 +58,7 @@ def hand_swap_day_part(context) -> None:
 HAND = [hand_swap_day_part]
 ```
 
-**Settings.** The module's resolved settings are in `context.options`, in the shape of `options` in its `module.json`. Check them with `check_options` of `lib/options/settings_file.py`: a value of the wrong form takes its default from `context.option_defaults`, with a problem to add as a wiring issue.
+**Settings.** The module's resolved settings are in `context.options`, in the shape of `options` in its `module.json`, grouped by feature where the module has several (`modules.md`, *Options*). Check them with `check_options` of `lib/options/settings_file.py`: a value of the wrong form takes its default from `context.option_defaults`, with a problem to add as a wiring issue.
 
 ### Reading a form
 
@@ -93,7 +93,7 @@ A script of the module then finds that file in the folder that `script_wired_mod
 
 - **`README.md` and `MAINTENANCE.md`:** fill in each section of the template. `MAINTENANCE.md` at the engine's root states the parts.
 - **`docs/`:** one document per concept, named in lowercase with hyphens, each starting with `# <Concept>`: how a part works, its scripts, the forms it hands and reads that `MAINTENANCE.md` does not state, and how an architect uses it.
-- **`audit/items.json`:** what an audit of the module checks, in the form of `lib/forms/forms.md`. The stock module `maintenance` reads it. A module with no items has an empty list or no file.
+- **`audit/items.json`:** what an audit of the module checks, in the form of `lib/forms/forms.md`. The stock module `engine-maintenance` reads it. A module with no items has an empty list or no file.
 
 ## 6. Add wiring for one brand
 
@@ -101,4 +101,4 @@ What needs one brand's form goes into the feature's `wiring/<brand>/`, and setti
 
 ## 7. Wire it in a profile
 
-A profile loads the module by an entry in its `load-order.json`, which `create-module --profile` adds, and sets its options and features there (`load-order-and-settings.md`). The next start of the profile's launcher brings the module, and so does `engine.py wire`, which prints each change and each wiring issue (`profiles.md`). `engine.py load-order` shows where the module sits and which of its settings are in effect.
+A profile loads the module by naming its folder in `modules` and listing the name in `load_order`, which `create-module --profile` does, and sets its options and features in `configuration` (`load-order-and-settings.md`). List in `envs` of `module.json` each env that the module's texts name. The next start of the profile's launcher brings the module, and so does `engine.py wire`, which prints each change and each wiring issue (`profiles.md`). `engine.py load-order` shows where the module sits and which of its settings are in effect.

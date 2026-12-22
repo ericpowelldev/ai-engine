@@ -70,6 +70,14 @@ class ResolveWhenTest(unittest.TestCase):
         text, problems = resolve_when("<!-- when: on=true -->\nYes.\n<!-- /when -->\n", {"on": True})
         self.assertEqual((text, problems), ("Yes.\n", []))
 
+    def test_a_dotted_name_reads_an_option_inside_a_group(self) -> None:
+        text = "<!-- when: labels.style=swap -->\nSwap labels.\n<!-- /when -->\n"
+        self.assertEqual(resolve_when(text, {"labels": {"style": "swap"}}), ("Swap labels.\n", []))
+        for options in ({"labels": {}}, {"labels": "swap"}, {"labels.style": "swap"}):
+            with self.subTest(options=options):
+                kept, problems = resolve_when(text, options)
+                self.assertEqual((kept, len(problems)), ("", 1))
+
     def test_a_stretch_whose_option_is_not_set_is_dropped_and_reported(self) -> None:
         text, problems = resolve_when(STYLED_TEXT, {})
         self.assertEqual(text, "Intro\nOutro\n")

@@ -7,7 +7,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional
+from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Tuple
 
 from lib.files.files import read_json_object, render_json_object
 
@@ -43,9 +43,23 @@ def add_issue(context, message: str) -> None:
     context.issues.add(context.issues.module_source(context.module_key), message)
 
 
-def read_options(context, checks: Mapping[str, OptionCheck], reports: bool = True) -> Dict[str, Any]:
-    """Give the checked options in effect, adding each problem as the module's issue. A connector that shares its options with another reports only once, by `reports`."""
-    checked = check_options(context.options, checks, context.option_defaults)
+def read_group(context, group: str, reports: bool = True) -> Tuple[Mapping[str, Any], Mapping[str, Any]]:
+    """Give the options in effect and the defaults of one feature's group. A missing or malformed group takes the defaults, a malformed one with the module's issue unless `reports` is false. An empty group name gives the module's options as a whole."""
+    if not group:
+        return context.options, context.option_defaults
+    defaults = context.option_defaults[group]
+    options = context.options.get(group, defaults)
+    if isinstance(options, dict):
+        return options, defaults
+    if reports:
+        add_issue(context, f"the option {group} is not an object, so its defaults apply")
+    return defaults, defaults
+
+
+def read_options(context, checks: Mapping[str, OptionCheck], reports: bool = True, group: str = "") -> Dict[str, Any]:
+    """Give the checked options in effect, of one feature's group when `group` names it, adding each problem as the module's issue. A connector that shares its options with another reports only once, by `reports`."""
+    options, defaults = read_group(context, group, reports)
+    checked = check_options(options, checks, defaults, group)
     if reports:
         for problem in checked.problems:
             add_issue(context, problem)
@@ -55,8 +69,8 @@ def read_options(context, checks: Mapping[str, OptionCheck], reports: bool = Tru
 # CORE - OPTION SETTINGS FILE ---------------------------------------------------------------- #
 
 
-def check_options(options: Mapping[str, Any], checks: Mapping[str, OptionCheck], defaults: Mapping[str, Any]) -> CheckedOptions:
-    """Check each option named in the checks: give the values, where one that fails or is absent takes its default, and for each of those the problem "the option <name> is not <wanted>, so its default applies"."""
+def check_options(options: Mapping[str, Any], checks: Mapping[str, OptionCheck], defaults: Mapping[str, Any], group: str = "") -> CheckedOptions:
+    """Check each option named in the checks: give the values, where one that fails or is absent takes its default, and for each of those the problem "the option <name> is not <wanted>, so its default applies", the name after `<group>.` when there is a group."""
     values: Dict[str, Any] = {}
     problems: List[str] = []
     for name, check in checks.items():
@@ -65,7 +79,8 @@ def check_options(options: Mapping[str, Any], checks: Mapping[str, OptionCheck],
             values[name] = value
         else:
             values[name] = copy.deepcopy(defaults.get(name))
-            problems.append(f"the option {name} is not {check.wanted}, so its default applies")
+            shown = f"{group}.{name}" if group else name
+            problems.append(f"the option {shown} is not {check.wanted}, so its default applies")
     return CheckedOptions(values, problems)
 
 

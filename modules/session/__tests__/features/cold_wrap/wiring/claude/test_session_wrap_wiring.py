@@ -39,14 +39,14 @@ BRAND = WIRING_FOLDER.name
 SKILL_HANDLER = MODULE_FOLDER / "__fixtures__" / "content" / "skill-handler"
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "cold_wrap" / "wiring" / "claude"
 WATCHER_FILE = WIRING_FOLDER / "cold_wrap_watcher.py"
-DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
+DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]["cold_wrap"]
 SETTINGS_FILE_NAME = "settings.json"
 INSTRUCTION_FILE = "CLAUDE.md"
 PROMPT_EVENT = "UserPromptSubmit"
 SESSION_ID = "session-1"
 TIMEOUT_SECONDS = 30
 # Waits short enough that a watcher run as Claude runs it wakes the session within a second.
-QUICK_WAITS = {"give_up_seconds": 5, "idle_seconds": 0.3}
+QUICK_WAITS = {"cold_wrap": {"give_up_seconds": 5, "idle_seconds": 0.3}}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -115,10 +115,10 @@ class SessionWrapWiringTest(unittest.TestCase):
         self.assertIn(f"`{(self.state.parent / '~tmp').as_posix()}`", text)
 
     def test_an_option_of_the_wrong_form_takes_its_default_with_one_issue_and_the_cold_wrap_is_wired(self) -> None:
-        result = self.wire({"idle_seconds": 0})
+        result = self.wire({"cold_wrap": {"idle_seconds": 0}})
         messages = [issue["message"] for issue in result.issues.as_dicts()]
         self.assertEqual(len(messages), 1)
-        self.assertIn("idle_seconds", messages[0])
+        self.assertIn("cold_wrap.idle_seconds", messages[0])
         self.assertIn("so its default applies", messages[0])
         self.assertTrue((result.wired_folder / SETTINGS_FILE_NAME).exists())
         self.assertIsNotNone(read_watcher_settings(find_module_file(result.wired_folder, MODULE_NAME, cold_wrap_settings.SETTINGS_FILE_NAME), cold_wrap_settings.OPTION_CHECKS))

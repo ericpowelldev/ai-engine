@@ -26,10 +26,10 @@ class UnwiredBrandTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(os.path.realpath(temporary))
             module = root / "seed-library"
-            write_json(module / "module.json", {"name": "seed-library", "content_types": [CONTENT_TYPE]})
+            write_json(module / "module.json", {"name": "seed-library", "content_types": {CONTENT_TYPE["name"]: {key: value for key, value in CONTENT_TYPE.items() if key != "name"}}})
             write_text(module / "validate.py", VALIDATOR)
             write_text(module / "content" / "varieties" / "beans.md", "beans\n")
-            modules = [LoadedModule(module), LoadedModule(MODULE_FOLDER, options={"guard": True, "loaded_log": True})]
+            modules = [LoadedModule(module), LoadedModule(MODULE_FOLDER, options={"on_demand": {"guard": True, "loaded_log": True}})]
             wiring = wire_temporary_profile(root, UNWIRED_BRAND, modules)
             messages = [issue["message"] for issue in wiring.result.issues.as_dicts() if UNWIRED_BRAND in issue["message"] and "write guard" in issue["message"]]
             self.assertEqual(len(messages), 1, wiring.result.issues.as_dicts())

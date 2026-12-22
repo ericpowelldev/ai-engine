@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
@@ -11,7 +12,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Callable, List, Optional, Sequence, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Union
 from unittest import mock
 
 from baseline.features.wiring.wire_profile import WireProfileResult, wire_profile
@@ -19,22 +20,25 @@ from baseline.features.wiring.wiring_load import WIRING_FOLDER_NAME, connectors_
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
-    ENVS_FILE_NAME,
+    INHERITED_MODULES_MARK,
     LIB_FOLDER_NAME,
-    LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
     PLACES_PATH,
+    PROFILE_CONFIGURATION_KEY,
     PROFILE_FILE_NAME,
+    PROFILE_LOAD_ORDER_KEY,
+    PROFILE_MODULES_KEY,
     PROFILES_FOLDER_NAME,
     STOCK_PROFILE_FOLDER_NAME,
 )
 from baseline.features.issues.issues import module_text
 from baseline.features.modules.declaration import FEATURES_FOLDER_NAME, FEATURES_KEY
 from baseline.features.modules.module_code import import_module_file
+from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.features.wired_folder.places import Places, places_of
-from lib.names.names import BRAND_MODULE_PREFIX, path_key
+from lib.names.names import BRAND_MODULE_PREFIX, path_key, path_words
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 from lib.sessions.watching import Clock
 
@@ -46,7 +50,7 @@ GivenPath = Union[str, Path]
 
 @dataclass(frozen=True)
 class LoadedModule:
-    """A module that a temporary profile loads: its folder, its options in the load order (none written when None), and its enabled flag (none written when None)."""
+    """A module that a temporary profile loads: its folder, its options in the configuration, with its feature switches under `features` (none written when None), and its enabled flag (none written when None)."""
 
     folder: Path
     options: Optional[dict] = None
@@ -162,15 +166,40 @@ def link_engine_parts(engine: Path, parts: Sequence[str]) -> Path:
     return engine
 
 
+def _short_name(folder: str, taken: Mapping[str, str]) -> str:
+    """Give the short name of a module's folder in a test's profile: the words of its folder's name, with a number after it when the name is taken by another folder."""
+    words = path_words(folder) or "module"
+    names = (words if count == 1 else f"{words}-{count}" for count in itertools.count(1))
+    return next(name for name in names if taken.get(name, folder) == folder)
+
+
+def profile_parts(entries: Sequence[Mapping[str, Any]], inherited: bool = True) -> dict:
+    """Give the parts of a profile that load modules, from one object per module: its `path`, and what its configuration states, with a stated `features` in `options` moved beside them. The modules go after the inherited ones, or are the whole order when `inherited` is false. The baseline is named and never listed."""
+    modules: Dict[str, str] = {}
+    configuration: Dict[str, dict] = {}
+    for entry in entries:
+        name = _short_name(entry["path"], modules)
+        modules[name] = entry["path"]
+        stated = {key: value for key, value in entry.items() if key != "path"}
+        if FEATURES_KEY in (stated.get("options") or {}):
+            stated["options"] = dict(stated["options"])
+            stated[FEATURES_KEY] = stated["options"].pop(FEATURES_KEY)
+        if stated:
+            configuration[name] = stated
+    listed = [name for name, path in modules.items() if path != f"{ENGINE_PATH_PREFIX}{BASELINE_FOLDER_NAME}"]
+    order = [*([INHERITED_MODULES_MARK] if inherited else []), *listed]
+    return {PROFILE_MODULES_KEY: modules, PROFILE_LOAD_ORDER_KEY: order, PROFILE_CONFIGURATION_KEY: configuration}
+
+
 def write_stock_profile(engine: Path, modules: Optional[Sequence[str]] = None) -> Path:
-    """Write the engine's own profile of a temporary engine root, with a load order that lists each module by its path when modules are given, and give its folder. A root without a baseline gets one with no feature, since every profile loads it."""
+    """Write the engine's own profile of a temporary engine root, which names the baseline and loads each module by its path when modules are given, and give its folder. A root without a baseline gets one with no feature, since every profile loads it."""
     baseline = Path(engine) / BASELINE_FOLDER_NAME
     if not baseline.exists():
         write_json(baseline / MODULE_FILE_NAME, {"name": BASELINE_FOLDER_NAME})
     stock = Path(engine) / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME
-    write_json(stock / PROFILE_FILE_NAME, {"name": STOCK_PROFILE_FOLDER_NAME})
-    if modules is not None:
-        write_json(stock / LOAD_ORDER_FILE_NAME, {"modules": [{"path": path} for path in modules]})
+    parts = profile_parts([{"path": path} for path in modules or ()], inherited=False)
+    parts[PROFILE_MODULES_KEY][BASELINE_FOLDER_NAME] = f"{ENGINE_PATH_PREFIX}{BASELINE_FOLDER_NAME}"
+    write_json(stock / PROFILE_FILE_NAME, {"name": STOCK_PROFILE_FOLDER_NAME, **parts})
     return stock
 
 
@@ -233,7 +262,7 @@ def wiring_file(module_folder: GivenPath, feature: str, folder: str, file_name: 
 
 
 def _load_order_entry(module: LoadedModule, brand: str) -> dict:
-    """Give a module's entry in a profile's load order. The brand's agent module gets the feature `addons` off unless its options state that feature."""
+    """Give what a profile states of a module: its path, and its configuration. The brand's agent module gets the feature `addons` off unless its options state that feature."""
     entry: dict = {"path": str(module.folder)}
     if module.enabled is not None:
         entry["enabled"] = module.enabled
@@ -247,10 +276,8 @@ def _load_order_entry(module: LoadedModule, brand: str) -> dict:
 
 
 def write_temporary_profile(profile: Path, brand: str, modules: Sequence[LoadedModule]) -> None:
-    """Write a profile, and its local load order of the modules with their options."""
-    write_json(profile / PROFILE_FILE_NAME, {"name": profile.name})
-    (profile / ENVS_FILE_NAME).unlink(missing_ok=True)
-    write_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": [_load_order_entry(module, brand) for module in modules]})
+    """Write a profile that loads the modules with their options."""
+    write_json(profile / PROFILE_FILE_NAME, {"name": profile.name, **profile_parts([_load_order_entry(module, brand) for module in modules])})
 
 
 def wire_temporary_profile(

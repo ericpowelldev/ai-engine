@@ -4,12 +4,12 @@
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, List, Mapping, Optional, Set, Tuple
 
 from lib.documents.fences import fenced_spans, is_fenced
+from lib.documents.value_text import value_text
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -42,16 +42,14 @@ AMENDABLE = "amendable"
 WHEN = "when"
 CLOSING_MARK = "/"
 
+# What stands for an option that the options lack.
+NOT_SET = object()
+
 MARKER_PATTERN = re.compile(r"<!--\s*(/?(?:amendable|when)\b[^>]*?)\s*-->")
 OPENING_WHEN_PATTERN = re.compile(r"^when:\s*([^=\s]+)\s*=\s*(.*)$")
 OPENING_AMENDABLE_PATTERN = re.compile(r"^amendable:\s*(\S.*)$")
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def _option_text(value: Any) -> str:
-    """Write an option's value as text: a text as it is, any other value in JSON's form."""
-    return value if isinstance(value, str) else json.dumps(value)
 
 
 def _span(text: str, found: "re.Match[str]") -> Tuple[int, int]:
@@ -166,6 +164,19 @@ def map_texts(value: Any, function: Callable[[str], str]) -> Any:
     return value
 
 
+# CORE - OPTIONS ---------------------------------------------------------------- #
+
+
+def _option_at(options: Mapping[str, Any], name: str) -> Any:
+    """Give the option of a dotted name, such as `status.style`, or `NOT_SET` when the options lack it."""
+    value: Any = options
+    for key in name.split("."):
+        if not isinstance(value, Mapping) or key not in value:
+            return NOT_SET
+        value = value[key]
+    return value
+
+
 # CORE - CHANGING ---------------------------------------------------------------- #
 
 
@@ -180,9 +191,10 @@ def resolve_when(text: str, options: Mapping[str, Any]) -> Tuple[str, List[str]]
     dropping = False
     for marker in markers:
         if marker.kind == WHEN:
-            if marker.name not in options:
+            value = _option_at(options, marker.name)
+            if value is NOT_SET:
                 problems.append(f"the marker when: {marker.name} reads an option that is not set")
-            dropping = marker.name not in options or _option_text(options[marker.name]) != marker.value
+            dropping = value is NOT_SET or value_text(value) != marker.value
             pieces.append(text[position : marker.start])
             position = marker.end
         elif marker.kind == CLOSING_MARK + WHEN:

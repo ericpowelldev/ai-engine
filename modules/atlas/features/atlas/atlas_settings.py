@@ -9,12 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional
 
-from baseline.file_names import LOAD_ORDER_FILE_NAME, LOAD_ORDER_MODULES_KEY, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
-from baseline.features.profiles.profile_file import resolve_path
 from baseline.features.entry.script_session import ScriptProfile, ScriptSessionError, script_module_settings, script_profile
-from lib.files.files import read_json_object
+from baseline.file_names import PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
 from lib.forms.handed import text_of
-from lib.names.names import real_path
 
 from .atlas_map import records_of
 
@@ -77,37 +74,28 @@ def read_settings(places: ScriptProfile, atlas_folder: Optional[Path] = None, en
     )
 
 
-def is_atlas_folder(folder: Path, places: ScriptProfile, module_folder: str) -> bool:
-    """Tell whether a folder is an atlas: its profile's load order has an entry for this module's folder whose options name a project."""
+def is_atlas_folder(folder: Path, places: ScriptProfile) -> bool:
+    """Tell whether a folder is an atlas: with its profile laid over the script's own, that profile is what sets this module's option `project`."""
     profile = project_profile_folder_of(folder)
-    if not (profile / PROFILE_FILE_NAME).is_file():
+    profile_file = os.path.abspath(profile / PROFILE_FILE_NAME)
+    if not os.path.isfile(profile_file):
         return False
     try:
-        entries = read_json_object(profile / LOAD_ORDER_FILE_NAME).get(LOAD_ORDER_MODULES_KEY)
-    except (OSError, ValueError):
+        module = script_module_settings(places, os.environ, str(profile))
+    except ScriptSessionError:
         return False
-    own = real_path(module_folder)
-    for entry in entries if isinstance(entries, list) else []:
-        stated = entry.get("path") if isinstance(entry, dict) else None
-        if not isinstance(stated, str) or not stated.strip():
-            continue
-        if real_path(resolve_path(stated.strip(), str(profile), places.home_folder, places.engine_root)) != own:
-            continue
-        options = entry.get("options")
-        project = options.get("project") if isinstance(options, dict) else None
-        if isinstance(project, str) and project.strip():
-            return True
-    return False
+    project = module.settings.get("project")
+    return isinstance(project, str) and bool(project.strip()) and module.setting_sources.get("project") == profile_file
 
 
-def find_atlas_folder(given: Optional[str], places: ScriptProfile, module_folder: str, working_folder: Path) -> Path:
+def find_atlas_folder(given: Optional[str], places: ScriptProfile, working_folder: Path) -> Path:
     """Give the folder that `--atlas` names, else the working folder, refusing either when it is not an atlas."""
     if given:
         folder = Path(given).resolve()
-        if not is_atlas_folder(folder, places, module_folder):
-            raise Refusal(f"{folder} is not an atlas: its profile names no project for {module_folder}")
+        if not is_atlas_folder(folder, places):
+            raise Refusal(f"{folder} is not an atlas: its profile names no project for {places.module_folder}")
         return folder
     folder = working_folder.resolve()
-    if not is_atlas_folder(folder, places, module_folder):
+    if not is_atlas_folder(folder, places):
         raise Refusal(f"the working folder {folder} is not an atlas, and no --atlas was given")
     return folder

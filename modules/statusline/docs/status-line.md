@@ -28,7 +28,7 @@ The last connector of `features/line/wiring/shared/status_parts.py` writes the p
 ```
 
 - `groups` lists the groups that show, in the order that `groups.md` gives: the built-in groups, those of `BUILTIN_GROUPS` of `features/line/status_line.py`, and each part handed in the form `status_line_part` of the engine's library. `lib/forms/forms.md` gives the form of a part.
-- With the option `groups`, only the groups it names show, in the order of the groups, not of the option. An option that is no list of texts is a wiring issue, and every group shows.
+- With the option `line.groups`, only the groups it names show, in the order of the groups, not of the option. An option that is no list of texts is a wiring issue, and every group shows.
 - `wired_folder` and `brand` are those of the wiring, which a group's command receives in its environment.
 
 When the file is read, a group without a text name, or with a command that is no text, is left out, and a file that is missing or cannot be read gives no group, so the status line never shows an error.

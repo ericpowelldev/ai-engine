@@ -1,10 +1,10 @@
 # The worker tiers for Claude
 
-For Claude, a worker is a Claude Code subagent. Each worker is a definition file in the folder `agents/` of the wired folder, which Claude Code reads as its configuration folder. This folder sets the model and the reasoning effort of each tier for Claude, and writes those files in the write phase.
+For Claude, a worker is a Claude Code subagent. Each worker is a definition file in the folder `agents/` of the wired folder, which Claude Code reads as its configuration folder. This folder sets the model and the reasoning effort of each tier for Claude, and writes those files in the last phase.
 
 ## The model and effort of each tier
 
-`tier_models.py` holds the defaults of each tier in `DEFAULT_TIER_MODELS`: a `model`, given as a Claude Code model alias, and an `effort`. The group `claude` of the option `brand_tiers` is laid over them tier by tier, so a profile sets, for example, `brand_tiers.claude.lg.model` and keeps the rest of the defaults.
+`tier_models.py` holds the defaults of each tier in `DEFAULT_TIER_MODELS`: a `model`, given as a Claude Code model alias, and an `effort`. The group `claude` of the option `tiers.brand_tiers` is laid over them tier by tier, so a profile sets, for example, `tiers.brand_tiers.claude.lg.model` and keeps the rest of the defaults.
 
 - `model` is a text with something in it, written as it stands into the subagent's `model` field, so it takes what Claude Code takes there.
 - `effort` is one of `EFFORTS` of `tier_models.py`. An empty effort leaves the field out, so the worker runs at Claude Code's own default.
@@ -16,8 +16,8 @@ For Claude, a worker is a Claude Code subagent. Each worker is a definition file
 
 | File | Subagent name | Tools it may not use |
 |---|---|---|
-| `worker-<tier>.md`, one per tier that has a model and a usable entry of the option `tier_content_types` | `worker-<tier>` | none |
-| `explore.md`, when the smallest tier has a model and a usable entry of the option `tier_content_types` | `Explore` | `EXPLORER_DISALLOWED_TOOLS`: the tools that write files |
+| `worker-<tier>.md`, one per tier that has a model and a usable entry of the option `tiers.tier_content_types` | `worker-<tier>` | none |
+| `explore.md`, when the smallest tier has a model and a usable entry of the option `tiers.tier_content_types` | `Explore` | `EXPLORER_DISALLOWED_TOOLS`: the tools that write files |
 
 Each file has the frontmatter `name`, `description`, `model`, `effort` (left out when empty), and `disallowedTools` (left out when no tool is listed), then the body: a short lead (`WORKER_LEAD` or `EXPLORER_LEAD`), then the text of each part for a worker that the tier carries, in the order handed. The description states the tier's purpose, from the feature's shared wiring, so that the main agent picks a worker by it. The explorer carries the parts of the smallest tier and takes its model and effort.
 

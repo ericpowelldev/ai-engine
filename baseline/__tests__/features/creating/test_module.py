@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.__tests__.engine_test_helpers import WIRING_ENGINE_PARTS, LoadedModule, agent_module_folder, link_engine_parts, wire_temporary_profile
+from baseline.__tests__.engine_test_helpers import WIRING_ENGINE_PARTS, LoadedModule, agent_module_folder, link_engine_parts, wire_temporary_profile, write_json
 from baseline.features.creating.module import create_module as create_module_in_home
-from baseline.file_names import ENGINE_ROOT, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, TEMPLATES_FOLDER_NAME
+from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
 from baseline.features.modules.engine_version import read_engine_version
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
 from lib.names.names import BRAND_MODULE_PREFIX
@@ -95,76 +95,63 @@ class CreateModuleTest(unittest.TestCase):
             self.assertTrue(result.problems)
         self.assertEqual(tree_of(self.root), before)
 
-    def test_adds_one_entry_by_path_to_a_new_load_order(self):
+    def profile(self, **parts) -> Path:
+        """Write the `profile.json` of a profile folder with the parts given and give the folder."""
         profile = self.root / "profile"
-        profile.mkdir()
+        write_json(profile / PROFILE_FILE_NAME, {"name": "shop", **parts})
+        return profile
+
+    def test_a_profile_with_no_load_order_gets_the_name_after_the_inherited_modules(self):
+        profile = self.profile()
         folder = self.root / "modules" / "recipes"
         folder.parent.mkdir()
-        result = create_module(str(folder), "recipes", profile_folder=str(profile))
-        self.assertEqual(result.problems, [])
-        self.assertEqual(result.entry, {"path": "../modules/recipes"})
-        self.assertEqual(read_json(profile / LOAD_ORDER_FILE_NAME)["modules"], [result.entry])
+        result = create_module(str(folder), "Recipes of the shop", profile_folder=str(profile))
+        self.assertEqual((result.problems, result.short_name), ([], "recipes"))
+        data = read_json(profile / PROFILE_FILE_NAME)
+        self.assertEqual((data["modules"], data["load_order"]), ({"recipes": "../modules/recipes"}, ["...", "recipes"]))
+
+    def test_a_load_order_gets_the_name_last_and_the_rest_of_the_profile_is_kept(self):
+        parts = {"modules": {"till": "../till"}, "load_order": ["till"], "configuration": {"till": {"enabled": False}}}
+        profile = self.profile(**parts)
+        self.assertEqual(create_module(str(self.root / "recipes"), "recipes", profile_folder=str(profile)).problems, [])
+        expected = {"name": "shop", **parts, "modules": {"till": "../till", "recipes": "../recipes"}, "load_order": ["till", "recipes"]}
+        self.assertEqual(read_json(profile / PROFILE_FILE_NAME), expected)
 
     def test_a_folder_inside_the_engine_is_written_in_the_engine_form(self):
         engine = link_engine_parts(self.root / "engine", (*WIRING_ENGINE_PARTS, TEMPLATES_FOLDER_NAME))
         (engine / "modules").mkdir()
-        profile = self.root / "profile"
-        profile.mkdir()
+        profile = self.profile()
         result = create_module(str(engine / "modules" / "recipes"), "recipes", str(profile), str(engine))
         self.assertEqual(result.problems, [])
-        self.assertEqual(result.entry, {"path": ENGINE_PATH_PREFIX + "modules/recipes"})
+        self.assertEqual(read_json(profile / PROFILE_FILE_NAME)["modules"], {"recipes": ENGINE_PATH_PREFIX + "modules/recipes"})
 
-    def test_keeps_the_other_content_of_a_load_order(self):
+    def test_a_taken_name_a_folder_already_named_or_a_folder_with_no_name_in_it_writes_nothing(self):
+        cases = (
+            ("recipes", {"recipes": "../other"}, "recipes"),
+            ("recipes", {"till": "../recipes"}, "till"),
+            ("recipes", {"till": "~/recipes"}, "till"),
+            ("___", {}, "___"),
+        )
+        for folder_name, modules, said in cases:
+            with self.subTest(modules=modules, folder=folder_name):
+                profile = self.profile(modules=modules)
+                text = (profile / PROFILE_FILE_NAME).read_text(encoding="utf-8")
+                folder = self.root / folder_name
+                result = create_module(str(folder), "recipes", profile_folder=str(profile), home_folder=str(self.root))
+                self.assertIn(said, " ".join(result.problems))
+                self.assertFalse(folder.exists())
+                self.assertEqual((profile / PROFILE_FILE_NAME).read_text(encoding="utf-8"), text)
+
+    def test_an_unusable_or_missing_profile_file_is_a_problem(self):
         profile = self.root / "profile"
         profile.mkdir()
-        existing = {"inherit": False, "modules": [{"path": "/x/till", "enabled": False}]}
-        (profile / LOAD_ORDER_FILE_NAME).write_text(json.dumps(existing), encoding="utf-8")
-        create_module(str(self.root / "recipes"), "recipes", profile_folder=str(profile))
-        data = read_json(profile / LOAD_ORDER_FILE_NAME)
-        self.assertEqual(data["inherit"], False)
-        self.assertEqual(data["modules"][0], existing["modules"][0])
-        self.assertEqual(data["modules"][1], {"path": "../recipes"})
-
-    def test_an_entry_that_already_reaches_the_folder_writes_nothing(self):
-        profile = self.root / "profile"
-        profile.mkdir()
-        text = json.dumps({"modules": [{"path": "../recipes"}]})
-        (profile / LOAD_ORDER_FILE_NAME).write_text(text, encoding="utf-8")
-        folder = self.root / "recipes"
-        result = create_module(str(folder), "recipes", profile_folder=str(profile))
-        self.assertTrue(result.problems)
-        self.assertFalse(folder.exists())
-        self.assertEqual((profile / LOAD_ORDER_FILE_NAME).read_text(encoding="utf-8"), text)
-
-    def test_an_entry_from_the_home_folder_that_reaches_the_folder_writes_nothing(self):
-        profile = self.root / "profile"
-        profile.mkdir()
-        (profile / LOAD_ORDER_FILE_NAME).write_text(json.dumps({"modules": [{"path": "~/recipes"}]}), encoding="utf-8")
-        folder = self.root / "recipes"
-        result = create_module(str(folder), "recipes", profile_folder=str(profile), home_folder=str(self.root))
-        self.assertTrue(result.problems)
-        self.assertFalse(folder.exists())
-
-    def test_an_entry_with_the_same_label_does_not_refuse(self):
-        profile = self.root / "profile"
-        profile.mkdir()
-        other = self.root / "other"
-        other.mkdir()
-        (other / MODULE_FILE_NAME).write_text(json.dumps({"name": "recipes"}), encoding="utf-8")
-        (profile / LOAD_ORDER_FILE_NAME).write_text(json.dumps({"modules": [{"path": "../other"}]}), encoding="utf-8")
-        result = create_module(str(self.root / "recipes"), "recipes", profile_folder=str(profile))
-        self.assertEqual(result.problems, [])
-        self.assertEqual(len(read_json(profile / LOAD_ORDER_FILE_NAME)["modules"]), 2)
-
-    def test_an_unusable_load_order_or_profile_is_a_problem(self):
-        profile = self.root / "profile"
-        profile.mkdir()
-        (profile / LOAD_ORDER_FILE_NAME).write_text("[1]", encoding="utf-8")
-        self.assertTrue(create_module(str(self.root / "a"), "recipes", profile_folder=str(profile)).problems)
-        (profile / LOAD_ORDER_FILE_NAME).write_text("{bad", encoding="utf-8")
-        self.assertTrue(create_module(str(self.root / "a"), "recipes", profile_folder=str(profile)).problems)
-        self.assertTrue(create_module(str(self.root / "a"), "recipes", profile_folder=str(self.root / "none")).problems)
-        self.assertFalse((self.root / "a").exists())
+        folder = self.root / "a"
+        for text in (None, "[1]", "{bad", json.dumps({"modules": [1]}), json.dumps({"load_order": {"a": 1}})):
+            with self.subTest(text=text):
+                if text is not None:
+                    (profile / PROFILE_FILE_NAME).write_text(text, encoding="utf-8")
+                self.assertTrue(create_module(str(folder), "recipes", profile_folder=str(profile)).problems)
+                self.assertFalse(folder.exists())
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ Everything from the first marker line to the second is replaced whole, the marke
 
 Each option is one row, in the order of `options` in `module.json`, and then each feature, as `features.<name>`, since a profile sets it as an option too:
 
-- An option whose default is an object with keys is walked, and each of its keys is a row of its own, named by the dotted path, such as `tiers.reader`.
+- An option whose default is an object with keys is walked, and each of its keys is a row of its own, named by the dotted path, such as `audits.tiers.reader`.
 - Every other default, an empty object or a list included, is one row with the whole value.
 - A default is written as JSON in a code span, with each `|` escaped so that it stays in its cell.
 

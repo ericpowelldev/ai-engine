@@ -12,8 +12,12 @@
         }
       },
       "agent-claude": {
-        "model": "null",
-        "plugin_install_seconds": "int"
+        "addons": {
+          "plugin_install_seconds": "int"
+        },
+        "settings": {
+          "model": "null"
+        }
       },
       "atlas": {
         "project": "str",
@@ -54,31 +58,35 @@
         "timeout_seconds": "int"
       },
       "content": {
-        "content_type_limits": {},
-        "exempt_skills": "list",
-        "file_pointers": "bool",
-        "guard": "bool",
-        "headroom_percent": "int",
+        "budgets": {
+          "content_type_limits": {},
+          "exempt_skills": "list",
+          "headroom_percent": "int",
+          "load_limits": {
+            "always_on_chars": "int",
+            "body_chars": "int",
+            "description_chars": "int"
+          }
+        },
         "limits": {
           "activities": {},
           "glossary": {},
           "instructions": {},
           "skills": {}
         },
-        "load_limits": {
-          "always_on_chars": "int",
-          "body_chars": "int",
-          "description_chars": "int"
+        "on_demand": {
+          "file_pointers": "bool",
+          "guard": "bool",
+          "loaded_log": "bool",
+          "loaded_log_keep_days": "int",
+          "pointer_line": "str",
+          "prompt_line": "bool",
+          "prompt_line_text": "str"
         },
-        "loaded_log": "bool",
-        "loaded_log_keep_days": "int",
         "place": {
           "activities": "int",
           "instructions": "int"
-        },
-        "pointer_line": "str",
-        "prompt_line": "bool",
-        "prompt_line_text": "str"
+        }
       },
       "flows": {
         "default_flow": "str",
@@ -87,92 +95,86 @@
         }
       },
       "maintenance": {
-        "area_chars": "int",
-        "scripted_audits": {},
-        "test_timeout_seconds": "int",
-        "tiers": {
-          "reader": "str",
-          "verifier": "str"
+        "audits": {
+          "area_chars": "int",
+          "scripted_audits": {},
+          "test_timeout_seconds": "int",
+          "tiers": {
+            "reader": "str",
+            "verifier": "str"
+          }
         }
       },
       "session": {
-        "give_up_seconds": "int",
-        "idle_seconds": "int",
-        "part_chars": "int",
-        "shown_parts": "list"
+        "cold_wrap": {
+          "give_up_seconds": "int",
+          "idle_seconds": "int"
+        },
+        "orientation": {
+          "part_chars": "int",
+          "shown_parts": "list"
+        }
       },
       "statusline": {
-        "groups": "list"
+        "line": {
+          "groups": "list"
+        }
       },
       "workers": {
-        "brand_tiers": {},
-        "give_up_seconds": "int",
-        "guard": "bool",
-        "hang_seconds": "int",
-        "headroom_percent": "int",
-        "place": "int",
-        "repeat_seconds": "int",
-        "soft_token_limit": "int",
-        "soft_token_step": "int",
-        "tier_content_types": {
-          "lg": "list",
-          "md": "list",
-          "sm": "list",
-          "xl": "list",
-          "xs": "list"
+        "hang_check": {
+          "give_up_seconds": "int",
+          "hang_seconds": "int",
+          "repeat_seconds": "int"
         },
-        "tier_limits": {},
-        "turn_limit": "int"
+        "limits": {
+          "guard": "bool",
+          "headroom_percent": "int",
+          "soft_token_limit": "int",
+          "soft_token_step": "int",
+          "tier_limits": {},
+          "turn_limit": "int"
+        },
+        "tiers": {
+          "brand_tiers": {},
+          "place": "int",
+          "tier_content_types": {
+            "lg": "list",
+            "md": "list",
+            "sm": "list",
+            "xl": "list",
+            "xs": "list"
+          }
+        }
       }
     },
     "content_types": {
       "baseline": {
         "amendments": {
-          "feature": "str",
-          "name": "str",
-          "path": "str",
-          "validator": "str"
+          "feature": "str"
         }
       },
       "checks": {
         "checks": {
-          "name": "str",
-          "path": "str",
-          "validator": "str"
+          "feature": "str"
         }
       },
       "content": {
         "activities": {
-          "feature": "str",
-          "name": "str",
-          "path": "str",
-          "validator": "str"
+          "feature": "str"
         },
         "glossary": {
-          "feature": "str",
-          "name": "str",
-          "path": "str",
-          "validator": "str"
+          "feature": "str"
         },
         "instructions": {
-          "feature": "str",
-          "name": "str",
-          "path": "str",
-          "validator": "str"
+          "feature": "str"
         },
         "skills": {
-          "feature": "str",
-          "name": "str",
-          "path": "str",
-          "validator": "str"
+          "feature": "str"
         }
       },
       "flows": {
         "flows": {
-          "feature": "str",
-          "name": "str",
-          "path": "str",
-          "validator": "str"
+          "feature": "str"
         }
       }
     },
@@ -250,6 +252,11 @@
         "tiers": "bool"
       }
     },
+    "configuration": {
+      "enabled": "text",
+      "features": "text",
+      "options": "text"
+    },
     "context": {
       "amender": "ModuleAmender",
       "brand": "str",
@@ -278,17 +285,11 @@
     "handed": {
       "module_folder": "text"
     },
-    "load_order": {
-      "after": "text",
-      "before": "text",
-      "enabled": "text",
-      "options": "text",
-      "path": "text",
-      "remove": "text"
-    },
     "module": {
       "content_types": "List[dict]",
+      "description": "str",
       "engine_version": "Optional[Version]",
+      "envs": "Dict[str, DeclaredEnv]",
       "features": "Dict[str, bool]",
       "folder": "Path",
       "name": "str",
@@ -296,10 +297,12 @@
       "scripts": "Dict[str, str]"
     },
     "profile": {
-      "description": "str",
-      "extends": "Optional[str]",
-      "folder": "str",
-      "name": "str"
+      "configuration": "text",
+      "description": "text",
+      "extends": "text",
+      "load_order": "text",
+      "modules": "text",
+      "name": "text"
     },
     "skill": {
       "body": "str",

@@ -34,8 +34,6 @@ from baseline.__tests__.engine_test_helpers import (
 from baseline.features.wiring.wire_profile import wire_profile
 from baseline.features.issues.issues import module_text
 from baseline.file_names import (
-    ENVS_FILE_NAME,
-    LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
@@ -145,37 +143,27 @@ class EngineTestHelpersTest(unittest.TestCase):
 
     # Temporary Profile //
 
-    def test_the_profile_lists_each_module_by_its_path_with_options_and_enabled_only_where_given(self) -> None:
+    def written_parts(self, *modules: LoadedModule) -> dict:
+        """Write a temporary profile that loads the modules and read its file."""
         profile = self.root / "pantry"
-        first, second = self.root / "first", self.root / "second"
-        write_temporary_profile(profile, BRAND, [LoadedModule(first, options={"a": 1}), LoadedModule(second, enabled=False)])
-        self.assertEqual(read_json(profile / PROFILE_FILE_NAME), {"name": "pantry"})
-        entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
-        self.assertEqual(entries, [{"path": str(first), "options": {"a": 1}}, {"path": str(second), "enabled": False}])
-        self.assertFalse((profile / ENVS_FILE_NAME).exists())
+        write_temporary_profile(profile, BRAND, modules)
+        return read_json(profile / PROFILE_FILE_NAME)
 
-    def test_a_profile_never_has_an_envs_file(self) -> None:
-        profile = self.root / "pantry"
-        write_json(profile / ENVS_FILE_NAME, {"envs": {}})
-        write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first", options={})])
-        self.assertFalse((profile / ENVS_FILE_NAME).exists())
-        entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
-        self.assertEqual(entries[0]["options"], {})
+    def test_the_profile_names_and_lists_each_module_and_configures_only_what_is_given(self) -> None:
+        first, second, third = self.root / "first", self.root / "second", self.root / "other" / "first"
+        stated = LoadedModule(first, options={"a": 1, "features": {"b": True}})
+        parts = self.written_parts(stated, LoadedModule(second, enabled=False), LoadedModule(third))
+        names = list(parts["modules"])
+        self.assertEqual((parts["name"], list(parts["modules"].values())), ("pantry", [str(first), str(second), str(third)]))
+        self.assertEqual(parts["load_order"], ["...", *names])
+        self.assertEqual(parts["configuration"], {names[0]: {"options": {"a": 1}, "features": {"b": True}}, names[1]: {"enabled": False}})
 
     def test_the_agent_module_gets_the_addons_off_unless_its_options_state_the_feature(self) -> None:
-        profile = self.root / "pantry"
         agent = agent_module_folder(BRAND)
-        stated = {"features": {"addons": True}}
-        write_temporary_profile(profile, BRAND, [LoadedModule(agent), LoadedModule(agent, options={"x": 1}), LoadedModule(agent, options=stated)])
-        entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
-        off = {"features": {"addons": False}}
-        self.assertEqual([entry["options"] for entry in entries], [off, {"x": 1, **off}, stated])
-
-    def test_a_module_that_is_not_the_agent_module_gets_no_options(self) -> None:
-        profile = self.root / "pantry"
-        write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first")])
-        entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
-        self.assertNotIn("options", entries[0])
+        for options, on in ((None, False), ({"x": 1}, False), ({"features": {"addons": True}}, True)):
+            with self.subTest(options=options):
+                (stated,) = self.written_parts(LoadedModule(agent, options=options))["configuration"].values()
+                self.assertEqual(stated["features"], {"addons": on})
 
     def test_the_key_of_a_loaded_module_is_made_from_its_folder_path(self) -> None:
         self.assertEqual(LoadedModule(self.root / "first").key, path_key(self.root / "first"))

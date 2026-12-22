@@ -8,13 +8,23 @@ import os
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Mapping, Optional
+from typing import Dict, List, Mapping, Optional
 
 from baseline.features.creating.module import folder_problem, remove_written
-from baseline.file_names import LOAD_ORDER_FILE_NAME, LOAD_ORDER_MODULES_KEY, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, TEMPLATES_FOLDER_NAME
 from baseline.features.launching.machine import Machine
 from baseline.features.launching.ready import ReadyProfile, ready_profile
-from baseline.features.profiles.profile_file import path_text
+from baseline.features.profiles.profile_file import in_profile_order, path_text
+from baseline.file_names import (
+    PROFILE_CONFIGURATION_KEY,
+    PROFILE_DESCRIPTION_KEY,
+    PROFILE_EXTENDS_KEY,
+    PROFILE_FILE_NAME,
+    PROFILE_LOAD_ORDER_KEY,
+    PROFILE_MODULES_KEY,
+    PROFILE_NAME_KEY,
+    PROJECT_PROFILE_FOLDER_NAME,
+    TEMPLATES_FOLDER_NAME,
+)
 from lib.files.files import read_json_object, render_json_object, write_whole
 from lib.names.names import is_valid_path_name
 
@@ -53,12 +63,12 @@ def _extends_problem(extends: Optional[Path]) -> Optional[str]:
 def _render_profile_file(engine_root: Path, name: str, description: Optional[str], extends: Optional[str]) -> str:
     """Render the template's `profile.json` with the name set, and the description and the extended profile when given."""
     profile = read_json_object(engine_root.joinpath(*TEMPLATE_PARTS, PROFILE_FILE_NAME))
-    profile["name"] = name
+    profile[PROFILE_NAME_KEY] = name
     if description is not None:
-        profile["description"] = description
+        profile[PROFILE_DESCRIPTION_KEY] = description
     if extends is not None:
-        profile["extends"] = extends
-    return render_json_object(profile)
+        profile[PROFILE_EXTENDS_KEY] = extends
+    return render_json_object(in_profile_order(profile))
 
 
 def _write_profile(engine_root: Path, folder: Path, profile_text: str) -> None:
@@ -70,12 +80,20 @@ def _write_profile(engine_root: Path, folder: Path, profile_text: str) -> None:
 # CORE - PROJECT PROFILE ---------------------------------------------------------------- #
 
 
-def create_project_profile(project_folder: Path, name: str, description: str, entries: Optional[List[dict]] = None) -> Path:
-    """Write the profile folder of a project, `.profile/`: its `profile.json` with the name and the description, and its `load-order.json` with the entries when given. Nothing is wired and no launcher is made. Gives the profile folder, and raises OSError when a file cannot be written."""
+def create_project_profile(
+    project_folder: Path,
+    name: str,
+    description: str,
+    *,
+    modules: Optional[Dict[str, str]] = None,
+    load_order: Optional[List[str]] = None,
+    configuration: Optional[Dict[str, dict]] = None,
+) -> Path:
+    """Write the profile folder of a project, `.profile/`: its `profile.json` with the name, the description, and each other part that is given. Nothing is wired and no launcher is made. Gives the profile folder, and raises OSError when a file cannot be written."""
     profile_folder = Path(project_folder) / PROJECT_PROFILE_FOLDER_NAME
-    write_whole(profile_folder / PROFILE_FILE_NAME, render_json_object({"name": name, "description": description}))
-    if entries:
-        write_whole(profile_folder / LOAD_ORDER_FILE_NAME, render_json_object({LOAD_ORDER_MODULES_KEY: entries}))
+    given = {PROFILE_MODULES_KEY: modules, PROFILE_LOAD_ORDER_KEY: load_order, PROFILE_CONFIGURATION_KEY: configuration}
+    parts = {PROFILE_NAME_KEY: name, PROFILE_DESCRIPTION_KEY: description, **{key: part for key, part in given.items() if part}}
+    write_whole(profile_folder / PROFILE_FILE_NAME, render_json_object(parts))
     return profile_folder
 
 

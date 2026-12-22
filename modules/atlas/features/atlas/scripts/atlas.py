@@ -360,9 +360,9 @@ def verify_atlas(atlas: Atlas, arguments: List[str], environ: Mapping[str, str])
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def load_atlas(given: Optional[str], places: ScriptProfile, module_folder: str, working_folder: Path) -> Atlas:
+def load_atlas(given: Optional[str], places: ScriptProfile, working_folder: Path) -> Atlas:
     """Find the atlas and read the settings in effect for it, with its own profile laid over."""
-    folder = find_atlas_folder(given, places, module_folder, working_folder)
+    folder = find_atlas_folder(given, places, working_folder)
     return Atlas(folder, read_settings(places, folder), places)
 
 
@@ -376,10 +376,10 @@ def run_create(arguments: argparse.Namespace, places: ScriptProfile, settings: S
     return 0
 
 
-def run_orientation(folder: str, places: ScriptProfile, module_folder: str) -> int:
+def run_orientation(folder: str, places: ScriptProfile) -> int:
     """Print the status of the folder (the working folder) when it is an atlas, and nothing otherwise."""
     atlas_folder = Path(folder).resolve()
-    if is_atlas_folder(atlas_folder, places, module_folder):
+    if is_atlas_folder(atlas_folder, places):
         print(show_status(Atlas(atlas_folder, read_settings(places, atlas_folder), places)))
     return 0
 
@@ -417,8 +417,8 @@ def main(argv: Optional[List[str]] = None, environ: Optional[Mapping[str, str]] 
         if arguments.action == "create":
             return run_create(arguments, places, settings, environ)
         if arguments.action == "orientation":
-            return run_orientation(os.getcwd(), places, settings.module_folder)
-        atlas = load_atlas(arguments.atlas, places, settings.module_folder, working_folder)
+            return run_orientation(os.getcwd(), places)
+        atlas = load_atlas(arguments.atlas, places, working_folder)
         return run_atlas_action(arguments, argv, atlas, environ)
     except Refusal as refusal:
         say(SCRIPT_NAME, str(refusal))

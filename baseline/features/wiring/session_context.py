@@ -13,9 +13,12 @@ from baseline.features.wiring.wiring_load import PHASE_LAST, PHASE_WRITE
 from baseline.features.content.collect import SessionTexts
 from baseline.features.content.entry import Entry
 from baseline.features.issues.issues import Issues
-from baseline.features.profiles.resolve import LoadedModule, ResolvedEnvs, ResolvedProfile
+from baseline.features.profiles.envs import value_or_environment
+from baseline.features.profiles.loaded_modules import LoadedModule
+from baseline.features.profiles.resolve import ResolvedProfile
 from baseline.features.wired_folder.places import Places
 from baseline.features.wired_folder.writer import ConnectorWriter, MeasuredLoad, Writer
+from lib.documents.value_text import value_text
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -46,15 +49,27 @@ class ModuleFacts:
 
 
 class SessionEnvs:
-    """The envs of a session without the values of the secret ones, with a way to tell that a name is secret."""
+    """The envs of a session as text, without the values of the secret ones, with a way to tell that a name is secret, and that no loaded module lists it. `listed_names` is None where the listing is not judged, and `environ` is the real environment, which gives a value to a name that no file states."""
 
-    def __init__(self, values: Mapping[str, str], secret_names: FrozenSet[str]) -> None:
+    def __init__(self, values: Mapping[str, str], secret_names: FrozenSet[str], listed_names: Optional[FrozenSet[str]] = None, environ: Optional[Mapping[str, str]] = None) -> None:
         self.values: Mapping[str, str] = MappingProxyType({name: value for name, value in values.items() if name not in secret_names})
         self._secret_names = frozenset(secret_names)
+        self._listed_names = listed_names
+        self._environ = environ or {}
 
     def is_secret(self, name: str) -> bool:
         """Tell whether an env is a secret, whose value no connector receives."""
         return name in self._secret_names
+
+    def is_listed(self, name: str) -> bool:
+        """Tell whether a loaded module lists an env in its `module.json`, which every env passes where the listing is not judged."""
+        return self._listed_names is None or name in self._listed_names
+
+    def text_of(self, name: str) -> Optional[str]:
+        """Give the value of an env as text, an empty text when it is empty, or None when it is not set or is a secret."""
+        if self.is_secret(name):
+            return None
+        return value_or_environment(self.values, self._environ, name)
 
 
 class Handoffs:
@@ -196,9 +211,11 @@ class SessionContext:
 # CORE - SESSION CONTEXT ---------------------------------------------------------------- #
 
 
-def session_envs_of(envs: ResolvedEnvs) -> SessionEnvs:
-    """Give the envs of a resolved profile without the values of its secret ones."""
-    return SessionEnvs(envs.values, envs.secrets)
+def session_envs_of(resolved: ResolvedProfile) -> SessionEnvs:
+    """Give the envs of a resolved profile as text, without the values of its secret ones."""
+    envs = resolved.envs
+    listed = frozenset(name for module in resolved.modules for name in module.declaration.envs)
+    return SessionEnvs({name: value_text(value) for name, value in envs.values.items()}, envs.secrets, listed, envs.environ)
 
 
 def build_session_facts(
@@ -221,7 +238,7 @@ def build_session_facts(
         modules=tuple(ModuleFacts(module.key, module.folder, module.label, MappingProxyType(module.features), MappingProxyType(module.declaration.scripts)) for module in resolved.modules),
         brand=brand,
         platform=platform,
-        envs=session_envs_of(resolved.envs),
+        envs=session_envs_of(resolved),
         issues=issues,
         handoffs=Handoffs(),
         amender=Amender(amendments, [module.key for module in resolved.modules], issues),

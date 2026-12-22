@@ -12,9 +12,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import List
 
-from baseline.__tests__.engine_test_helpers import AGENT_FEATURE, write_agent_module, write_json, write_text
+from baseline.__tests__.engine_test_helpers import AGENT_FEATURE, profile_parts, write_agent_module, write_text
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, FIXTURE_MODULE, TemporaryEngineTestCase
-from baseline.file_names import LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH
+from baseline.file_names import LOCAL_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.launching.machine import bin_folder_of
 from baseline.features.profiles.known import list_known_profiles
 from baseline.features.entry.scripts import wire
@@ -96,7 +96,7 @@ class WireScriptTest(TemporaryEngineTestCase):
     def test_wiring_one_brand_keeps_the_launcher_of_another_brand_of_the_profile(self) -> None:
         module = write_agent_module(self.base / "modules", SECOND_BRAND)
         write_text(connectors_file_of(str(module), AGENT_FEATURE, SECOND_BRAND), SECOND_BRAND_CONNECTORS)
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(module)}]})
+        self.make_profile(self.profile, {"name": "bakery", **profile_parts([{"path": str(module)}])})
         self.assertEqual(self.wire("--profile", str(self.profile), "--brand", SECOND_BRAND)[0], 0)
         self.assertTrue(self.launcher(SECOND_BRAND).is_file())
         self.assertFalse(self.launcher().exists())
@@ -108,7 +108,7 @@ class WireScriptTest(TemporaryEngineTestCase):
     def test_turning_an_agent_module_off_removes_its_launcher(self) -> None:
         self.assertEqual(self.wire("--profile", str(self.profile), "--brand", BRAND)[0], 0)
         self.assertTrue(self.launcher().is_file())
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(self.engine / "modules" / FIXTURE_MODULE.name), "enabled": False}]})
+        self.make_profile(self.profile, {"name": "bakery", **profile_parts([{"path": str(self.engine / "modules" / FIXTURE_MODULE.name), "enabled": False}])})
         self.assertEqual(self.wire("--profile", str(self.profile), "--brand", BRAND)[0], 0)
         self.assertFalse(self.launcher().exists())
 

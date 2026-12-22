@@ -14,7 +14,7 @@ from baseline.features.content.gather import LIMITS_OPTION, gather_content, hand
 from baseline.features.content.item_feature import is_item_on
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.declaration import ModuleDeclaration
-from baseline.features.profiles.load_order import LoadOrderEntry, baseline_entry
+from baseline.features.profiles.load_order import LoadOrderEntry
 from baseline.features.profiles.resolve import LoadedModule
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -129,7 +129,7 @@ class FeatureTest(unittest.TestCase):
     def test_only_the_baseline_handles_the_amendments(self) -> None:
         amendments = dict(DECLARATION, name="amendments")
         baseline = loaded("baseline", STONES, [amendments])
-        baseline.entry = baseline_entry(str(STONES))
+        baseline.entry = LoadOrderEntry(str(STONES), is_baseline=True)
         issues = Issues()
         handled = handled_content_types([baseline, loaded("other", STONES, [amendments])], issues)
         self.assertEqual(handled["amendments"].handler, "baseline")

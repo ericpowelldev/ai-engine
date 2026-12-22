@@ -9,6 +9,8 @@ from lib.forms.worker_tiers import WORKER_TIERS
 from lib.options.number_checks import is_whole_number
 from lib.options.settings_file import OptionCheck, read_options
 
+from .tier_parts import OPTION_GROUP
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 # The purpose of each tier, by its name, as the guidance and each worker's description state it.
@@ -55,6 +57,6 @@ def guidance_text() -> str:
 
 
 def hand_tier_guidance(context) -> None:
-    """Hand the guidance as a piece of the always-on text at the option `place`. A place that is no whole number takes its default, with a wiring issue."""
-    place = read_options(context, OPTION_CHECKS)[PLACE_OPTION]
+    """Hand the guidance as a piece of the always-on text at the option `tiers.place`. A place that is no whole number takes its default, with a wiring issue."""
+    place = read_options(context, OPTION_CHECKS, group=OPTION_GROUP)[PLACE_OPTION]
     context.handoffs.hand(ALWAYS_ON_TEXT, build_always_on_text(guidance_text(), place))

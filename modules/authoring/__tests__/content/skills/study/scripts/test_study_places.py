@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from typing import Dict, Sequence, Tuple
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, module_text_of, write_json, write_stock_profile, write_text
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, module_text_of, profile_parts, write_json, write_stock_profile, write_text
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.launching.variables import PROFILE_FOLDER_VARIABLE
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
@@ -42,14 +42,13 @@ class StudyPlacesTest(unittest.TestCase):
         write_text(self.engine / PLACES.README_NAME, "# Engine\n")
         shutil.copy(ENGINE_SOURCE_ROOT / ENGINE_VERSION_FILE_NAME, self.engine / ENGINE_VERSION_FILE_NAME)
         self.bread = root / "modules" / "bread"
-        write_json(self.bread / MODULE_FILE_NAME, {"name": "bread", "content_types": [{"name": "recipes", "path": "content/recipes", "validator": "features/recipes/check.py"}]})
+        write_json(self.bread / MODULE_FILE_NAME, {"name": "bread", "content_types": {"recipes": {"validator": "features/recipes/check.py"}}})
         write_text(self.bread / PLACES.README_NAME, "# bread\n")
         self.cake = root / "modules" / "cake"
         write_json(self.cake / MODULE_FILE_NAME, {"name": "cake"})
         write_stock_profile(self.engine, [str(self.bread)])
         self.profile = root / "profiles" / "bakery"
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(self.cake)}]})
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts([{"path": str(self.cake)}])})
 
     def run_places(self, argv: Sequence[str], environ: Dict[str, str]) -> Tuple[int, str, str]:
         """Run the script on the temporary engine root and give its exit code, its output, and its messages."""

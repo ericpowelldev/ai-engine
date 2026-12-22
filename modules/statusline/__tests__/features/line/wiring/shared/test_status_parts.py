@@ -29,7 +29,7 @@ def context_with(options: dict, handed: list) -> SimpleNamespace:
     handoffs = Handoffs()
     for value in handed:
         handoffs.hand(STATUS_LINE_PART, value, "oven-gauge")
-    return SimpleNamespace(module_key=MODULE_NAME, options=options, issues=Issues(), handoffs=ModuleHandoffs(handoffs, MODULE_NAME))
+    return SimpleNamespace(module_key=MODULE_NAME, options=options, option_defaults={"line": {"groups": []}}, issues=Issues(), handoffs=ModuleHandoffs(handoffs, MODULE_NAME))
 
 
 def messages(context: SimpleNamespace) -> list:
@@ -52,14 +52,14 @@ class StatusPartsTest(unittest.TestCase):
         self.assertEqual(len(messages(context)), 3)
 
     def test_the_option_keeps_the_groups_it_names_in_the_order_of_the_groups(self) -> None:
-        context = context_with({"groups": ["oven", "folder", "nothing"]}, [])
+        context = context_with({"line": {"groups": ["oven", "folder", "nothing"]}}, [])
         self.assertEqual(STATUS_PARTS.chosen_names(context, BUILTIN + ["oven"]), ["folder", "oven"])
         self.assertEqual(len(messages(context)), 1)
         self.assertIn("nothing", messages(context)[0])
 
     def test_an_empty_option_or_one_that_is_no_list_of_texts_shows_every_group(self) -> None:
-        self.assertEqual(STATUS_PARTS.chosen_names(context_with({"groups": []}, []), BUILTIN), BUILTIN)
-        wrong = context_with({"groups": "folder"}, [])
+        self.assertEqual(STATUS_PARTS.chosen_names(context_with({"line": {"groups": []}}, []), BUILTIN), BUILTIN)
+        wrong = context_with({"line": {"groups": "folder"}}, [])
         self.assertEqual(STATUS_PARTS.chosen_names(wrong, BUILTIN), BUILTIN)
         self.assertEqual(len(messages(wrong)), 1)
 

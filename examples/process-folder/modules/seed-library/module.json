@@ -1,17 +1,22 @@
 {
   "name": "seed-library",
+  "description": "The work of a community seed library: lending packets, logging returned seeds, and printing labels.",
   "engine_version": "1.0.0",
-  "options": {
-    "label_style": "plain",
-    "limits": { "varieties": {} }
-  },
   "features": {
     "varieties": true,
     "status": true
   },
-  "content_types": [
-    { "name": "varieties", "path": "content/varieties", "validator": "features/varieties/validate.py", "feature": "varieties" }
-  ],
+  "options": {
+    "label_style": "plain",
+    "limits": { "varieties": {} }
+  },
+  "envs": {
+    "SEED_LIBRARY_SITE": { "description": "The library's public page" },
+    "SEED_LIBRARY_TOKEN": { "description": "The key of the library's catalogue service", "secret": true }
+  },
+  "content_types": {
+    "varieties": { "feature": "varieties" }
+  },
   "scripts": {
     "status": "features/status/wiring/{brand}/status.py"
   }

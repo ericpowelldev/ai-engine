@@ -29,6 +29,9 @@ POINTER_LINE = "pointer_line"
 PROMPT_LINE = "prompt_line"
 PROMPT_LINE_TEXT = "prompt_line_text"
 
+# The group of the module's options that holds those of loading on demand.
+OPTION_GROUP = "on_demand"
+
 TRUE_OR_FALSE = OptionCheck(lambda value: isinstance(value, bool), "true or false")
 TEXT_WITH_SOMETHING = OptionCheck(is_text, "a text with something in it")
 
@@ -59,10 +62,10 @@ def guarded_skills(skills) -> List[Tuple[str, Tuple[str, ...]]]:
 
 def loading_options(context, reports: bool = False) -> Dict[str, Any]:
     """Give the options of loading on demand in effect. The guard needs the loaded log, so without it the guard is off. Only the connector that reports adds the issues, so that each is added once."""
-    options = read_options(context, OPTION_CHECKS, reports)
+    options = read_options(context, OPTION_CHECKS, reports, OPTION_GROUP)
     if options[GUARD] and not options[LOADED_LOG]:
         if reports:
-            add_issue(context, f"the option {GUARD} needs the option {LOADED_LOG}, so the guard is off")
+            add_issue(context, f"the option {OPTION_GROUP}.{GUARD} needs the option {OPTION_GROUP}.{LOADED_LOG}, so the guard is off")
         options[GUARD] = False
     return options
 

@@ -41,7 +41,7 @@ Name: `worker_part`. A text that a worker carries, and the content-type it comes
 {"content_type": "glossary", "text": "The terms, one line each."}
 ```
 
-Both fields are texts with something in them.
+Both fields are texts with something in them. A part that carries text of the content is handed in the write phase from `context.texts.content`, after the content steps, so a module reads this form in the last phase.
 
 ## A part for the status line
 
@@ -68,6 +68,7 @@ Name: `orientation_report_part`. A part of the report printed at the start of a 
 - A text part has a `name` and a `text`. The text may be empty, and then the part has nothing to show.
 - A script part has a `name`, the `module_folder` of the module whose script it runs (an absolute path), the `script`'s name, and an optional list of text `arguments`, and `build_script_part` builds it. At the start of a session, the script is run through the engine's entry script with the wired folder and the arguments, in the folder the session started in, which the script reads as its working folder, and its output is the part. `script_part_words` gives the words that run it with no shell.
 - A part has a text or a script, never both.
+- A text part that carries text of the content is handed in the write phase from `context.texts.content`, after the content steps, so a module reads this form in the last phase.
 
 ## The items of an audit
 

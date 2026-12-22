@@ -4,7 +4,7 @@ The feature `tiers` writes one worker for each tier and one explorer. The tiers'
 
 ## The parts each tier carries
 
-Any module hands a part for a worker in the handed form `worker_part`, with its content-type. The option `tier_content_types` lists, by tier, the content-types whose parts that tier's worker carries, in the order handed. A tier left out of the option carries no part. A content-type name is lowercase letters and digits joined by single hyphens.
+Any module hands a part for a worker in the handed form `worker_part`, with its content-type. The option `tiers.tier_content_types` lists, by tier, the content-types whose parts that tier's worker carries, in the order handed. A tier left out of the option carries no part. A content-type name is lowercase letters and digits joined by single hyphens.
 
 - A handed value out of the form `worker_part` is a wiring issue and is left out. The other parts are carried.
 - A key of the option that names no tier is a wiring issue and is ignored.
@@ -13,10 +13,10 @@ Any module hands a part for a worker in the handed form `worker_part`, with its 
 
 ## The model and effort of each tier
 
-The option `brand_tiers` holds, by brand, then by tier, a `model` and an `effort`, laid over that brand's own defaults for the tier. An empty `effort` states none. Only that brand's wiring reads its group. A group that is not an object keyed by tiers is a wiring issue, and every tier keeps its default. A tier whose entry cannot be used gets no worker, with a wiring issue.
+The option `tiers.brand_tiers` holds, by brand, then by tier, a `model` and an `effort`, laid over that brand's own defaults for the tier. An empty `effort` states none. Only that brand's wiring reads its group. A group that is not an object keyed by tiers is a wiring issue, and every tier keeps its default. A tier whose entry cannot be used gets no worker, with a wiring issue.
 
 The `README.md` of each brand's folder `features/tiers/wiring/<brand>/` gives that brand's defaults, the files its wiring writes, and the brand's features that it uses.
 
 ## The guidance on which tier fits a task
 
-Every session has it as a piece of the always-on text at the place that the option `place` sets: one line per tier with its purpose, from `TIER_PURPOSES` of `features/tiers/wiring/shared/tier_guidance.py`, and the explorer's purpose.
+Every session has it as a piece of the always-on text at the place that the option `tiers.place` sets: one line per tier with its purpose, from `TIER_PURPOSES` of `features/tiers/wiring/shared/tier_guidance.py`, and the explorer's purpose.

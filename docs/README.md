@@ -9,7 +9,7 @@ Using the engine:
 - `getting-started.md`: the shortest path from a clone to a session.
 - `profiles.md`: a profile and its files, its chain, launching, and what the engine writes for it.
 - `project-profiles.md`: a project's profile and a project's own module, and an atlas.
-- `load-order-and-settings.md`: which modules load, their settings, the envs, and how all of them merge.
+- `load-order-and-settings.md`: the profile's names, load order, and configuration, the envs and secrets, and how all of them resolve and merge.
 - `stock-modules.md`: the modules that come with the engine, and what is lost without each.
 - `upkeep.md`: a later engine version, the doctor, unwiring, moving, and removing.
 

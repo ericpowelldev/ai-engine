@@ -6,7 +6,7 @@ A brand is a brand of agent: one maker's agent, with its own program and its own
 
 - **Its name** is lowercase letters and digits joined by single hyphens, since it builds paths. `shared` is never a brand.
 - **A brand's module** is a module in a folder named `agent-<brand>`, with a feature that wires for the brand. The engine has one in `modules/` for each brand it wires for.
-- **A profile's brands** are those of the brand's modules that its load order turns on. Each gets a wired folder and a launcher. A profile that should not run a brand turns that brand's module off.
+- **A profile's brands** are those of the brand's modules that load: in its load order and not turned off, resolved as everything else of the profile is, envs included. Each gets a wired folder and a launcher. A profile that should not run a brand turns that brand's module off.
 - **The brands that an item may name** in its routing (`content.md`) are the names of the `wiring/<brand>/` folders of the loaded modules' features that are on.
 
 Each feature of a brand's module with something of the brand to know has a `README.md` in its `features/<feature>/wiring/<brand>/`. The one of `launching` has the exact `create-profile` call and the launcher's name. The others have the files the wiring writes and the names of the brand's own handoffs.
@@ -53,10 +53,10 @@ A variable is letters, digits, and underscores, not starting with a digit, and n
 
 A module adds wiring for a brand to a feature with a folder `features/<feature>/wiring/<brand>/`. Its `connectors.py` writes files of its own into the wired folder, or hands what it needs in that agent's form, such as an action that an agent's event starts, to the brand's module as one of the brand's own handoffs. The folder also has the files of the feature's scripts whose path holds `{brand}`. A `README.md` there says what the feature's wiring writes for the brand, and each of the brand's own handoffs that it hands or reads.
 
-Beside its features, a module may have an agent settings document of the brand, in that agent's own words and in the form that the brand's module describes. A feature with no folder for a brand runs only its `wiring/shared/` connectors in that brand's wiring.
+Beside its features, a module may have an agent settings document of the brand, in that agent's own words and in the form that the brand's module describes. A feature with no folder for a brand runs only its `wiring/shared/` connectors in that brand's wiring. An env placeholder in a settings document is filled as in a text (`content.md`).
 
 ## Wiring another brand
 
-A brand that the engine has no module for needs a module named `agent-<brand>`, whose features do what *The wiring of a brand* lists. It is a module of the architect's own, loaded by its path in a profile's load order, and each profile that loads it gets the brand's launcher.
+A brand that the engine has no module for needs a module named `agent-<brand>`, whose features do what *The wiring of a brand* lists. It is a module of the architect's own, named in a profile's `modules` and listed in its load order, and each profile that loads it gets the brand's launcher.
 
 Each other module of the profile whose feature needs that brand's form then gets its own `wiring/<brand>/`. The `README.md` files of a brand's module in the engine show each handoff and file that a module of a brand states.

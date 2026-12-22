@@ -25,7 +25,8 @@ from baseline.features.launching.machine import Machine, this_machine
 from baseline.features.launching.ready import ReadyProfile, stored_launch_facts, write_ready_launchers
 from baseline.features.profiles.brands import brands_of_profile
 from baseline.features.profiles.known import add_known_profile
-from baseline.features.profiles.profile_file import ProfileFile, read_profile_file
+from baseline.features.profiles.profile_file import ProfileFile
+from baseline.features.profiles.resolve import read_named_profile
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, say
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -65,12 +66,12 @@ def launch_facts_by_brand(profile_folder: str, brands: Sequence[str], wired_bran
     return facts
 
 
-def make_ready(profile: ProfileFile, brand: str, result: WireProfileResult, engine_root: Path, machine: Machine) -> ReadyProfile:
+def make_ready(profile: ProfileFile, brand: str, result: WireProfileResult, engine_root: Path, machine: Machine, environ: Mapping[str, str]) -> ReadyProfile:
     """Add the profile to the known profiles and write its launchers for its brands."""
     ready = ReadyProfile(profile.folder, profile.name)
     ready.lines += add_known_profile(engine_root, Path(profile.folder))
-    brands = brands_of_profile(profile.folder, str(machine.home), str(engine_root))
-    write_ready_launchers(ready, engine_root, brands, launch_facts_by_brand(profile.folder, brands, brand, result), machine)
+    brands = brands_of_profile(profile.folder, str(machine.home), str(engine_root), environ)
+    write_ready_launchers(ready, engine_root, brands, launch_facts_by_brand(profile.folder, brands, brand, result), machine, environ)
     return ready
 
 
@@ -96,7 +97,7 @@ def main(
         say(SCRIPT_NAME, str(error))
         return FAILURE_EXIT_CODE
     issues = Issues()
-    profile = read_profile_file(os.path.abspath(arguments.profile), str(machine.home), root, issues)
+    profile = read_named_profile(arguments.profile, issues, engine_root=root, home_folder=str(machine.home), environ=environ)
     if profile is None:
         say(SCRIPT_NAME, "; ".join(issue.message for issue in issues))
         return FAILURE_EXIT_CODE
@@ -129,7 +130,7 @@ def main(
 
     # Ready To Launch //
 
-    ready = make_ready(profile, arguments.brand, result, Path(root), machine)
+    ready = make_ready(profile, arguments.brand, result, Path(root), machine, environ)
     for line in ready.lines:
         say(SCRIPT_NAME, line)
     for brand, name in ready.launchers.items():

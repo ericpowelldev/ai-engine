@@ -35,6 +35,6 @@ def hang_hooks(handler: dict) -> Dict[str, List[dict]]:
 
 def hand_hang_hooks(context) -> None:
     """Write the watcher's settings file and hand the hooks of its events, when the options, the transcript reader, and the wake adapter allow it."""
-    handler = watcher_handler_for(context, WAKE_HANDOFF, WATCHER_FILE, hang_settings.OPTION_CHECKS, hang_settings.SETTINGS_FILE_NAME, WHAT)
+    handler = watcher_handler_for(context, WAKE_HANDOFF, WATCHER_FILE, hang_settings.OPTION_CHECKS, hang_settings.SETTINGS_FILE_NAME, WHAT, hang_settings.OPTION_GROUP)
     if handler is not None:
         context.handoffs.hand(SETTINGS_HANDOFF, {"settings": {"hooks": hang_hooks(handler)}})

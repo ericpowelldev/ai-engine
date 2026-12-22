@@ -8,7 +8,7 @@ In the read phase, `limit_hooks.py` hands one value under the handoff `claude_se
 
 | Script | File | Events | Matcher | Handed when |
 |---|---|---|---|---|
-| `guard` | `guard.py` | `PreToolUse` | `LAUNCH_MATCHER`: the tools that start a subagent | `guard` is true |
+| `guard` | `guard.py` | `PreToolUse` | `LAUNCH_MATCHER`: the tools that start a subagent | `limits.guard` is true |
 | `limits`, for the turn limit | `limits_hook.py` | `PreToolUse` | none, so every tool | a transcript reader is handed for Claude, and a tier has a turn limit |
 | `limits`, for the soft token limit | `limits_hook.py` | `PostToolUse` and `PostToolUseFailure` | none, so every tool | a transcript reader is handed for Claude |
 

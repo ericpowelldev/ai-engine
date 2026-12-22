@@ -2,7 +2,7 @@
   "name": "skill-handler",
   "engine_version": "1.0.0",
   "features": { "skills": true },
-  "content_types": [
-    { "name": "skills", "path": "content/skills", "validator": "features/skills/validate.py", "feature": "skills" }
-  ]
+  "content_types": {
+    "skills": { "feature": "skills" }
+  }
 }

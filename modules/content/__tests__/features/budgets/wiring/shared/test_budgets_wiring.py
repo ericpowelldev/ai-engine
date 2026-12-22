@@ -65,7 +65,7 @@ class BudgetsWiringTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         modules = [
-            LoadedModule(MODULE_FOLDER, options=settings),
+            LoadedModule(MODULE_FOLDER, options={"budgets": settings}),
             *([LoadedModule(FIXTURE_MODULE)] if with_fixture else []),
             LoadedModule(agent_module_folder(BRAND)),
         ]
@@ -102,7 +102,7 @@ class BudgetsWiringTest(unittest.TestCase):
         settings = {**SETTINGS, "content_type_limits": {**SETTINGS["content_type_limits"], "skills": "wrong"}}
         result = self.wire(settings)
         own = [issue["message"] for issue in result.issues.as_dicts() if issue["source"] == SOURCE]
-        self.assertIn("content_type_limits", own[0])
+        self.assertIn("budgets.content_type_limits", own[0])
         self.assertIn("so its default applies", own[0])
         self.assertEqual(len(own), 3)
         self.assertTrue((result.wired_folder / LOADS_FILE).exists())

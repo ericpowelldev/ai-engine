@@ -18,14 +18,13 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, session_env_file_variable, stock_brand, wiring_file, write_json, write_program, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, profile_parts, session_env_file_variable, stock_brand, wiring_file, write_json, write_program, write_text
 from baseline.features.content.item_feature import is_item_on
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_BIN_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
     LIB_FOLDER_NAME,
-    LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
@@ -87,6 +86,9 @@ ATLAS_MODULE = "atlas"
 SESSION_MODULE = "session"
 STATUS_LINE_MODULE = "statusline"
 WORKERS_MODULE = "workers"
+
+# A stock module's name in a profile is this prefix and its folder's name.
+STOCK_NAME_PREFIX = "engine-"
 LOADS_SCRIPT = "loads"
 FLOW_SELECT_SCRIPT = "select"
 # The content-type of the loads of the skills that a module brings as skill items.
@@ -234,8 +236,8 @@ class StockSessionTest(unittest.TestCase):
     @classmethod
     def make_project(cls) -> None:
         """Make the project: an atlas with its own profile that changes a setting, a README, and a file that the fixture's activity governs."""
-        write_json(cls.project_profile / PROFILE_FILE_NAME, {"name": PROJECT_NAME})
-        write_json(cls.project_profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": f"engine:modules/{ATLAS_MODULE}", "options": {"project": PROJECT_NAME}}, {"path": f"engine:modules/{CONTENT_MODULE}", "options": {"prompt_line_text": PROJECT_PROMPT_LINE}}]})
+        configuration = {f"{STOCK_NAME_PREFIX}{ATLAS_MODULE}": {"options": {"project": PROJECT_NAME}}, f"{STOCK_NAME_PREFIX}{CONTENT_MODULE}": {"options": {"on_demand": {"prompt_line_text": PROJECT_PROMPT_LINE}}}}
+        write_json(cls.project_profile / PROFILE_FILE_NAME, {"name": PROJECT_NAME, "configuration": configuration})
         write_text(cls.project / "README.md", "# The shop\n")
         write_text(cls.project / GOVERNED_FILE, "# A wedding cake\n")
 
@@ -280,7 +282,10 @@ class StockSessionTest(unittest.TestCase):
         if cls.created.returncode:
             raise AssertionError(f"the profile was not created: {cls.created.stderr}")
         shutil.copytree(FIXTURE_MODULE, cls.base / MODULES_FOLDER_NAME / FIXTURE_MODULE.name)
-        write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"}, {"path": f"engine:modules/{WORKERS_MODULE}", "options": {"hang_seconds": HANG_SECONDS}}]})
+        profile_file = cls.profile / PROFILE_FILE_NAME
+        parts = profile_parts([{"path": f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"}])
+        parts["configuration"] = {f"{STOCK_NAME_PREFIX}{WORKERS_MODULE}": {"options": {"hang_check": {"hang_seconds": HANG_SECONDS}}}}
+        write_json(profile_file, {**json.loads(profile_file.read_text(encoding="utf-8")), **parts})
         cls.make_project()
         cls.registered = cls.run_words("register", str(cls.project_profile))
 
@@ -415,19 +420,17 @@ class StockSessionTest(unittest.TestCase):
         always_on_modules = {load["module"] for load in self.loads if load["path"] == instruction_file and load["part"] == "always_on"}
         self.assertGreater(len(always_on_modules), 1)
 
-    def test_the_wired_wrap_holds_the_additions_of_the_flows_module_and_the_atlas_module_under_records_in_that_order(self) -> None:
+    def test_the_wired_wrap_holds_the_additions_of_the_flows_module_and_the_atlas_module_under_records(self) -> None:
         records = re.split(r"^## ", self.wrap_text, flags=re.M)[1:]
         records = next(part for part in records if part.startswith("Records"))
         added = [re.split(r"^## .*$", (STOCK_MODULES_FOLDER / module / "content" / "amendments" / "wrap.md").read_text(encoding="utf-8"), flags=re.M)[1].strip() for module in (FLOWS_MODULE, ATLAS_MODULE)]
         for addition in added:
             self.assertIn(addition, records)
-        self.assertLess(records.index(added[0]), records.index(added[1]))
 
-    def test_the_wired_cold_wrap_holds_the_additions_of_the_flows_module_and_the_atlas_module_in_that_order(self) -> None:
+    def test_the_wired_cold_wrap_holds_the_additions_of_the_flows_module_and_the_atlas_module(self) -> None:
         added = [re.split(r"^## .*$", (STOCK_MODULES_FOLDER / module / "content" / "amendments" / "cold-wrap.md").read_text(encoding="utf-8"), flags=re.M)[1].strip() for module in (FLOWS_MODULE, ATLAS_MODULE)]
         for addition in added:
             self.assertIn(addition, self.cold_wrap_text)
-        self.assertLess(self.cold_wrap_text.index(added[0]), self.cold_wrap_text.index(added[1]))
 
     def test_each_piece_loaded_on_demand_has_its_file_and_a_pointer_with_its_file_patterns(self) -> None:
         self.assertTrue(self.pieces)
@@ -556,7 +559,7 @@ class StockSessionTest(unittest.TestCase):
 
     def test_the_exempt_skills_of_the_content_module_are_exempt_in_the_loads(self) -> None:
         content = next(module for module in self.resolved.modules if module.key == CONTENT_KEY)
-        expected = {SKILL_FILES.SKILL_PATH.format(name=name) for name in content.settings["exempt_skills"]}
+        expected = {SKILL_FILES.SKILL_PATH.format(name=name) for name in content.settings["budgets"]["exempt_skills"]}
         self.assertTrue(expected)
         self.assertEqual(expected, {load["path"] for load in self.loads if load["exempt"]})
 

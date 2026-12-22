@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from typing import Optional
 
-from baseline.__tests__.engine_test_helpers import write_json
+from baseline.__tests__.engine_test_helpers import profile_parts, write_json
 from baseline.features.wiring.session_context import SessionFacts, build_session_facts, context_for
 from baseline.features.wiring.wiring_load import PHASE_HAND, PHASE_LAST, PHASE_READ, PHASE_WRITE, PHASES
 from baseline.features.content.entry import Entry
@@ -41,15 +41,11 @@ class SessionContextTest(unittest.TestCase):
         cls.stock = cls.folder("engine/profiles/stock")
         write_json(os.path.join(cls.stock, "profile.json"), {"name": "stock"})
         cls.launched = cls.folder("profiles/bakery")
-        write_json(os.path.join(cls.launched, "profile.json"), {})
         for name in ("first", "second"):
             write_json(os.path.join(cls.folder(f"modules/{name}"), "module.json"), {"name": name, "options": {"rounding": {"to": 5}}})
-        write_json(
-            os.path.join(cls.launched, "load-order.json"),
-            {"modules": [{"path": "../../modules/first"}, {"path": "../../modules/second", "options": {"rounding": {"to": 10}}}]},
-        )
-        write_json(os.path.join(cls.launched, "envs.json"), {"envs": {"REGION": "south"}})
-        write_json(os.path.join(cls.launched, ".local", "envs.json"), {"envs": {"KEY": "abc"}, "secret_envs": ["KEY"]})
+        listed = [{"path": "../../modules/first"}, {"path": "../../modules/second", "options": {"rounding": {"to": 10}}}]
+        write_json(os.path.join(cls.launched, "profile.json"), profile_parts(listed))
+        write_json(os.path.join(cls.launched, ".local", "env.json"), {"envs": {"REGION": "south"}, "secrets": {"KEY": "abc"}})
         cls.project = cls.folder("projects/shop/.profile")
         cls.first_key = path_key(os.path.join(cls.root, "modules", "first"))
         cls.second_key = path_key(os.path.join(cls.root, "modules", "second"))

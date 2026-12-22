@@ -28,7 +28,7 @@ DOCS_SENTENCE = layout.DOCS_LINE.search(README_TEMPLATE.read_text(encoding="utf-
 
 # A module in the shape, by the text of each file.
 SHAPE = {
-    "module.json": json.dumps({"name": "shop", "features": {"till": True}, "scripts": {"count": "features/till/scripts/count.py", "ring": "features/till/wiring/{brand}/ring.py"}}),
+    "module.json": json.dumps({"name": "shop", "description": "A shop.", "envs": {"TILL": {"description": "The till."}}, "features": {"till": True}, "scripts": {"count": "features/till/scripts/count.py", "ring": "features/till/wiring/{brand}/ring.py"}}),
     "README.md": f"# shop\n\n{DOCS_SENTENCE}\n",
     "MAINTENANCE.md": "\n".join(read_lines(MAINTENANCE_TEMPLATE)) + "\n",
     "docs/till.md": "# Till\n",
@@ -122,7 +122,7 @@ class LayoutTest(unittest.TestCase):
 
     def test_a_content_type_loaded_on_demand_is_in_the_shape(self) -> None:
         declared = json.loads(SHAPE["module.json"])
-        write(self.module, "module.json", json.dumps({**declared, "content_types": [{"name": "notes", "path": "content/notes", "validator": "features/till/drawer.py", "on_demand": True}]}))
+        write(self.module, "module.json", json.dumps({**declared, "content_types": {"notes": {"path": "content/notes", "validator": "features/till/drawer.py", "on_demand": True}}}))
         self.assertEqual(self.found(), [])
 
     def test_a_feature_with_code_and_no_test_is_found(self) -> None:

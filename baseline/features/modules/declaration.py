@@ -9,27 +9,37 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
-from baseline.file_names import MODULE_FILE_NAME
 from baseline.features.issues.issues import Issues, module_text
 from baseline.features.modules.engine_version import Version, parse_version, same_breaking
+from baseline.file_names import MODULE_FILE_NAME
 from lib.documents.item import SCRIPTS_FOLDER
 from lib.files.files import read_json_object_or_problem
-from lib.names.names import is_inside, real_path, stays_inside
+from lib.names.names import VARIABLE_NAME_PATTERN, is_inside, real_path, stays_inside
 
 # TYPES ---------------------------------------------------------------- #
 
 
+@dataclass(frozen=True)
+class DeclaredEnv:
+    """One env that a module needs: what it is, and whether its value is a secret."""
+
+    description: str = ""
+    secret: bool = False
+
+
 @dataclass
 class ModuleDeclaration:
-    """One module as its `module.json` declares it, its features in the order they are listed, each with whether it is on. A missing name is empty, and a missing `engine_version` is None."""
+    """One module as its `module.json` declares it, its features in the order they are listed, each with whether it is on, its envs by name, and each content-type with its name and its defaults filled in. A missing name or description is empty, and a missing `engine_version` is None."""
 
     folder: Path
     name: str = ""
+    description: str = ""
     engine_version: Optional[Version] = None
-    options: dict = field(default_factory=dict)
     features: Dict[str, bool] = field(default_factory=dict)
+    options: dict = field(default_factory=dict)
+    envs: Dict[str, DeclaredEnv] = field(default_factory=dict)
     content_types: List[dict] = field(default_factory=list)
     scripts: Dict[str, str] = field(default_factory=dict)
 
@@ -45,12 +55,19 @@ class ModuleDeclaration:
 # CONSTANTS ---------------------------------------------------------------- #
 
 PYTHON_SUFFIX = ".py"
-CONTENT_TYPE_TEXT_FIELDS = ("name", "path", "validator")
+CONTENT_TYPE_TEXT_FIELDS = ("path", "validator")
+
+# The fields of a `module.json`, in the order a module states them.
+MODULE_FIELDS = ("name", "description", "engine_version", "features", "options", "envs", "content_types", "scripts")
 
 # The folder of a module that holds the code of each feature, as `features/<feature>/`.
 FEATURES_FOLDER_NAME = "features"
 
-# The key of a module's features in its `module.json`, and of the switches that a profile lays over them in the module's `options`.
+# Where a content-type's items and its feature's validator are when its declaration does not say.
+DEFAULT_CONTENT_PATH = "content/{name}"
+DEFAULT_VALIDATOR_PATH = FEATURES_FOLDER_NAME + "/{feature}/validate.py"
+
+# The key of a module's features in its `module.json`, and of the switches that a profile lays over them.
 FEATURES_KEY = "features"
 
 # The key that names the feature a content-type or an item belongs to.
@@ -80,41 +97,78 @@ def _has_other_braces(relative: str) -> bool:
     return "{" in rest or "}" in rest
 
 
-def _content_type_problem(declaration: object, features: Dict[str, bool]) -> Optional[str]:
-    """Return what is wrong with one content-type declaration, or None."""
-    if not isinstance(declaration, dict):
-        return "must be an object"
+def _content_type_problem(declaration: Mapping[str, Any], features: Dict[str, bool]) -> Optional[str]:
+    """Return what is wrong with one content-type, its defaults filled in, or None."""
+    if FEATURE_KEY in declaration and declaration[FEATURE_KEY] not in tuple(features):
+        return f"{FEATURE_KEY} must be one of the module's {FEATURES_KEY}"
     for name in CONTENT_TYPE_TEXT_FIELDS:
         value = declaration.get(name)
         if not isinstance(value, str) or not value:
-            return f"{name} is required and must be text"
-    if FEATURE_KEY in declaration and declaration[FEATURE_KEY] not in tuple(features):
-        return f"{FEATURE_KEY} must be one of the module's {FEATURES_KEY}"
+            return f"{name} must be text" if name in declaration else f"{name} is required when no {FEATURE_KEY} is stated"
+        if not _inside_module(value):
+            return f"{name} must stay inside the module's folder"
     if not isinstance(declaration.get(ON_DEMAND_KEY, False), bool):
         return f"{ON_DEMAND_KEY} must be true or false"
-    for name in ("path", "validator"):
-        if not _inside_module(declaration[name]):
-            return f"{name} must stay inside the module's folder"
     return None
 
 
+def _with_defaults(name: str, declaration: dict) -> dict:
+    """Give a content-type with its name, and with its default path and, when it states a feature, its default validator."""
+    filled = {**declaration, "name": name}
+    filled.setdefault("path", DEFAULT_CONTENT_PATH.format(name=name))
+    if FEATURE_KEY in declaration:
+        filled.setdefault("validator", DEFAULT_VALIDATOR_PATH.format(feature=declaration[FEATURE_KEY]))
+    return filled
+
+
 def _read_content_types(data: dict, features: Dict[str, bool], source: str, issues: Issues) -> List[dict]:
-    """Keep the valid content-type declarations, and report each other one and each repeated name."""
-    declared = data.get("content_types", [])
-    if not isinstance(declared, list):
-        issues.add(source, "content_types must be a list")
+    """Keep the valid content-types, each with its name and its defaults filled in, and report each other one."""
+    declared = data.get("content_types", {})
+    if not isinstance(declared, dict):
+        issues.add(source, "content_types must be an object")
         return []
     kept: List[dict] = []
-    names = set()
-    for position, declaration in enumerate(declared):
-        problem = _content_type_problem(declaration, features)
-        if problem is None and declaration["name"] in names:
-            problem = f"content-type {declaration['name']} is declared twice"
-        if problem:
-            issues.add(f"{source} content_types[{position}]", problem)
+    for name, declaration in declared.items():
+        place = f"{source} content_types.{name}"
+        if not isinstance(declaration, dict):
+            issues.add(place, "must be an object")
             continue
-        names.add(declaration["name"])
-        kept.append(dict(declaration))
+        content_type = _with_defaults(name, declaration)
+        problem = _content_type_problem(content_type, features) if name else "the name is empty"
+        if problem:
+            issues.add(place, problem)
+        else:
+            kept.append(content_type)
+    return kept
+
+
+def _read_description(data: dict, source: str, issues: Issues) -> str:
+    """Read a `description`, which is empty when it is missing or not text (the last is reported)."""
+    description = data.get("description", "")
+    if isinstance(description, str):
+        return description
+    issues.add(source, "description must be text")
+    return ""
+
+
+def _read_envs(data: dict, source: str, issues: Issues) -> Dict[str, DeclaredEnv]:
+    """Keep the envs that are objects with a usable name, and report each other one. An env whose `secret` is not true or false counts as a secret, with an issue."""
+    declared = data.get("envs", {})
+    if not isinstance(declared, dict):
+        issues.add(source, "envs must be an object")
+        return {}
+    kept: Dict[str, DeclaredEnv] = {}
+    for name, stated in declared.items():
+        place = f"{source} envs.{name}"
+        if VARIABLE_NAME_PATTERN.match(name) is None:
+            issues.add(place, "the name must be letters, digits, and underscores, not starting with a digit")
+        elif not isinstance(stated, dict):
+            issues.add(place, "must be an object")
+        else:
+            secret = stated.get("secret", False)
+            if not isinstance(secret, bool):
+                issues.add(place, "secret must be true or false, so the env counts as a secret")
+            kept[name] = DeclaredEnv(_read_description(stated, place, issues), secret is not False)
     return kept
 
 
@@ -220,9 +274,11 @@ def read_declaration(folder: Path, engine_version: Version, issues: Issues) -> O
     return ModuleDeclaration(
         folder=folder,
         name=name,
+        description=_read_description(data, source, issues),
         engine_version=declared_version,
-        options=dict(data.get("options", {})),
         features=features,
+        options=dict(data.get("options", {})),
+        envs=_read_envs(data, source, issues),
         content_types=_read_content_types(data, features, source, issues),
         scripts=_read_scripts(data, source, issues),
     )

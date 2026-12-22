@@ -8,10 +8,11 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from lib.forms.handed import is_text
 from lib.options.number_checks import is_count, is_positive_number
-from lib.options.settings_file import CheckedOptions, OptionCheck, check_options, read_settings, render_settings
+from lib.options.settings_file import CheckedOptions, OptionCheck, check_options, read_options, read_settings, render_settings
 
 # CORE - SETTINGS FILE TESTS ---------------------------------------------------------------- #
 
@@ -77,6 +78,34 @@ class CheckOptionsTest(unittest.TestCase):
         checked = check_options({}, {"limit": OptionCheck(is_count, "a whole number")}, defaults)
         checked.values["limit"]["a"] = 2
         self.assertEqual(defaults, {"limit": {"a": 1}})
+
+
+class ReadOptionsTest(unittest.TestCase):
+    checks = {"wait": OptionCheck(is_positive_number, "a number above zero")}
+
+    def read(self, options: dict):
+        """Read the group `oven` of the options, and give the values with the issues' messages."""
+        added = []
+        issues = SimpleNamespace(add=lambda source, message: added.append(message), module_source=str)
+        context = SimpleNamespace(options=options, option_defaults={"oven": {"wait": 9}}, issues=issues, module_key="bakery")
+        return read_options(context, self.checks, group="oven"), added
+
+    def test_an_option_of_a_group_is_read_from_the_group(self) -> None:
+        self.assertEqual(self.read({"oven": {"wait": 2}, "wait": 5}), ({"wait": 2}, []))
+
+    def test_a_missing_group_takes_the_defaults_with_no_issue(self) -> None:
+        self.assertEqual(self.read({}), ({"wait": 9}, []))
+
+    def test_a_malformed_group_takes_the_defaults_with_one_issue(self) -> None:
+        values, added = self.read({"oven": 3})
+        self.assertEqual(values, {"wait": 9})
+        self.assertEqual(len(added), 1)
+        self.assertIn("oven", added[0])
+
+    def test_a_failing_option_of_a_group_is_named_with_the_group(self) -> None:
+        values, [message] = self.read({"oven": {"wait": 0}})
+        self.assertEqual(values, {"wait": 9})
+        self.assertIn("oven.wait", message)
 
 
 # EXECUTE ---------------------------------------------------------------- #

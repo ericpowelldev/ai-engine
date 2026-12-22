@@ -23,7 +23,7 @@ from .content_links import FORM_ENV, FORM_SKILL, Placeholder, placeholders_of
 from .content_names import skill_links
 from .declared import SCRIPTS_FIELD, declared_object
 from .target import AuditTarget
-from .wired_copy import copy_profile, every_feature_entry, resolve_copy, session_brands
+from .wired_copy import copy_profile, every_feature_configuration, resolve_copy, session_brands
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -69,7 +69,7 @@ def known_of(context: AuditContext) -> Known:
     target, session = context.target, context.session
     if session is None:
         return without_profile(target, context.engine_root, f"the session's profile cannot be read: {context.session_problem}")
-    with copy_profile(session, every_feature_entry(target)) as folder:
+    with copy_profile(session, context.engine_root, target.folder, every_feature_configuration(target)) as folder:
         resolved = resolve_copy(folder, session, context.engine_root, session.places.project_profile_folder)
         if target.key not in {module.key for module in resolved.modules}:
             return without_profile(target, context.engine_root, "the profile cannot load the module")

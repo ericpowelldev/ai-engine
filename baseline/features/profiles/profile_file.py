@@ -1,16 +1,25 @@
-"""Read one `profile.json`: the profile's name, description, and the profile it extends."""
+"""Read one `profile.json` as it states its parts, with no name resolved and no env filled, and write a profile's parts in their order."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
-from baseline.file_names import PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
 from baseline.features.issues.issues import Issues
+from baseline.file_names import (
+    PROFILE_CONFIGURATION_KEY,
+    PROFILE_DESCRIPTION_KEY,
+    PROFILE_EXTENDS_KEY,
+    PROFILE_FILE_NAME,
+    PROFILE_LOAD_ORDER_KEY,
+    PROFILE_MODULES_KEY,
+    PROFILE_NAME_KEY,
+    PROJECT_PROFILE_FOLDER_NAME,
+)
 from lib.files.files import read_json_object_or_problem
 from lib.names.names import real_path
 
@@ -19,18 +28,37 @@ from lib.names.names import real_path
 
 @dataclass(frozen=True)
 class ProfileFile:
-    """One `profile.json` as read: where it is, and its parts with the missing ones filled."""
+    """One `profile.json` as read: where it is, and its parts as stated, with the missing ones filled. `extends` is None when the profile states none. Once the texts are filled, `stated_texts` holds them as stated."""
 
     folder: str
     name: str
     description: str = ""
     extends: Optional[str] = None
+    modules: Dict[str, Any] = field(default_factory=dict)
+    load_order: List[Any] = field(default_factory=list)
+    configuration: Dict[str, Any] = field(default_factory=dict)
+    stated_texts: Dict[str, str] = field(default_factory=dict)
+
+    @property
+    def file(self) -> str:
+        """Give the path of the `profile.json`."""
+        return os.path.join(self.folder, PROFILE_FILE_NAME)
 
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 # The start of the one path form that starts at the engine's own folder, as in `engine:modules/usage`.
 ENGINE_PATH_PREFIX = "engine:"
+
+# The parts of a profile file, in the order a profile states them.
+PROFILE_FIELDS = (
+    PROFILE_NAME_KEY,
+    PROFILE_DESCRIPTION_KEY,
+    PROFILE_EXTENDS_KEY,
+    PROFILE_MODULES_KEY,
+    PROFILE_LOAD_ORDER_KEY,
+    PROFILE_CONFIGURATION_KEY,
+)
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -71,21 +99,27 @@ def default_profile_name(folder: str) -> str:
     return os.path.basename(folder)
 
 
-def _text_part(data: dict, key: str, source: str, issues: Issues) -> str:
-    """Read a part that must be text: empty when it is missing or not text."""
+def _typed_part(data: dict, key: str, wanted: type, described: str, source: str, issues: Issues) -> Any:
+    """Read a part that must be of one type: an empty one when it is missing, or not of that type (the last is reported)."""
     value = data.get(key)
     if value is None:
-        return ""
-    if not isinstance(value, str):
-        issues.add(source, f"{key} is not text, so it is ignored")
-        return ""
+        return wanted()
+    if not isinstance(value, wanted):
+        issues.add(source, f"{key} is not {described}, so it is ignored")
+        return wanted()
     return value
 
 
-# CORE - PROFILE FILE READING ---------------------------------------------------------------- #
+# CORE - PROFILE FILE ---------------------------------------------------------------- #
 
 
-def read_profile_file(folder: str, home_folder: str, engine_root: str, issues: Issues) -> Optional[ProfileFile]:
+def in_profile_order(data: dict) -> dict:
+    """Give the parts of a profile file in the order a profile states them, with any other field last."""
+    known = [key for key in PROFILE_FIELDS if key in data]
+    return {key: data[key] for key in [*known, *(key for key in data if key not in known)]}
+
+
+def read_profile_file(folder: str, issues: Issues) -> Optional[ProfileFile]:
     """Read the `profile.json` of a folder, or give None with an issue when it is missing or unusable."""
     folder = os.path.abspath(folder)
     path = os.path.join(folder, PROFILE_FILE_NAME)
@@ -96,11 +130,15 @@ def read_profile_file(folder: str, home_folder: str, engine_root: str, issues: I
     if data is None:
         issues.add(path, problem)
         return None
-    name = _text_part(data, "name", path, issues).strip() or default_profile_name(folder)
-    extends_text = _text_part(data, "extends", path, issues).strip()
+    for key in data:
+        if key not in PROFILE_FIELDS:
+            issues.add(path, f"{key} is not a field of a profile, so it is ignored")
     return ProfileFile(
         folder=folder,
-        name=name,
-        description=_text_part(data, "description", path, issues),
-        extends=resolve_path(extends_text, folder, home_folder, engine_root) if extends_text else None,
+        name=_typed_part(data, PROFILE_NAME_KEY, str, "text", path, issues).strip() or default_profile_name(folder),
+        description=_typed_part(data, PROFILE_DESCRIPTION_KEY, str, "text", path, issues),
+        extends=_typed_part(data, PROFILE_EXTENDS_KEY, str, "text", path, issues).strip() or None,
+        modules=_typed_part(data, PROFILE_MODULES_KEY, dict, "an object", path, issues),
+        load_order=_typed_part(data, PROFILE_LOAD_ORDER_KEY, list, "a list", path, issues),
+        configuration=_typed_part(data, PROFILE_CONFIGURATION_KEY, dict, "an object", path, issues),
     )

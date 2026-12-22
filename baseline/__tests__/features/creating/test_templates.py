@@ -8,7 +8,8 @@ import json
 import unittest
 from pathlib import Path
 
-from baseline.file_names import ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
+from baseline.features.modules.declaration import MODULE_FIELDS
+from baseline.file_names import MODULE_FILE_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
 from lib.options.options_table import replace_options_table
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -31,25 +32,15 @@ def read_object(path: Path) -> dict:
 
 
 class ProfileTemplateTest(unittest.TestCase):
-    def test_profile_json_has_an_empty_name_and_description(self):
-        profile = read_object(PROFILE / PROFILE_FILE_NAME)
-        self.assertEqual((profile["name"], profile["description"]), ("", ""))
-        self.assertNotIn("extends", profile)
-
-    def test_load_order_is_an_empty_list_of_modules(self):
-        self.assertEqual(read_object(PROFILE / LOAD_ORDER_FILE_NAME)["modules"], [])
-
-    def test_the_envs_file_has_empty_envs_no_settings_and_no_list_that_would_replace_an_inherited_one(self):
-        config = read_object(PROFILE / ENVS_FILE_NAME)
-        self.assertNotIn("modules", config)
-        self.assertEqual(config["envs"], {})
-        self.assertNotIn("secret_envs", config)
+    def test_profile_json_has_an_empty_name_and_description_and_nothing_else_to_lay_over_what_it_inherits(self):
+        self.assertEqual(read_object(PROFILE / PROFILE_FILE_NAME), {"name": "", "description": ""})
 
 
 class ModuleTemplateTest(unittest.TestCase):
-    def test_every_value_of_module_json_is_left_empty(self):
+    def test_every_field_of_module_json_is_a_known_one_in_its_order_and_left_empty(self):
         module = read_object(MODULE / MODULE_FILE_NAME)
-        self.assertLessEqual({"content_types", "engine_version", "features", "name", "options", "scripts"}, set(module))
+        self.assertEqual(list(module), [field for field in MODULE_FIELDS if field in module])
+        self.assertLessEqual({"engine_version", "name"}, set(module))
         self.assertFalse(any(module.values()))
 
     def test_the_list_of_audit_items_is_empty(self):

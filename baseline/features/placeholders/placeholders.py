@@ -1,4 +1,4 @@
-"""The content step that fills `{{INCLUDE:<path>#<heading>}}`, `{{ENV:<name>}}`, `{{SCRIPT:<name>}}`, and `{{FILE:<path>}}` in a text, looking for a file in the text's item first and then in its module, or for a shared document in the folder `~shared` beside the item, and that reports a `{{SKILL:<name>}}` that names no skill. A placeholder inside a code fence is literal text, and one that cannot be filled stays as written, with a wiring issue."""
+"""The content step that fills `{{INCLUDE:<path>#<heading>}}`, `{{ENV:<name>}}`, `{{SCRIPT:<name>}}`, and `{{FILE:<path>}}` in a text, looking for a file in the text's item first and then in its module, or for a shared document in the folder `~shared` beside the item, and that reports a `{{SKILL:<name>}}` that names no skill. A placeholder inside a code fence is literal text, and one that cannot be filled stays as written, with a wiring issue. An env that has no value on this machine is filled with a text that says so."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,10 +7,10 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Callable, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from baseline.features.modules.declaration import is_startable_path, off_feature_of
-from baseline.file_names import MODULE_FILE_NAME
+from baseline.file_names import ENVS_KEY, MODULE_FILE_NAME
 from lib.documents.fences import fenced_spans, is_fenced
 from lib.documents.headings import section_text
 from lib.documents.item import SCRIPTS_FOLDER, SHARED_FOLDER, shared_folder_of
@@ -19,7 +19,7 @@ from lib.runs.runs import run_line
 
 # TYPES ---------------------------------------------------------------- #
 
-# What a placeholder becomes, or None when it stays as written, with the problem that keeps it so, or an empty text.
+# What a placeholder becomes, or None when it stays as written, with the problem of filling it, or an empty text.
 Filled = Tuple[Optional[str], str]
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -29,6 +29,9 @@ ENV_PATTERN = re.compile(r"\{\{ENV:([A-Za-z_][A-Za-z0-9_]*)\}\}")
 SCRIPT_PATTERN = re.compile(r"\{\{SCRIPT:([^{}\s]+)\}\}")
 FILE_PATTERN = re.compile(r"\{\{FILE:([^{}\s]+)\}\}")
 SKILL_PATTERN = re.compile(r"\{\{SKILL:([^{}\s]+)\}\}")
+
+# What the placeholder of an env without a value becomes in a text.
+NO_VALUE_TEXT = "not on this machine"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -92,14 +95,21 @@ def _include(match: "re.Match[str]", facts) -> Filled:
     return section, ""
 
 
+def env_in_text(name: str, envs) -> Tuple[Optional[str], List[str]]:
+    """Give what the placeholder of an env becomes in a text that an agent reads, or None for a secret, which stays as written, with each problem of using it there."""
+    if envs.is_secret(name):
+        return None, [f"the env {name} is a secret and is never filled in"]
+    value = envs.text_of(name)
+    problems = [] if envs.is_listed(name) else [f"the env {name} is listed in {ENVS_KEY} of no loaded module's {MODULE_FILE_NAME}"]
+    if value is None:
+        problems.append(f"the env {name} is not set for this profile")
+    return value or NO_VALUE_TEXT, problems
+
+
 def _env(match: "re.Match[str]", facts) -> Filled:
     """Give the value of an env. A secret env is never filled."""
-    name, envs = match.group(1), facts.context.envs
-    if envs.is_secret(name):
-        return None, f"the env {name} is a secret and is never filled in"
-    if name not in envs.values:
-        return None, f"the env {name} is not set for this profile"
-    return envs.values[name], ""
+    text, problems = env_in_text(match.group(1), facts.context.envs)
+    return text, "; ".join(problems)
 
 
 def _script(match: "re.Match[str]", facts) -> Filled:
@@ -145,7 +155,7 @@ def fill_placeholders(text: str, facts, issues) -> str:
     for pattern, value_of in FILLED_IN_ORDER:
 
         def replace(match: "re.Match[str]") -> Optional[str]:
-            """Give what one placeholder becomes, reporting what keeps it as written."""
+            """Give what one placeholder becomes, reporting its problem."""
             filled, problem = value_of(match, facts)
             if problem:
                 issues.add(facts.source, problem)

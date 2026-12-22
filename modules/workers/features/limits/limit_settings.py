@@ -20,6 +20,9 @@ from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY, O
 
 # CONSTANTS ---------------------------------------------------------------- #
 
+# The group of the module's options that holds those of the limits.
+OPTION_GROUP = "limits"
+
 GUARD_OPTION = "guard"
 TIER_LIMITS_OPTION = "tier_limits"
 SOFT_TOKEN_LIMIT = "soft_token_limit"
@@ -56,7 +59,7 @@ def has_usable_limits(limits: Mapping[str, Any]) -> bool:
 
 
 def is_tier_limits_option(value: Any) -> bool:
-    """Tell whether a value of the option `tier_limits` is usable: an object whose keys are tiers, each holding an object of usable limits."""
+    """Tell whether a value of the option `limits.tier_limits` is usable: an object whose keys are tiers, each holding an object of usable limits."""
     if not isinstance(value, dict):
         return False
     return all(

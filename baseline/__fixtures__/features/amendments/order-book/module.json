@@ -3,11 +3,10 @@
   "features": {
     "book": true
   },
-  "content_types": [
-    {
-      "name": "orders",
+  "content_types": {
+    "orders": {
       "path": "content/orders.json",
       "validator": "features/book/validate.py"
     }
-  ]
+  }
 }

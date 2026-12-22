@@ -8,8 +8,8 @@
     "notes": true,
     "skills": true
   },
-  "content_types": [
-    { "name": "notes", "path": "content/notes", "validator": "features/notes/validate.py" },
-    { "name": "skills", "path": "content/skills", "validator": "features/skills/validate.py" }
-  ]
+  "content_types": {
+    "notes": { "path": "content/notes", "validator": "features/notes/validate.py" },
+    "skills": { "path": "content/skills", "validator": "features/skills/validate.py" }
+  }
 }

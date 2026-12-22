@@ -1,4 +1,4 @@
-# agent-claude
+# engine-agent-claude
 
 The wiring of the brand of agent that this module is named for: the files that a session of that agent reads, its merged settings, and what the engine needs to launch it. It does nothing until a profile is wired for that brand.
 
@@ -8,8 +8,8 @@ The wiring of the brand of agent that this module is named for: the files that a
 
 | Option | Default |
 |---|---|
-| `model` | `null` |
-| `plugin_install_seconds` | `30` |
+| `addons.plugin_install_seconds` | `30` |
+| `settings.model` | `null` |
 | `features.launching` | `true` |
 | `features.always_on` | `true` |
 | `features.skills` | `true` |
@@ -20,8 +20,8 @@ The wiring of the brand of agent that this module is named for: the files that a
 
 <!-- /generated -->
 
-- `model`: the name of the model that a session starts with. It wins over a model of a settings document.
-- `plugin_install_seconds`: the time budget, in seconds, of all add-on installs in one wiring.
+- `settings.model`: the name of the model that a session starts with. It wins over a model of a settings document.
+- `addons.plugin_install_seconds`: the time budget, in seconds, of all add-on installs in one wiring.
 
 ## Features
 

@@ -8,13 +8,14 @@ from typing import Any, Dict, List, Sequence
 
 from lib.forms.handed import handed_forms
 from lib.forms.status_line_part import STATUS_LINE_PART, status_line_part_problem
-from lib.options.settings_file import add_issue
+from lib.options.settings_file import add_issue, read_group
 
 from ... import status_parts_file
 from ...status_line import BUILTIN_GROUPS
 
 # CONSTANTS ---------------------------------------------------------------- #
 
+OPTION_GROUP = "line"
 GROUPS_OPTION = "groups"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -36,13 +37,14 @@ def handed_groups(context, taken: Sequence[str]) -> List[Dict[str, str]]:
 
 def chosen_names(context, available: Sequence[str]) -> List[str]:
     """Give the names of the groups to show, in the order of the groups: every one for an empty option, else those it names. A name that is no group is an issue, and an option that is no list of texts is an issue and shows every group."""
-    option: Any = context.options.get(GROUPS_OPTION)
+    options, _defaults = read_group(context, OPTION_GROUP)
+    option: Any = options.get(GROUPS_OPTION)
     if not isinstance(option, list) or not all(isinstance(item, str) for item in option):
-        add_issue(context, f"the option {GROUPS_OPTION} is not a list of texts, so every group shows")
+        add_issue(context, f"the option {OPTION_GROUP}.{GROUPS_OPTION} is not a list of texts, so every group shows")
         return list(available)
     for name in option:
         if name not in available:
-            add_issue(context, f"the option {GROUPS_OPTION} names {name}, which is no group, so it is left out")
+            add_issue(context, f"the option {OPTION_GROUP}.{GROUPS_OPTION} names {name}, which is no group, so it is left out")
     return [name for name in available if name in option] if option else list(available)
 
 

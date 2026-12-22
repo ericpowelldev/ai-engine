@@ -24,6 +24,7 @@ Report each point of the run, each point that the run mended, and each point lef
 
 - **The Python point:** the architect installs the Python version that the sentence names, or a newer one.
 - **The profile point:** the architect fixes the file of the profile that the issue names. The repair runs only once the profile resolves cleanly, so the architect runs this skill again afterward.
+- **The envs point:** the architect states each env that the sentence names in the file that it names, then runs this skill again. An env that stands for something this machine lacks is stated as an empty text. A secret is typed by the architect, never by you.
 - **The known or the launchers point, after the repair:** the architect fixes or removes the file that the sentence names. A launcher still missing for a brand means that the brand's wiring gave no launcher: the architect checks that the profile loads the brand's agent module.
 - **A wired point:** the architect fixes what the issue names, then runs the command that the sentence names. A wired folder whose project's profile is gone is removed by the architect, at the path that the sentence names.
 

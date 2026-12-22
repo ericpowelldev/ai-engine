@@ -3,5 +3,5 @@
   "engine_version": "1.0.0",
   "options": {},
   "features": { "skills": true },
-  "content_types": [{ "name": "skills", "path": "content/skills", "validator": "features/skills/validate.py" }]
+  "content_types": { "skills": { "path": "content/skills", "validator": "features/skills/validate.py" } }
 }

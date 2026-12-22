@@ -16,19 +16,22 @@ from pathlib import Path
 from typing import Dict, List
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, link_engine_parts
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, link_engine_parts, write_json
 from baseline.features.wiring.wire_profile import wire_profile
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
-    ENVS_FILE_NAME,
+    ENV_FILE_NAME,
+    ENVS_KEY,
     LIB_FOLDER_NAME,
-    LOAD_ORDER_FILE_NAME,
+    LOCAL_FOLDER_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
+    PROFILE_FILE_NAME,
     PROFILES_FOLDER_NAME,
     PROJECT_MODULE_FOLDER_NAME,
     PROJECT_PROFILE_FOLDER_NAME,
+    SECRETS_KEY,
     STOCK_PROFILE_FOLDER_NAME,
     TEMPLATES_FOLDER_NAME,
 )
@@ -58,6 +61,7 @@ LIBRARY_MODULE = "seed-library"
 ORGANIZER_MODULE = "swap-organizer"
 LABEL_OPTION = "label_style"
 ENV_NAME = "SEED_LIBRARY_SITE"
+ENV_VALUE = "https://seeds.example.org/catalogue"
 CONTENT_FOLDER = Path("content")
 SKILLS_FOLDER = CONTENT_FOLDER / "skills"
 SKILL_FILE = SKILLS_FOLDER / "seed-intake" / README_FILE
@@ -81,6 +85,7 @@ TABLES_FILE_NAME = "tables.json"
 REMOVED_MODULE = "usage"
 SWITCHED_OFF_SKILL_FILE = Path("authoring") / SKILLS_FOLDER / "study" / README_FILE
 SECRET_ENV_NAME = "SEED_LIBRARY_TOKEN"
+SECRET_ENV_VALUE = "token-that-stays-out"
 CHECK_DECLARATIONS_FOLDER = "checks"
 
 WHEN_STRETCH = re.compile(r"<!-- when: (\w+)=(\w+) -->\n(.*?)\n<!-- /when -->", re.DOTALL)
@@ -173,6 +178,7 @@ class ExamplesTest(unittest.TestCase):
         cls.atlas_folder = cls.examples / ATLAS_FOLDER
         cls.atlas_profile = cls.atlas_folder / PROJECT_PROFILE_FOLDER_NAME
         cls.brands = brands_of((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME).iterdir())
+        cls.write_env_file()
         cls.wirings = {brand: cls.wire_examples(brand) for brand in cls.brands}
 
     @classmethod
@@ -185,6 +191,12 @@ class ExamplesTest(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {"HOME": str(cls.home), "USERPROFILE": str(cls.home), "PATH": str(programs)})
         patcher.start()
         cls.addClassCleanup(patcher.stop)
+
+    @classmethod
+    def write_env_file(cls) -> None:
+        """Write this machine's envs for the base profile, which the profile that extends it reads too."""
+        env_file = cls.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / LOCAL_FOLDER_NAME / ENV_FILE_NAME
+        write_json(env_file, {ENVS_KEY: {ENV_NAME: ENV_VALUE}, SECRETS_KEY: {SECRET_ENV_NAME: SECRET_ENV_VALUE}})
 
     @classmethod
     def wire(cls, brand: str, profile: Path | str, project_profile: Path = None):
@@ -228,8 +240,8 @@ class ExamplesTest(unittest.TestCase):
         return self.folder / MODULES_FOLDER_NAME / module
 
     def label_setting(self, profile_folder: Path) -> str:
-        """Give the label option that a profile folder's load order sets for the library module."""
-        return next(entry["options"][LABEL_OPTION] for entry in read_json(profile_folder / LOAD_ORDER_FILE_NAME)["modules"] if entry["path"].rstrip("/").rsplit("/", 1)[-1] == LIBRARY_MODULE)
+        """Give the label option that a profile folder's configuration sets for the library module."""
+        return read_json(profile_folder / PROFILE_FILE_NAME)["configuration"][LIBRARY_MODULE]["options"][LABEL_OPTION]
 
     def atlas_under_stock(self) -> atlas.Atlas:
         """Read the example atlas the way the atlas script does, with its profile laid over the stock profile."""
@@ -262,10 +274,9 @@ class ExamplesTest(unittest.TestCase):
 
     def test_the_always_on_text_reaches_the_wired_folder_with_the_env_filled(self) -> None:
         paragraph = first_paragraph_of_body((self.library / INSTRUCTIONS_FILE).read_text(encoding="utf-8"))
-        site = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / ENVS_FILE_NAME)["envs"][ENV_NAME]
         for brand in self.brands:
             with self.subTest(brand=brand):
-                self.assertTrue(any(paragraph in text and site in text for text in self.wired_texts(brand, BASE_PROFILE)))
+                self.assertTrue(any(paragraph in text and ENV_VALUE in text for text in self.wired_texts(brand, BASE_PROFILE)))
 
     def test_the_handed_part_reaches_only_the_profile_that_loads_its_module(self) -> None:
         part_text = load_python_file(self.folder / MODULES_FOLDER_NAME / ORGANIZER_MODULE / CONNECTORS_FILE, "example_swap_organizer_connectors").PART_TEXT
@@ -349,7 +360,6 @@ class ExamplesTest(unittest.TestCase):
                     self.assertTrue(any(expected in text for text in written))
 
     def test_the_settings_document_reaches_the_wired_folder_for_the_brand_it_is_written_in(self) -> None:
-        site = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / ENVS_FILE_NAME)["envs"][ENV_NAME]
         documents = {brand: self.library / SETTINGS_DOCUMENTS_FOLDER / f"{brand}.json" for brand in self.brands}
         documents = {brand: path for brand, path in documents.items() if path.is_file()}
         self.assertTrue(documents)
@@ -357,11 +367,11 @@ class ExamplesTest(unittest.TestCase):
             with self.subTest(brand=brand):
                 written = self.wired_files(brand, BASE_PROFILE)[Path(SETTINGS_FILE_NAME)]
                 for value in [value for group in read_json(path)["enforce"] for value in strings_in(group["settings"])]:
-                    self.assertIn(site if "{{ENV:" in value else value, written)
+                    self.assertIn(ENV_VALUE if "{{ENV:" in value else value, written)
 
     def test_the_example_atlas_is_an_atlas_with_a_sound_structure(self) -> None:
         example = self.atlas_under_stock()
-        self.assertTrue(atlas_settings.is_atlas_folder(self.atlas_folder, example.places, example.settings.module_folder))
+        self.assertTrue(atlas_settings.is_atlas_folder(self.atlas_folder, example.places))
         self.assertEqual(atlas.structure_problems(example, os.environ), [])
 
     def test_the_example_atlas_task_list_is_what_the_script_renders_from_its_tasks(self) -> None:
@@ -414,12 +424,10 @@ class ExamplesTest(unittest.TestCase):
                 self.assertFalse(any(description in text for text in self.wired_texts(brand, EXTENDING_PROFILE)))
 
     def test_a_secret_env_reaches_no_wired_folder(self) -> None:
-        secrets = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / ENVS_FILE_NAME)["secret_envs"]
-        self.assertEqual(secrets, [SECRET_ENV_NAME])
         for brand in self.brands:
             for label in (BASE_PROFILE, EXTENDING_PROFILE):
                 with self.subTest(brand=brand, profile=label):
-                    self.assertFalse(any(SECRET_ENV_NAME in text for text in self.wired_texts(brand, label)))
+                    self.assertFalse(any(SECRET_ENV_NAME in text or SECRET_ENV_VALUE in text for text in self.wired_texts(brand, label)))
 
     def test_every_example_module_states_the_engines_version(self) -> None:
         version = str(read_engine_version(str(ENGINE_SOURCE_ROOT)))

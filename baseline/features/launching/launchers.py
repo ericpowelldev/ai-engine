@@ -17,7 +17,7 @@ from baseline.features.launching.machine import WINDOWS, Machine, bin_folder_of
 from baseline.features.launching.shell_lines import export_line, powershell_literal
 from baseline.features.profiles.brands import brands_of_profile
 from baseline.features.profiles.known import is_known_folder, list_known_profiles
-from baseline.features.profiles.profile_file import read_profile_file
+from baseline.features.profiles.resolve import read_named_profile
 from lib.files.files import read_json_object, render_json_object, write_whole
 from lib.names.names import launcher_name, launcher_name_issue, real_path
 
@@ -61,17 +61,17 @@ def launcher_clash_line(first_folder: str, second_folder: str, launcher: str, br
     return f"the profiles {first_folder} and {second_folder} would both have the launcher {launcher!r}; {first_folder}, known first, keeps it, so {second_folder} gets no launcher for the brand {brand!r}"
 
 
-def _launchers_known_before(engine_root: Path, profile_folder: str, home_folder: str) -> Tuple[Dict[str, str], List[str]]:
+def _launchers_known_before(engine_root: Path, profile_folder: str, home_folder: str, environ: Optional[Mapping[str, str]]) -> Tuple[Dict[str, str], List[str]]:
     """Map each launcher name that a profile known before this one would have to that profile's folder, the first one keeping it, with its name read from its `profile.json` and its brands from its load order. Give the lines of reading the known profiles too."""
     known, lines = list_known_profiles(engine_root)
     taken: Dict[str, str] = {}
     for entry in known:
         if is_known_folder([entry], profile_folder):
             break
-        profile = read_profile_file(entry.path, home_folder, str(engine_root), Issues())
+        profile = read_named_profile(entry.path, Issues(), engine_root=str(engine_root), home_folder=home_folder, environ=environ or os.environ)
         if profile is None:
             continue
-        for brand in brands_of_profile(entry.path, home_folder, str(engine_root)):
+        for brand in brands_of_profile(entry.path, home_folder, str(engine_root), environ):
             taken.setdefault(launcher_name(brand, profile.name), entry.path)
     return taken, lines
 
@@ -268,15 +268,16 @@ def write_profile_launchers(
     brands: Sequence[str],
     facts: Mapping[str, LaunchFacts],
     machine: Machine,
+    environ: Optional[Mapping[str, str]] = None,
 ) -> List[str]:
-    """Write the launchers of one profile for its brands, and remove its launchers of brands it no longer has. Give the lines to show."""
+    """Write the launchers of one profile for its brands, and remove its launchers of brands it no longer has. The environment, the process's own when none is given, fills the envs of the known profiles. Give the lines to show."""
     lines = remove_launchers_of_gone_profiles(engine_root)
     record, more = load_record(engine_root)
     if record is None:
         return lines + more
     folder = os.path.abspath(str(profile_folder))
     bin_folder = bin_folder_of(engine_root)
-    taken, more = _launchers_known_before(engine_root, folder, str(machine.home))
+    taken, more = _launchers_known_before(engine_root, folder, str(machine.home), environ)
     lines += more
     wanted, more = _wanted_files(engine_root, folder, profile_name, brands, facts, machine.platform, taken)
     lines += more

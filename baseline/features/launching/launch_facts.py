@@ -7,7 +7,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
-from baseline.features.launching.variables import MACHINE_VARIABLES, SESSION_VARIABLES, VARIABLE_NAME_PATTERN
+from baseline.features.launching.variables import MACHINE_VARIABLES, SESSION_VARIABLES
+from lib.names.names import VARIABLE_NAME_PATTERN
 
 # TYPES ---------------------------------------------------------------- #
 

@@ -1,4 +1,31 @@
 {
   "name": "stock",
-  "description": "Every stock module, in its tested order."
+  "description": "Every stock module, in alphabetical order.",
+  "modules": {
+    "engine-baseline": "engine:baseline",
+    "engine-agent-claude": "engine:modules/agent-claude",
+    "engine-atlas": "engine:modules/atlas",
+    "engine-authoring": "engine:modules/authoring",
+    "engine-checks": "engine:modules/checks",
+    "engine-content": "engine:modules/content",
+    "engine-flows": "engine:modules/flows",
+    "engine-maintenance": "engine:modules/maintenance",
+    "engine-session": "engine:modules/session",
+    "engine-statusline": "engine:modules/statusline",
+    "engine-usage": "engine:modules/usage",
+    "engine-workers": "engine:modules/workers"
+  },
+  "load_order": [
+    "engine-agent-claude",
+    "engine-atlas",
+    "engine-authoring",
+    "engine-checks",
+    "engine-content",
+    "engine-flows",
+    "engine-maintenance",
+    "engine-session",
+    "engine-statusline",
+    "engine-usage",
+    "engine-workers"
+  ]
 }

@@ -1,4 +1,4 @@
-# atlas
+# engine-atlas
 
 Atlases: an atlas is a project folder where the records of a project are tracked, with a map that says where each type of record is stored. `docs/` holds one document per concept.
 
@@ -34,7 +34,7 @@ Atlases: an atlas is a project folder where the records of a project are tracked
 
 <!-- /generated -->
 
-- `project`: the project that an atlas tracks, set in the options of this module's entry in the atlas's `.profile/load-order.json`.
+- `project`: the project that an atlas tracks, set in the `options` of this module's `configuration` in the atlas's `.profile/profile.json`.
 - `statuses`: the statuses of a task, in order: a new task gets the first, and the tasks with the first are next.
 - `records`: the map of records, one entry per type of record, kept `local` at a `path` in the atlas, or `outside` with `where`, `form`, and an optional `tooling`.
 

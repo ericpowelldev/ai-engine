@@ -120,14 +120,14 @@ The baseline fills these in every text that a module brings. A path is looked fo
 | In a text | What it becomes |
 |---|---|
 | `{{INCLUDE:<path>}}`, `{{INCLUDE:<path>#<heading>}}` | The whole document without its frontmatter, or the section under that heading, up to the next heading of the same or a higher level. An included section holds no include |
-| `{{ENV:<name>}}` | The value of that env of the profile. A secret env is never filled |
+| `{{ENV:<name>}}` | The value of that env, as text. An env without a value becomes "not on this machine". A secret env is never filled. The module lists the name in `envs` of its `module.json` (`modules.md`) |
 | `{{SCRIPT:<name>}}` | The line that starts `scripts/<name>.py` of the item, else the script of that name in the module's `module.json`. A script of a feature that is off is a wiring issue |
 | `{{FILE:<path>}}` | The absolute path of a file |
 | `{{SKILL:<name>}}` | The name of a skill, as the agent's brand writes it. A name that no loaded module brings is a wiring issue |
 
 - The includes are filled first, so the placeholders of an included section are filled too.
 - A text starts a shell script as `bash {{FILE:<path>}}`, since the engine starts only Python.
-- A placeholder that cannot be filled stays as written, with a wiring issue that names the text.
+- A placeholder that cannot be filled stays as written, with a wiring issue that names the text. An env without a value is not one of these: its text says "not on this machine", with an issue when the env is not set and none when it is empty (`load-order-and-settings.md`, *Not set and empty*).
 - Inside a code fence, a placeholder is literal text.
 
 ## Text that follows an option
@@ -140,7 +140,7 @@ Write the harvest year on the label.
 <!-- /when -->
 ```
 
-The option is one of the module that brings the text, as the profile's settings resolve it. An option that is no text is compared in its JSON form, such as `true`. A stretch whose option does not exist is dropped, with a wiring issue.
+The option is one of the module that brings the text, as the profile's settings resolve it, named with a dot where it is under a feature, such as `status.show_count`. An option that is no text is compared in its JSON form, such as `true`. A stretch whose option does not exist is dropped, with a wiring issue.
 
 A `when` stretch may hold an `amendable` part (below), and no other marker sits inside another. A marker inside a code fence is literal text. A text with a broken marker stays as written, with a wiring issue.
 

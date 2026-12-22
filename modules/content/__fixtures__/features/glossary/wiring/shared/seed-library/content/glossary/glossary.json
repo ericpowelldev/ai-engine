@@ -3,6 +3,7 @@
     {"term": "packet", "also": ["packets"], "meaning": "One paper envelope of seeds of a single variety and harvest year."},
     {"term": "swap day", "meaning": "The day each spring when members trade packets.", "wiring": {"agent_roles": ["main"]}},
     {"term": "donor card", "meaning": "The card that names who gave a packet.", "wiring": {"agent_roles": ["workers"]}},
+    {"term": "seed room", "meaning": "The room {{ENV:SEED_ROOM}}, locked with {{ENV:SEED_KEY}}."},
     {"term": "frost date", "meaning": "The last frost of spring."}
   ]
 }

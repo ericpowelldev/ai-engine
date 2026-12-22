@@ -1,4 +1,4 @@
-"""load_order.py: print what is in effect for a profile, writing nothing: its chain of profiles, a project's profile laid over it, each module in load order with its features and its settings, the entries that do not load, the flow in effect, the agent's settings of the session's brand with their module, the envs with each secret hidden, and the issues of resolving.
+"""load_order.py: print what is in effect for a profile, writing nothing: its chain of profiles, a project's profile laid over it, each module in load order with its description, its features, and its settings, the entries that do not load, the flow in effect, the agent's settings of the session's brand with their module, the envs with each secret hidden, and the issues of resolving.
 
 Without `--profile`, it prints the session's profile, with the session's project's profile when none is given. The flow is the session value `flow` when the profile is the session's and it has one, else the `default_flow` of the loaded module that handles the content-type `flows`. The agent's settings are those of the brand in the session's variables.
 
@@ -21,10 +21,12 @@ from baseline.features.entry.script_session import ScriptSessionError, resolve_s
 from baseline.features.issues.issues import Issues, module_text
 from baseline.features.launching.variables import BRAND_VARIABLE
 from baseline.features.modules.declaration import FEATURES_KEY
+from baseline.features.profiles.envs import ResolvedEnvs
 from baseline.features.profiles.load_order import FIELD_PLACE
+from baseline.features.profiles.loaded_modules import LoadedModule
 from baseline.features.profiles.merge import leaf_paths
 from baseline.features.profiles.profile_file import ProfileFile
-from baseline.features.profiles.resolve import LoadedModule, ResolvedEnvs, ResolvedProfile
+from baseline.features.profiles.resolve import ResolvedProfile
 from baseline.file_names import MODULE_FILE_NAME
 from lib.forms.handed import is_text
 from lib.forms.settings_document import DOCUMENT_PATH, ENFORCE_KEY, IGNORE_KEY, PATTERNS_KEY, SETTINGS_KEY, read_settings_document
@@ -61,12 +63,13 @@ def _feature_lines(module: LoadedModule) -> List[str]:
 
 
 def _module_section(position: int, module: LoadedModule) -> str:
-    """Give the section of one loaded module: its place in the load order with the file that sets it, its features, and its settings in effect."""
+    """Give the section of one loaded module: its place in the load order with the file that sets it, its description, its features, and its settings in effect."""
     settings = {name: value for name, value in module.settings.items() if name != FEATURES_KEY}
     placed_by = module.entry.sources.get(FIELD_PLACE)
     title = f"{position}. {module_text(module.folder, module.label)}" + (f"  [{placed_by}]" if placed_by else "")
     switches = [] if module.entry.is_baseline else _feature_lines(module)
-    return _section(title, switches + setting_lines(settings, module.setting_sources))
+    description = [module.declaration.description] if module.declaration.description else []
+    return _section(title, description + switches + setting_lines(settings, module.setting_sources))
 
 
 def _env_lines(envs: ResolvedEnvs) -> List[str]:

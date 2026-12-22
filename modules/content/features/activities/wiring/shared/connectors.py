@@ -7,3 +7,4 @@ from . import handed_activities
 # CONSTANTS ---------------------------------------------------------------- #
 
 HAND = [handed_activities.hand_activities]
+WRITE = [handed_activities.hand_worker_part]

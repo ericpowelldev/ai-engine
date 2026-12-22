@@ -1,4 +1,4 @@
-"""Checks of names: a name that builds a path, and the name of a launcher, `<brand>-<profile name>`; the key made from a folder's path, and the plain names of modules."""
+"""Checks of names: a name that builds a path, the form of a variable's name, the name of a launcher, `<brand>-<profile name>`; the key made from a folder's path, and the plain names of modules."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -24,6 +24,9 @@ PATH_NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 # The start of the folder name of a brand's own module, `agent-<brand>`.
 BRAND_MODULE_PREFIX = "agent-"
+
+# The form of a variable's name, and so of an env's: letters, digits, and underscores, not starting with a digit.
+VARIABLE_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 # The count of hexadecimal digits of a path hash.
 PATH_HASH_DIGITS = 12

@@ -14,8 +14,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, link_engine_parts, write_json, write_stock_profile
-from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, LIB_FOLDER_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PROFILE_FILE_NAME
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, link_engine_parts, profile_parts, write_json, write_stock_profile
+from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, LIB_FOLDER_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PROFILE_FILE_NAME
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.features.entry.python_version import MINIMUM_PYTHON_VERSION
 from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE
@@ -90,8 +90,7 @@ class EntryScriptTest(unittest.TestCase):
             write_json(engine / MODULES_FOLDER_NAME / "tidy" / MODULE_FILE_NAME, {"name": "tidy"})
             write_stock_profile(engine)
             shop = base / "profiles" / "shop"
-            write_json(shop / PROFILE_FILE_NAME, {"name": "shop"})
-            write_json(shop / LOAD_ORDER_FILE_NAME, {"modules": [{"path": f"{ENGINE_PATH_PREFIX}{MODULES_FOLDER_NAME}/tidy"}]})
+            write_json(shop / PROFILE_FILE_NAME, {"name": "shop", **profile_parts([{"path": f"{ENGINE_PATH_PREFIX}{MODULES_FOLDER_NAME}/tidy"}])})
             home = base / "home"
             home.mkdir()
             done = subprocess.run(

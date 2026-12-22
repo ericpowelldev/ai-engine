@@ -1,6 +1,6 @@
 # The forms of a version and the changelog
 
-A profile, a module, and a load order are written against the engine's forms, so the engine records those forms with each version and lists what changed in form in each changelog entry. The scripts `forms` and `changelog` do both. Each works on the engine folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script.
+A profile and a module are written against the engine's forms, so the engine records those forms with each version and lists what changed in form in each changelog entry. The scripts `forms` and `changelog` do both. Each works on the engine folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script.
 
 ## A form
 
@@ -9,12 +9,12 @@ The form of a value is the name of its type, and the form of an object is the fo
 The forms of the declarations are computed from the `module.json` of the baseline and of each folder of `modules/`, by the folder's name:
 
 - **`options` and `features`:** the form of each of these objects. A module with none is left out.
-- **`content_types`:** for each content-type that the module declares, by its `name`, the form of its whole declaration.
+- **`content_types`:** for each content-type that the module declares, by its name, the form of its whole declaration.
 
 The code forms are read from the engine's code as text, and each row of `CODE_FORMS` in `features/engine_audit/scripts/forms.py` names one: its name in the record, its file, and its class or constant.
 
 - **A class:** each field of the class, with the text of its type as the code writes it.
-- **A constant:** each text that the constant is built from, with the form `text`. A constant is built from texts, lists of them, and names of other constants of the same file.
+- **A constant:** each text that the constant is built from, with the form `text`. A constant is built from texts, lists of them, and names of other constants, of the same file or imported from another file of the engine.
 
 A code form whose file is missing is left out. A file that holds no such class, or a constant built from anything else, stops the script with `USAGE_EXIT_CODE` of `baseline/features/entry/script_output.py`.
 

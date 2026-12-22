@@ -7,8 +7,8 @@ What the engine is for, and the aims of its design.
 The engine is the most versatile and modular it can be, and as simple as it can be: it does nothing it does not need to do, leaves every responsibility it can to its architects, and gives its basic features out of the box.
 
 - **A module is one thing with one form.** There are no types of module: the baseline, a stock module, and an architect's own module have one shape (`modules.md`).
-- **A module is identified only by its path.** Nothing in the engine finds, loads, keys, orders, or builds a folder or file name from a module's `name`, which is a label for reading only.
-- **A profile organizes modules,** and builds on the engine's own profile, so it states only what differs (`profiles.md`).
+- **A module is identified only by its path.** Nothing in the engine finds, loads, keys, orders, or builds a folder or file name from a module's `name`, which is a label for reading only. A profile's short name for a module is a label of the profile's own text.
+- **A profile organizes modules,** and builds on the engine's own profile, so it states only what differs (`profiles.md`). It is the same on every machine, and `.local/env.json` is the one file that differs.
 - **Any brand of agent.** Wherever something needs a brand, it names the brand or takes it from the agent modules that a profile loads, and no brand is a default (`brands.md`).
 
 ## The aims of its design
@@ -18,7 +18,7 @@ The engine is the most versatile and modular it can be, and as simple as it can 
 - **An option changes one behavior.** That behavior is what its test proves. No option's behavior cuts across another option.
 - **No limit the engine has no need of,** such as one on the number of profiles, modules, flows, projects, or atlases.
 - **Missing or empty means all, or the default.** This holds for a field, a list, an option, and a setting.
-- **Every feature can be turned off:** by its switch in the module's options, or with its whole module by the load order. The features of the baseline are the exception: they are fixed.
+- **Every feature can be turned off:** by its switch in the profile's configuration, or with its whole module by the load order or the configuration. The features of the baseline are the exception: they are fixed.
 - **Every limit has a headroom held in a setting.** Wherever the engine works to a limit or a budget, it stays below it by a headroom, and the headroom is an option of the module that works to that limit.
 - **The engine manages nothing outside itself.** Everything connects to the engine. Whatever the engine creates, the architect says where and what: the engine creates nothing without a place and a name from the architect.
 - **The engine reads only what it is pointed to:** its own folder, the profiles it is given or has in its list of known profiles, and the modules those profiles list. It requires no other folder and looks for none. Of a project, it reads nothing but its `.profile/`, and it makes no other folder of the project reachable (`project-profiles.md`).

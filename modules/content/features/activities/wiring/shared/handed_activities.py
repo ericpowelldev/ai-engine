@@ -1,4 +1,4 @@
-"""Hand connector: hands each activity that is not always on as a skill, each always-on activity as a piece of the always-on text, the always-on entries for workers as a part for a worker, and the predicted activities as a part for the orientation report that runs the script `predict`."""
+"""Connectors that hand each activity that is not always on as a skill, each always-on activity as a piece of the always-on text, the always-on entries for workers, their texts finished by the content steps, as a part for a worker, and the predicted activities as a part for the orientation report that runs the script `predict`."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -82,7 +82,7 @@ def hand_always_on(context, entries: Sequence[Entry]) -> None:
         context.handoffs.hand(ALWAYS_ON_TEXT, build_always_on_text(render.render_entries(activity_entries.in_name_order(group)), place, CONTENT_TYPE, module_folder))
 
 
-def hand_worker_part(context, entries: Sequence[Entry]) -> None:
+def hand_entries_for_workers(context, entries: Sequence[Entry]) -> None:
     """Hand the entries of always-on activities for workers as one part for a worker."""
     kept = [entry for entry in for_role(entries, WORKERS_ROLE) if activity_entries.is_always_on(entry)]
     if kept:
@@ -104,11 +104,15 @@ def hand_predictions(context, entries: Sequence[Entry]) -> None:
 
 
 def hand_activities(context) -> None:
-    """Hand what the routed activities give: their skills, their always-on text, their part for a worker, and their predictions."""
+    """Hand what the routed activities give before the content steps: their skills, their always-on text, and their predictions."""
     entries = context.content.get(CONTENT_TYPE, ())
     if not entries:
         return
     hand_skills(context, entries)
     hand_always_on(context, entries)
-    hand_worker_part(context, entries)
     hand_predictions(context, entries)
+
+
+def hand_worker_part(context) -> None:
+    """Hand the part for a worker from the finished texts of the activities."""
+    hand_entries_for_workers(context, context.texts.content.get(CONTENT_TYPE, ()))

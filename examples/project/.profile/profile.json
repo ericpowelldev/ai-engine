@@ -1,4 +1,11 @@
 {
   "name": "spring-swap-plan",
-  "description": "The plan for the seed library's spring swap."
+  "description": "The plan for the seed library's spring swap.",
+  "modules": {
+    "spring-swap-plan": "../.module"
+  },
+  "load_order": ["...", "spring-swap-plan"],
+  "configuration": {
+    "seed-library": { "options": { "label_style": "swap" } }
+  }
 }

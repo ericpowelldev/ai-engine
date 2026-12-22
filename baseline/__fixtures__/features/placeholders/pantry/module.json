@@ -6,18 +6,19 @@
   "features": {
     "shelves": true
   },
-  "content_types": [
-    {
-      "name": "skills",
-      "path": "content/skills",
+  "envs": {
+    "PANTRY_FOLDER": {
+      "description": "The folder of the pantry."
+    }
+  },
+  "content_types": {
+    "skills": {
       "validator": "features/shelves/validate.py"
     },
-    {
-      "name": "trips",
-      "path": "content/trips",
+    "trips": {
       "validator": "features/shelves/validate.py"
     }
-  ],
+  },
   "scripts": {
     "stock": "features/shelves/scripts/stock.py"
   }

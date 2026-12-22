@@ -1,4 +1,4 @@
-# maintenance
+# engine-maintenance
 
 Auditing a module or the engine with scripted audits, readers, and a gate that proves the reading, and the tools for maintaining the engine.
 
@@ -14,21 +14,21 @@ Auditing a module or the engine with scripted audits, readers, and a gate that p
 
 | Option | Default |
 |---|---|
-| `area_chars` | `300000` |
-| `scripted_audits` | `{}` |
-| `test_timeout_seconds` | `120` |
-| `tiers.reader` | `"xl"` |
-| `tiers.verifier` | `"xl"` |
+| `audits.area_chars` | `300000` |
+| `audits.scripted_audits` | `{}` |
+| `audits.test_timeout_seconds` | `120` |
+| `audits.tiers.reader` | `"xl"` |
+| `audits.tiers.verifier` | `"xl"` |
 | `features.audits` | `true` |
 | `features.module_audit` | `true` |
 | `features.engine_audit` | `false` |
 
 <!-- /generated -->
 
-- `area_chars`: the most characters of one area, which one reader reads in full.
-- `scripted_audits`: by audit name, false leaves that audit out of a run that names no audit.
-- `test_timeout_seconds`: the time limit of one test file in the audit `tests`.
-- `tiers`: the worker tier of the readers (`reader`) and of the second reader (`verifier`).
+- `audits.area_chars`: the most characters of one area, which one reader reads in full.
+- `audits.scripted_audits`: by audit name, false leaves that audit out of a run that names no audit.
+- `audits.test_timeout_seconds`: the time limit of one test file in the audit `tests`.
+- `audits.tiers`: the worker tier of the readers (`reader`) and of the second reader (`verifier`).
 
 Both checks start off, and the option `each` of the module that handles checks turns each on by its name.
 

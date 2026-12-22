@@ -2,13 +2,12 @@
   "name": "garden-notes",
   "engine_version": "1.0.0",
   "options": {},
-  "content_types": [
-    {
-      "name": "plants",
+  "content_types": {
+    "plants": {
       "path": "content/plants",
       "validator": "features/plants/validate.py"
     }
-  ],
+  },
   "features": {
     "plants": true
   }

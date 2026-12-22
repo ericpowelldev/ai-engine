@@ -12,13 +12,13 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from baseline.__tests__.engine_test_helpers import write_json, write_stock_profile
+from baseline.__tests__.engine_test_helpers import profile_parts, write_json, write_stock_profile
 from baseline.features.content.entry import Entry
 from baseline.features.content.gather import ContentType
 from baseline.features.content.steps import ContentStep
 from baseline.features.wiring.session_context import Handoffs
 from baseline.features.wiring.wire_profile import WireProfileResult, report_late_handed, session_texts, wire_profile
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, PROFILE_FILE_NAME
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.location import wired_folder_of
 from lib.forms.always_on_text import ALWAYS_ON_TEXT
@@ -48,9 +48,8 @@ class SessionTextsWiringTest(unittest.TestCase):
         write_json(engine / ENGINE_VERSION_FILE_NAME, {"version": "1.0.0"})
         stock = write_stock_profile(engine, ["../../modules/brand-writer"])
         profile = root / "profiles" / "bakery"
-        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery"})
         modules = [{"path": f"../../engine/modules/{name}"} for name in ("kitchen", "pantry")]
-        write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": modules})
+        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts(modules)})
         cls.result: WireProfileResult = wire_profile(
             str(profile), BRAND, engine_root=str(engine), stock_profile_folder=str(stock), home_folder=str(home), platform="linux", environ={}
         )

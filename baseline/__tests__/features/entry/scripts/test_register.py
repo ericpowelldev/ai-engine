@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import unittest
 from pathlib import Path
 from typing import List
 
+from baseline.__tests__.engine_test_helpers import write_json
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, TemporaryEngineTestCase
 from baseline.file_names import LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
 from baseline.features.launching.launchers import path_lines
@@ -80,6 +82,35 @@ class RegisterTest(TemporaryEngineTestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.known(), [str(self.bakery)])
         self.assertTrue(any("skipped" in line and str(self.project_profile) in line for line in lines))
+
+    def test_each_env_that_no_file_states_is_added_with_no_value_and_a_stated_value_never_changes(self) -> None:
+        envs = {"OVEN": {"description": "The oven."}, "KEY": {"description": "Its key.", "secret": True}, "KEPT": {"description": "Stays."}}
+        write_json(self.base / "till" / "module.json", {"name": "till", "envs": envs})
+        parts = {"name": "bakery", "modules": {"till": "../../../till"}, "load_order": ["...", "till"], "configuration": {"till": {"enabled": "{{ENV:ON}}"}}}
+        self.make_profile(self.bakery, parts)
+        file = self.bakery / LOCAL_FOLDER_NAME / "env.json"
+        write_json(file, {"envs": {"KEPT": "as it was"}})
+        code, lines, _stderr = self.register(self.bakery)
+        written = json.loads(file.read_text(encoding="utf-8"))
+        self.assertEqual((code, written), (0, {"envs": {"KEPT": "as it was", "ON": None, "OVEN": None}, "secrets": {"KEY": None}}))
+        self.assertTrue(any("env OVEN is not set" in line and "The oven." in line for line in lines))
+        self.assertFalse(any("KEPT" in line for line in lines))
+        self.assertTrue(any(f"run {register.SCRIPT_NAME} again" in line for line in lines))
+        self.register(self.bakery)
+        self.assertEqual(json.loads(file.read_text(encoding="utf-8")), written)
+
+    def test_a_projects_profile_gets_its_own_names_only(self) -> None:
+        write_json(self.base / "till" / "module.json", {"name": "till", "envs": {"OVEN": {"description": "The oven."}}})
+        self.make_profile(self.project_profile, {"modules": {"till": "../../../../till"}, "load_order": ["...", "till"]})
+        self.register(self.project_profile)
+        file = self.project_profile / LOCAL_FOLDER_NAME / "env.json"
+        self.assertEqual(json.loads(file.read_text(encoding="utf-8")), {"envs": {"OVEN": None}})
+
+    def test_the_envs_of_a_name_and_description_are_added_and_those_of_a_projects_extends_are_not(self) -> None:
+        self.make_profile(self.project_profile, {"name": "{{ENV:SHOP}}", "description": "Work of {{ENV:OWNER}}.", "extends": "{{ENV:IGNORED}}"})
+        self.register(self.project_profile)
+        file = self.project_profile / LOCAL_FOLDER_NAME / "env.json"
+        self.assertEqual(json.loads(file.read_text(encoding="utf-8")), {"envs": {"OWNER": None, "SHOP": None}})
 
     def test_a_folder_without_a_profile_registers_nothing(self) -> None:
         empty = self.base / "empty"

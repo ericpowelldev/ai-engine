@@ -1,15 +1,7 @@
 {
-  "name": "baseline",
+  "name": "engine-baseline",
+  "description": "The code of the engine's mechanisms: it reads a profile, orders its modules, runs their wiring for one brand of agent, and launches that agent.",
   "engine_version": "1.0.0",
-  "options": {
-    "limits": {
-      "amendments": {}
-    },
-    "outside_changes": {
-      "compare": true,
-      "ignore": []
-    }
-  },
   "features": {
     "amendments": true,
     "content": true,
@@ -24,12 +16,11 @@
     "wired_folder": true,
     "wiring": true
   },
-  "content_types": [
-    {
-      "name": "amendments",
-      "path": "content/amendments",
-      "validator": "features/amendments/validate.py",
-      "feature": "amendments"
-    }
-  ]
+  "options": {
+    "limits": { "amendments": {} },
+    "outside_changes": { "compare": true, "ignore": [] }
+  },
+  "content_types": {
+    "amendments": { "feature": "amendments" }
+  }
 }

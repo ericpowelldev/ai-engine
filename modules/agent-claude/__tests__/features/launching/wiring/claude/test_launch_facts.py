@@ -9,13 +9,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.__tests__.engine_test_helpers import write_json, write_stock_profile
+from baseline.__tests__.engine_test_helpers import profile_parts, write_json, write_stock_profile
 from baseline.features.wiring.wire_profile import wire_profile
 from baseline.file_names import (
     ENGINE_ROOT,
     ENGINE_VERSION_FILE_NAME,
     LAUNCH_FACTS_PATH,
-    LOAD_ORDER_FILE_NAME,
     PROFILE_FILE_NAME,
 )
 from baseline.features.launching.launch_facts import read_launch_facts
@@ -37,8 +36,7 @@ class LaunchFactsTest(unittest.TestCase):
         shutil.copy(Path(ENGINE_ROOT) / ENGINE_VERSION_FILE_NAME, self.engine / ENGINE_VERSION_FILE_NAME)
         self.stock = write_stock_profile(self.engine)
         self.profile = self.root / "profiles" / "bakery"
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(MODULE_FOLDER)}]})
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts([{"path": str(MODULE_FOLDER)}])})
 
     def test_a_wiring_run_returns_and_writes_the_handed_launch_facts(self) -> None:
         result = wire_profile(

@@ -6,4 +6,4 @@ from . import glossary_text
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-HAND = [glossary_text.hand_glossary]
+WRITE = [glossary_text.hand_glossary]

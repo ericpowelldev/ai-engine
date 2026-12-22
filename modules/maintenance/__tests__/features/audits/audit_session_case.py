@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Sequence
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_agent_module, write_json, write_stock_profile, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, profile_parts, write_agent_module, write_json, write_stock_profile, write_text
 from baseline.features.creating.module import TEMPLATE_PARTS
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENV_FILE_NAME, ENVS_KEY, LOCAL_FOLDER_NAME, PLACES_PATH, PROFILE_CONFIGURATION_KEY, PROFILE_FILE_NAME, PROFILE_MODULES_KEY, SECRETS_KEY
 from baseline.features.launching.variables import BRAND_VARIABLE, ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import places_of
 from lib.audits.file_name_literals import NAMES_FILE_LABEL
@@ -47,19 +47,24 @@ COPIED_ENGINE_FILES = (Path(ENGINE_VERSION_FILE_NAME), Path(NAMES_FILE_LABEL), P
 PROFILE_NAME = "bakery"
 # The time limit of one test file in the session, short enough that the fixture test that hangs goes over it at once.
 TEST_TIMEOUT_SECONDS = 2
-ENVS = {"OVEN_HEAT": "high", "SECRET_KEY": "kept"}
-SECRET_ENVS = ["SECRET_KEY"]
+ENVS = {"OVEN_HEAT": "high"}
+SECRETS = {"SECRET_KEY": "kept"}
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def switch_feature_off(load_order: Path, module: Path, feature: str) -> None:
-    """Turn one feature of a listed module off in a load order."""
-    order = json.loads(load_order.read_text(encoding="utf-8"))
-    for entry in order["modules"]:
-        if entry["path"] == str(module):
-            entry["options"] = {"features": {feature: False}}
-    load_order.write_text(json.dumps(order), encoding="utf-8")
+def configure(profile_file: Path, module: Path, stated: dict) -> None:
+    """Lay fields over what a profile file configures for a module that it names."""
+    profile = json.loads(profile_file.read_text(encoding="utf-8"))
+    name = next(name for name, path in profile[PROFILE_MODULES_KEY].items() if path == str(module))
+    configuration = profile.setdefault(PROFILE_CONFIGURATION_KEY, {})
+    configuration[name] = {**configuration.get(name, {}), **stated}
+    profile_file.write_text(json.dumps(profile), encoding="utf-8")
+
+
+def switch_feature_off(profile_file: Path, module: Path, feature: str) -> None:
+    """Turn one feature of a named module off in a profile file."""
+    configure(profile_file, module, {"features": {feature: False}})
 
 
 # CORE - SESSION ---------------------------------------------------------------- #
@@ -86,12 +91,12 @@ def make_audit_session(loaded: Sequence[str], disabled: Sequence[str] = (), othe
     folders[path_key(agent)] = agent
     folders[path_key(MODULE_FOLDER)] = MODULE_FOLDER
     profile = root / "profiles" / PROFILE_NAME
-    write_json(profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME})
-    entries: List[dict] = [{"path": str(folder), **({"options": {"test_timeout_seconds": TEST_TIMEOUT_SECONDS}} if folder == MODULE_FOLDER else {})} for folder in folders.values()]
+    own_options = {"audits": {"test_timeout_seconds": TEST_TIMEOUT_SECONDS}}
+    entries: List[dict] = [{"path": str(folder), **({"options": own_options} if folder == MODULE_FOLDER else {})} for folder in folders.values()]
     off = {str(modules[name]) for name in disabled}
     entries = [{**entry, "enabled": False} if entry["path"] in off else entry for entry in entries]
-    write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": entries})
-    write_json(profile / LOCAL_FOLDER_NAME / ENVS_FILE_NAME, {"envs": ENVS, "secret_envs": SECRET_ENVS})
+    write_json(profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, **profile_parts(entries)})
+    write_json(profile / LOCAL_FOLDER_NAME / ENV_FILE_NAME, {ENVS_KEY: ENVS, SECRETS_KEY: SECRETS})
     wired = root / "wired"
     write_text(wired / PLACES_PATH, render_json_object(places_of(profile, engine, folders).to_dict()))
     environ = {

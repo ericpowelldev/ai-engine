@@ -12,7 +12,7 @@ Run one test file from the engine's root, under a time limit:
 timeout <seconds> python3 -m unittest <path of a test file>
 ```
 
-The option `test_timeout_seconds` of `modules/maintenance` is the limit that its audit of tests uses.
+The option `audits.test_timeout_seconds` of `modules/maintenance` is the limit that its audit of tests uses.
 
 One command runs every test in one process, from the list of every test file outside a `__fixtures__/` folder:
 
@@ -47,8 +47,8 @@ An audit reads a module, or the engine, in full and judges it, in two parts: scr
 
 - **Audit items.** A module's questions are in its `audit/items.json`, in the form that `lib/forms/forms.md` gives. A module without the file has none. `__tests__/test_audit_items.py` checks every module's items against the form.
 - **A module.** The skill `audit-module` of `modules/maintenance` audits one module, whichever it is. Only the architect starts it, with the module to audit. The module's documents say which audit items judge a module.
-- **The engine.** The skill `audit-engine` of the same module audits the engine as a whole. Its feature `engine_audit` is off by default, and a profile turns it on with one entry in its `load-order.json`:
+- **The engine.** The skill `audit-engine` of the same module audits the engine as a whole. Its feature `engine_audit` is off by default, and a profile turns it on in its `configuration`:
 
 ```json
-{ "path": "engine:modules/maintenance", "options": { "features": { "engine_audit": true } } }
+{ "configuration": { "engine-maintenance": { "features": { "engine_audit": true } } } }
 ```

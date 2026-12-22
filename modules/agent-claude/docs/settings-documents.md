@@ -22,7 +22,7 @@ The wiring merges the settings in this order, and a later value wins over an ear
 
 1. The settings that the wiring of any module hands, those of an architect's own module included.
 2. The `enforce` groups of every module's document, in load order, so the document of a module loaded later wins over one loaded earlier.
-3. The option `model`.
+3. The option `settings.model`.
 
 Objects merge key by key and lists are joined, so a document adds to a list and drops nothing from it. A group drops items only from a list that its `replace` names. An event's command that a group drops is a wiring issue.
 
@@ -30,7 +30,7 @@ Objects merge key by key and lists are joined, so a document adds to a list and 
 
 - **`enforce`:** groups of settings that hold. Each has a `why`, which is never written into the settings, the `settings`, and an optional `replace`: the dotted paths of lists that the group sets whole, in place of joining them with earlier ones.
 - **`ignore`:** groups of settings that the agent changes by itself. Each has a `why` and `patterns`: dotted paths, where `*` stands for any text, dots included. Such a setting keeps the change over every module's settings.
-- **Envs:** a text of the settings may hold `{{ENV:<name>}}`. A secret env and one that is not set stay as written, with a wiring issue.
+- **Envs:** a text of the settings may hold `{{ENV:<name>}}`. A secret env stays as written, with a wiring issue. An env without a value becomes `not on this machine`, with a wiring issue when it is not set, and none when it is empty. An env that no loaded module lists in `envs` is a wiring issue.
 - **Problems:** a group or a list that is out of this form is a wiring issue and is left out, and the rest holds. So is a document that cannot be read.
 
 ## Settings changed outside the wiring

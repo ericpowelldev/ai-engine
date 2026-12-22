@@ -14,13 +14,12 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, link_engine_parts, stock_brand, write_json, write_stock_profile
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, link_engine_parts, profile_parts, stock_brand, write_json, write_stock_profile
 from baseline.features.wiring.wire_profile import WireProfileResult, wire_profile
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
     LIB_FOLDER_NAME,
-    LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
@@ -91,13 +90,12 @@ class ProfileDoctorWiringTest(unittest.TestCase):
         self.engine = link_engine_parts(self.root / "engine", (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME))
         self.stock = write_stock_profile(self.engine)
         self.profile = self.root / "profiles" / PROFILE_NAME
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME})
+        self.write_load_order([])
         self.machine = Machine(MAC, self.home)
 
     def write_load_order(self, folders: List[Path]) -> None:
-        """Write the profile's local load order with each module by its folder's name and its path."""
-        modules = [{"path": str(folder)} for folder in folders]
-        write_json(self.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
+        """Write the profile with the modules of the folders given, each by its path."""
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, **profile_parts([{"path": str(folder)} for folder in folders])})
 
     def wire(self) -> WireProfileResult:
         """Wire the profile for the brand on the temporary engine root and home."""

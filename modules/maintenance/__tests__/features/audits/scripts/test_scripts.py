@@ -13,7 +13,7 @@ from unittest import mock
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.launching.variables import BRAND_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
-from baseline.file_names import LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME
+from baseline.file_names import MODULE_FILE_NAME, PROFILE_FILE_NAME
 from lib.audits.inventory import item_id
 from lib.names.names import path_key
 
@@ -67,11 +67,9 @@ class ScriptsTest(unittest.TestCase):
         self.no_session = {name: value for name, value in self.environ.items() if name != WIRED_FOLDER_VARIABLE}
 
     def set_options(self, options: dict) -> None:
-        """Set this module's options in the session's profile."""
-        load_order = Path(self.environ[PROFILE_FOLDER_VARIABLE]) / LOAD_ORDER_FILE_NAME
-        written = json.loads(load_order.read_text(encoding="utf-8"))
-        written["modules"][-1]["options"] = options
-        load_order.write_text(json.dumps(written), encoding="utf-8")
+        """Set the options of this module's group `audits` in the session's profile."""
+        profile_file = Path(self.environ[PROFILE_FOLDER_VARIABLE]) / PROFILE_FILE_NAME
+        audit_session_case.configure(profile_file, MODULE_FOLDER, {"options": {"audits": options}})
 
     # Prepare And Gate //
 
@@ -187,11 +185,11 @@ class ScriptsTest(unittest.TestCase):
         self.assertIn("area_chars", errors)
 
     def test_the_settings_in_effect_show_the_profile_over_the_defaults_and_a_bad_one_fails(self) -> None:
-        tier = json.loads((MODULE_FOLDER / MODULE_FILE_NAME).read_text(encoding="utf-8"))["options"]["tiers"]["verifier"]
+        tier = json.loads((MODULE_FOLDER / MODULE_FILE_NAME).read_text(encoding="utf-8"))["options"]["audits"]["tiers"]["verifier"]
         self.set_options({"area_chars": 70, "tiers": {"reader": "lg"}})
         code, lines, errors = run(settings_script, [], self.environ)
         self.assertEqual((code, errors), (0, ""))
-        for start in ("area_chars = 70  [", 'tiers.reader = "lg"  [', f"tiers.verifier = {json.dumps(tier)}  ["):
+        for start in ("audits.area_chars = 70  [", 'audits.tiers.reader = "lg"  [', f"audits.tiers.verifier = {json.dumps(tier)}  ["):
             self.assertTrue(any(line.startswith(start) for line in lines), lines)
         self.set_options({"area_chars": 0, "tiers": {"verifier": "huge"}})
         code, _lines, errors = run(settings_script, [], self.environ)
@@ -205,10 +203,10 @@ class ScriptsTest(unittest.TestCase):
         self.assertTrue(lines and all(line.endswith(f"[{MODULE_FILE_NAME}]") for line in lines), lines)
 
     def test_each_count_and_each_tier_is_checked(self) -> None:
-        settings = {"zero": 0, "text": "5", "flag": True, "good": 5}
-        self.assertEqual([problem.split()[2] for problem in runner_settings.count_problems(settings, ["good", "zero", "text", "flag", "missing"])], ["zero", "text", "flag", "missing"])
-        self.assertEqual(len(runner_settings.tier_problems({"tiers": {"reader": "largest"}})), len(runner_settings.TIER_ROLES))
-        self.assertEqual(runner_settings.tier_problems({"tiers": []}), ["the option tiers is not an object"])
+        settings = {"audits": {"zero": 0, "text": "5", "flag": True, "good": 5}}
+        self.assertEqual([problem.split()[2] for problem in runner_settings.count_problems(settings, ["good", "zero", "text", "flag", "missing"])], ["audits.zero", "audits.text", "audits.flag", "audits.missing"])
+        self.assertEqual(len(runner_settings.tier_problems({"audits": {"tiers": {"reader": "largest"}}})), len(runner_settings.TIER_ROLES))
+        self.assertEqual(runner_settings.tier_problems({"audits": {"tiers": []}}), ["the option audits.tiers is not an object"])
 
     # The Wired Copy //
 

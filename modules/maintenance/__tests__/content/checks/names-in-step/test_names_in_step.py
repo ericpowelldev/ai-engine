@@ -12,7 +12,7 @@ from typing import Tuple
 from baseline.__tests__.engine_test_helpers import write_text
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
-from baseline.file_names import LOAD_ORDER_FILE_NAME
+from baseline.file_names import PROFILE_FILE_NAME
 from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[4]
@@ -85,8 +85,8 @@ class NamesInStepTest(unittest.TestCase):
         skill.write_text(skill.read_text(encoding="utf-8").replace("---\n", "---\nfeature: notes\n", 1), encoding="utf-8")
         written = self.handler / "content" / "notes" / "shop.json"
         self.assertEqual(self.run_check(written), (0, ""))
-        load_order = self.session.root / "profiles" / audit_session_case.PROFILE_NAME / LOAD_ORDER_FILE_NAME
-        audit_session_case.switch_feature_off(load_order, self.handler, "notes")
+        profile_file = self.session.root / "profiles" / audit_session_case.PROFILE_NAME / PROFILE_FILE_NAME
+        audit_session_case.switch_feature_off(profile_file, self.handler, "notes")
         self.assertEqual(self.run_check(written), (0, ""))
 
     def test_a_removed_skill_of_a_flow_is_a_finding(self) -> None:

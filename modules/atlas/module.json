@@ -1,6 +1,10 @@
 {
-  "name": "atlas",
+  "name": "engine-atlas",
+  "description": "Atlases: an atlas is a project folder where the records of a project are tracked, with a map that says where each type of record is stored.",
   "engine_version": "1.0.0",
+  "features": {
+    "atlas": true
+  },
   "options": {
     "project": "",
     "statuses": ["ready", "in_progress", "in_review", "blocked", "done"],
@@ -13,9 +17,6 @@
       "notes": { "store": "local", "path": "notes" },
       "assets": { "store": "local", "path": "assets" }
     }
-  },
-  "features": {
-    "atlas": true
   },
   "scripts": {
     "atlas": "features/atlas/scripts/atlas.py"

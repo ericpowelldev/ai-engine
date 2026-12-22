@@ -5,6 +5,9 @@
   "features": {
     "trays": true
   },
+  "envs": {
+    "OVEN_HEAT": { "description": "The heat that the oven is set to." }
+  },
   "scripts": {
     "tally": "features/trays/scripts/tally.py"
   }

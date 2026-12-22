@@ -6,14 +6,15 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Iterable, List, Mapping, Optional
 
-from baseline.features.wiring.wiring_load import SHARED_FOLDER_NAME, WIRING_FOLDER_NAME
-from baseline.file_names import PROJECT_PROFILE_FOLDER_NAME, stock_profile_folder_of
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.declaration import FEATURES_FOLDER_NAME
-from baseline.features.profiles.chain import read_chain
+from baseline.features.profiles.envs import resolve_envs
+from baseline.features.profiles.layers import read_layers
 from baseline.features.profiles.resolve import resolve_load_order
+from baseline.features.wiring.wiring_load import SHARED_FOLDER_NAME, WIRING_FOLDER_NAME
+from baseline.file_names import PROJECT_PROFILE_FOLDER_NAME, stock_profile_folder_of
 from lib.names.names import BRAND_MODULE_PREFIX, is_valid_path_name, real_path
 
 # HELPERS ---------------------------------------------------------------- #
@@ -44,12 +45,13 @@ def agent_brands(module_folders: Iterable[str]) -> List[str]:
     return list(dict.fromkeys(brand for brand in found if brand is not None))
 
 
-def brands_of_profile(profile_folder: str, home_folder: str, engine_root: str) -> List[str]:
-    """List the brands that a profile is launched with, from its load order as it is on disk. The issues of reading it are left to the wiring, which reports them."""
+def brands_of_profile(profile_folder: str, home_folder: str, engine_root: str, environ: Optional[Mapping[str, str]] = None) -> List[str]:
+    """List the brands that a profile is launched with, from its load order as it is on disk and an environment, the process's own when none is given. The issues of reading it are left to the wiring, which reports them."""
     folder = os.path.abspath(profile_folder)
     if _is_never_launched(folder, engine_root):
         return []
+    environ = os.environ if environ is None else environ
     issues = Issues()
-    chain = read_chain(folder, stock_profile_folder_of(engine_root), home_folder, engine_root, issues)
-    entries, _skipped = resolve_load_order([profile.folder for profile in chain], home_folder, engine_root, issues)
+    layers = read_layers(folder, None, stock_profile_folder_of(engine_root), home_folder, engine_root, issues, environ)
+    entries, _skipped = resolve_load_order(layers.profiles, resolve_envs(layers.env_files, environ), home_folder, engine_root, issues)
     return agent_brands(entry.path for entry in entries if entry.enabled)

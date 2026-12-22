@@ -13,15 +13,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Optional
 
-from baseline.__tests__.engine_test_helpers import write_json, write_stock_profile, write_text
+from baseline.__tests__.engine_test_helpers import profile_parts, write_json, write_stock_profile, write_text
 from baseline.features.content.steps import TextFacts
 from baseline.features.entry.scripts.run import script_path_of
 from baseline.features.issues.issues import Issues
 from baseline.features.placeholders.markers import remove_markers
-from baseline.features.placeholders.placeholders import fill_placeholders, write_skill_names
+from baseline.features.placeholders.placeholders import NO_VALUE_TEXT, fill_placeholders, write_skill_names
 from baseline.features.wiring.session_context import ModuleFacts, SessionEnvs
 from baseline.features.wiring.wire_profile import wire_profile
-from baseline.file_names import ENGINE_ROOT as REAL_ENGINE_ROOT, ENGINE_VERSION_FILE_NAME,ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_ROOT as REAL_ENGINE_ROOT, ENGINE_VERSION_FILE_NAME, PROFILE_FILE_NAME
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -133,7 +133,6 @@ class FillTest(unittest.TestCase):
             "{{INCLUDE:../outside.md}}",
             "{{INCLUDE:docs/absent.md}}",
             "{{INCLUDE:docs/shelf.md#No such heading}}",
-            "{{ENV:NOT_SET}}",
             "{{ENV:%s}}" % SECRET_NAME,
             "{{SCRIPT:absent}}",
             "{{SCRIPT:../stock-check/scripts/count}}",
@@ -149,6 +148,22 @@ class FillTest(unittest.TestCase):
         issues = Issues()
         fill_placeholders("{{SCRIPT:count}}", facts_of(), issues)
         self.assertEqual(len(issues), 1)
+
+    def test_an_env_without_a_value_becomes_not_on_this_machine_and_one_that_no_module_lists_is_an_issue(self) -> None:
+        cases = (
+            ({ENV_NAME: ""}, [ENV_NAME], ENV_NAME, []),
+            ({}, [ENV_NAME], ENV_NAME, ["not set"]),
+            ({ENV_NAME: ENV_VALUE}, [], ENV_NAME, ["is listed in"]),
+        )
+        for values, listed, name, problems in cases:
+            with self.subTest(values=values, listed=listed):
+                facts, issues = facts_of(), Issues()
+                facts.context.envs = SessionEnvs(values, frozenset(), frozenset(listed))
+                filled = fill_placeholders("{{ENV:%s}}" % name, facts, issues)
+                self.assertEqual(filled, values.get(name) or NO_VALUE_TEXT)
+                self.assertEqual(len(issues), 1 if problems else 0)
+                for problem, issue in zip(problems, issues):
+                    self.assertIn(problem, issue.message)
 
     def test_the_name_of_a_skill_is_left_for_the_brand_which_writes_only_a_known_one_outside_a_fence(self) -> None:
         text = "{{SKILL:bake}} {{SKILL:absent}}\n```\n{{SKILL:bake}}\n```\n"
@@ -197,9 +212,8 @@ class PlaceholdersWiringTest(unittest.TestCase):
         write_json(cls.engine / ENGINE_VERSION_FILE_NAME, {"version": "1.0.0"})
         stock = write_stock_profile(cls.engine)
         profile = root / "profiles" / "bakery"
-        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery"})
-        write_json(profile / ENVS_FILE_NAME, {"envs": {ENV_NAME: ENV_VALUE}})
-        write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(PANTRY), "options": {LABEL_OPTION: "swap"}}]})
+        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts([{"path": str(PANTRY), "options": {LABEL_OPTION: "swap"}}])})
+        write_json(profile / ".local" / "env.json", {"envs": {ENV_NAME: ENV_VALUE}})
         cls.result = wire_profile(str(profile), "brandx", engine_root=str(cls.engine), stock_profile_folder=str(stock), home_folder=str(root), platform="linux", environ={})
         cls.seen = json.loads((cls.result.wired_folder / "seen.json").read_text(encoding="utf-8"))
 

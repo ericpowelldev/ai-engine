@@ -16,7 +16,7 @@ The last connector of `features/orientation/wiring/shared/report_parts.py` write
 
 - `parts` holds each part handed in the form `orientation_report_part` of the engine's library, in the order handed, then the part `entry documents`. A part is a text, or a module's script with its arguments; `lib/forms/forms.md` gives the form.
 - The part `entry documents` is a script part of this module's script `entry-documents`, whose arguments are each instruction file of a project handed under `instruction_files`, each once and in the order handed, then `README.md`. A value under `instruction_files` that is no object with a file name, or whose name holds a slash, is a wiring issue and is left out.
-- `shown_parts` and `part_chars` are the module's options as the profile's settings resolve them. An option of the wrong form is a wiring issue. A `shown_parts` of the wrong form is written as an empty list (every part shows), and a `part_chars` of the wrong form is written as its default.
+- `shown_parts` and `part_chars` are the module's options `orientation.shown_parts` and `orientation.part_chars` as the profile's settings resolve them. An option of the wrong form is a wiring issue. A `shown_parts` of the wrong form is written as an empty list (every part shows), and a `part_chars` of the wrong form is written as its default.
 
 When the file is read, a part that is not in the form of a part is left out, a `shown_parts` that is no list of texts reads as an empty list, and a `part_chars` that is no whole number reads as zero. A file that is missing, cannot be read, or holds no list `parts` stops the report.
 

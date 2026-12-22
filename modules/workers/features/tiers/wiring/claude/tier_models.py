@@ -1,4 +1,4 @@
-"""The model and the reasoning effort that each worker tier means for Claude: the defaults, laid under the group of this brand in the option `brand_tiers`."""
+"""The model and the reasoning effort that each worker tier means for Claude: the defaults, laid under the group of this brand in the option `tiers.brand_tiers`."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -9,6 +9,8 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from lib.forms.worker_tiers import WORKER_TIERS, worker_tier_problem
 from lib.options.settings_file import OptionCheck, check_options
+
+from ..shared.tier_parts import OPTION_GROUP
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -44,7 +46,7 @@ def tier_entry_problem(entry: Any) -> Optional[str]:
 
 
 def has_brand_group(brand: str, value: Any) -> bool:
-    """Tell whether a value of the option `brand_tiers` is usable for a brand: an object whose group for the brand, when it has one, is an object keyed by tiers."""
+    """Tell whether a value of the option `tiers.brand_tiers` is usable for a brand: an object whose group for the brand, when it has one, is an object keyed by tiers."""
     if not isinstance(value, dict):
         return False
     group = value.get(brand, {})
@@ -55,9 +57,9 @@ def has_brand_group(brand: str, value: Any) -> bool:
 
 
 def tier_models(options: Mapping[str, Any], brand: str, defaults: Mapping[str, Any]) -> Tuple[Dict[str, dict], List[str]]:
-    """Give the model and effort of each tier that can have a worker, the brand's group laid over the defaults, and a problem for each that cannot. An option `brand_tiers` that is unusable for the brand takes its default, with a problem."""
+    """Give the model and effort of each tier that can have a worker, the brand's group laid over the defaults, and a problem for each that cannot. An option `tiers.brand_tiers` that is unusable for the brand takes its default, with a problem."""
     checks = {BRAND_TIERS_OPTION: OptionCheck(partial(has_brand_group, brand), f"an object whose group for {brand} is an object keyed by tiers")}
-    checked = check_options(options, checks, defaults)
+    checked = check_options(options, checks, defaults, OPTION_GROUP)
     group = checked.values[BRAND_TIERS_OPTION].get(brand, {})
     problems = list(checked.problems)
     models: Dict[str, dict] = {}

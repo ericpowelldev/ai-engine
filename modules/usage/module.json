@@ -1,11 +1,10 @@
 {
-  "name": "usage",
+  "name": "engine-usage",
+  "description": "The usage ledger of a profile and its reports: the tokens that each turn, each worker, and each session used.",
   "engine_version": "1.0.0",
-  "options": {},
   "features": {
     "ledger": true
   },
-  "content_types": [],
   "scripts": {
     "collect": "features/ledger/wiring/{brand}/collect_event.py",
     "measure-session": "features/ledger/scripts/measure_session.py",

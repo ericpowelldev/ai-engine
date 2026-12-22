@@ -1,6 +1,6 @@
 """bash_check.py: run a bash script as the script of a check.
 
-A check's `scripts/check.py` calls `main` with the path of its bash script. The script reads CHECK_FILE, CHECK_COMMAND, CHECK_SESSION, CHECK_DIR (the working folder of the process), one CHECK_FOLDER_<NAME> for each variable FOLDER_<NAME>, and CHECK_RANGE and CHECK_TIMEOUT, which are empty unless the caller of `run_bash_script` gives them. It exits 2 with a message on standard error for a finding, and 0 for a pass. Any other exit code is a failure of the script, which blocks nothing.
+A check's `scripts/check.py` calls `main` with the path of its bash script. The script reads CHECK_FILE, CHECK_COMMAND, CHECK_SESSION, CHECK_DIR (the working folder of the process), and CHECK_RANGE and CHECK_TIMEOUT, which are empty unless the caller of `run_bash_script` gives them. Every other variable of the environment, such as an env of the profile, reaches it under its own name. It exits 2 with a message on standard error for a finding, and 0 for a pass. Any other exit code is a failure of the script, which blocks nothing.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -29,7 +29,6 @@ FINDING_CODE = 2
 FAILURE_CODE = 1
 
 BASH_PREFIX = "CHECK_"
-FOLDER_PREFIX = "FOLDER_"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -51,7 +50,7 @@ def find_bash() -> Optional[str]:
 
 def bash_variables(environ: Mapping[str, str], folder: str) -> Dict[str, str]:
     """Build the CHECK_ variables of a bash script from the variables of a check and the working folder."""
-    variables = {
+    return {
         "CHECK_COMMAND": environ.get(COMMAND_VARIABLE, ""),
         "CHECK_DIR": clean_path(folder),
         "CHECK_FILE": clean_path(environ.get(FILE_VARIABLE, "")),
@@ -59,10 +58,6 @@ def bash_variables(environ: Mapping[str, str], folder: str) -> Dict[str, str]:
         "CHECK_SESSION": environ.get(SESSION_ID_VARIABLE, ""),
         "CHECK_TIMEOUT": "",
     }
-    for name, value in environ.items():
-        if name.startswith(FOLDER_PREFIX):
-            variables[BASH_PREFIX + name] = value
-    return variables
 
 
 # CORE - RUN ---------------------------------------------------------------- #

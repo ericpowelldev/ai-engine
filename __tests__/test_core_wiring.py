@@ -16,13 +16,12 @@ from pathlib import Path
 from types import ModuleType
 from typing import Dict, Optional
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, stock_brand, wiring_file, write_program
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, profile_parts, stock_brand, wiring_file, write_program
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_BIN_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
     LIB_FOLDER_NAME,
-    LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
     MODULES_FOLDER_NAME,
     PLACES_PATH,
@@ -156,8 +155,9 @@ class CoreWiringTest(unittest.TestCase):
         cls.known_after_create = [known.path for known in list_known_profiles(cls.engine)[0]]
 
         shutil.copytree(FIXTURE_MODULE, cls.base / "modules" / FIXTURE_MODULE.name)
-        local_order = cls.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME
-        local_order.write_text(json.dumps({"modules": [{"path": f"../../../modules/{FIXTURE_MODULE.name}"}]}), encoding="utf-8")
+        profile_file = cls.profile / PROFILE_FILE_NAME
+        profile = json.loads(profile_file.read_text(encoding="utf-8"))
+        profile_file.write_text(json.dumps({**profile, **profile_parts([{"path": f"../../modules/{FIXTURE_MODULE.name}"}])}), encoding="utf-8")
         cls.wired = cls.run_words("wire", "--profile", str(cls.profile), "--brand", BRAND)
         cls.wired_folder = wired_folder_of(cls.profile, BRAND)
         cls.wired_files = files_under(cls.wired_folder)

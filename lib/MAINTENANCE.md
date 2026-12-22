@@ -4,7 +4,7 @@
 
 The tests of each folder of `lib/` sit in `lib/__tests__/<folder>/`, and their fixtures in `lib/__fixtures__/<folder>/`. The engine's `MAINTENANCE.md` states how a test file is run and how every test is run in one process. A test that writes a file writes it in a temporary folder, never in the home folder or in the engine's `.local/`.
 
-The engine's sweep, `__tests__/test_engine_is_neutral.py` at the engine's root, scans `lib/` whole for the words of a brand of agent. `audits/neutral_parts.py` is the one list of the parts of the engine that name no brand: it gives the files of a module outside its caches and its `wiring/<brand>/`, `__tests__/wiring/<brand>/`, and `__fixtures__/wiring/<brand>/` folders (the module's other tests and fixtures are scanned), and the engine's neutral folders (the tests and the fixtures at the root included), documents, and examples. The sweep and the brand audits of the module `maintenance` read it.
+The engine's sweep, `__tests__/test_engine_is_neutral.py` at the engine's root, scans `lib/` whole for the words of a brand of agent. `audits/neutral_parts.py` is the one list of the parts of the engine that name no brand: it gives the files of a module outside its caches and its `wiring/<brand>/`, `__tests__/wiring/<brand>/`, and `__fixtures__/wiring/<brand>/` folders (the module's other tests and fixtures are scanned), and the engine's neutral folders (the tests and the fixtures at the root included), documents, and examples. The sweep and the brand audits of the module `engine-maintenance` read it.
 
 ## Generated files
 

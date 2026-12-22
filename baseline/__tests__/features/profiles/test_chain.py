@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from typing import Optional
 
+from baseline.__tests__.engine_test_helpers import write_json
 from baseline.features.issues.issues import Issues
 from baseline.features.profiles.chain import read_chain
 
@@ -36,7 +37,7 @@ class ReadChainTest(unittest.TestCase):
 
     def chain(self, launched: str) -> list:
         """Give the names of the profiles of the launched profile's chain."""
-        return [profile.name for profile in read_chain(launched, self.stock, self.home, self.root, self.issues)]
+        return [profile.name for profile in read_chain(launched, self.stock, self.home, self.root, self.issues, {}).profiles]
 
     def test_a_profile_without_extends_builds_on_the_engines_profile(self) -> None:
         self.assertEqual(self.chain(self.make("a", {})), ["stock", "a"])
@@ -73,14 +74,19 @@ class ReadChainTest(unittest.TestCase):
         self.assertEqual(self.chain(launched), ["stock", "a"])
         self.assertGreaterEqual(len(self.issues), 1)
 
-    def test_an_extends_to_a_missing_folder_goes_to_the_engines_profile(self) -> None:
-        launched = self.make("a", {"extends": "../nowhere"})
-        self.assertEqual(self.chain(launched), ["stock", "a"])
-        self.assertGreaterEqual(len(self.issues), 1)
-
     def test_a_chain_goes_on_past_a_missing_profile_to_the_engines_profile_only(self) -> None:
         self.assertEqual(self.chain(self.make("none", None)), ["stock"])
         self.assertGreaterEqual(len(self.issues), 1)
+
+    def test_an_extends_is_filled_from_the_envs_of_the_profiles_read_so_far_only(self) -> None:
+        self.make("d", {})
+        self.make("c", {"extends": "../{{ENV:LAST}}"})
+        self.make("b", {"extends": "../{{ENV:MIDDLE}}"})
+        launched = self.make("a", {"extends": "{{ENV:FIRST}}"})
+        for name, envs in (("a", {"FIRST": "../b"}), ("b", {"MIDDLE": "c"}), ("d", {"LAST": "d"})):
+            write_json(Path(self.root, name, ".local", "env.json"), {"envs": envs})
+        self.assertEqual(self.chain(launched), ["stock", "c", "b", "a"])
+        self.assertEqual(["LAST is not set" in issue.message for issue in self.issues], [True])
 
 
 if __name__ == "__main__":

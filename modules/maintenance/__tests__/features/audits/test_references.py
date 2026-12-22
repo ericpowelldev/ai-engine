@@ -32,8 +32,8 @@ class SkillLinksTest(unittest.TestCase):
         readme = clean / "content" / "skills" / "bake" / "README.md"
         with readme.open("a", encoding="utf-8") as file:
             file.write("\nThen {{SKILL:swap-set}}, not {{SKILL:swap--set}}.\n")
-        load_order = session.root / "profiles" / audit_session_case.PROFILE_NAME / audit_session_case.LOAD_ORDER_FILE_NAME
-        audit_session_case.switch_feature_off(load_order, session.modules["notes-handler"], "notes")
+        profile_file = session.root / "profiles" / audit_session_case.PROFILE_NAME / audit_session_case.PROFILE_FILE_NAME
+        audit_session_case.switch_feature_off(profile_file, session.modules["notes-handler"], "notes")
 
         findings, problem = runner.find_findings(clean, ("references",), session.environ)
 

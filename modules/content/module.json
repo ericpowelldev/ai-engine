@@ -1,33 +1,7 @@
 {
-  "name": "content",
+  "name": "engine-content",
+  "description": "What an agent reads: the content-types of a session and what is done with their texts.",
   "engine_version": "1.0.0",
-  "options": {
-    "content_type_limits": {},
-    "exempt_skills": ["audit-module", "entry", "retro", "study"],
-    "file_pointers": true,
-    "guard": true,
-    "headroom_percent": 10,
-    "limits": {
-      "activities": {},
-      "glossary": {},
-      "instructions": {},
-      "skills": {}
-    },
-    "load_limits": {
-      "always_on_chars": 8000,
-      "body_chars": 20000,
-      "description_chars": 320
-    },
-    "loaded_log": true,
-    "loaded_log_keep_days": 7,
-    "place": {
-      "activities": 20,
-      "instructions": 0
-    },
-    "pointer_line": "Before you work on this file, load {name}.",
-    "prompt_line": true,
-    "prompt_line_text": "Before you work on a file, load the skill that its pointer names."
-  },
   "features": {
     "activities": true,
     "glossary": true,
@@ -37,12 +11,31 @@
     "lookup": true,
     "on_demand": true
   },
-  "content_types": [
-    { "name": "activities", "path": "content/activities", "validator": "features/activities/validate.py", "feature": "activities" },
-    { "name": "glossary", "path": "content/glossary", "validator": "features/glossary/validate.py", "feature": "glossary" },
-    { "name": "instructions", "path": "content/instructions", "validator": "features/instructions/validate.py", "feature": "instructions" },
-    { "name": "skills", "path": "content/skills", "validator": "features/skills/validate.py", "feature": "skills" }
-  ],
+  "options": {
+    "budgets": {
+      "content_type_limits": {},
+      "exempt_skills": ["audit-module", "entry", "retro", "study"],
+      "headroom_percent": 10,
+      "load_limits": { "always_on_chars": 8000, "body_chars": 20000, "description_chars": 320 }
+    },
+    "on_demand": {
+      "file_pointers": true,
+      "guard": true,
+      "loaded_log": true,
+      "loaded_log_keep_days": 7,
+      "pointer_line": "Before you work on this file, load {name}.",
+      "prompt_line": true,
+      "prompt_line_text": "Before you work on a file, load the skill that its pointer names."
+    },
+    "limits": { "activities": {}, "glossary": {}, "instructions": {}, "skills": {} },
+    "place": { "activities": 20, "instructions": 0 }
+  },
+  "content_types": {
+    "activities": { "feature": "activities" },
+    "glossary": { "feature": "glossary" },
+    "instructions": { "feature": "instructions" },
+    "skills": { "feature": "skills" }
+  },
   "scripts": {
     "guard": "features/on_demand/wiring/{brand}/guard.py",
     "loaded-log": "features/on_demand/wiring/{brand}/loaded_log_hook.py",

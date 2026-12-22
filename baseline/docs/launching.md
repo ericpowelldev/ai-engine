@@ -4,7 +4,7 @@
 
 ## Making a profile ready
 
-`ready_profile` of `baseline/features/launching/ready.py` adds a profile to the known profiles, wires it for each of its brands, and writes its launchers. `register` and `create-profile` call it. `brands_of_profile` of `baseline/features/profiles/brands.py` gives the brands, none for a project's `.profile/` and for the engine's own profile. A brand whose wiring fails, or hands no launch facts, gets a line and no launcher, and the other brands still get theirs.
+`ready_profile` of `baseline/features/launching/ready.py` adds a profile to the known profiles, wires it for each of its brands, and writes its launchers. `register` and `create-profile` call it. `register` first adds to the profile's `.local/env.json` the envs that are not stated (the engine's `docs/load-order-and-settings.md`, *A new machine*). `brands_of_profile` of `baseline/features/profiles/brands.py` gives the brands, resolved in the same order as the rest of the profile, with the real environment, and none for a project's `.profile/` and for the engine's own profile. A brand whose wiring fails, or hands no launch facts, gets a line and no launcher, and the other brands still get theirs.
 
 ## Launchers
 
@@ -49,7 +49,8 @@ The script `launch` (`baseline/features/entry/scripts/launch.py`), which a launc
 | `ENGINE_BRAND` | `BRAND_VARIABLE` | The brand of the session's agent |
 | `ENGINE_LAUNCHED_WIRED_FOLDER` | `LAUNCHED_WIRED_FOLDER_VARIABLE` | The wired folder that a launcher wired and started the agent on. Only a launch sets it |
 | `ENGINE_MODULE_FOLDER` | `MODULE_FOLDER_VARIABLE` | The real folder of the module whose script `engine.py run` starts. Only `run` sets it |
+| `ENGINE_FILE_ENVS` | `FILE_ENVS_VARIABLE` | The names of the envs that `engine.py run` set from an env file, joined by commas. Resolving inside the script reads none of them as a value of the real environment |
 
-`SESSION_VARIABLES` lists them all, with the session's identifier of `lib/sessions/`, which is set at the start of a session and never by a launch. A launch first clears every variable of `SESSION_VARIABLES` that an earlier session left (`session_environment`), then, when the wiring ran, sets its own, and sets the variable that the launch facts name for the configuration folder to the wired folder.
+`SESSION_VARIABLES` lists them all, with the session's identifier of `lib/sessions/`, which is set at the start of a session and never by a launch. A launch first clears every variable of `SESSION_VARIABLES` that an earlier session left, and each env that `ENGINE_FILE_ENVS` names (`session_environment`), then, when the wiring ran, sets its own, and sets the variable that the launch facts name for the configuration folder to the wired folder.
 
-`env_variables` gives the profile's resolved envs that a script receives, secret ones included, with a line for each that is skipped (the engine's `docs/load-order-and-settings.md`, *The envs*). The names of `MACHINE_VARIABLES` and `SESSION_VARIABLES` win over an env.
+`env_variables` gives the profile's resolved envs that a script receives, secret ones included, each as text with `true` and `false` in lowercase, with a line for each that is skipped (the engine's `docs/load-order-and-settings.md`, *Envs*). The names of `MACHINE_VARIABLES` and `SESSION_VARIABLES` win over an env.

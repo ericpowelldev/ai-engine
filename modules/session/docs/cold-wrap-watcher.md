@@ -4,7 +4,7 @@ What every watcher shares is in `lib/docs/watchers.md`, and `when-the-cold-wrap-
 
 ## The settings file
 
-The settings file is `cold-wrap.json` in the module's folder of the wired folder. Its keys are the options `idle_seconds` and `give_up_seconds`, named in `features/cold_wrap/cold_wrap_settings.py`, and those that every watcher has.
+The settings file is `cold-wrap.json` in the module's folder of the wired folder. Its keys are `idle_seconds` and `give_up_seconds`, the options of the group `cold_wrap`, named in `features/cold_wrap/cold_wrap_settings.py`, and those that every watcher has.
 
 ## One watcher
 

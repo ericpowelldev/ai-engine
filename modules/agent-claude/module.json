@@ -1,10 +1,7 @@
 {
-  "name": "agent-claude",
+  "name": "engine-agent-claude",
+  "description": "The wiring of the brand of agent that this module is named for: the files a session reads, its merged settings, and what the engine needs to launch it.",
   "engine_version": "1.0.0",
-  "options": {
-    "model": null,
-    "plugin_install_seconds": 30
-  },
   "features": {
     "launching": true,
     "always_on": true,
@@ -13,6 +10,14 @@
     "addons": true,
     "transcripts": true,
     "waking": true
+  },
+  "options": {
+    "addons": {
+      "plugin_install_seconds": 30
+    },
+    "settings": {
+      "model": null
+    }
   },
   "scripts": {
     "wake": "features/waking/wiring/{brand}/wake.py"

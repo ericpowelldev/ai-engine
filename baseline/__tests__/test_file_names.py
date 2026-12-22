@@ -43,7 +43,7 @@ class NamesTest(unittest.TestCase):
             self.assertEqual(os.path.basename(name), name)
 
     def test_file_names_are_distinct_within_a_profile(self) -> None:
-        names = [file_names.PROFILE_FILE_NAME, file_names.LOAD_ORDER_FILE_NAME, file_names.ENVS_FILE_NAME]
+        names = [file_names.PROFILE_FILE_NAME, file_names.ENV_FILE_NAME, file_names.LOCAL_FOLDER_NAME]
         self.assertEqual(len(set(names)), len(names))
 
 

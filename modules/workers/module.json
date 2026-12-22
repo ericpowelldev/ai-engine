@@ -1,30 +1,37 @@
 {
-  "name": "workers",
+  "name": "engine-workers",
+  "description": "The workers of a session: the tier each runs on, what it may do, and a watcher that wakes the session when one has hung.",
   "engine_version": "1.0.0",
-  "options": {
-    "brand_tiers": {},
-    "give_up_seconds": 21600,
-    "guard": true,
-    "hang_seconds": 600,
-    "headroom_percent": 10,
-    "place": 40,
-    "repeat_seconds": 1800,
-    "soft_token_limit": 100000,
-    "soft_token_step": 50000,
-    "tier_content_types": {
-      "xs": ["activities", "glossary"],
-      "sm": ["activities", "glossary"],
-      "md": ["activities", "glossary"],
-      "lg": ["activities", "glossary"],
-      "xl": ["activities", "glossary"]
-    },
-    "tier_limits": {},
-    "turn_limit": 150
-  },
   "features": {
     "tiers": true,
     "limits": true,
     "hang_check": true
+  },
+  "options": {
+    "hang_check": {
+      "give_up_seconds": 21600,
+      "hang_seconds": 600,
+      "repeat_seconds": 1800
+    },
+    "limits": {
+      "guard": true,
+      "headroom_percent": 10,
+      "soft_token_limit": 100000,
+      "soft_token_step": 50000,
+      "tier_limits": {},
+      "turn_limit": 150
+    },
+    "tiers": {
+      "brand_tiers": {},
+      "place": 40,
+      "tier_content_types": {
+        "xs": ["activities", "glossary"],
+        "sm": ["activities", "glossary"],
+        "md": ["activities", "glossary"],
+        "lg": ["activities", "glossary"],
+        "xl": ["activities", "glossary"]
+      }
+    }
   },
   "scripts": {
     "guard": "features/limits/wiring/{brand}/guard.py",

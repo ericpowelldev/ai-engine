@@ -14,13 +14,12 @@ from pathlib import Path
 from typing import Optional
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import files_under, write_json, write_stock_profile
+from baseline.__tests__.engine_test_helpers import files_under, profile_parts, write_json, write_stock_profile
 from baseline.features.wiring.wire_profile import WireProfileResult, wire_profile
 from baseline.file_names import (
     ENGINE_VERSION_FILE_NAME,
     LAUNCH_FACTS_PATH,
     PLACES_PATH,
-    LOAD_ORDER_FILE_NAME,
     PROFILE_FILE_NAME,
     WIRING_LOG_PATH,
 )
@@ -53,15 +52,17 @@ class WireProfileTest(unittest.TestCase):
         write_json(self.engine / ENGINE_VERSION_FILE_NAME, {"version": "1.0.0"})
         self.stock = write_stock_profile(self.engine, ["../../modules/brand-writer"])
         self.profile = self.root / "profiles" / "bakery"
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": "../../engine/modules/kitchen"}]})
+        self.write_profile(self.profile, "bakery", "../../engine/modules/kitchen")
         self.project = self.root / "projects" / "shop"
         shutil.copytree(self.engine / "modules" / "shop-extra", self.project / ".module")
-        write_json(self.project / ".profile" / PROFILE_FILE_NAME, {"name": "shop"})
-        write_json(self.project / ".profile" / LOAD_ORDER_FILE_NAME, {"modules": [{"path": "../.module"}]})
+        self.write_profile(self.project / ".profile", "shop", "../.module")
         self.baseline_key = path_key(self.engine / "baseline")
         self.brand_writer_key = path_key(self.engine / "modules" / "brand-writer")
         self.kitchen_key = path_key(self.engine / "modules" / "kitchen")
+
+    def write_profile(self, folder: Path, name: str, *paths: str, **configuration: object) -> None:
+        """Write a profile with a name that loads the modules of the paths after the inherited ones, each with the configuration fields given."""
+        write_json(folder / PROFILE_FILE_NAME, {"name": name, **profile_parts([{"path": path, **configuration} for path in paths])})
 
     def wire(self, brand: str = BRAND, project: Optional[Path] = None, dry_run: bool = False) -> WireProfileResult:
         """Wire the temporary profile in the temporary engine and home."""
@@ -147,7 +148,7 @@ class WireProfileTest(unittest.TestCase):
 
     def test_the_files_of_a_removed_module_are_removed(self) -> None:
         self.wire()
-        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": []})
+        self.write_profile(self.profile, "bakery")
         result = self.wire()
         self.assert_no_issue(result)
         removed = sorted(change.path for change in result.changes if change.action == ACTION_REMOVE)
@@ -155,7 +156,7 @@ class WireProfileTest(unittest.TestCase):
         self.assertFalse((self.wired_folder() / "skills").exists())
 
     def test_a_feature_turned_off_by_the_profile_brings_no_wiring_no_content_type_and_no_item(self) -> None:
-        kitchen = {"path": "../../engine/modules/kitchen"}
+        kitchen = "../../engine/modules/kitchen"
         write_json(self.engine / "modules" / "kitchen" / "content" / "notes" / "sour.json", {"name": "sour", "feature": "greeting", "body": "Feed it.", "filetypes": ["*.sour"]})
         # The bread names the skill of the greeting, so it gives one issue while that feature is off.
         cases = (
@@ -165,7 +166,7 @@ class WireProfileTest(unittest.TestCase):
         )
         for switches, greets, issue_count, skills in cases:
             with self.subTest(switches=switches):
-                write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{**kitchen, "options": {"features": switches}}]})
+                self.write_profile(self.profile, "bakery", kitchen, options={"features": switches})
                 result = self.wire()
                 self.assertEqual(len(result.issues), issue_count)
                 self.assertEqual("Greet each guest" in (self.wired_folder() / "ALWAYS.txt").read_text(encoding="utf-8"), greets)
@@ -191,8 +192,8 @@ class WireProfileTest(unittest.TestCase):
         self.assert_no_issue(self.wire(brand="brandy"))
 
     def test_a_profile_name_of_any_form_wires_and_names_no_folder(self) -> None:
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "../outside"})
-        write_json(self.project / ".profile" / PROFILE_FILE_NAME, {"name": "Two Words"})
+        self.write_profile(self.profile, "../outside", "../../engine/modules/kitchen")
+        self.write_profile(self.project / ".profile", "Two Words", "../.module")
         result = self.wire(project=self.project / ".profile")
         self.assertEqual(result.wired_folder, self.wired_folder(self.project / ".profile"))
         self.assertTrue((result.wired_folder / WIRING_LOG_PATH).is_file())

@@ -14,6 +14,7 @@ The doctor checks these points in this order. Each name is a constant of `conten
 |---|---|
 | `PYTHON_POINT` | The Python that runs the engine is at least `MINIMUM_PYTHON_VERSION` of `baseline/features/entry/python_version.py` |
 | `PROFILE_POINT` | The profile resolves with no issue: its chain of profiles, its load order with a module at each entry's path, and its settings |
+| `ENVS_POINT` | Each env that the profile's values or its loaded modules name is set on this machine, in an env file of the chain or in the environment. An empty one counts as set |
 | `KNOWN_POINT` | The profile is one of the engine's known profiles |
 | `LAUNCHERS_POINT` | Each of the profile's brands has its recorded launcher, and each recorded launcher file is in the engine's launcher folder |
 | `wired_point_name(brand, project_folder)` | One point per wired folder of the profile that holds a wiring's log, the profile's own first, then each project's: a dry run of its wiring for the brand, with the project's profile that its log names, reports no issue. A wired folder whose project's profile is gone fails. One of its brands with no wired folder of the profile's own fails the point named for that brand with no project |
@@ -28,4 +29,4 @@ The doctor checks these points in this order. Each name is a constant of `conten
 4. Otherwise it prints `repairing_line` for each failing point it mends, makes the profile ready again with the baseline's `ready_profile`, and prints `note_line` for each line that this gives. Then it checks every point again and prints that check, and its exit code follows that check.
 5. Making the profile ready again adds it to the engine's known profiles, wires it in its own wired folder for each of its brands, writes its launchers, and removes the launchers of profiles whose folders are gone. It writes only in the profile's `.local/` and the engine's `.local/`. It never changes the profile's own files, a project's profile, a project's wired folder, the home folder, or anything of the machine.
 
-The points that the repair leaves are for the architect: the Python, the profile's own files, a wired folder whose dry run reports issues, a wired folder whose project's profile is gone, and a brand whose wiring gives no launcher. Each failing sentence names what mends it.
+The points that the repair leaves are for the architect: the Python, the profile's own files, the envs that are not set, a wired folder whose dry run reports issues, a wired folder whose project's profile is gone, and a brand whose wiring gives no launcher. Each failing sentence names what mends it.

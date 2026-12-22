@@ -23,6 +23,8 @@ from lib.runs.runs import event_run_line
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
 DEFAULT_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
+# The group that each option of the module sits in.
+OPTION_GROUPS = {name: group for group, options in DEFAULT_OPTIONS.items() for name in options}
 # The module key that the engine keys this module by.
 MODULE_KEY = path_key(MODULE_FOLDER)
 WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
@@ -86,7 +88,10 @@ class WorkersWiringTest(unittest.TestCase):
 
     def wire(self, options: dict, fixture_options: Optional[dict] = None, with_agent_module: bool = True) -> WireProfileResult:
         """Wire a profile that loads the fixture module, this module with the given options, and the agent module unless told not to, which installs no plugin."""
-        modules = [LoadedModule(FIXTURE_MODULE, options=fixture_options or {}), LoadedModule(MODULE_FOLDER, options=options)]
+        grouped: dict = {}
+        for name, value in options.items():
+            grouped.setdefault(OPTION_GROUPS[name], {})[name] = value
+        modules = [LoadedModule(FIXTURE_MODULE, options=fixture_options or {}), LoadedModule(MODULE_FOLDER, options=grouped)]
         if with_agent_module:
             modules.append(LoadedModule(agent_module_folder(BRAND)))
         wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="camping")
@@ -265,7 +270,7 @@ class WorkersWiringTest(unittest.TestCase):
         result = self.wire({"tier_limits": {"huge": {"turn_limit": 3}}})
         self.assertEqual(len(result.issues.as_dicts()), 1)
         limits = LIMIT_SETTINGS.read_limit_settings(result.wired_folder, MODULE_KEY)
-        self.assertEqual(limits[LIMIT_SETTINGS.TIER_LIMITS_OPTION], LIMIT_SETTINGS.limits_by_tier(DEFAULT_OPTIONS))
+        self.assertEqual(limits[LIMIT_SETTINGS.TIER_LIMITS_OPTION], LIMIT_SETTINGS.limits_by_tier(DEFAULT_OPTIONS["limits"]))
         settings = self.written_settings(result)
         self.assertIn(self.command(result, LIMIT_HOOKS.LIMITS_SCRIPT), commands_of(settings, LIMIT_HOOKS.BEFORE_TOOL_EVENT))
 

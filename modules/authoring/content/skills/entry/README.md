@@ -80,6 +80,7 @@ content/<content-type>/<item>/
 {{SKILL:<name>}}                       names a skill
 {{SCRIPT:<file name without .py>}}     starts a script of the item's scripts/, or one that scripts of module.json names
 {{FILE:<path>}}                        gives the path of a file of the item or of its module
+{{ENV:<name>}}                         gives the value of an env, which the module lists under envs of its module.json
 ```
 
 - The frontmatter of a **skill** has `description`, when the skill is used, and as needed:
