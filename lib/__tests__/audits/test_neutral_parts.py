@@ -10,11 +10,14 @@ from pathlib import Path
 from typing import Iterable, Set
 
 from lib.audits.inventory import CACHE_FOLDER, FIXTURES_FOLDER, TESTS_FOLDER
-from lib.audits.neutral_parts import ENGINE_DOCUMENTS, MODULES_FOLDER, NEUTRAL_ENGINE_FOLDERS, SHARED_WIRING_FOLDER, WIRING_FOLDER, brands_of, neutral_engine_files, neutral_module_files
+from lib.audits.neutral_parts import ENGINE_DOCUMENTS, FEATURES_FOLDER, MODULES_FOLDER, NEUTRAL_ENGINE_FOLDERS, SHARED_WIRING_FOLDER, WIRING_FOLDER, brands_of, neutral_engine_files, neutral_module_files
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 BRAND = "brandx"
+
+# The wiring folder of a made-up feature, relative to its module.
+WIRING = f"{FEATURES_FOLDER}/till/{WIRING_FOLDER}"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -40,27 +43,28 @@ class NeutralModuleFilesTest(unittest.TestCase):
         neutral = [
             "notes.md",
             "docs/guide.md",
-            "utils/topic/run.py",
             ".hidden/notes.md",
-            f"{WIRING_FOLDER}/README.md",
-            f"{WIRING_FOLDER}/_x/notes.md",
-            f"{WIRING_FOLDER}/{SHARED_WIRING_FOLDER}/connector.py",
-            f"docs/{WIRING_FOLDER}/{BRAND}/notes.md",
+            f"{WIRING}/README.md",
+            f"{WIRING}/_x/notes.md",
+            f"{WIRING}/{SHARED_WIRING_FOLDER}/connector.py",
+            f"{FEATURES_FOLDER}/{WIRING_FOLDER}/{BRAND}/notes.md",
+            f"{WIRING_FOLDER}/{BRAND}/notes.md",
             f"content/{WIRING_FOLDER}/{BRAND}/notes.md",
+            "content/settings/another.json",
+            f"content/notes/{BRAND}.json",
             f"{TESTS_FOLDER}/test_notes.py",
-            f"{TESTS_FOLDER}/utils/test_run.py",
-            f"{TESTS_FOLDER}/{WIRING_FOLDER}/{SHARED_WIRING_FOLDER}/test_wiring.py",
-            f"{TESTS_FOLDER}/utils/{WIRING_FOLDER}/{BRAND}/test_run.py",
+            f"{TESTS_FOLDER}/{WIRING}/{SHARED_WIRING_FOLDER}/test_wiring.py",
             f"{FIXTURES_FOLDER}/planted.md",
-            f"{FIXTURES_FOLDER}/utils/planted.md",
-            f"{FIXTURES_FOLDER}/{WIRING_FOLDER}/{SHARED_WIRING_FOLDER}/planted.md",
+            f"{FIXTURES_FOLDER}/{WIRING}/{SHARED_WIRING_FOLDER}/planted.md",
         ]
         left_out = [
-            f"{WIRING_FOLDER}/{BRAND}/connector.py",
-            f"{WIRING_FOLDER}/{BRAND}/deep/notes.md",
-            f"{TESTS_FOLDER}/{WIRING_FOLDER}/{BRAND}/test_connector.py",
-            f"{TESTS_FOLDER}/{WIRING_FOLDER}/{BRAND}/deep/test_notes.py",
-            f"{FIXTURES_FOLDER}/{WIRING_FOLDER}/{BRAND}/planted.md",
+            f"content/settings/{BRAND}.json",
+            f"{FIXTURES_FOLDER}/planted/content/settings/{BRAND}.json",
+            f"{WIRING}/{BRAND}/connector.py",
+            f"{WIRING}/{BRAND}/deep/notes.md",
+            f"{TESTS_FOLDER}/{WIRING}/{BRAND}/test_connector.py",
+            f"{TESTS_FOLDER}/{WIRING}/{BRAND}/deep/test_notes.py",
+            f"{FIXTURES_FOLDER}/{WIRING}/{BRAND}/planted.md",
             f"{CACHE_FOLDER}/notes.pyc",
         ]
         with tempfile.TemporaryDirectory() as folder:
@@ -71,8 +75,8 @@ class NeutralModuleFilesTest(unittest.TestCase):
     def test_a_folder_of_wiring_that_is_no_brand_of_the_list_is_neutral(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             module = Path(folder) / "module"
-            write_files(module, [f"{WIRING_FOLDER}/{BRAND}/connector.py"])
-            self.assertEqual(relatives(module, neutral_module_files(module, [])), {f"{WIRING_FOLDER}/{BRAND}/connector.py"})
+            write_files(module, [f"{WIRING}/{BRAND}/connector.py"])
+            self.assertEqual(relatives(module, neutral_module_files(module, [])), {f"{WIRING}/{BRAND}/connector.py"})
 
 
 class NeutralEngineFilesTest(unittest.TestCase):
@@ -81,14 +85,13 @@ class NeutralEngineFilesTest(unittest.TestCase):
         document_file = next(name for name in ENGINE_DOCUMENTS if name.endswith(".md"))
         listed = [
             f"{TESTS_FOLDER}/test_engine.py",
-            f"{FIXTURES_FOLDER}/topic/{WIRING_FOLDER}/{SHARED_WIRING_FOLDER}/connectors.py",
+            f"{FIXTURES_FOLDER}/topic/{WIRING}/{SHARED_WIRING_FOLDER}/connectors.py",
             f"{folder_name}/code.py",
             f"{folder_name}/{TESTS_FOLDER}/test_code.py",
-            f"{folder_name}/{WIRING_FOLDER}/{BRAND}/code.py",
+            f"{folder_name}/{WIRING}/{BRAND}/code.py",
             f"{document_folder}/guide.md",
             f"{document_folder}/.profile/notes.md",
             f"{document_folder}/{WIRING_FOLDER}/{BRAND}/README.md",
-            f"{document_folder}/{MODULES_FOLDER}/topic/docs/{WIRING_FOLDER}/{BRAND}/README.md",
             document_file,
             "stray.md",
             "version.json",
@@ -97,10 +100,10 @@ class NeutralEngineFilesTest(unittest.TestCase):
         left_out = [
             f"{folder_name}/{CACHE_FOLDER}/code.pyc",
             f"{folder_name}/.local/state.json",
-            f"{FIXTURES_FOLDER}/topic/{WIRING_FOLDER}/{BRAND}/connectors.py",
-            f"{document_folder}/{MODULES_FOLDER}/topic/{WIRING_FOLDER}/{BRAND}/README.md",
+            f"{FIXTURES_FOLDER}/topic/{WIRING}/{BRAND}/connectors.py",
+            f"{document_folder}/{MODULES_FOLDER}/topic/{WIRING}/{BRAND}/README.md",
             f"{MODULES_FOLDER}/topic/README.md",
-            f"{MODULES_FOLDER}/topic/{WIRING_FOLDER}/{BRAND}/README.md",
+            f"{MODULES_FOLDER}/topic/{WIRING}/{BRAND}/README.md",
         ]
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -117,7 +120,7 @@ class BrandsOfTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             module = Path(folder) / "module"
             for name in (BRAND, SHARED_WIRING_FOLDER, "_cache", ".hidden"):
-                (module / WIRING_FOLDER / name).mkdir(parents=True)
+                (module / WIRING / name).mkdir(parents=True)
             self.assertEqual(brands_of([module, module.parent / "missing"]), [BRAND])
 
 

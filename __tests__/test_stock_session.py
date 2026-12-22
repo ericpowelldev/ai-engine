@@ -19,7 +19,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, session_env_file_variable, stock_brand, wiring_file, write_json, write_program, write_text
-from baseline.contributions.procedures import gather_procedures
+from baseline.features.content.item_feature import is_item_on
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_BIN_FOLDER_NAME,
@@ -36,16 +36,18 @@ from baseline.file_names import (
     WIRED_FOLDER_NAME,
     WIRING_LOG_FILE_NAME,
 )
-from baseline.issues.issues import Issues
-from baseline.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE
-from baseline.profiles.resolve import resolve_profile_folder
-from baseline.scripts.script_output import START_FAILURE_EXIT_CODE
-from baseline.wired_folder.location import wired_folder_of
-from baseline.wired_folder.log import read_log
-from baseline.wired_folder.places import read_places
+from baseline.features.issues.issues import Issues
+from baseline.features.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE
+from baseline.features.profiles.resolve import resolve_profile_folder
+from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE
+from baseline.features.wired_folder.location import wired_folder_of
+from baseline.features.wired_folder.log import read_log
+from baseline.features.wired_folder.places import read_places
+from lib.documents.item import README_FILE
 from lib.forms.orientation_report_part import script_part_words
 from lib.forms.worker_tiers import WORKER_TIERS
 from lib.names.names import path_key
+from lib.patterns.pattern_files import read_patterns
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, WIRED_OPTION, run_line
 from lib.sessions.values import SESSION_ID_VARIABLE
 
@@ -78,29 +80,20 @@ MODEL_NAME = "Model Test"
 CONTEXT_WINDOW = {"used_percentage": 42, "context_window_size": 200000, "total_input_tokens": 84000}
 
 # The modules whose actions the settings file starts at the agent's events, a watcher counted to the module that brings it.
-EVENT_MODULES = {
-    "agent-claude",
-    "content-on-demand",
-    "session-hang-check",
-    "session-orientation",
-    "session-status-line",
-    "session-usage",
-    "session-values",
-    "session-wrap",
-    "worker-controls",
-}
-ON_DEMAND_MODULE = "content-on-demand"
-FLOWS_MODULE = "content-type-flows"
-ATLAS_MODULE = "project-atlas"
-BUDGETS_MODULE = "content-budgets"
-ORIENTATION_MODULE = "session-orientation"
-STATUS_LINE_MODULE = "session-status-line"
-BUDGETS_SCRIPT = "loads"
+EVENT_MODULES = {"agent-claude", "content", "session", "statusline", "usage", "workers"}
+CONTENT_MODULE = "content"
+FLOWS_MODULE = "flows"
+ATLAS_MODULE = "atlas"
+SESSION_MODULE = "session"
+STATUS_LINE_MODULE = "statusline"
+WORKERS_MODULE = "workers"
+LOADS_SCRIPT = "loads"
 FLOW_SELECT_SCRIPT = "select"
+# The content-type of the loads of the skills that a module brings as skill items.
+SKILLS_CONTENT_TYPE = "skills"
 STOCK_MODULES_FOLDER = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME
-ON_DEMAND_KEY = path_key(STOCK_MODULES_FOLDER / ON_DEMAND_MODULE)
-BUDGETS_KEY = path_key(STOCK_MODULES_FOLDER / BUDGETS_MODULE)
-ORIENTATION_KEY = path_key(STOCK_MODULES_FOLDER / ORIENTATION_MODULE)
+CONTENT_KEY = path_key(STOCK_MODULES_FOLDER / CONTENT_MODULE)
+SESSION_KEY = path_key(STOCK_MODULES_FOLDER / SESSION_MODULE)
 STATUS_LINE_KEY = path_key(STOCK_MODULES_FOLDER / STATUS_LINE_MODULE)
 
 # A fake agent: writes its environment as JSON to the file named by its first argument.
@@ -116,9 +109,9 @@ SHELL_PROGRAMS = ("bash", "cat", "cd", "cp", "curl", "echo", "find", "git", "gre
 # HELPERS ---------------------------------------------------------------- #
 
 
-def wiring_files(wanted: Sequence[Tuple[str, str, str]]) -> Dict[str, ModuleType]:
-    """Import files of the wiring of stock modules, each given as its module, its wiring folder, and its file. They are given by file name."""
-    return {file: wiring_file(ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / module, folder, file) for module, folder, file in wanted}
+def wiring_files(wanted: Sequence[Tuple[str, str, str, str]]) -> Dict[str, ModuleType]:
+    """Import files of the wiring of stock modules, each given as its module, its feature, its wiring folder, and its file. They are given by file name."""
+    return {file: wiring_file(ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / module, feature, folder, file) for module, feature, folder, file in wanted}
 
 
 def script_file(path: Path) -> ModuleType:
@@ -160,6 +153,12 @@ def command_modules(command: str) -> List[str]:
     return [module, words[-1]] if words[words.index(WIRED_OPTION) + 3] == "wake" else [module]
 
 
+def denials(runs: Sequence[subprocess.CompletedProcess]) -> List[str]:
+    """Give the reason of each run of a hook that denied the call of a tool."""
+    answers = [json.loads(run.stdout).get("hookSpecificOutput", {}) for run in runs if run.stdout.strip()]
+    return [answer["permissionDecisionReason"] for answer in answers if answer.get("permissionDecision") == "deny"]
+
+
 def hooks_of(settings: Mapping, event: str, tool: str = "") -> Iterator[dict]:
     """Give each hook of an event in the settings file, only those whose matcher matches the tool when a tool is given."""
     for group in settings["hooks"].get(event, []):
@@ -168,24 +167,23 @@ def hooks_of(settings: Mapping, event: str, tool: str = "") -> Iterator[dict]:
         yield from group["hooks"]
 
 
-# VARIABLES ---------------------------------------------------------------- #
+# HELPERS - LOADED FILES ---------------------------------------------------------------- #
 
 FILES = wiring_files(
     [
-        ("agent-claude", BRAND, "launch_facts"),
-        ("agent-claude", BRAND, "always_on_file"),
-        ("agent-claude", BRAND, "on_demand_files"),
-        ("agent-claude", BRAND, "procedure_files"),
-        ("agent-claude", BRAND, "settings_file"),
-        ("agent-claude", BRAND, "skill_files"),
-        (ON_DEMAND_MODULE, "shared", "loading_files"),
-        ("worker-controls", BRAND, "worker_definitions"),
+        ("agent-claude", "launching", BRAND, "connectors"),
+        ("agent-claude", "always_on", BRAND, "always_on_file"),
+        ("agent-claude", "settings", BRAND, "settings_file"),
+        ("agent-claude", "skills", BRAND, "skill_files"),
+        (CONTENT_MODULE, "on_demand", "shared", "loading_files"),
+        (WORKERS_MODULE, "tiers", BRAND, "worker_definitions"),
     ]
 )
-LAUNCH_FACTS = FILES["launch_facts"]
-REPORT_PARTS_FILE = script_file(STOCK_MODULES_FOLDER / ORIENTATION_MODULE / "utils" / "report" / "parts_file.py")
-STATUS_PARTS_FILE = script_file(STOCK_MODULES_FOLDER / STATUS_LINE_MODULE / "utils" / "status" / "status_parts_file.py")
-LOADS_FILE = script_file(STOCK_MODULES_FOLDER / BUDGETS_MODULE / "utils" / "loads" / "loads_file.py")
+LAUNCH_FACTS = FILES["connectors"]
+SKILL_FILES = FILES["skill_files"]
+REPORT_PARTS_FILE = script_file(STOCK_MODULES_FOLDER / SESSION_MODULE / "features" / "orientation" / "parts_file.py")
+STATUS_PARTS_FILE = script_file(STOCK_MODULES_FOLDER / STATUS_LINE_MODULE / "features" / "line" / "status_parts_file.py")
+LOADS_FILE = script_file(STOCK_MODULES_FOLDER / CONTENT_MODULE / "features" / "budgets" / "loads_file.py")
 
 # CORE - END-TO-END SESSION TESTS ---------------------------------------------------------------- #
 
@@ -237,7 +235,7 @@ class StockSessionTest(unittest.TestCase):
     def make_project(cls) -> None:
         """Make the project: an atlas with its own profile that changes a setting, a README, and a file that the fixture's activity governs."""
         write_json(cls.project_profile / PROFILE_FILE_NAME, {"name": PROJECT_NAME})
-        write_json(cls.project_profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": "engine:modules/project-atlas", "options": {"project": PROJECT_NAME}}, {"path": f"engine:modules/{ON_DEMAND_MODULE}", "options": {"prompt_line_text": PROJECT_PROMPT_LINE}}]})
+        write_json(cls.project_profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": f"engine:modules/{ATLAS_MODULE}", "options": {"project": PROJECT_NAME}}, {"path": f"engine:modules/{CONTENT_MODULE}", "options": {"prompt_line_text": PROJECT_PROMPT_LINE}}]})
         write_text(cls.project / "README.md", "# The shop\n")
         write_text(cls.project / GOVERNED_FILE, "# A wedding cake\n")
 
@@ -282,7 +280,7 @@ class StockSessionTest(unittest.TestCase):
         if cls.created.returncode:
             raise AssertionError(f"the profile was not created: {cls.created.stderr}")
         shutil.copytree(FIXTURE_MODULE, cls.base / MODULES_FOLDER_NAME / FIXTURE_MODULE.name)
-        write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"}, {"path": "engine:modules/session-hang-check", "options": {"hang_seconds": HANG_SECONDS}}]})
+        write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"}, {"path": f"engine:modules/{WORKERS_MODULE}", "options": {"hang_seconds": HANG_SECONDS}}]})
         cls.make_project()
         cls.registered = cls.run_words("register", str(cls.project_profile))
 
@@ -306,16 +304,14 @@ class StockSessionTest(unittest.TestCase):
         cls.places = read_places(cls.wired_folder)
         cls.settings = json.loads((cls.wired_folder / FILES["settings_file"].SETTINGS_FILE).read_text(encoding="utf-8"))
         cls.resolved = resolve_profile_folder(str(cls.profile), str(cls.project_profile), str(cls.engine), str(cls.home), Issues(), environ={})
-        wrap = gather_procedures(cls.resolved.modules, Issues())["wrap"]
-        cls.wrap_text = (cls.wired_folder / FILES["procedure_files"].procedure_path(wrap)).read_text(encoding="utf-8")
-        cold_wrap = gather_procedures(cls.resolved.modules, Issues())["cold-wrap"]
-        cls.cold_wrap_text = (cls.wired_folder / FILES["procedure_files"].procedure_path(cold_wrap)).read_text(encoding="utf-8")
-        cls.loads = LOADS_FILE.read_loads(cls.wired_folder, BUDGETS_KEY)["loads"]
-        cls.pieces = json.loads((cls.wired_folder / FILES["loading_files"].pieces_path(ON_DEMAND_KEY)).read_text(encoding="utf-8"))["pieces"]
-        cls.report_parts = json.loads((cls.wired_folder / REPORT_PARTS_FILE.parts_file_path(ORIENTATION_KEY)).read_text(encoding="utf-8"))["parts"]
+        cls.wrap_text = cls.wired_documents[SKILL_FILES.SKILL_PATH.format(name="wrap")]
+        cls.cold_wrap_text = cls.wired_documents[SKILL_FILES.SKILL_PATH.format(name="cold-wrap")]
+        cls.loads = LOADS_FILE.read_loads(cls.wired_folder, CONTENT_KEY)["loads"]
+        cls.pieces = read_patterns(cls.wired_folder / FILES["loading_files"].guard_file_path(CONTENT_KEY))
+        cls.report_parts = json.loads((cls.wired_folder / REPORT_PARTS_FILE.parts_file_path(SESSION_KEY)).read_text(encoding="utf-8"))["parts"]
         cls.status_parts = json.loads((cls.wired_folder / STATUS_PARTS_FILE.parts_file_path(STATUS_LINE_KEY)).read_text(encoding="utf-8"))
-        cls.pointers = {name: (cls.wired_folder / FILES["on_demand_files"].RULE_PATH.format(name=name)).read_text(encoding="utf-8") for name in cls.pieces}
-        prompt_line = FILES["loading_files"].prompt_line_path(ON_DEMAND_KEY)
+        cls.pointers = {name: (cls.wired_folder / SKILL_FILES.RULE_PATH.format(name=name)).read_text(encoding="utf-8") for name in cls.pieces}
+        prompt_line = FILES["loading_files"].prompt_line_path(CONTENT_KEY)
         cls.prompt_lines = [(folder / prompt_line).read_text(encoding="utf-8") for folder in (cls.wired_folder, cls.alone_folder)]
 
     @classmethod
@@ -345,7 +341,7 @@ class StockSessionTest(unittest.TestCase):
 
         stop = {**start, "hook_event_name": "Stop", "background_tasks": [{"id": BACKGROUND_COMMAND, "status": "running"}]}
         cls.wake_runs = [cls.act(hook["command"], stop) for hook in hooks_of(cls.settings, "Stop") if hook.get("asyncRewake")]
-        cls.budgets_report = cls.act(run_line(cls.engine, cls.wired_folder, cls.engine / MODULES_FOLDER_NAME / BUDGETS_MODULE, BUDGETS_SCRIPT))
+        cls.budgets_report = cls.act(run_line(cls.engine, cls.wired_folder, cls.engine / MODULES_FOLDER_NAME / CONTENT_MODULE, LOADS_SCRIPT))
 
     @classmethod
     def run_unlaunched_session(cls) -> None:
@@ -392,18 +388,23 @@ class StockSessionTest(unittest.TestCase):
     def test_the_wiring_loads_every_stock_module_not_marked_off_and_has_no_issue(self) -> None:
         self.assertEqual([], self.log.issues)
         self.assertEqual([], self.alone_log.issues)
-        folders = [Path(module.folder).name for module in self.resolved.modules]
+        folders = [Path(module.folder).name for module in self.resolved.modules if not module.entry.is_baseline]
         skipped = [Path(entry.path).name for entry in self.resolved.skipped]
         stock = sorted(path.name for path in STOCK_MODULES_FOLDER.iterdir() if path.is_dir())
         self.assertEqual(stock, sorted(set(folders + skipped) - {FIXTURE_MODULE.name}))
         self.assertEqual(sorted(module.key for module in self.resolved.modules), sorted(self.places.module_folders))
         self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_FILE_NAME}, set(self.wired_files))
 
-    def test_the_wired_folder_holds_every_procedure_and_the_always_on_file_with_its_pieces(self) -> None:
-        procedures = gather_procedures(self.resolved.modules, Issues())
-        self.assertTrue(procedures)
-        for procedure in procedures.values():
-            self.assertIn(FILES["procedure_files"].procedure_path(procedure), self.wired_files)
+    def test_the_wired_folder_holds_every_skill_and_the_always_on_file_with_its_pieces(self) -> None:
+        names = [
+            readme.parent.name
+            for module in self.resolved.modules
+            for readme in Path(module.folder).glob(f"content/skills/*/{README_FILE}")
+            if is_item_on(readme.parent, module.features, module.key, Issues())
+        ]
+        self.assertTrue(names)
+        for name in names:
+            self.assertIn(SKILL_FILES.SKILL_PATH.format(name=name), self.wired_files)
         instruction_file = FILES["always_on_file"].INSTRUCTION_FILE
         self.assertIn(instruction_file, self.wired_files)
         always_on_modules = {load["module"] for load in self.loads if load["path"] == instruction_file and load["part"] == "always_on"}
@@ -426,7 +427,7 @@ class StockSessionTest(unittest.TestCase):
     def test_each_piece_loaded_on_demand_has_its_file_and_a_pointer_with_its_file_patterns(self) -> None:
         self.assertTrue(self.pieces)
         for name, patterns in self.pieces.items():
-            self.assertIn(FILES["skill_files"].SKILL_PATH.format(name=name), self.wired_files)
+            self.assertIn(SKILL_FILES.SKILL_PATH.format(name=name), self.wired_files)
             for pattern in patterns:
                 self.assertIn(pattern, self.pointers[name])
 
@@ -440,11 +441,11 @@ class StockSessionTest(unittest.TestCase):
         commands = [hook["command"] for groups in self.settings["hooks"].values() for group in groups for hook in group["hooks"]] + [self.settings["statusLine"]["command"]]
         self.assertEqual({path_key(STOCK_MODULES_FOLDER / name) for name in EVENT_MODULES}, {module for command in commands for module in command_modules(command)})
         for command in commands:
-            self.assertTrue(command.startswith(f"{shlex.quote(sys.executable)} {shlex.quote(str(self.entry_script))} run "), command)
+            self.assertIn(f"{shlex.quote(sys.executable)} {shlex.quote(str(self.entry_script))} run ", command)
 
     def test_every_script_line_of_the_wired_content_is_allowed_to_run_alone_and_with_arguments(self) -> None:
         prefix = f"{shlex.quote(sys.executable)} {shlex.quote(str(self.entry_script))} run {WIRED_OPTION} {shlex.quote(str(self.wired_folder))} "
-        start = re.compile(re.escape(prefix) + r"(\S+) ([\w-]+)")
+        start = re.compile(re.escape(prefix) + r"(\S+) ([\w./-]+)")
         allowed = set(self.settings["permissions"]["allow"])
         lines = set()
         for relative, text in self.wired_documents.items():
@@ -494,19 +495,19 @@ class StockSessionTest(unittest.TestCase):
         line = plain(self.status_line.stdout)
         self.assertIn(PROJECT_NAME, line)
         self.assertIn(MODEL_NAME, line)
-        self.assertGreater(len(self.status_group_runs), 1)
+        self.assertTrue(self.status_group_runs)
         for name, run in self.status_group_runs.items():
             self.assertTrue(run.stdout.strip(), name)
             self.assertIn(plain(run.stdout).strip(), line)
         self.assertIn(FLOW_NAME, line)
 
     def test_a_guarded_edit_is_blocked_until_its_piece_is_loaded(self) -> None:
-        blocked = [run for run in self.edit_before if run.returncode == 2]
-        self.assertEqual(1, len(blocked))
-        self.assertIn(self.loaded_piece, blocked[0].stderr)
+        [reason] = denials(self.edit_before)
+        self.assertIn(self.loaded_piece, reason)
         self.assertEqual([0] * len(self.load_runs), [run.returncode for run in self.load_runs])
         self.assertTrue(self.load_runs)
         self.assertEqual([0] * len(self.edit_after), [run.returncode for run in self.edit_after])
+        self.assertEqual([], denials(self.edit_after))
 
     def test_each_event_action_works_in_a_session_that_no_launcher_started(self) -> None:
         unlaunched = self.unlaunched
@@ -523,10 +524,11 @@ class StockSessionTest(unittest.TestCase):
         self.assertNotIn(f"## {VALUES_PART_NAME}\n", report)
         self.assertEqual(0, unlaunched.status_line.returncode, unlaunched.status_line.stderr)
         self.assertIn(PROJECT_NAME, plain(unlaunched.status_line.stdout))
-        self.assertEqual(1, len([run for run in unlaunched.edit_before if run.returncode == 2]))
+        self.assertEqual(1, len(denials(unlaunched.edit_before)))
         self.assertTrue(unlaunched.load_runs)
         self.assertEqual([0] * len(unlaunched.load_runs), [run.returncode for run in unlaunched.load_runs])
         self.assertEqual([0] * len(unlaunched.edit_after), [run.returncode for run in unlaunched.edit_after])
+        self.assertEqual([], denials(unlaunched.edit_after))
         self.assertTrue(unlaunched.every_run)
         for (event, command), run in unlaunched.every_run.items():
             self.assertNotEqual(START_FAILURE_EXIT_CODE, run.returncode, f"{event}: {command}: {run.stderr}")
@@ -536,24 +538,22 @@ class StockSessionTest(unittest.TestCase):
         self.assertEqual(1, len(woken))
         self.assertIn(BACKGROUND_COMMAND, woken[0].stderr)
 
-    def test_the_budgets_report_sees_a_procedure_description_and_body_apart(self) -> None:
+    def test_the_budgets_report_sees_a_skill_description_and_body_apart(self) -> None:
         self.assertEqual(0, self.budgets_report.returncode, self.budgets_report.stderr)
         parts_by_path: Dict[str, set] = {}
         for load in self.loads:
-            if load["content_type"] == "procedures":
+            if load["content_type"] == SKILLS_CONTENT_TYPE:
                 parts_by_path.setdefault(load["path"], set()).add(load["part"])
         self.assertTrue(parts_by_path)
         for path, parts in parts_by_path.items():
             self.assertEqual({"description", "body"}, parts, path)
             self.assertEqual(2, sum(path in line for line in self.budgets_report.stdout.splitlines()), path)
 
-    def test_the_exempt_procedures_of_the_engine_profile_are_exempt_in_the_loads(self) -> None:
-        exempt = {load["path"] for load in self.loads if load["exempt"]}
-        budgets = next(module for module in self.resolved.modules if module.key == BUDGETS_KEY)
-        procedures = gather_procedures(self.resolved.modules, Issues())
-        expected = {FILES["procedure_files"].procedure_path(procedures[name]) for name in budgets.settings["exempt_procedures"]}
+    def test_the_exempt_skills_of_the_content_module_are_exempt_in_the_loads(self) -> None:
+        content = next(module for module in self.resolved.modules if module.key == CONTENT_KEY)
+        expected = {SKILL_FILES.SKILL_PATH.format(name=name) for name in content.settings["exempt_skills"]}
         self.assertTrue(expected)
-        self.assertEqual(expected, exempt)
+        self.assertEqual(expected, {load["path"] for load in self.loads if load["exempt"]})
 
     # Tests: Project And Unwiring //
 

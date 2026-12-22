@@ -1,0 +1,17 @@
+[
+  {
+    "name": "amendment-operation-fits-intent",
+    "question": "Is each section's operation (adds, removes, or replaces) the one that matches what its text does?",
+    "evidence": "The heading and the text of each section, quoted"
+  },
+  {
+    "name": "amendment-stays-small",
+    "question": "Does each amendment change only the part it names, and does it avoid restating text that the target already holds?",
+    "evidence": "The text of each section, quoted, beside the part of the target it changes"
+  },
+  {
+    "name": "amendment-reads-with-target",
+    "question": "Read in place of the marker, does the amended part still read as one consistent text, with no contradiction of the text around it?",
+    "evidence": "The part with the amendment applied, quoted with its surrounding lines"
+  }
+]

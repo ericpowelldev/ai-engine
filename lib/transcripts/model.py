@@ -56,8 +56,8 @@ class FileRead:
 
 
 @dataclass
-class ProcedureUse:
-    """One start of a procedure, by the agent or by the architect."""
+class SkillUse:
+    """One start of a skill, by the agent or by the architect."""
 
     name: str
     prompt: int = 0
@@ -186,7 +186,7 @@ class Thread:
     calls: List[Call] = field(default_factory=list)
     tool_results: List[ToolResult] = field(default_factory=list)
     file_reads: List[FileRead] = field(default_factory=list)
-    procedures: List[ProcedureUse] = field(default_factory=list)
+    skills: List[SkillUse] = field(default_factory=list)
     prompts: List[Prompt] = field(default_factory=list)
     written_files: List[WrittenFile] = field(default_factory=list)
     commands: List[Command] = field(default_factory=list)

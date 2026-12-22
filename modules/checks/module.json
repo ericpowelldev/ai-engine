@@ -1,0 +1,21 @@
+{
+  "name": "checks",
+  "engine_version": "1.0.0",
+  "options": {
+    "each": {},
+    "timeout_seconds": 30
+  },
+  "features": {
+    "checks": true
+  },
+  "content_types": [
+    {
+      "name": "checks",
+      "path": "content/checks",
+      "validator": "features/checks/validate.py"
+    }
+  ],
+  "scripts": {
+    "check": "features/checks/wiring/{brand}/check_adapter.py"
+  }
+}

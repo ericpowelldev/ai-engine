@@ -1,0 +1,6 @@
+{
+  "name": "agent-brandx",
+  "features": {
+    "agent": true
+  }
+}

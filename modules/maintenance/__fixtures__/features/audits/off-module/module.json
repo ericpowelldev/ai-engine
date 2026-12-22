@@ -1,0 +1,7 @@
+{
+  "name": "off-module",
+  "engine_version": "1.0.0",
+  "features": {
+    "extras": false
+  }
+}

@@ -11,6 +11,9 @@ from pathlib import Path
 
 RUN_PREFIX = "run-"
 
+# The inventory of the run, in its folder.
+INVENTORY_FILE = "inventory.json"
+
 # CORE - RUN FOLDERS ---------------------------------------------------------------- #
 
 

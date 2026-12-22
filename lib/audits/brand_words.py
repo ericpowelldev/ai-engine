@@ -7,10 +7,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence
+from typing import Dict, Iterable, List, Sequence
 
 from lib.audits.inventory import FIXTURES_FOLDER, TESTS_FOLDER
-from lib.audits.neutral_parts import SHARED_WIRING_FOLDER, WIRING_FOLDER, neutral_module_files
+from lib.audits.neutral_parts import brand_folders
 from lib.forms.product_words import PRODUCT_WORDS_FILE, product_word_patterns, read_product_words
 from lib.names.names import BRAND_MODULE_PREFIX
 
@@ -26,11 +26,6 @@ class BrandWord:
     brand: str
     product_word: str = ""
 
-
-# CONSTANTS ---------------------------------------------------------------- #
-
-# The path of a module's agent settings document, which is no product word.
-SETTINGS_PATH_ALLOWANCE = f"(?<!{WIRING_FOLDER}/<brand>/)"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -55,8 +50,8 @@ def named_brands(line: str, patterns: Dict[str, "re.Pattern[str]"]) -> List[str]
 
 
 def product_word_matchers(product_words: Iterable[str]) -> Dict[str, "re.Pattern[str]"]:
-    """Give, for each product word, its pattern, which leaves out the word when it ends the path of a module's agent settings document."""
-    return {word: re.compile(SETTINGS_PATH_ALLOWANCE + pattern.pattern, pattern.flags) for word, pattern in product_word_patterns(list(product_words)).items()}
+    """Give, for each product word, its pattern."""
+    return product_word_patterns(list(product_words))
 
 
 def module_product_words(product_words: Dict[str, str]) -> Dict[str, str]:
@@ -68,13 +63,12 @@ def module_product_words(product_words: Dict[str, str]) -> Dict[str, str]:
 
 
 def product_words_of(module_folders: Iterable[Path]) -> Dict[str, str]:
-    """Give each product word, with its brand, of each `wiring/<brand>/product-words.json` of the modules whose folder name starts with the brand module prefix. A word listed by two brands keeps the first."""
+    """Give each product word, with its brand, of each `features/<feature>/wiring/<brand>/product-words.json` of the modules whose folder name starts with the brand module prefix. A word listed by two brands keeps the first."""
     found: Dict[str, str] = {}
     for module in module_folders:
-        wiring = Path(module) / WIRING_FOLDER
-        if not Path(module).name.startswith(BRAND_MODULE_PREFIX) or not wiring.is_dir():
+        if not Path(module).name.startswith(BRAND_MODULE_PREFIX):
             continue
-        for brand_folder in sorted(entry for entry in wiring.iterdir() if entry.is_dir() and entry.name != SHARED_WIRING_FOLDER):
+        for brand_folder in brand_folders(module):
             for word in read_product_words(brand_folder / PRODUCT_WORDS_FILE):
                 found.setdefault(word, brand_folder.name)
     return found
@@ -106,9 +100,3 @@ def brand_words_in(files: Iterable[Path], brands: Sequence[str]) -> List[BrandWo
         for number, line in enumerate(_read_text(path).splitlines(), start=1):
             found.extend(BrandWord(Path(path), number, brand) for brand in named_brands(line, patterns))
     return found
-
-
-def neutral_brand_words(module: Path, brands: Sequence[str], product_words: Optional[Dict[str, str]] = None) -> List[BrandWord]:
-    """Give each line of a module's neutral files that names one of the brands, and each that holds one of the product words, tests and fixtures left out for those."""
-    files = neutral_module_files(module, brands)
-    return brand_words_in(files, brands) + product_words_in(files, module, module_product_words(product_words or {}))

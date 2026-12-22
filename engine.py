@@ -20,10 +20,7 @@ import sys
 ENGINE_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # The file that states the oldest Python that runs the engine, read by its path, since the engine's packages need Python 3.3 or newer to import.
-PYTHON_VERSION_FILE = os.path.join(ENGINE_ROOT, "baseline", "scripts", "python_version.py")
-
-# The package of the engine's scripts: one module per word, its hyphens as underscores.
-SCRIPTS_PACKAGE = "baseline.scripts"
+PYTHON_VERSION_FILE = os.path.join(ENGINE_ROOT, "baseline", "features", "entry", "python_version.py")
 
 # Each word that the entry script knows, in the order the list prints them.
 SCRIPT_WORDS = ("wire", "unwire", "launch", "create-profile", "create-module", "register", "desktop", "load-order", "run")
@@ -52,6 +49,8 @@ def usage_lines():
 
 def run_script(word, arguments):
     """Run the script of a known word with its arguments, and give its exit code."""
+    from baseline.file_names import SCRIPTS_PACKAGE
+
     script = importlib.import_module(SCRIPTS_PACKAGE + "." + word.replace("-", "_"))
     return script.main(list(arguments))
 
@@ -68,7 +67,7 @@ def main(argv, version=None):
         sys.path.insert(0, ENGINE_ROOT)
 
     # The engine's own code is imported only once the Python is known to read it.
-    from baseline.scripts.script_output import START_FAILURE_EXIT_CODE
+    from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE
 
     if not argv or argv[0] not in SCRIPT_WORDS:
         if argv:

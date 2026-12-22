@@ -21,8 +21,8 @@ from lib.options.options_table import (
 
 class OptionRowsTest(unittest.TestCase):
     def test_a_nested_object_is_walked_by_dotted_names(self) -> None:
-        options = {"limits": {"guides": {"chars": 9}}, "on": True}
-        self.assertEqual(option_rows(options), [("limits.guides.chars", 9), ("on", True)])
+        options = {"limits": {"notes": {"chars": 9}}, "on": True}
+        self.assertEqual(option_rows(options), [("limits.notes.chars", 9), ("on", True)])
 
     def test_an_empty_object_and_a_list_are_one_option_each(self) -> None:
         self.assertEqual(option_rows({"a": {}, "b": [1, {"c": 2}]}), [("a", {}), ("b", [1, {"c": 2}])])

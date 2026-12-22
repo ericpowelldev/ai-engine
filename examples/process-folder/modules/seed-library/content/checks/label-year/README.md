@@ -1,3 +1,10 @@
+---
+when: before_write
+on_finding: blocks
+rule: cataloguing-label-file-year
+filetypes: ["labels/**/*.txt"]
+---
+
 # label-year
 
-Asks whether the name of a label file holds a four-digit harvest year. A label file without one is blocked.
+Does the name of the label file being written hold a four-digit harvest year?

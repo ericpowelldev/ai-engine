@@ -25,6 +25,7 @@ class SettingsFileTest(unittest.TestCase):
         self.path = self.folder / "module" / "watcher-options.json"
 
     def write(self, text: str) -> None:
+        """Write the settings file."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(text, encoding="utf-8")
 

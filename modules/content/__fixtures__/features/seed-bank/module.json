@@ -1,0 +1,6 @@
+{
+  "name": "seed-bank",
+  "engine_version": "1.0.0",
+  "options": {},
+  "features": { "notes": true }
+}

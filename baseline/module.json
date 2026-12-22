@@ -1,0 +1,35 @@
+{
+  "name": "baseline",
+  "engine_version": "1.0.0",
+  "options": {
+    "limits": {
+      "amendments": {}
+    },
+    "outside_changes": {
+      "compare": true,
+      "ignore": []
+    }
+  },
+  "features": {
+    "amendments": true,
+    "content": true,
+    "creating": true,
+    "entry": true,
+    "issues": true,
+    "launching": true,
+    "modules": true,
+    "outside_changes": true,
+    "placeholders": true,
+    "profiles": true,
+    "wired_folder": true,
+    "wiring": true
+  },
+  "content_types": [
+    {
+      "name": "amendments",
+      "path": "content/amendments",
+      "validator": "features/amendments/validate.py",
+      "feature": "amendments"
+    }
+  ]
+}

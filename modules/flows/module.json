@@ -1,0 +1,20 @@
+{
+  "name": "flows",
+  "engine_version": "1.0.0",
+  "options": {
+    "default_flow": "",
+    "limits": {
+      "flows": {}
+    }
+  },
+  "features": {
+    "flows": true
+  },
+  "content_types": [
+    { "name": "flows", "path": "content/flows", "validator": "features/flows/validate.py", "feature": "flows" }
+  ],
+  "scripts": {
+    "current": "features/flows/scripts/current_flow.py",
+    "select": "features/flows/scripts/select_flow.py"
+  }
+}

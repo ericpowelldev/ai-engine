@@ -8,8 +8,14 @@ import hashlib
 import os
 import re
 import shutil
+import unicodedata
 from pathlib import Path, PurePosixPath
 from typing import Iterable, Optional
+
+try:
+    import fcntl
+except ImportError:  # Windows has no such module
+    fcntl = None
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,6 +26,11 @@ BRAND_MODULE_PREFIX = "agent-"
 
 # The count of hexadecimal digits of a path hash.
 PATH_HASH_DIGITS = 12
+
+# The request of macOS for the path of an open file as the disk spells it, or None on a system without it.
+SPELLING_REQUEST = getattr(fcntl, "F_GETPATH", None)
+# The size of the buffer that the request fills, which is the longest path of macOS.
+SPELLING_BUFFER_BYTES = 1024
 
 # CORE - PATH AND LAUNCHER NAMES ---------------------------------------------------------------- #
 
@@ -51,9 +62,44 @@ def launcher_name_issue(brand: str, profile_name: str, exempt_folders: Iterable[
 # CORE - PATH KEYS ---------------------------------------------------------------- #
 
 
+def _folded(path: str) -> str:
+    """Fold the case and the accents' form of a path, so that two spellings of one path are equal."""
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", path).casefold())
+
+
+def _disk_spelling(path: str) -> Optional[str]:
+    """Give an existing path as the disk spells it, or None when it cannot be opened or the system names another path, as it can for a file with several hard links."""
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    except (OSError, ValueError):
+        return None
+    try:
+        spelling = os.fsdecode(fcntl.fcntl(descriptor, SPELLING_REQUEST, b"\0" * SPELLING_BUFFER_BYTES).split(b"\0", 1)[0])
+    except OSError:
+        return None
+    finally:
+        os.close(descriptor)
+    return spelling if spelling == path or _folded(spelling) == _folded(path) else None
+
+
+def _as_on_disk(path: str) -> str:
+    """Spell the longest part of an absolute path that the disk can name as the disk does, and keep the rest as it is. A system without the request keeps the whole path."""
+    if SPELLING_REQUEST is None:
+        return path
+    known, rest = path, ""
+    while True:
+        spelling = _disk_spelling(known)
+        if spelling is not None:
+            return os.path.join(spelling, rest) if rest else spelling
+        parent, name = os.path.split(known)
+        if parent == known:
+            return path
+        known, rest = parent, os.path.join(name, rest) if rest else name
+
+
 def real_path(path) -> str:
-    """The path with `~` expanded, symlinks resolved, and case folded where the system folds it."""
-    return os.path.normcase(os.path.realpath(os.path.expanduser(str(path))))
+    """The path with `~` expanded, symlinks resolved, and one spelling for every case that the system reads as the same path: folded on Windows, and as the disk spells it on macOS."""
+    return os.path.normcase(_as_on_disk(os.path.realpath(os.path.expanduser(str(path)))))
 
 
 def is_inside(path, folder, *, same_counts: bool = True) -> bool:

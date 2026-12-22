@@ -1,8 +1,0 @@
-{
-  "name": "names-in-step",
-  "when": "after_write",
-  "filetypes": ["**/content/**", "**/procedures/**"],
-  "on_finding": "warns",
-  "script": "check.py",
-  "enabled": false
-}

@@ -1,0 +1,25 @@
+"""The settings file of the cold wrap's watcher: its name and the options that it carries, each with its check.
+
+The wiring writes the file into this module's folder of the wired folder, and the watcher reads only it, so the watcher needs no other source for its waits, the state folder, and the transcript reader.
+"""
+
+# IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
+
+from typing import Any, Callable, Dict
+
+from lib.options.number_checks import is_positive_number
+from lib.sessions.watchers import GIVE_UP_SECONDS
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+SETTINGS_FILE_NAME = "cold-wrap.json"
+
+IDLE_SECONDS = "idle_seconds"
+
+# The options of the module that the settings file carries, each with its check.
+OPTION_CHECKS: Dict[str, Callable[[Any], bool]] = {
+    GIVE_UP_SECONDS: is_positive_number,
+    IDLE_SECONDS: is_positive_number,
+}

@@ -2,11 +2,19 @@
   "name": "agent-claude",
   "engine_version": "1.0.0",
   "options": {
-    "install_plugins": true,
+    "model": null,
     "plugin_install_seconds": 30
   },
-  "content_types": [],
+  "features": {
+    "launching": true,
+    "always_on": true,
+    "skills": true,
+    "settings": true,
+    "addons": true,
+    "transcripts": true,
+    "waking": true
+  },
   "scripts": {
-    "wake": "wiring/{brand}/wake.py"
+    "wake": "features/waking/wiring/{brand}/wake.py"
   }
 }

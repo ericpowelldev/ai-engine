@@ -1,3 +1,0 @@
-# Procedures
-
-- `create-profile`, which only the architect starts, with the work the profile is for as its input. It settles the profile's name, description, folder, the profile it builds on, its modules, and its settings, confirms them with the architect, and creates the profile with the script `engine-word`, as `engine.py run engine:modules/profile-creation engine-word create-profile --folder <folder> --name <name> [--description <text>] [--extends <profile folder>]`. It suggests the folder `<name>/` inside the folder the session started in, and creates nothing before the architect confirms the folder and the name.

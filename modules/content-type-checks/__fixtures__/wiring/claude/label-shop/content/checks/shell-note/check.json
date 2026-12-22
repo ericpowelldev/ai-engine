@@ -1,7 +1,0 @@
-{
-  "name": "shell-note",
-  "when": "before_shell",
-  "on_finding": "warns",
-  "script": "check.py",
-  "enabled": false
-}

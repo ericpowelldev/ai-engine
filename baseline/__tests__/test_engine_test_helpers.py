@@ -22,15 +22,17 @@ from baseline.__tests__.engine_test_helpers import (
     files_under,
     link_engine_parts,
     module_source,
+    stock_brand,
     wire_temporary_profile,
-    wired_procedure_text,
+    wired_skill_text,
     wiring_file,
     write_json,
+    write_skill_module,
     write_temporary_profile,
     write_text,
 )
-from baseline.connectors.wire_profile import wire_profile
-from baseline.issues.issues import module_text
+from baseline.features.wiring.wire_profile import wire_profile
+from baseline.features.issues.issues import module_text
 from baseline.file_names import (
     ENVS_FILE_NAME,
     LOAD_ORDER_FILE_NAME,
@@ -41,6 +43,8 @@ from baseline.file_names import (
     PROFILES_FOLDER_NAME,
     STOCK_PROFILE_FOLDER_NAME,
 )
+from lib.documents.markers import amendable_parts
+from lib.forms.skill import skill_problem
 from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -89,34 +93,32 @@ class EngineTestHelpersTest(unittest.TestCase):
         self.assertTrue(folder.name.endswith(BRAND))
         self.assertNotEqual(agent_module_folder("brandy"), folder)
 
+    def test_the_stock_brand_is_the_one_an_agent_module_of_the_engine_is_named_for(self) -> None:
+        self.assertTrue((agent_module_folder(stock_brand()) / MODULE_FILE_NAME).is_file())
+
     # Wiring File //
 
     def write_wiring_module(self) -> Path:
         """Write a module whose wiring has a connectors file and a file that imports its sibling by a relative import, in the brand folder and in the shared folder."""
         module = self.root / "modules" / "pantry"
+        write_json(module / MODULE_FILE_NAME, {"features": {"shelf": True}})
         for folder in (BRAND, "shared"):
-            write_text(module / "wiring" / folder / "connectors.py", "def hand(context):\n    pass\n\nHAND = [hand]\n")
-            write_text(module / "wiring" / folder / "sibling.py", f"VALUE = {folder!r}\n")
-            write_text(module / "wiring" / folder / "user.py", "from . import sibling\n\nSEEN = sibling.VALUE\n")
+            write_text(module / "features" / "shelf" / "wiring" / folder / "connectors.py", "def hand(context):\n    pass\n\nHAND = [hand]\n")
+            write_text(module / "features" / "shelf" / "wiring" / folder / "sibling.py", f"VALUE = {folder!r}\n")
+            write_text(module / "features" / "shelf" / "wiring" / folder / "user.py", "from . import sibling\n\nSEEN = sibling.VALUE\n")
         return module
 
     def test_a_wiring_file_imports_its_relative_siblings_from_the_brand_folder_and_the_shared_folder(self) -> None:
         module = self.write_wiring_module()
-        self.assertEqual(wiring_file(module, BRAND, "user").SEEN, BRAND)
-        self.assertEqual(wiring_file(module, "shared", "user").SEEN, "shared")
-
-    def test_a_wiring_file_of_a_module_with_content_steps_and_no_connectors_imports(self) -> None:
-        module = self.root / "modules" / "pantry"
-        write_text(module / "wiring" / "shared" / "connectors.py", "def step(text):\n    return text\n\nCONTENT_STEPS = [('after', step)]\n")
-        write_text(module / "wiring" / "shared" / "sibling.py", "VALUE = 'shared'\n")
-        self.assertEqual(wiring_file(module, "shared", "sibling").VALUE, "shared")
+        self.assertEqual(wiring_file(module, "shelf", BRAND, "user").SEEN, BRAND)
+        self.assertEqual(wiring_file(module, "shelf", "shared", "user").SEEN, "shared")
 
     def test_a_wiring_file_that_does_not_exist_fails_to_import(self) -> None:
         module = self.write_wiring_module()
         with self.assertRaises(ImportError):
-            wiring_file(module, BRAND, "absent")
+            wiring_file(module, "shelf", BRAND, "absent")
 
-    # Wrap Procedure Helpers //
+    # Amended Skill Helpers //
 
     def test_the_added_text_of_an_amendment_is_the_text_under_its_first_heading(self) -> None:
         amendment = self.root / "amendment.md"
@@ -126,13 +128,20 @@ class EngineTestHelpersTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             amendment_added_text(amendment)
 
-    def test_the_wired_text_of_a_procedure_needs_exactly_one_wired_file_of_it(self) -> None:
+    def test_the_wired_text_of_a_skill_needs_exactly_one_wired_file_of_it(self) -> None:
         wired = self.root / "wired"
-        write_text(wired / "procedures" / "wrap.md", "Wrapped.")
+        write_text(wired / "skills" / "wrap.md", "Wrapped.")
         result = SimpleNamespace(wired_folder=wired)
-        self.assertEqual(wired_procedure_text(result, "wrap"), "Wrapped.")
+        self.assertEqual(wired_skill_text(result, "wrap"), "Wrapped.")
         with self.assertRaises(AssertionError):
-            wired_procedure_text(result, "open")
+            wired_skill_text(result, "open")
+
+    def test_a_skill_module_hands_its_skill_with_the_amendable_part(self) -> None:
+        module = write_skill_module(self.root / "bakery-day", "wrap", "Records")
+        handed = []
+        wiring_file(module, "skill", "shared", "connectors").HAND[0](SimpleNamespace(handoffs=SimpleNamespace(hand=lambda name, value: handed.append(value))))
+        self.assertIsNone(skill_problem(handed[0]))
+        self.assertEqual((handed[0]["name"], [part.name for part in amendable_parts(handed[0]["body"])[0]]), ("wrap", ["Records"]))
 
     # Temporary Profile //
 
@@ -153,14 +162,16 @@ class EngineTestHelpersTest(unittest.TestCase):
         entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
         self.assertEqual(entries[0]["options"], {})
 
-    def test_the_agent_module_gets_install_plugins_off_unless_its_options_state_it(self) -> None:
+    def test_the_agent_module_gets_the_addons_off_unless_its_options_state_the_feature(self) -> None:
         profile = self.root / "pantry"
         agent = agent_module_folder(BRAND)
-        write_temporary_profile(profile, BRAND, [LoadedModule(agent), LoadedModule(agent, options={"x": 1}), LoadedModule(agent, options={"install_plugins": True})])
+        stated = {"features": {"addons": True}}
+        write_temporary_profile(profile, BRAND, [LoadedModule(agent), LoadedModule(agent, options={"x": 1}), LoadedModule(agent, options=stated)])
         entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
-        self.assertEqual([entry["options"] for entry in entries], [{"install_plugins": False}, {"x": 1, "install_plugins": False}, {"install_plugins": True}])
+        off = {"features": {"addons": False}}
+        self.assertEqual([entry["options"] for entry in entries], [off, {"x": 1, **off}, stated])
 
-    def test_a_module_that_is_not_the_agent_module_gets_no_install_option(self) -> None:
+    def test_a_module_that_is_not_the_agent_module_gets_no_options(self) -> None:
         profile = self.root / "pantry"
         write_temporary_profile(profile, BRAND, [LoadedModule(self.root / "first")])
         entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
@@ -207,8 +218,8 @@ class EngineTestHelpersTest(unittest.TestCase):
 
     def test_a_wiring_run_finds_no_program_of_the_machine_on_its_path(self) -> None:
         module = self.root / "probe"
-        write_json(module / MODULE_FILE_NAME, {"name": "probe", "engine_version": "1.0.0", "options": {}, "content_types": [], "scripts": {}})
-        write_text(module / "wiring" / "shared" / "connectors.py", PROBE_CONNECTORS)
+        write_json(module / MODULE_FILE_NAME, {"name": "probe", "engine_version": "1.0.0", "features": {"shelf": True}})
+        write_text(module / "features" / "shelf" / "wiring" / "shared" / "connectors.py", PROBE_CONNECTORS)
         path_before = os.environ.get("PATH")
         wiring = wire_temporary_profile(self.root, BRAND, [LoadedModule(module)])
         self.assertEqual(os.environ.get("PATH"), path_before)

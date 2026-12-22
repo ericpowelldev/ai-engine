@@ -1,7 +1,7 @@
 [
   {
     "name": "labels-match-style",
-    "question": "Does each label step of the procedure and of the instructions show exactly the fields that its value of label_style says?",
+    "question": "Does each label step of the skill seed-intake and of the instructions show exactly the fields that its value of label_style says?",
     "evidence": "Each label step, quoted, with the value of label_style it belongs to"
   },
   {

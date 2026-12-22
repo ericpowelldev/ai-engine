@@ -16,7 +16,7 @@ from typing import Callable, Dict, Iterator, List, Sequence
 from baseline.file_names import ENGINE_ROOT as BASE_ENGINE_ROOT, MODULES_FOLDER_NAME
 from lib.audits.brand_words import BrandWord, brand_words_in, module_product_words, product_word_matchers, product_words_of
 from lib.audits.inventory import FIXTURES_FOLDER, TESTS_FOLDER
-from lib.audits.neutral_parts import ENGINE_DOCUMENTS, NEUTRAL_ENGINE_FOLDERS, WIRING_FOLDER, brands_of, neutral_engine_files, neutral_module_files
+from lib.audits.neutral_parts import ENGINE_DOCUMENTS, FEATURES_FOLDER, NEUTRAL_ENGINE_FOLDERS, WIRING_FOLDER, brands_of, neutral_engine_files, neutral_module_files
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -173,7 +173,7 @@ class EngineIsNeutralTest(unittest.TestCase):
         self.assertTrue(findings_in("mail pat" + "@" + "mail.co", PERSONAL_CHECKS, "a"))
         self.assertEqual([], findings_in("mail pat" + "@" + "example.invalid or pat" + "@" + "docs.example.org", PERSONAL_CHECKS, "a"))
         self.assertTrue(findings_in("the agent's settings.json", product_checks, "a"))
-        self.assertEqual([], findings_in("each module's `wiring/<brand>/settings.json`", product_checks, "a"))
+        self.assertEqual([], findings_in("each module's `content/settings/<brand>.json`", product_checks, "a"))
 
     def test_the_brand_scans_find_a_brand_in_the_engines_root_files_documents_and_in_a_modules_neutral_files(self) -> None:
         brand = "brandx"
@@ -182,22 +182,22 @@ class EngineIsNeutralTest(unittest.TestCase):
             module = root / MODULES_FOLDER_NAME / "topic"
             write_text_file(root / "docs" / "guide.md", f"The {brand} agent.")
             write_text_file(root / "examples" / "project" / ".profile" / "notes.md", f"{brand.upper()}_CONFIG_DIR")
-            write_text_file(root / "examples" / MODULES_FOLDER_NAME / "topic" / WIRING_FOLDER / brand / "README.md", f"The {brand} agent.")
+            write_text_file(root / "examples" / MODULES_FOLDER_NAME / "topic" / FEATURES_FOLDER / "till" / WIRING_FOLDER / brand / "README.md", f"The {brand} agent.")
             write_text_file(root / "docs" / WIRING_FOLDER / brand / "README.md", f"The {brand} agent.")
             write_text_file(root / "lib" / WIRING_FOLDER / brand / "code.py", f"# The {brand} agent.")
             write_text_file(root / "version-forms.json", f"The {brand} agent.")
             write_text_file(root / MODULES_FOLDER_NAME / "README.md", f"modules/agent-{brand}")
             write_text_file(module / "docs" / "notes.md", f"Write {brand.capitalize()}.md")
             write_text_file(module / "notes.md", f"The {brand} agent.")
-            write_text_file(module / WIRING_FOLDER / "README.md", f"The {brand} agent.")
-            write_text_file(module / WIRING_FOLDER / brand / "README.md", f"The {brand} agent.")
+            write_text_file(module / FEATURES_FOLDER / "till" / WIRING_FOLDER / "README.md", f"The {brand} agent.")
+            write_text_file(module / FEATURES_FOLDER / "till" / WIRING_FOLDER / brand / "README.md", f"The {brand} agent.")
             write_text_file(module / "docs" / WIRING_FOLDER / brand / "README.md", f"The {brand} agent.")
             write_text_file(module / "content" / WIRING_FOLDER / brand / "README.md", f"The {brand} agent.")
             write_text_file(module / "name.md", f"modules/agent-{brand}")
             in_documents = [word.path.relative_to(root).as_posix() for word in brand_words_in(neutral_engine_files(root, [brand]), [brand])]
             in_module = [word.path.relative_to(module).as_posix() for word in brand_words_in(neutral_module_files(module, [brand]), [brand])]
         self.assertEqual(sorted(in_documents), ["docs/guide.md", "docs/wiring/brandx/README.md", "examples/project/.profile/notes.md", "lib/wiring/brandx/code.py", "version-forms.json"])
-        self.assertEqual(sorted(in_module), ["content/wiring/brandx/README.md", "docs/notes.md", "docs/wiring/brandx/README.md", "notes.md", "wiring/README.md"])
+        self.assertEqual(sorted(in_module), ["content/wiring/brandx/README.md", "docs/notes.md", "docs/wiring/brandx/README.md", "features/till/wiring/README.md", "notes.md"])
 
 
 # EXECUTE ---------------------------------------------------------------- #

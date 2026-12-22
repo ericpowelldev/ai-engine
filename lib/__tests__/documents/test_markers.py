@@ -10,7 +10,7 @@ from lib.documents.markers import amendable_parts, map_texts, read_markers, remo
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-GUIDE = (
+STYLED_TEXT = (
     "Intro\n"
     "<!-- when: style=plain -->\n"
     "Plain labels.\n"
@@ -64,14 +64,14 @@ class ReadMarkersTest(unittest.TestCase):
 
 class ResolveWhenTest(unittest.TestCase):
     def test_the_stretch_whose_option_matches_stays_without_its_markers(self) -> None:
-        self.assertEqual(resolve_when(GUIDE, {"style": "swap"}), ("Intro\nSwap labels.\nOutro\n", []))
+        self.assertEqual(resolve_when(STYLED_TEXT, {"style": "swap"}), ("Intro\nSwap labels.\nOutro\n", []))
 
     def test_an_option_that_is_not_text_is_compared_in_json_s_form(self) -> None:
         text, problems = resolve_when("<!-- when: on=true -->\nYes.\n<!-- /when -->\n", {"on": True})
         self.assertEqual((text, problems), ("Yes.\n", []))
 
     def test_a_stretch_whose_option_is_not_set_is_dropped_and_reported(self) -> None:
-        text, problems = resolve_when(GUIDE, {})
+        text, problems = resolve_when(STYLED_TEXT, {})
         self.assertEqual(text, "Intro\nOutro\n")
         self.assertEqual(len(problems), 2)
         self.assertIn("style", problems[0])

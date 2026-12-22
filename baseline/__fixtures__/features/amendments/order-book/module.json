@@ -1,0 +1,13 @@
+{
+  "name": "order-book",
+  "features": {
+    "book": true
+  },
+  "content_types": [
+    {
+      "name": "orders",
+      "path": "content/orders.json",
+      "validator": "features/book/validate.py"
+    }
+  ]
+}

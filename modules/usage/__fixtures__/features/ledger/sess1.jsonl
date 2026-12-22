@@ -1,0 +1,10 @@
+{"kind": "prompt", "time": "2026-01-01T10:00:00Z"}
+{"kind": "call", "id": "m1", "model": "model-a", "input": 10, "cache_write": 100, "cache_read": 0, "output": 5}
+{"kind": "read", "path": "/a.txt", "chars": 40}
+{"kind": "call", "id": "m2", "model": "model-a", "input": 2, "cache_write": 0, "cache_read": 100, "output": 8}
+{"kind": "launch", "id": "t1"}
+{"kind": "prompt", "time": "2026-01-01T10:05:00Z"}
+{"kind": "skill", "name": "wrap"}
+{"kind": "call", "id": "m3", "model": "model-a", "input": 3, "cache_write": 10, "cache_read": 200, "output": 9}
+{"kind": "read", "path": "/a.txt", "chars": 40}
+{"kind": "tool", "tool": "shell", "chars": 7}

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from lib.forms.handed import add_module_folder, content_type_problem, module_folder_problem
+from lib.forms.handed import MODULE_FOLDER_FIELD, content_type_problem, folder_problem
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,7 +20,9 @@ def build_always_on_text(text: str, place: int, content_type: Optional[str] = No
     value = {"text": text, "place": place}
     if content_type is not None:
         value["content_type"] = content_type
-    return add_module_folder(value, module_folder)
+    if module_folder is not None:
+        value[MODULE_FOLDER_FIELD] = module_folder
+    return value
 
 
 def always_on_text_problem(value: Any) -> Optional[str]:
@@ -36,4 +38,4 @@ def always_on_text_problem(value: Any) -> Optional[str]:
         problem = content_type_problem(value)
         if problem:
             return problem
-    return module_folder_problem(value)
+    return folder_problem(value, MODULE_FOLDER_FIELD)

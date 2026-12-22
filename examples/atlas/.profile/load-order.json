@@ -2,7 +2,7 @@
   "modules": [
     { "path": "../.module" },
     {
-      "path": "engine:modules/project-atlas",
+      "path": "engine:modules/atlas",
       "options": {
         "project": "The spring seed swap",
         "records": {

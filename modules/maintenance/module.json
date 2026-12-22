@@ -1,0 +1,33 @@
+{
+  "name": "maintenance",
+  "engine_version": "1.0.0",
+  "options": {
+    "area_chars": 300000,
+    "scripted_audits": {},
+    "test_timeout_seconds": 120,
+    "tiers": {
+      "reader": "xl",
+      "verifier": "xl"
+    }
+  },
+  "features": {
+    "audits": true,
+    "module_audit": true,
+    "engine_audit": false
+  },
+  "content_types": [],
+  "scripts": {
+    "audits": "features/audits/scripts/audits.py",
+    "changelog": "features/engine_audit/scripts/changelog.py",
+    "fixes": "features/engine_audit/scripts/fixes.py",
+    "forms": "features/engine_audit/scripts/forms.py",
+    "gate": "features/audits/scripts/gate.py",
+    "inventory": "features/audits/scripts/inventory.py",
+    "links": "features/audits/scripts/links.py",
+    "options-table": "features/engine_audit/scripts/options_table.py",
+    "prepare": "features/audits/scripts/prepare.py",
+    "run-folder": "features/audits/scripts/run_folder.py",
+    "settings": "features/audits/scripts/settings.py",
+    "wire-copy": "features/audits/scripts/wire_copy.py"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "sowing",
+  "load_when": "Load when sowing a bed.",
+  "filetypes": ["beds/*.csv"],
+  "rules": [{ "name": "sowing-space-seeds", "statement": "Space the seeds by the packet's figure." }]
+}

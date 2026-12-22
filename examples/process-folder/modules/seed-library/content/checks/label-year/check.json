@@ -1,8 +1,0 @@
-{
-  "name": "label-year",
-  "when": "before_write",
-  "filetypes": ["labels/**/*.txt"],
-  "on_finding": "blocks",
-  "script": "check.py",
-  "rule": "seed-label-format"
-}

@@ -40,6 +40,9 @@ MODULE_FILE_NAME = "module.json"
 ENGINE_VERSION_FILE_NAME = "version.json"
 CHANGELOG_FILE_NAME = "changelog.md"
 
+# The package of the entry script's words: one module per word, its hyphens as underscores
+SCRIPTS_PACKAGE = "baseline.features.entry.scripts"
+
 # The engine's folders
 BASELINE_FOLDER_NAME = "baseline"
 LIB_FOLDER_NAME = "lib"

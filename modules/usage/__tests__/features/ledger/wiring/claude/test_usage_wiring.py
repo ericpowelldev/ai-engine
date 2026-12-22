@@ -1,0 +1,148 @@
+"""Tests of wiring a temporary profile that loads usage and the agent module of the brand Claude, on a temporary engine root and a temporary home: the issues of each wiring, the hooks in the settings file, the usage settings file, and the hooks and reports run through the entry script on a fixture transcript."""
+
+# IMPORTS ---------------------------------------------------------------- #
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import List
+
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, wire_temporary_profile, wiring_file
+from baseline.features.wiring.wire_profile import WireProfileResult
+from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME
+from baseline.features.modules.declaration import FEATURES_FOLDER_NAME
+from baseline.features.modules.module_code import import_module_file
+from lib.names.names import path_key
+from lib.runs.runs import run_line
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+MODULE_FOLDER = Path(__file__).resolve().parents[5]
+FEATURE = "ledger"
+# The module key that the engine keys this module by.
+MODULE_KEY = path_key(MODULE_FOLDER)
+BRAND = "claude"
+FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / FEATURE / "wiring" / BRAND
+SESSION_TRANSCRIPT = FIXTURES / "sess1.jsonl"
+SUBAGENT_TRANSCRIPT = FIXTURES / "sess1" / "subagents" / "agent-a1.jsonl"
+SUBAGENT_META = json.loads(SUBAGENT_TRANSCRIPT.with_name("agent-a1.meta.json").read_text(encoding="utf-8"))
+SESSION_ID = "sess1"
+PROFILE_NAME = "orchard"
+SETTINGS_FILE_NAME = "settings.json"
+TIMEOUT_SECONDS = 30
+
+# VARIABLES ---------------------------------------------------------------- #
+
+USAGE_HOOKS = wiring_file(MODULE_FOLDER, FEATURE, BRAND, "usage_hooks")
+USAGE_HOOKS_SETTINGS_PATH = import_module_file(MODULE_FOLDER / FEATURES_FOLDER_NAME / FEATURE / "usage_settings.py").settings_path(MODULE_KEY)
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def hook_groups(settings: dict, event: str) -> List[dict]:
+    """Give every hook that the settings file runs on an event."""
+    return [hook for group in settings.get("hooks", {}).get(event, []) for hook in group["hooks"]]
+
+# CORE - TESTS ---------------------------------------------------------------- #
+
+
+class UsageWiringTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(os.path.realpath(temporary.name))
+
+    def wire(self, with_agent_module: bool = True) -> WireProfileResult:
+        """Wire a profile that loads this module, and the agent module unless told not to."""
+        modules = [LoadedModule(MODULE_FOLDER)]
+        if with_agent_module:
+            modules.append(LoadedModule(agent_module_folder(BRAND)))
+        wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name=PROFILE_NAME)
+        self.home, self.engine, self.profile = wiring.home, wiring.engine, wiring.profile
+        return wiring.result
+
+    def ledger_folder(self) -> Path:
+        """Give the ledger's folder in the temporary profile's module data."""
+        return self.profile / LOCAL_FOLDER_NAME / MODULE_DATA_FOLDER_NAME / MODULE_KEY
+
+    def run_command(self, result: WireProfileResult, command: str, stdin: str) -> subprocess.CompletedProcess:
+        """Run a command of the wired folder through the entry script of the temporary engine root, in a session with no session variable."""
+        environment = {"HOME": str(self.home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
+        return subprocess.run(["bash", "-c", command], input=stdin, capture_output=True, text=True, env=environment, timeout=TIMEOUT_SECONDS)
+
+    def collect(self, result: WireProfileResult, event: dict) -> subprocess.CompletedProcess:
+        """Run the collector's hook command of the turn events on an event's input."""
+        wired = str(result.wired_folder)
+        command = run_line(str(self.engine), wired, MODULE_FOLDER, USAGE_HOOKS.COLLECT_SCRIPT, [str(USAGE_HOOKS.LOCK_WAIT_SECONDS)])
+        return self.run_command(result, command, json.dumps(event))
+
+    def ledger_lines(self) -> List[dict]:
+        """Give every line of the ledger in the temporary profile."""
+        return [json.loads(line) for path in sorted(self.ledger_folder().glob("*.jsonl")) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    # The Wiring //
+
+    def test_the_hooks_and_the_usage_settings_are_written_with_no_issue(self) -> None:
+        result = self.wire()
+        self.assertEqual(result.issues.as_dicts(), [])
+        settings = json.loads((result.wired_folder / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))
+        for event in USAGE_HOOKS.BACKGROUND_EVENTS:
+            (hook,) = hook_groups(settings, event)
+            self.assertTrue(hook["async"])
+            self.assertIn(str(result.wired_folder), hook["command"])
+        (session_end,) = hook_groups(settings, USAGE_HOOKS.SESSION_END_EVENT)
+        self.assertNotIn("async", session_end)
+        self.assertLess(USAGE_HOOKS.SESSION_END_LOCK_WAIT_SECONDS, session_end["timeout"])
+        usage = json.loads((result.wired_folder / USAGE_HOOKS_SETTINGS_PATH).read_text(encoding="utf-8"))
+        self.assertEqual(Path(usage["ledger_folder"]), self.ledger_folder())
+        self.assertEqual((usage["profile"], usage["project"]), (PROFILE_NAME, ""))
+        self.assertTrue(Path(usage["transcript_reader"]).is_file())
+
+    def test_without_a_transcript_reader_no_hook_and_no_settings_are_written(self) -> None:
+        result = self.wire(with_agent_module=False)
+        self.assertCountEqual([issue["source"] for issue in result.issues.as_dicts()], [module_source(MODULE_FOLDER)])
+        self.assertFalse((result.wired_folder / USAGE_HOOKS_SETTINGS_PATH).exists())
+
+    # The Hooks And Reports Through The Entry Script //
+
+    def test_no_hook_stops_its_event_when_the_engine_is_gone(self) -> None:
+        result = self.wire()
+        settings = json.loads((result.wired_folder / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))
+        self.engine.rename(self.root / "moved-engine")
+        for event in (USAGE_HOOKS.BACKGROUND_EVENTS[0], USAGE_HOOKS.SESSION_END_EVENT):
+            with self.subTest(event=event):
+                (hook,) = hook_groups(settings, event)
+                done = self.run_command(result, hook["command"], "{}")
+                self.assertEqual((done.returncode, done.stdout), (0, ""))
+                self.assertEqual(done.stderr, "")
+
+    def test_the_hooks_fill_the_ledger_of_the_profile_and_the_report_reads_it(self) -> None:
+        result = self.wire()
+        stop = {"hook_event_name": "Stop", "session_id": SESSION_ID, "transcript_path": str(SESSION_TRANSCRIPT)}
+        ran = self.collect(result, stop)
+        self.assertEqual((ran.returncode, ran.stdout, ran.stderr), (0, "", ""))
+        prompts = self.ledger_lines()
+        self.assertTrue(prompts)
+        self.assertEqual({(line["kind"], line["profile"]) for line in prompts}, {("prompt", PROFILE_NAME)})
+        subagent_stop = dict(stop, hook_event_name="SubagentStop", agent_id="a1", agent_transcript_path=str(SUBAGENT_TRANSCRIPT))
+        self.assertEqual(self.collect(result, subagent_stop).returncode, 0)
+        (worker,) = [line for line in self.ledger_lines() if line["kind"] == "worker"]
+        self.assertEqual((worker["worker"], worker["worker_type"], worker["prompt"]), ("a1", SUBAGENT_META["agentType"], 1))
+        self.assertEqual(self.collect(result, {"hook_event_name": "Stop"}).returncode, 0)
+        report = self.run_command(result, run_line(str(self.engine), result.wired_folder, MODULE_FOLDER, "usage-report"), "")
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertIn("1 sessions", report.stdout)
+        measured = self.run_command(result, run_line(str(self.engine), result.wired_folder, MODULE_FOLDER, "measure-session", ["--session", SESSION_ID]), "")
+        self.assertEqual(measured.returncode, 0, measured.stderr)
+        self.assertIn(f"session {SESSION_ID}", measured.stdout)
+
+
+# EXECUTE ---------------------------------------------------------------- #
+
+if __name__ == "__main__":
+    unittest.main()

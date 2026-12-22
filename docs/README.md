@@ -1,18 +1,27 @@
 # docs
 
-How the engine works and how an architect uses it. In these documents, `<engine>` stands for the engine's folder, and a path to a part of the engine, such as `modules/project-atlas/README.md`, is relative to the engine's folder.
+How the engine works, for the architect who uses and extends it. `baseline/docs/` and `lib/docs/` are for whoever changes the code of the baseline or calls the library.
 
-- `getting-started.md`: the shortest path from a cloned engine to a session, and the next steps.
+In these documents, `<engine>` stands for the engine's folder, and a path to a part of the engine, such as `modules/atlas/README.md`, is relative to it.
+
+Using the engine:
+
+- `getting-started.md`: the shortest path from a clone to a session.
+- `profiles.md`: a profile and its files, its chain, launching, and what the engine writes for it.
+- `project-profiles.md`: a project's profile and a project's own module, and an atlas.
+- `load-order-and-settings.md`: which modules load, their settings, the envs, and how all of them merge.
+- `stock-modules.md`: the modules that come with the engine, and what is lost without each.
+- `upkeep.md`: a later engine version, the doctor, unwiring, moving, and removing.
+
+Extending it:
+
+- `writing-a-module.md`: creating and filling a module of an architect's own, step by step.
+- `modules.md`: a module's folders, `module.json`, features, content-types, and scripts, and how modules meet.
+- `content.md`: items, skills, routing, placeholders, and amendments.
+- `wiring.md`: what wiring code is written against: the phases, the context, the handed forms, the content steps, the wired folder, and wiring issues.
+- `brands.md`: brands of agent, the launch facts, and how another brand is wired.
+
+Behind both:
+
 - `principles.md`: what the engine is for, and the rules of its design.
-- `profiles.md`: a profile, its files, its chain to the engine's own profile, what the engine writes for it, and launching.
-- `project-profiles.md`: a project's profile and a project's own module, how a launcher picks them up, and an atlas.
-- `load-order-and-settings.md`: the load order and the settings of a profile, how each is laid over the one it builds on, and their warnings.
-- `upkeep.md`: an architect's upkeep: a later engine version, moving and removing, the doctor, the stack, and unwiring.
-- `modules.md`: a module, its folders, its `module.json`, and how modules meet.
-- `contributions-and-wiring.md`: what the wiring collects from modules, its phases, and the wired folder.
-- `writing-a-module.md`: creating and writing a module of an architect's own.
-- `brands.md`: brands of agent, which brands the engine wires for, and how another brand is wired.
-- `stock-modules.md`: the modules that come with the engine, and the engine's own profile.
 - `glossary.md`: the terms of these documents.
-
-The engine's library of functions is described in `lib/docs/`, one document per topic.

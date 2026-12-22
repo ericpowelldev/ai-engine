@@ -10,10 +10,9 @@ A quote matches the area's files with white space ignored.
 
 from __future__ import annotations
 
-import argparse
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from lib.audits.areas import Segment, segment_text
 from lib.documents.documents import read_json_document
@@ -251,14 +250,3 @@ def check_gate_files(inventory_file: Path, ledgers: Path) -> Tuple[Optional[Gate
     if problem:
         return None, f"the inventory {inventory_file} {problem}"
     return check_gate(inventory, Path(ledgers))
-
-
-# CORE - COMMAND LINE ---------------------------------------------------------------- #
-
-
-def parse_gate_arguments(program: str, argv: Sequence[str]) -> argparse.Namespace:
-    """Read the command line of a gate script: the inventory file of a run, and its folder of ledgers and verdicts."""
-    parser = argparse.ArgumentParser(prog=program, description="Check the ledgers of an audit run against its inventory.")
-    parser.add_argument("inventory", help="the inventory file of the run")
-    parser.add_argument("ledgers", help="the folder of the ledgers and the verdicts")
-    return parser.parse_args(list(argv))

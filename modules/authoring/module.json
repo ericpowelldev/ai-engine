@@ -1,0 +1,16 @@
+{
+  "name": "authoring",
+  "engine_version": "1.0.0",
+  "features": {
+    "entry": true,
+    "study": true,
+    "doctor": true,
+    "creation": true,
+    "update": true,
+    "engine_words": true
+  },
+  "scripts": {
+    "engine-word": "features/engine_words/scripts/engine_word.py",
+    "pull": "features/update/scripts/pull.py"
+  }
+}

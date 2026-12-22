@@ -1,45 +1,54 @@
 # Maintaining the engine
 
-What is common to maintaining and auditing every part of the engine. The baseline and the library each have a `MAINTENANCE.md` of their own, for what is particular to them, and so does each module. A path here is relative to the engine's folder.
+What is common to maintaining and auditing every part of the engine. The baseline, the library, and each module have a `MAINTENANCE.md` for what is particular to them. A path here is relative to the engine's folder.
+
 ## Tests
 
-Each part of the engine (every module, the baseline, and the library) keeps its tests in one `__tests__/` folder and its fixtures in one `__fixtures__/` folder at the top of the part, each mirroring the part's structure from that level down. A test file is `test_<name>.py`, and no `__tests__/` folder has an `__init__.py`. The tests that check something across the whole engine are in `__tests__/` at the engine's root, with their fixtures in `__fixtures__/` beside it.
+Every module, the baseline, and the library keep their tests in one `__tests__/` folder and their fixtures in one `__fixtures__/` folder, both at the top of the part and both mirroring its folders from there down. The tests of the engine as a whole sit in `__tests__/` at the engine's root, with their fixtures in `__fixtures__/` beside it. A test file is `test_<name>.py`, and no `__tests__/` folder has an `__init__.py`.
 
-From the engine's root, one command runs every test of the engine in one process, from the list of every test file outside a `__fixtures__/` folder:
+Run one test file from the engine's root, under a time limit:
+
+```
+timeout <seconds> python3 -m unittest <path of a test file>
+```
+
+The option `test_timeout_seconds` of `modules/maintenance` is the limit that its audit of tests uses.
+
+One command runs every test in one process, from the list of every test file outside a `__fixtures__/` folder:
 
 ```
 python3 -m unittest $(find . -name 'test_*.py' -not -path '*/__fixtures__/*' | sort)
 ```
 
-`python3 -m unittest <path of a test file>` runs one test file. Run it under a time limit, as `timeout <seconds> python3 -m unittest <path of a test file>`; the option `test_timeout_seconds` of `maintenance-module` holds the limit that its audit of tests uses. Every test file passes alone and in the one process, so a script is always found by its path, never by a bare name.
+Every test file passes alone and in the one process, so a script is always found by its path, never by a bare name.
 
-**Off the machine's own files.** A test that wires or launches uses a temporary home, a temporary engine root of links to the real engine's parts, and only a fake agent program on its path. No test writes the real home folder, a real shell startup file, or the engine's own `.local/`, and no test finds or starts a real agent. The helpers for this are in `baseline/__tests__/` (`baseline/MAINTENANCE.md`).
+**Off the machine's own files.** A test that wires or launches uses a temporary home, a temporary engine root of links to the real engine's parts, and only a fake agent program on its path. No test writes the real home folder, a real shell startup file, or the engine's own `.local/`, and none finds or starts a real agent. The helpers for this are in `baseline/__tests__/` (`baseline/MAINTENANCE.md`).
 
 ## Generated files
 
-- **The table of a module's options**, in a module's `README.md` that holds it between two marker lines, is written by the script `options-table` of `maintenance-engine`, from the `options` of the module's `module.json`. With `--check`, the script writes nothing and reports a table that differs.
-- **The entry of a version** in `changelog.md` is written by the script `changelog` of `maintenance-engine`, which also records the forms of that version. The owner then writes the entry's brief description in place of its comment line.
+The feature `engine_audit` of `modules/maintenance` has the scripts that write these:
+
+- **The table of a module's options,** in a `README.md` that has it between two marker lines, is written by `options-table` from the `options` of the module's `module.json`. With `--check`, the script writes nothing and reports a table that differs.
+- **The entry of a version** in `changelog.md` is written by `changelog`, which also records the forms of that version. Whoever maintains the engine then writes the entry's brief description in place of its comment line.
 
 ## Forms that others rely on
 
-- **A module's form:** a folder with a `module.json`, whose fields and folders `docs/modules.md` describes. Every module has a `README.md` that says what it is, and a `MAINTENANCE.md` with four parts: how its tests run, which of its files are generated and how, which forms it hands or reads that others rely on, and which parts of the engine's maintenance apply to it. `templates/module/` holds both documents with their parts to fill in.
-- **The forms that modules hand each other** are in `lib/forms/` (`lib/MAINTENANCE.md`). **The forms that the baseline defines,** such as the launch facts and a connector's context, are in `baseline/MAINTENANCE.md`.
-- **The engine's forms of a version:** the form of the `options` and of the `content_types` of each module, its keys and the type of each value.
+- **A module's form:** a folder with a `module.json`, whose fields and folders `docs/modules.md` describes. Every module of the engine has a `README.md` that says what it is, and a `MAINTENANCE.md` with four parts: how its tests run, which of its files are generated and how, which forms it hands or reads that others rely on, and which parts of the engine's maintenance apply to it. `templates/module/` holds both documents with their parts to fill in.
+- **The handed forms** between modules are in `lib/forms/` (`lib/MAINTENANCE.md`). **The baseline's forms,** such as the launch facts and a connector's context, are in `baseline/MAINTENANCE.md`.
+- **The forms of a version:** the keys of the `options`, `features`, and `content_types` of each module with the type of each value, and the forms that the code states (`modules/maintenance/docs/version-forms.md`).
 
 ## The engine's maintenance
 
-The engine's versions and changelog, its sweep, and its standards are in `modules/maintenance-engine/MAINTENANCE.md`.
+`modules/maintenance/MAINTENANCE.md` gives the engine's versions, its changelog, and its sweep. The skill `engine-standards` of the same module states how the engine's files, code, documents, and tests are written.
 
 ## Auditing
 
-An audit reads a module, or the engine, in full and judges it, in two parts: scripted audits that find candidate problems mechanically, and readers who answer a list of questions with quoted evidence, with a second reader who checks their findings and a gate that refuses the report until the reading is proven. An audit changes nothing: each fix is decided after its report.
+An audit reads a module, or the engine, in full and judges it, in two parts: scripted audits find candidate problems mechanically, and readers answer a list of questions with quoted evidence, with a second reader who checks their findings and a gate that refuses the report until the reading is proven. An audit changes nothing: each fix is decided after its report.
 
-- **Audit items.** A module's questions are its audit items, a list in its `audit/items.json`, each with a `name`, a `question`, and the `evidence` that answers it. A module without the file has none. `lib/forms/audit_items.py` defines the form, and `__tests__/test_audit_items.py` checks every module's items against it.
-- **A module.** The stock module `maintenance-module` audits one module, whichever it is, through its procedure `audit-module`, which the architect starts with the module to audit. Its documents say which audit items judge a module.
-- **The engine.** The stock module `maintenance-engine` audits the engine as a whole (`modules/maintenance-engine/docs/audit.md`). It is off in the engine's own profile. A profile turns it on with one line in its `load-order.json`:
+- **Audit items.** A module's questions are in its `audit/items.json`, in the form that `lib/forms/forms.md` gives. A module without the file has none. `__tests__/test_audit_items.py` checks every module's items against the form.
+- **A module.** The skill `audit-module` of `modules/maintenance` audits one module, whichever it is. Only the architect starts it, with the module to audit. The module's documents say which audit items judge a module.
+- **The engine.** The skill `audit-engine` of the same module audits the engine as a whole. Its feature `engine_audit` is off by default, and a profile turns it on with one entry in its `load-order.json`:
 
 ```json
-{ "path": "engine:modules/maintenance-engine", "enabled": true }
+{ "path": "engine:modules/maintenance", "options": { "features": { "engine_audit": true } } }
 ```
-
-`docs/load-order-and-settings.md` says how such a line is laid over the inherited load order.

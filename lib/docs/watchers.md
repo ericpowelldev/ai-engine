@@ -1,6 +1,6 @@
 # Watchers
 
-A watcher is a Python file with `watch(event, wired_folder, module_key, clock)`, which gives a message or nothing. A module's wiring makes the brand's agent run it in the background at an event, through the brand's wake adapter, which passes the message to the session and wakes it. `lib/sessions/watchers.py` runs a watcher and wires one. This document states what every watcher shares; a module's own document states what differs.
+A watcher is a Python file of a module with `watch(event, wired_folder, module_key, clock)`, which gives a message or nothing. A module's wiring makes the brand's agent run it in the background at an event, through the brand's wake adapter, which passes the message to the session and wakes it. `lib/sessions/watchers.py` runs a watcher and wires one. `run_watcher` loads the file with the function it is given, `load_file`, which loads it inside its module's package, so that its relative imports work; a wake adapter hands it `import_module_file` of the baseline. This document states what every watcher shares; a module's own document states what differs.
 
 ## What the wiring needs
 

@@ -22,6 +22,13 @@ class AuditItemsTest(unittest.TestCase):
         self.assertEqual(len(problems), 2)
         self.assertEqual(audit_items_of({"name": "n"}), ([], ["the audit items are not a list"]))
 
+    def test_an_item_may_state_the_one_target_that_it_judges(self) -> None:
+        item = {"name": "n", "question": "q?", "evidence": "quotes"}
+        items, problems = audit_items_of([{**item, "target": "module"}, {**item, "target": "engine"}, {**item, "target": "profile"}])
+        self.assertEqual([kept["target"] for kept in items], ["module", "engine"])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("target", problems[0])
+
     def test_a_module_s_items_file_is_read_and_a_missing_one_gives_none(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             module = Path(folder)

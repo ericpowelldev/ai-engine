@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import tempfile
@@ -11,6 +12,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from baseline.features.issues.issues import Issues
+from baseline.features.profiles.load_order import lay_over_list, read_load_order_file
+from baseline.file_names import MODULE_FILE_NAME
 from lib.names.names import PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_file_path, path_hash, path_key, real_path, same_folder, stays_inside
 
 # CORE - NAMES TESTS ---------------------------------------------------------------- #
@@ -121,6 +125,54 @@ class PathKeyTest(unittest.TestCase):
     def test_the_home_folder_is_expanded(self) -> None:
         with mock.patch.dict(os.environ, {"HOME": str(self.root), "USERPROFILE": str(self.root)}):
             self.assertEqual(real_path("~/notes"), real_path(self.root / "notes"))
+
+
+class OtherSpellingTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(os.path.realpath(temporary.name))
+        self.folder = self.root / "Seed Library"
+        self.folder.mkdir()
+        self.other = self.root / "sEED lIBRARY"
+        self.ignores_case = self.other.exists()
+
+    def test_the_spelling_on_disk_is_kept_as_it_is(self) -> None:
+        self.assertEqual(real_path(self.folder), os.path.normcase(str(self.folder)))
+        self.assertEqual(real_path(self.folder / "New" / "Leaf"), os.path.normcase(str(self.folder / "New" / "Leaf")))
+
+    def test_two_spellings_give_one_key_only_where_the_disk_ignores_case(self) -> None:
+        self.assertEqual(path_key(self.other) == path_key(self.folder), self.ignores_case)
+        self.assertEqual(same_folder(self.other, self.folder), self.ignores_case)
+        self.assertEqual(is_inside(self.other / "leaf", self.folder), self.ignores_case)
+
+    def test_the_part_that_exists_takes_the_spelling_on_disk_and_the_rest_stays_as_typed(self) -> None:
+        if not self.ignores_case:
+            self.skipTest("the disk tells cases apart")
+        self.assertEqual(real_path(self.other / "New" / "Leaf"), real_path(self.folder / "New" / "Leaf"))
+
+    def test_a_file_with_two_names_keeps_the_name_it_is_reached_by(self) -> None:
+        first, second = self.folder / "First.txt", self.root / "Second.txt"
+        first.write_text("x", encoding="utf-8")
+        os.link(first, second)
+        self.assertEqual([real_path(path) for path in (first, second)], [os.path.normcase(str(path)) for path in (first, second)])
+
+    def test_a_folder_that_cannot_be_opened_keeps_its_name_as_typed(self) -> None:
+        self.folder.chmod(0)
+        self.addCleanup(self.folder.chmod, 0o700)
+        self.assertEqual(real_path(self.folder), os.path.normcase(str(self.folder)))
+
+    def test_a_load_order_entry_in_another_spelling_turns_the_module_off(self) -> None:
+        if not self.ignores_case:
+            self.skipTest("the disk tells cases apart")
+        (self.folder / MODULE_FILE_NAME).write_text("{}", encoding="utf-8")
+        issues = Issues()
+        entries = []
+        for name, modules in (("first.json", [{"path": str(self.folder)}]), ("second.json", [{"path": str(self.other), "enabled": False}])):
+            file = self.root / name
+            file.write_text(json.dumps({"modules": modules}), encoding="utf-8")
+            entries = lay_over_list(entries, read_load_order_file(str(file), str(self.root), str(self.root), issues), issues)
+        self.assertEqual([entry.enabled for entry in entries], [False])
 
 
 class StaysInsideTest(unittest.TestCase):

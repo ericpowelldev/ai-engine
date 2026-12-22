@@ -12,11 +12,14 @@ from lib.names.names import is_valid_path_name
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The form of the name of a handed procedure or piece: letters, digits, hyphens, and underscores, which every file system takes as a folder or a file name.
+# The form of the name of a handed skill: letters, digits, hyphens, and underscores, which every file system takes as a folder or a file name.
 NAME_FORM = re.compile(r"[A-Za-z0-9_-]+")
 
 # The optional field of a handed text that gives the absolute folder of the module that brought the text, when another module hands it.
 MODULE_FOLDER_FIELD = "module_folder"
+
+# The optional field of a handed skill that gives the absolute folder of the item it comes from.
+FOLDER_FIELD = "folder"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -56,19 +59,15 @@ def optional_text_problem(value: Any, key: str) -> Optional[str]:
     return None
 
 
-def module_folder_problem(value: Any) -> Optional[str]:
-    """Return what is wrong when the optional field `module_folder` of an object is present and is no absolute path, or None. Whether it is a loaded module's folder is for the baseline to say."""
-    problem = optional_text_problem(value, MODULE_FOLDER_FIELD)
-    if problem is None and MODULE_FOLDER_FIELD in value and not os.path.isabs(value[MODULE_FOLDER_FIELD]):
-        return f"the value's {MODULE_FOLDER_FIELD} is not an absolute path"
+def folder_problem(value: Any, key: str) -> Optional[str]:
+    """Return what is wrong when an optional field of an object is present and is no absolute path, or None. Whether a module's folder is a loaded one is for the baseline to say."""
+    problem = optional_text_problem(value, key)
+    if problem is None and key in value:
+        if "\0" in value[key]:
+            return f"the value's {key} holds a NUL character"
+        if not os.path.isabs(value[key]):
+            return f"the value's {key} is not an absolute path"
     return problem
-
-
-def add_module_folder(value: dict, module_folder: Optional[str]) -> dict:
-    """Give a handed value with the folder of the module that brought its text, when it is given."""
-    if module_folder is not None:
-        value[MODULE_FOLDER_FIELD] = module_folder
-    return value
 
 
 def text_fields_problem(value: Any, keys: Sequence[str]) -> Optional[str]:

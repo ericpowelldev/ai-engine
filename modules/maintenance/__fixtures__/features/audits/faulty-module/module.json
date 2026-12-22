@@ -1,0 +1,17 @@
+{
+  "name": "faulty-module",
+  "engine_version": "1.0.0",
+  "type": "content",
+  "options": {
+    "give_up_seconds": 60,
+    "loaves": 4
+  },
+  "features": {
+    "checked": true,
+    "empty": true,
+    "weights": true
+  },
+  "scripts": {
+    "absent": "features/weights/scripts/absent.py"
+  }
+}

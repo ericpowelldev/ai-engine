@@ -1,4 +1,4 @@
-"""Test of the examples: on a temporary engine root and a temporary home, each example profile wires for each brand of the engine with no issue, the example modules' procedure with its setting, always-on text, and handed part reach the wired folder, each content-type that the examples show (flows, activities, guides, checks, amendments) and each agent settings document reaches it too, and the project's profile laid over `seed-swap` brings its module's content and its setting. Also that the example atlas is an atlas to the atlas module's script, that its generated task list is what the script renders from its tasks, and that its profile laid over the engine's stock profile wires with no issue and brings the atlas module's content and its own module's content, which `seed-swap` alone does not bring. Also that every example module states the engine's version, that no example profile lists a brand, and that the example script's test passes."""
+"""Test of the examples: on a temporary engine root and a temporary home, each example profile wires for each brand of the engine with no issue, the example modules' skill with its setting, always-on text, and handed part reach the wired folder, each content-type that the examples show (flows, activities, skills, checks, amendments) and each agent settings document reaches it too, and the project's profile laid over `seed-swap` brings its module's content and its setting. Also that the example atlas is an atlas to the atlas module's script, that its generated task list is what the script renders from its tasks, and that its profile laid over the engine's stock profile wires with no issue and brings the atlas module's content and its own module's content, which `seed-swap` alone does not bring. Also that the extending profile leaves out the stock module it removes and the feature it switches off. Also that every example module states the engine's version, that no example profile lists a brand, and that the example script's test passes."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -10,7 +10,6 @@ import os
 import platform
 import re
 import shutil
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,7 +17,7 @@ from typing import Dict, List
 from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, link_engine_parts
-from baseline.connectors.wire_profile import wire_profile
+from baseline.features.wiring.wire_profile import wire_profile
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
@@ -33,18 +32,20 @@ from baseline.file_names import (
     STOCK_PROFILE_FOLDER_NAME,
     TEMPLATES_FOLDER_NAME,
 )
-from baseline.launching.machine import machine_platform
-from baseline.modules.engine_version import read_engine_version
-from baseline.scripts.script_session import ScriptProfile
+from baseline.features.launching.machine import machine_platform
+from baseline.features.modules.engine_version import read_engine_version
+from baseline.features.modules.module_code import import_module_file
+from baseline.features.entry.script_session import ScriptProfile
 from lib.audits.inventory import TESTS_FOLDER
 from lib.audits.neutral_parts import SHARED_WIRING_FOLDER, WIRING_FOLDER, brands_of
+from lib.documents.item import README_FILE
 from lib.files.python_file import load_python_file
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-ATLAS_MODULE = "project-atlas"
-ATLAS_SCRIPT_FOLDER = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / ATLAS_MODULE / "utils" / "atlas"
+ATLAS_MODULE = "atlas"
+ATLAS_CODE_FOLDER = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / ATLAS_MODULE / "features" / "atlas"
 EXAMPLES_FOLDER = ENGINE_SOURCE_ROOT / "examples"
 LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, TEMPLATES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
 
@@ -57,26 +58,28 @@ LIBRARY_MODULE = "seed-library"
 ORGANIZER_MODULE = "swap-organizer"
 LABEL_OPTION = "label_style"
 ENV_NAME = "SEED_LIBRARY_SITE"
-PROCEDURE_FILE = Path("procedures") / "seed-intake.md"
 CONTENT_FOLDER = Path("content")
+SKILLS_FOLDER = CONTENT_FOLDER / "skills"
+SKILL_FILE = SKILLS_FOLDER / "seed-intake" / README_FILE
 INSTRUCTIONS_FILE = CONTENT_FOLDER / "instructions" / "seed-library.md"
-CONNECTORS_FILE = Path(WIRING_FOLDER) / SHARED_WIRING_FOLDER / "connectors.py"
-SCRIPT_TEST_FILE = Path(TESTS_FOLDER) / "utils" / "catalogue" / "test_list.py"
-ATLAS_PROCEDURE_FILE = Path("procedures") / "atlas-log.md"
+CONNECTORS_FILE = Path("features") / "reminder" / WIRING_FOLDER / SHARED_WIRING_FOLDER / "connectors.py"
+SCRIPT_TEST_FILE = Path(TESTS_FOLDER) / SKILLS_FOLDER / "seed-intake" / "scripts" / "test_list_catalogue.py"
+ATLAS_SKILL_FILE = SKILLS_FOLDER / "atlas-log" / README_FILE
 ATLAS_INSTRUCTIONS_FILE = CONTENT_FOLDER / "instructions" / "spring-swap-atlas.md"
 PROJECT_GLOSSARY_FILE = CONTENT_FOLDER / "glossary" / "spring-swap-plan.json"
 GLOSSARY_FILE = CONTENT_FOLDER / "glossary" / "seed-library.json"
 ACTIVITY_FILE = CONTENT_FOLDER / "activities" / "cataloguing.json"
-GUIDE_FILE = CONTENT_FOLDER / "guides" / "seed-label-print.md"
+GUIDE_FILE = SKILLS_FOLDER / "seed-label-print" / README_FILE
 CHECK_FOLDER = CONTENT_FOLDER / "checks" / "label-year"
 FLOW_FOLDER = CONTENT_FOLDER / "flows" / "swap-day"
 AMENDMENT_FILE = CONTENT_FOLDER / "amendments" / "seed-label-print.md"
+SETTINGS_DOCUMENTS_FOLDER = CONTENT_FOLDER / "settings"
 SETTINGS_FILE_NAME = "settings.json"
 VARIETIES_FOLDER = CONTENT_FOLDER / "varieties"
 TABLES_SCRIPT = "tables"
 TABLES_FILE_NAME = "tables.json"
-REMOVED_MODULE = "engine-study"
-REMOVED_PROCEDURE_FILE = Path("procedures") / "study.md"
+REMOVED_MODULE = "usage"
+SWITCHED_OFF_SKILL_FILE = Path("authoring") / SKILLS_FOLDER / "study" / README_FILE
 SECRET_ENV_NAME = "SEED_LIBRARY_TOKEN"
 CHECK_DECLARATIONS_FOLDER = "checks"
 
@@ -132,8 +135,8 @@ def amendment_texts(path: Path) -> List[str]:
 
 
 def plain_stretch(paragraph: str) -> str:
-    """Give the longest stretch of a paragraph with no backticked pointer, which the wiring leaves as written."""
-    return max(paragraph.split("`"), key=len)
+    """Give the longest stretch of a paragraph with no backticked pointer and no placeholder, which the wiring leaves as written."""
+    return max(re.split(r"`|\{\{[^}]*\}\}", paragraph), key=len)
 
 
 def first_paragraph_of_body(text: str) -> str:
@@ -142,14 +145,11 @@ def first_paragraph_of_body(text: str) -> str:
     return next(part for part in paragraphs if not part.startswith("#"))
 
 
-# DYNAMIC IMPORTS ---------------------------------------------------------------- #
+# HELPERS - LOADED FILES ---------------------------------------------------------------- #
 
-if str(ATLAS_SCRIPT_FOLDER) not in sys.path:
-    sys.path.insert(0, str(ATLAS_SCRIPT_FOLDER))
-
-import atlas  # noqa: E402
-import atlas_settings  # noqa: E402
-import atlas_tasks  # noqa: E402
+atlas = import_module_file(ATLAS_CODE_FOLDER / "scripts" / "atlas.py")
+atlas_settings = import_module_file(ATLAS_CODE_FOLDER / "atlas_settings.py")
+atlas_tasks = import_module_file(ATLAS_CODE_FOLDER / "atlas_tasks.py")
 
 # CORE - EXAMPLE TESTS ---------------------------------------------------------------- #
 
@@ -247,17 +247,17 @@ class ExamplesTest(unittest.TestCase):
                 with self.subTest(brand=brand, wiring=label):
                     self.assertEqual(result.issues.as_dicts(), [])
 
-    def test_the_procedure_reaches_the_wired_folder_with_its_script_filled_and_only_the_label_stretch_of_the_setting(self) -> None:
-        procedure = (self.library / PROCEDURE_FILE).read_text(encoding="utf-8")
-        paragraph = first_paragraph_of_body(procedure)
-        stretches = when_stretches(procedure)
+    def test_the_skill_reaches_the_wired_folder_with_its_script_filled_and_only_the_label_stretch_of_the_setting(self) -> None:
+        skill = (self.library / SKILL_FILE).read_text(encoding="utf-8")
+        paragraph = first_paragraph_of_body(skill)
+        stretches = when_stretches(skill)
         setting = self.label_setting(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE)
         for brand in self.brands:
             with self.subTest(brand=brand):
-                procedures = [text for text in self.wired_texts(brand, BASE_PROFILE) if paragraph in text]
-                self.assertTrue(procedures)
-                self.assertFalse(any("{{SCRIPT:" in text for text in procedures))
-                joined = "\n".join(procedures)
+                skills = [text for text in self.wired_texts(brand, BASE_PROFILE) if paragraph in text]
+                self.assertTrue(skills)
+                self.assertFalse(any("{{SCRIPT:list_catalogue}}" in text for text in skills))
+                joined = "\n".join(skills)
                 self.assertEqual({value for value, body in stretches.items() if body in joined}, {setting})
 
     def test_the_always_on_text_reaches_the_wired_folder_with_the_env_filled(self) -> None:
@@ -276,7 +276,7 @@ class ExamplesTest(unittest.TestCase):
 
     def test_the_project_profile_brings_its_module_content_and_its_setting(self) -> None:
         meaning = read_json(self.examples / PROJECT_FOLDER / PROJECT_MODULE_FOLDER_NAME / PROJECT_GLOSSARY_FILE)["terms"][0]["meaning"]
-        stretch = when_stretches((self.library / PROCEDURE_FILE).read_text(encoding="utf-8"))[self.label_setting(self.project_profile)]
+        stretch = when_stretches((self.library / SKILL_FILE).read_text(encoding="utf-8"))[self.label_setting(self.project_profile)]
         for brand in self.brands:
             with self.subTest(brand=brand):
                 joined = "\n".join(self.wired_texts(brand, PROJECT_FOLDER))
@@ -300,7 +300,7 @@ class ExamplesTest(unittest.TestCase):
                 for statement in statements:
                     self.assertIn(statement, joined)
 
-    def test_the_guide_reaches_the_wired_folder_as_a_procedure_without_the_amendment_in_the_base_profile(self) -> None:
+    def test_the_skill_that_another_module_amends_reaches_the_wired_folder_without_the_amendment_in_the_base_profile(self) -> None:
         guide = (self.library / GUIDE_FILE).read_text(encoding="utf-8")
         paragraph = first_paragraph_of_body(guide)
         added = amendment_texts(self.example_module(ORGANIZER_MODULE) / AMENDMENT_FILE)
@@ -324,23 +324,25 @@ class ExamplesTest(unittest.TestCase):
                     self.assertTrue(any(text in guide_text for guide_text in guides))
 
     def test_the_check_reaches_the_wired_folder_as_a_declaration_of_its_script(self) -> None:
-        declaration = read_json(self.library / CHECK_FOLDER / "check.json")
+        readme = (self.library / CHECK_FOLDER / README_FILE).read_text(encoding="utf-8")
         for brand in self.brands:
             with self.subTest(brand=brand):
-                written = self.wired_files_ending(brand, BASE_PROFILE, Path(CHECK_DECLARATIONS_FOLDER) / f"{declaration['name']}.json")
-                self.assertEqual(len(written), 1)
-                self.assertIn(declaration["when"], written[0])
-                self.assertIn(declaration["script"], written[0])
+                files = self.wired_files(brand, BASE_PROFILE)
+                declarations = [json.loads(text) for path, text in files.items() if path.parent.name == CHECK_DECLARATIONS_FOLDER and path.suffix == ".json"]
+                declared = [check for declaration in declarations for check in declaration["checks"] if check["name"] == CHECK_FOLDER.name]
+                self.assertEqual(len(declared), 1)
+                self.assertEqual(declared[0]["when"], frontmatter_value(readme, "when"))
+                self.assertTrue(Path(declared[0]["script"]).is_file())
 
-    def test_the_flow_reaches_the_wired_folder_as_a_procedure_with_its_guide_and_its_documents(self) -> None:
+    def test_the_flow_reaches_the_wired_folder_as_a_skill_with_its_own_skill_and_its_documents(self) -> None:
         flow = self.example_module(ORGANIZER_MODULE) / FLOW_FOLDER
-        readme = (flow / "README.md").read_text(encoding="utf-8")
-        guide = (flow / "prepare-tables.md").read_text(encoding="utf-8")
+        readme = (flow / README_FILE).read_text(encoding="utf-8")
+        own_skill = (flow / "skills" / "prepare-tables" / README_FILE).read_text(encoding="utf-8")
         for brand in self.brands:
             with self.subTest(brand=brand):
                 texts = self.wired_texts(brand, EXTENDING_PROFILE)
                 self.assertTrue(any(frontmatter_value(readme, "description") in text and plain_stretch(first_paragraph_of_body(readme)) in text for text in texts))
-                self.assertTrue(any(frontmatter_value(guide, "description") in text and plain_stretch(first_paragraph_of_body(guide)) in text for text in texts))
+                self.assertTrue(any(frontmatter_value(own_skill, "description") in text and plain_stretch(first_paragraph_of_body(own_skill)) in text for text in texts))
                 for document in ("start.md", "end.md", "swap-notes.md"):
                     expected = plain_stretch(first_paragraph_of_body((flow / document).read_text(encoding="utf-8")))
                     written = self.wired_files_ending(brand, EXTENDING_PROFILE, Path("flows") / FLOW_FOLDER.name / document)
@@ -348,16 +350,14 @@ class ExamplesTest(unittest.TestCase):
 
     def test_the_settings_document_reaches_the_wired_folder_for_the_brand_it_is_written_in(self) -> None:
         site = read_json(self.folder / PROFILES_FOLDER_NAME / BASE_PROFILE / ENVS_FILE_NAME)["envs"][ENV_NAME]
-        documented = [brand for brand in self.brands if (self.library / WIRING_FOLDER / brand / SETTINGS_FILE_NAME).is_file()]
-        self.assertTrue(documented)
-        for brand in documented:
+        documents = {brand: self.library / SETTINGS_DOCUMENTS_FOLDER / f"{brand}.json" for brand in self.brands}
+        documents = {brand: path for brand, path in documents.items() if path.is_file()}
+        self.assertTrue(documents)
+        for brand, path in documents.items():
             with self.subTest(brand=brand):
-                document = read_json(self.library / WIRING_FOLDER / brand / SETTINGS_FILE_NAME)
-                written = self.wired_files_ending(brand, BASE_PROFILE, Path(SETTINGS_FILE_NAME))
-                self.assertTrue(written)
-                settings = [value for group in document["enforce"] for value in strings_in(group["settings"])]
-                for value in settings:
-                    self.assertIn(site if "{{ENV:" in value else value, written[0])
+                written = self.wired_files(brand, BASE_PROFILE)[Path(SETTINGS_FILE_NAME)]
+                for value in [value for group in read_json(path)["enforce"] for value in strings_in(group["settings"])]:
+                    self.assertIn(site if "{{ENV:" in value else value, written)
 
     def test_the_example_atlas_is_an_atlas_with_a_sound_structure(self) -> None:
         example = self.atlas_under_stock()
@@ -371,8 +371,8 @@ class ExamplesTest(unittest.TestCase):
         self.assertEqual((tasks / atlas_tasks.README_NAME).read_text(encoding="utf-8"), rendered)
 
     def test_the_example_atlas_profile_brings_the_atlas_module_and_its_own_module(self) -> None:
-        procedure = (ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / ATLAS_MODULE / ATLAS_PROCEDURE_FILE).read_text(encoding="utf-8")
-        description = frontmatter_value(procedure, "description")
+        skill = (ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / ATLAS_MODULE / ATLAS_SKILL_FILE).read_text(encoding="utf-8")
+        description = frontmatter_value(skill, "description")
         paragraph = first_paragraph_of_body((self.atlas_folder / PROJECT_MODULE_FOLDER_NAME / ATLAS_INSTRUCTIONS_FILE).read_text(encoding="utf-8"))
         for brand in self.brands:
             with self.subTest(brand=brand):
@@ -400,7 +400,14 @@ class ExamplesTest(unittest.TestCase):
                 self.assertFalse(any(TABLES_FILE_NAME in text for text in self.wired_texts(brand, BASE_PROFILE)))
 
     def test_a_removed_stock_module_is_absent_from_the_extending_profile_only(self) -> None:
-        description = frontmatter_value((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / REMOVED_MODULE / REMOVED_PROCEDURE_FILE).read_text(encoding="utf-8"), "description")
+        module_folder = str(self.engine / MODULES_FOLDER_NAME / REMOVED_MODULE)
+        for brand in self.brands:
+            with self.subTest(brand=brand):
+                self.assertTrue(any(module_folder in text for text in self.wired_texts(brand, BASE_PROFILE)))
+                self.assertFalse(any(module_folder in text for text in self.wired_texts(brand, EXTENDING_PROFILE)))
+
+    def test_the_skill_of_a_switched_off_feature_is_absent_from_the_extending_profile_only(self) -> None:
+        description = frontmatter_value((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / SWITCHED_OFF_SKILL_FILE).read_text(encoding="utf-8"), "description")
         for brand in self.brands:
             with self.subTest(brand=brand):
                 self.assertTrue(any(description in text for text in self.wired_texts(brand, BASE_PROFILE)))

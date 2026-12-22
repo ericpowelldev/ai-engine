@@ -10,4 +10,5 @@ class Handed:
         self.values = values
 
     def get(self, name: str):
+        """Give the values handed under a name."""
         return self.values.get(name, [])

@@ -1,9 +1,0 @@
-{
-  "name": "content-lookup",
-  "engine_version": "1.0.0",
-  "options": {},
-  "content_types": [],
-  "scripts": {
-    "lookup": "utils/lookup/lookup.py"
-  }
-}

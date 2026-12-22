@@ -5,4 +5,4 @@ The starting points of a new profile and of a new module. The engine's creating 
 - `profile/` is copied into a new profile's folder.
 - `module/` is copied into a new module's folder.
 
-The calls that copy them, with their options, are in `baseline/docs/creating.md`.
+The calls that copy them, with their options, are in `docs/getting-started.md` and `docs/writing-a-module.md`.

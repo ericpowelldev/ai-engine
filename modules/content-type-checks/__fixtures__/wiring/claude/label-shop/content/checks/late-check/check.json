@@ -1,7 +1,0 @@
-{
-  "name": "late-check",
-  "when": "at_midnight",
-  "on_finding": "warns",
-  "script": "check.py",
-  "enabled": false
-}

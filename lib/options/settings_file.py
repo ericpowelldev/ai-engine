@@ -35,6 +35,23 @@ class CheckedOptions:
 STATE_FOLDER_KEY = "state_folder"
 TRANSCRIPT_READER_KEY = "transcript_reader"
 
+# CORE - OPTION ISSUES ---------------------------------------------------------------- #
+
+
+def add_issue(context, message: str) -> None:
+    """Add a wiring issue of the module of a connector's context."""
+    context.issues.add(context.issues.module_source(context.module_key), message)
+
+
+def read_options(context, checks: Mapping[str, OptionCheck], reports: bool = True) -> Dict[str, Any]:
+    """Give the checked options in effect, adding each problem as the module's issue. A connector that shares its options with another reports only once, by `reports`."""
+    checked = check_options(context.options, checks, context.option_defaults)
+    if reports:
+        for problem in checked.problems:
+            add_issue(context, problem)
+    return checked.values
+
+
 # CORE - OPTION SETTINGS FILE ---------------------------------------------------------------- #
 
 

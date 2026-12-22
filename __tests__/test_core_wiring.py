@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import importlib
 import json
 import os
 import platform
@@ -14,11 +13,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Dict, List, Optional
+from types import ModuleType
+from typing import Dict, Optional
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, stock_brand, write_program
-from baseline.connectors.wiring_load import PHASE_HAND, load_wiring
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, stock_brand, wiring_file, write_program
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_BIN_FOLDER_NAME,
@@ -36,15 +34,15 @@ from baseline.file_names import (
     WIRED_FOLDER_NAME,
     WIRING_LOG_FILE_NAME,
 )
-from baseline.issues.issues import Issues
-from baseline.launching.launchers import path_lines
-from baseline.launching.machine import machine_platform
-from baseline.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
-from baseline.profiles.known import list_known_profiles
-from baseline.profiles.resolve import resolve_profile_folder
-from baseline.wired_folder.location import wired_folder_of
-from baseline.wired_folder.log import read_log
-from baseline.wired_folder.places import read_places
+from baseline.features.issues.issues import Issues
+from baseline.features.launching.launchers import path_lines
+from baseline.features.launching.machine import machine_platform
+from baseline.features.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
+from baseline.features.profiles.known import list_known_profiles
+from baseline.features.profiles.resolve import resolve_profile_folder
+from baseline.features.wired_folder.location import wired_folder_of
+from baseline.features.wired_folder.log import read_log
+from baseline.features.wired_folder.places import read_places
 from lib.names.names import path_key
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
@@ -57,7 +55,7 @@ AGENT_MODULE = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / f"agent-{BRAND}"
 FIXTURE_MODULE = Path(__file__).resolve().parents[1] / "__fixtures__" / "core" / "kitchen"
 LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
 STARTUP_TEXT_BEFORE = "# a line of the architect's own\nexport GREETING=hello\n"
-PROCEDURE_NAME = "close-till"
+SKILL_NAME = "close-till"
 PIECE_NAME = "bread"
 TIMEOUT_SECONDS = 60
 
@@ -68,23 +66,18 @@ PYTHON_WRAPPER = '#!/bin/sh\nexec "{python}" "$@"\n'
 # HELPERS ---------------------------------------------------------------- #
 
 
-def agent_wiring_files(*names: str) -> List[object]:
-    """Import files of the brand's wiring of the agent module as the loader imports its connectors file, so that their relative imports work, writing no bytecode into the module's folder."""
-    writes_bytecode = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        wirings = load_wiring([SimpleNamespace(key=AGENT_MODULE.name, folder=str(AGENT_MODULE))], BRAND, Issues())
-        package = wirings[0].connectors[PHASE_HAND][0].function.__module__.rpartition(".")[0]
-        return [importlib.import_module(f"{package}.{name}") for name in names]
-    finally:
-        sys.dont_write_bytecode = writes_bytecode
+def agent_file(feature: str, name: str) -> ModuleType:
+    """Import a file of the brand's wiring of a feature of the agent module."""
+    return wiring_file(AGENT_MODULE, feature, BRAND, name)
 
 
-# VARIABLES ---------------------------------------------------------------- #
+# HELPERS - LOADED FILES ---------------------------------------------------------------- #
 
-LAUNCH_FACTS, PROCEDURE_FILES, ALWAYS_ON_FILE, ON_DEMAND_FILES, SETTINGS_FILE = agent_wiring_files(
-    "launch_facts", "procedure_files", "always_on_file", "on_demand_files", "settings_file"
-)
+LAUNCH_FACTS = agent_file("launching", "connectors")
+ALWAYS_ON_FILE = agent_file("always_on", "always_on_file")
+SETTINGS_FILE = agent_file("settings", "settings_file")
+SKILL_FILES = agent_file("skills", "skill_files")
+SKILL_REFERENCES = agent_file("skills", "skill_references")
 
 # CORE - END-TO-END WIRING TESTS ---------------------------------------------------------------- #
 
@@ -154,7 +147,7 @@ class CoreWiringTest(unittest.TestCase):
     def run_flow(cls) -> None:
         """Create, add the module, wire, launch with and without a known project's profile, and unwire everything, noting what each step left."""
         cls.profile.parent.mkdir()
-        cls.created =cls.run_words("create-profile", "--folder", str(cls.profile), "--name", PROFILE_NAME)
+        cls.created = cls.run_words("create-profile", "--folder", str(cls.profile), "--name", PROFILE_NAME)
         if cls.created.returncode:
             raise AssertionError(f"the profile was not created: {cls.created.stderr}")
         cls.launcher_name = f"{BRAND}-{PROFILE_NAME}"
@@ -205,20 +198,19 @@ class CoreWiringTest(unittest.TestCase):
         self.assertEqual((BRAND, PROFILE_NAME, None), (self.log.brand, self.log.profile, self.log.project_profile))
         self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_FILE_NAME}, set(self.wired_files))
 
-    def test_the_procedure_is_written_and_named_by_its_start_call_in_the_texts(self) -> None:
-        procedure_file = PROCEDURE_FILES.SKILL_PATH.format(name=PROCEDURE_NAME)
-        start_call = PROCEDURE_FILES.SLASH_NAME.format(name=PROCEDURE_NAME)
-        self.assertIn(procedure_file, self.wired_files)
+    def test_the_skill_is_written_and_named_by_its_start_call_in_the_texts(self) -> None:
+        start_call = SKILL_REFERENCES.SLASH_NAME.format(name=SKILL_NAME)
+        self.assertIn(SKILL_FILES.SKILL_PATH.format(name=SKILL_NAME), self.wired_files)
         self.assertIn(start_call, self.wired_texts[ALWAYS_ON_FILE.INSTRUCTION_FILE])
-        self.assertIn(start_call, self.wired_texts[ON_DEMAND_FILES.SKILL_PATH.format(name=PIECE_NAME)])
-        self.assertFalse(any("{{PROCEDURE:" in text for text in self.wired_texts.values()))
+        self.assertIn(start_call, self.wired_texts[SKILL_FILES.SKILL_PATH.format(name=PIECE_NAME)])
+        self.assertFalse(any(f"{{{{SKILL:{SKILL_NAME}}}}}" in text for text in self.wired_texts.values()))
 
     def test_the_always_on_file_holds_the_module_piece(self) -> None:
         self.assertIn("Greet each guest.", self.wired_texts[ALWAYS_ON_FILE.INSTRUCTION_FILE])
 
-    def test_the_piece_on_demand_has_its_body_and_a_pointer_with_its_file_pattern(self) -> None:
-        body = self.wired_texts[ON_DEMAND_FILES.SKILL_PATH.format(name=PIECE_NAME)]
-        pointer = self.wired_texts[ON_DEMAND_FILES.RULE_PATH.format(name=PIECE_NAME)]
+    def test_a_handed_skill_with_file_patterns_has_its_body_and_a_pointer_with_its_pattern(self) -> None:
+        body = self.wired_texts[SKILL_FILES.SKILL_PATH.format(name=PIECE_NAME)]
+        pointer = self.wired_texts[SKILL_FILES.RULE_PATH.format(name=PIECE_NAME)]
         self.assertIn("Bake the bread", body)
         self.assertIn("*.dough", pointer)
         self.assertIn(PIECE_NAME, pointer)

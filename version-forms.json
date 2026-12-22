@@ -2,80 +2,20 @@
   "version": "1.0.0",
   "forms": {
     "options": {
+      "baseline": {
+        "limits": {
+          "amendments": {}
+        },
+        "outside_changes": {
+          "compare": "bool",
+          "ignore": "list"
+        }
+      },
       "agent-claude": {
-        "install_plugins": "bool",
+        "model": "null",
         "plugin_install_seconds": "int"
       },
-      "content-budgets": {
-        "content_type_limits": {},
-        "exempt_procedures": "list",
-        "headroom_percent": "int",
-        "load_limits": {
-          "always_on_chars": "int",
-          "body_chars": "int",
-          "description_chars": "int"
-        }
-      },
-      "content-on-demand": {
-        "file_pointers": "bool",
-        "guard": "bool",
-        "loaded_log": "bool",
-        "loaded_log_keep_days": "int",
-        "pointer_line": "str",
-        "prompt_line": "bool",
-        "prompt_line_text": "str"
-      },
-      "content-outside-changes": {
-        "compare": "bool",
-        "ignore": "list"
-      },
-      "content-scoring": {
-        "admit_from_impact": "int",
-        "probation_days": "int"
-      },
-      "content-type-activities": {
-        "limits": {},
-        "place": "int"
-      },
-      "content-type-amendments": {
-        "limits": {}
-      },
-      "content-type-checks": {
-        "each": {},
-        "timeout_seconds": "int"
-      },
-      "content-type-flows": {
-        "default_flow": "str",
-        "limits": {}
-      },
-      "content-type-glossary": {
-        "limits": {},
-        "see_content_type": "str"
-      },
-      "content-type-guides": {
-        "limits": {}
-      },
-      "content-type-instructions": {
-        "limits": {},
-        "place": "int"
-      },
-      "maintenance-engine": {
-        "area_chars": "int",
-        "tiers": {
-          "reader": "str",
-          "verifier": "str"
-        }
-      },
-      "maintenance-module": {
-        "area_chars": "int",
-        "scripted_audits": {},
-        "test_timeout_seconds": "int",
-        "tiers": {
-          "reader": "str",
-          "verifier": "str"
-        }
-      },
-      "project-atlas": {
+      "atlas": {
         "project": "str",
         "records": {
           "assets": {
@@ -109,93 +49,205 @@
         },
         "statuses": "list"
       },
-      "session-hang-check": {
-        "give_up_seconds": "int",
-        "hang_seconds": "int",
-        "repeat_seconds": "int"
+      "checks": {
+        "each": {},
+        "timeout_seconds": "int"
       },
-      "session-orientation": {
+      "content": {
+        "content_type_limits": {},
+        "exempt_skills": "list",
+        "file_pointers": "bool",
+        "guard": "bool",
+        "headroom_percent": "int",
+        "limits": {
+          "activities": {},
+          "glossary": {},
+          "instructions": {},
+          "skills": {}
+        },
+        "load_limits": {
+          "always_on_chars": "int",
+          "body_chars": "int",
+          "description_chars": "int"
+        },
+        "loaded_log": "bool",
+        "loaded_log_keep_days": "int",
+        "place": {
+          "activities": "int",
+          "instructions": "int"
+        },
+        "pointer_line": "str",
+        "prompt_line": "bool",
+        "prompt_line_text": "str"
+      },
+      "flows": {
+        "default_flow": "str",
+        "limits": {
+          "flows": {}
+        }
+      },
+      "maintenance": {
+        "area_chars": "int",
+        "scripted_audits": {},
+        "test_timeout_seconds": "int",
+        "tiers": {
+          "reader": "str",
+          "verifier": "str"
+        }
+      },
+      "session": {
+        "give_up_seconds": "int",
+        "idle_seconds": "int",
         "part_chars": "int",
         "shown_parts": "list"
       },
-      "session-status-line": {
+      "statusline": {
         "groups": "list"
       },
-      "session-wrap": {
-        "give_up_seconds": "int",
-        "idle_seconds": "int"
-      },
-      "settings-documents": {
-        "model": "null"
-      },
-      "worker-controls": {
+      "workers": {
         "brand_tiers": {},
+        "give_up_seconds": "int",
         "guard": "bool",
+        "hang_seconds": "int",
         "headroom_percent": "int",
         "place": "int",
+        "repeat_seconds": "int",
         "soft_token_limit": "int",
         "soft_token_step": "int",
-        "tier_content_types": {},
+        "tier_content_types": {
+          "lg": "list",
+          "md": "list",
+          "sm": "list",
+          "xl": "list",
+          "xs": "list"
+        },
         "tier_limits": {},
         "turn_limit": "int"
       }
     },
     "content_types": {
-      "content-type-activities": {
-        "activities": {
-          "name": "str",
-          "on_demand": "bool",
-          "path": "str",
-          "validator": "str"
-        }
-      },
-      "content-type-amendments": {
+      "baseline": {
         "amendments": {
+          "feature": "str",
           "name": "str",
-          "on_demand": "bool",
           "path": "str",
           "validator": "str"
         }
       },
-      "content-type-checks": {
+      "checks": {
         "checks": {
           "name": "str",
-          "on_demand": "bool",
           "path": "str",
           "validator": "str"
         }
       },
-      "content-type-flows": {
-        "flows": {
+      "content": {
+        "activities": {
+          "feature": "str",
           "name": "str",
-          "on_demand": "bool",
           "path": "str",
           "validator": "str"
-        }
-      },
-      "content-type-glossary": {
+        },
         "glossary": {
+          "feature": "str",
           "name": "str",
-          "on_demand": "bool",
           "path": "str",
           "validator": "str"
-        }
-      },
-      "content-type-guides": {
-        "guides": {
-          "name": "str",
-          "on_demand": "bool",
-          "path": "str",
-          "validator": "str"
-        }
-      },
-      "content-type-instructions": {
+        },
         "instructions": {
+          "feature": "str",
           "name": "str",
-          "on_demand": "bool",
+          "path": "str",
+          "validator": "str"
+        },
+        "skills": {
+          "feature": "str",
+          "name": "str",
           "path": "str",
           "validator": "str"
         }
+      },
+      "flows": {
+        "flows": {
+          "feature": "str",
+          "name": "str",
+          "path": "str",
+          "validator": "str"
+        }
+      }
+    },
+    "features": {
+      "baseline": {
+        "amendments": "bool",
+        "content": "bool",
+        "creating": "bool",
+        "entry": "bool",
+        "issues": "bool",
+        "launching": "bool",
+        "modules": "bool",
+        "outside_changes": "bool",
+        "placeholders": "bool",
+        "profiles": "bool",
+        "wired_folder": "bool",
+        "wiring": "bool"
+      },
+      "agent-claude": {
+        "addons": "bool",
+        "always_on": "bool",
+        "launching": "bool",
+        "settings": "bool",
+        "skills": "bool",
+        "transcripts": "bool",
+        "waking": "bool"
+      },
+      "atlas": {
+        "atlas": "bool"
+      },
+      "authoring": {
+        "creation": "bool",
+        "doctor": "bool",
+        "engine_words": "bool",
+        "entry": "bool",
+        "study": "bool",
+        "update": "bool"
+      },
+      "checks": {
+        "checks": "bool"
+      },
+      "content": {
+        "activities": "bool",
+        "budgets": "bool",
+        "glossary": "bool",
+        "instructions": "bool",
+        "lookup": "bool",
+        "on_demand": "bool",
+        "skills": "bool"
+      },
+      "flows": {
+        "flows": "bool"
+      },
+      "maintenance": {
+        "audits": "bool",
+        "engine_audit": "bool",
+        "module_audit": "bool"
+      },
+      "session": {
+        "cold_wrap": "bool",
+        "orientation": "bool",
+        "values": "bool",
+        "wrap": "bool"
+      },
+      "statusline": {
+        "limits": "bool",
+        "line": "bool"
+      },
+      "usage": {
+        "ledger": "bool"
+      },
+      "workers": {
+        "hang_check": "bool",
+        "limits": "bool",
+        "tiers": "bool"
       }
     },
     "context": {
@@ -203,7 +255,6 @@
       "brand": "str",
       "connector": "str",
       "content": "RoutedContent",
-      "contributions": "Any",
       "envs": "SessionEnvs",
       "handoffs": "ModuleHandoffs",
       "issues": "Issues",
@@ -218,6 +269,7 @@
       "platform": "str",
       "profile": "ProfileFacts",
       "project_profile": "Optional[ProfileFacts]",
+      "texts": "Optional[SessionTexts]",
       "writer": "ConnectorWriter"
     },
     "entry_documents": {
@@ -237,20 +289,11 @@
     "module": {
       "content_types": "List[dict]",
       "engine_version": "Optional[Version]",
+      "features": "Dict[str, bool]",
       "folder": "Path",
       "name": "str",
       "options": "dict",
       "scripts": "Dict[str, str]"
-    },
-    "procedure": {
-      "body": "str",
-      "brand_keys": "Mapping[str, Mapping[str, Any]]",
-      "description": "str",
-      "input": "Optional[str]",
-      "module": "str",
-      "name": "str",
-      "started_by": "Optional[str]",
-      "text_name": "Optional[str]"
     },
     "profile": {
       "description": "str",
@@ -258,8 +301,24 @@
       "folder": "str",
       "name": "str"
     },
-    "started_by": {
-      "architect": "text"
+    "skill": {
+      "body": "str",
+      "brand_keys": "Mapping[str, Mapping[str, Any]]",
+      "content_type": "str",
+      "description": "str",
+      "filetypes": "Tuple[str, ...]",
+      "folder": "Optional[str]",
+      "input": "Optional[str]",
+      "module": "str",
+      "name": "str",
+      "text_name": "Optional[str]",
+      "triggered_by": "str"
+    },
+    "triggered_by": {
+      "agent": "text",
+      "any": "text",
+      "architect": "text",
+      "skills": "text"
     }
   }
 }

@@ -3,13 +3,16 @@
   "engine_version": "1.0.0",
   "options": {
     "label_style": "plain",
-    "limits": {}
+    "limits": { "varieties": {} }
+  },
+  "features": {
+    "varieties": true,
+    "status": true
   },
   "content_types": [
-    { "name": "varieties", "path": "content/varieties", "on_demand": true, "validator": "utils/varieties/validate.py" }
+    { "name": "varieties", "path": "content/varieties", "validator": "features/varieties/validate.py", "feature": "varieties" }
   ],
   "scripts": {
-    "catalogue": "utils/catalogue/list.py",
-    "status": "wiring/{brand}/status.py"
+    "status": "features/status/wiring/{brand}/status.py"
   }
 }

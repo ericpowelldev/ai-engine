@@ -1,3 +1,0 @@
-# Procedures
-
-- `create-module`, which only the architect starts, with the module's name and what it is for as its input. It settles what the module is for, its name, its folder, and the profile that loads it, confirms them with the architect, and creates the module from the engine's template with the script `engine-word`, as `engine.py run engine:modules/module-creation engine-word create-module --folder <folder> --name <name> [--profile <profile folder>]`. It suggests the folder `<name>/` inside the folder the session started in, and creates nothing before the architect confirms the folder and the name.

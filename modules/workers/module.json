@@ -1,0 +1,33 @@
+{
+  "name": "workers",
+  "engine_version": "1.0.0",
+  "options": {
+    "brand_tiers": {},
+    "give_up_seconds": 21600,
+    "guard": true,
+    "hang_seconds": 600,
+    "headroom_percent": 10,
+    "place": 40,
+    "repeat_seconds": 1800,
+    "soft_token_limit": 100000,
+    "soft_token_step": 50000,
+    "tier_content_types": {
+      "xs": ["activities", "glossary"],
+      "sm": ["activities", "glossary"],
+      "md": ["activities", "glossary"],
+      "lg": ["activities", "glossary"],
+      "xl": ["activities", "glossary"]
+    },
+    "tier_limits": {},
+    "turn_limit": 150
+  },
+  "features": {
+    "tiers": true,
+    "limits": true,
+    "hang_check": true
+  },
+  "scripts": {
+    "guard": "features/limits/wiring/{brand}/guard.py",
+    "limits": "features/limits/wiring/{brand}/limits_hook.py"
+  }
+}

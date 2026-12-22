@@ -16,6 +16,7 @@ Line = Tuple[int, str]
 FENCE = "---"
 INDENT_WIDTH = 2
 LIST_ITEM_MARK = "-"
+BOOLEANS = {"false": False, "true": True}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -26,7 +27,7 @@ def _indent_of(raw: str) -> int:
 
 
 def _value_of(text: str) -> Tuple[Any, Optional[str]]:
-    """Read one value: a quoted text, a list in brackets in JSON's form, or a plain text."""
+    """Read one value: a quoted text, a list in brackets in JSON's form, an unquoted `true` or `false` as a boolean, or a plain text."""
     if text.startswith('"'):
         try:
             value = json.loads(text)
@@ -41,7 +42,7 @@ def _value_of(text: str) -> Tuple[Any, Optional[str]]:
         except ValueError:
             return None, "a list must be in brackets in JSON's form"
         return (value, None) if isinstance(value, list) else (None, "a list must be in brackets in JSON's form")
-    return text, None
+    return BOOLEANS.get(text, text), None
 
 
 def _is_list_item(raw: str) -> bool:

@@ -1,6 +1,7 @@
 {
   "name": "kitchen",
+  "features": { "notes": true, "settings": true },
   "content_types": [
-    { "name": "notes", "path": "content/notes", "on_demand": true, "validator": "utils/notes/validate.py" }
+    { "name": "notes", "path": "content/notes", "validator": "features/notes/validate.py" }
   ]
 }

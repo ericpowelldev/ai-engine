@@ -1,0 +1,6 @@
+{
+  "name": "bakery-day",
+  "engine_version": "1.0.0",
+  "features": { "day": true, "evening": false },
+  "scripts": { "bake": "features/day/scripts/bake.py" }
+}

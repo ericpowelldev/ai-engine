@@ -1,23 +1,21 @@
-"""Helpers shared by the engine's tests: writing files and programs, listing files, the stand-in that refuses the Windows shell, a clock that a test moves, a temporary engine root of links to the real engine, a wiring run of a temporary profile that loads given modules, and the wiring of a procedure that a module amends."""
+"""Helpers shared by the engine's tests: writing files and programs, listing files, the stand-in that refuses the Windows shell, a clock that a test moves, a temporary engine root of links to the real engine, a wiring run of a temporary profile that loads given modules, and the wiring of a skill that a module amends."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-import importlib
-import importlib.util
 import json
 import os
 import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 from typing import Callable, List, Optional, Sequence, Union
 from unittest import mock
 
-from baseline.connectors.wire_profile import WireProfileResult, wire_profile
-from baseline.connectors.wiring_load import SHARED_FOLDER_NAME, load_wiring
+from baseline.features.wiring.wire_profile import WireProfileResult, wire_profile
+from baseline.features.wiring.wiring_load import WIRING_FOLDER_NAME, connectors_file_of
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
@@ -31,8 +29,9 @@ from baseline.file_names import (
     PROFILES_FOLDER_NAME,
     STOCK_PROFILE_FOLDER_NAME,
 )
-from baseline.issues.issues import Issues, module_text
-from lib.audits.neutral_parts import WIRING_FOLDER, brands_of
+from baseline.features.issues.issues import module_text
+from baseline.features.modules.declaration import FEATURES_FOLDER_NAME, FEATURES_KEY
+from baseline.features.modules.module_code import import_module_file
 from lib.names.names import BRAND_MODULE_PREFIX, path_key
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 from lib.sessions.watching import Clock
@@ -103,13 +102,16 @@ WIRING_ENGINE_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FIL
 # The parts of the real engine that a temporary engine root copies and never links, because a wiring writes a profile's `.local/` inside the profile's folder.
 WRITTEN_ENGINE_PARTS = (PROFILES_FOLDER_NAME,)
 DEFAULT_PROFILE_NAME = "notebook"
+
+# The one feature of an agent module that a test writes.
+AGENT_FEATURE = "agent"
 DEFAULT_PLATFORM = "linux"
 
-# The option of a brand's agent module that turns the install of add-ons on or off.
-INSTALL_PLUGINS_OPTION = "install_plugins"
+# The feature of a brand's agent module that installs add-ons.
+ADDONS_FEATURE = "addons"
 
-# The text inside the amendable part of the procedure that `wire_with_wrap_procedure` writes.
-WRAP_PROCEDURE_BODY = "Bring the till sheet up to date."
+# The text inside the amendable part of the skill that `wire_with_skill` brings.
+AMENDED_SKILL_BODY = "Bring the till sheet up to date."
 
 # CORE - FILES ---------------------------------------------------------------- #
 
@@ -151,7 +153,10 @@ def link_engine_parts(engine: Path, parts: Sequence[str]) -> Path:
 
 
 def write_stock_profile(engine: Path, modules: Optional[Sequence[str]] = None) -> Path:
-    """Write the engine's own profile of a temporary engine root, with a load order that lists each module by its path when modules are given, and give its folder."""
+    """Write the engine's own profile of a temporary engine root, with a load order that lists each module by its path when modules are given, and give its folder. A root without a baseline gets one with no feature, since every profile loads it."""
+    baseline = Path(engine) / BASELINE_FOLDER_NAME
+    if not baseline.exists():
+        write_json(baseline / MODULE_FILE_NAME, {"name": BASELINE_FOLDER_NAME})
     stock = Path(engine) / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME
     write_json(stock / PROFILE_FILE_NAME, {"name": STOCK_PROFILE_FOLDER_NAME})
     if modules is not None:
@@ -162,8 +167,8 @@ def write_stock_profile(engine: Path, modules: Optional[Sequence[str]] = None) -
 def write_agent_module(parent: Path, brand: str) -> Path:
     """Write an agent module of a brand that hands nothing, `agent-<brand>`, into a folder of modules, and give its folder."""
     folder = Path(parent) / f"{BRAND_MODULE_PREFIX}{brand}"
-    write_json(folder / MODULE_FILE_NAME, {"name": folder.name})
-    (folder / WIRING_FOLDER / brand).mkdir(parents=True, exist_ok=True)
+    write_json(folder / MODULE_FILE_NAME, {"name": folder.name, FEATURES_KEY: {AGENT_FEATURE: True}})
+    Path(connectors_file_of(str(folder), AGENT_FEATURE, brand)).parent.mkdir(parents=True, exist_ok=True)
     return folder
 
 
@@ -188,18 +193,18 @@ def agent_module_folder(brand: str) -> Path:
 
 
 def stock_brand() -> str:
-    """Give the first brand that the engine's stock agent modules wire for, the brand that a neutral test wires with."""
+    """Give the brand of the first of the engine's stock agent modules, `agent-<brand>`, the brand that a neutral test wires with."""
     agent_modules = sorted((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME).glob(f"{BRAND_MODULE_PREFIX}*"))
-    return brands_of(agent_modules)[0]
+    return agent_modules[0].name[len(BRAND_MODULE_PREFIX):]
 
 
 def _constant_of_wiring_file(module_name: str, brand: str, file_name: str, constant: str) -> str:
-    """Read a constant from a file in the `wiring/<brand>/` of a real engine module, by loading the file."""
-    path = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / module_name / WIRING_FOLDER / brand / file_name
-    spec = importlib.util.spec_from_file_location(f"{brand}_{path.stem}", path)
-    loaded = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(loaded)
-    return getattr(loaded, constant)
+    """Read a constant from a file in the brand's wiring of a real engine module, whichever feature holds the file."""
+    module = ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / module_name
+    found = sorted((module / FEATURES_FOLDER_NAME).glob(f"*/{WIRING_FOLDER_NAME}/{brand}/{file_name}"))
+    if not found:
+        raise AssertionError(f"no feature of {module} has {WIRING_FOLDER_NAME}/{brand}/{file_name}")
+    return getattr(import_module_file(found[0]), constant)
 
 
 def instruction_file_name(brand: str) -> str:
@@ -208,28 +213,24 @@ def instruction_file_name(brand: str) -> str:
 
 
 def session_env_file_variable(brand: str) -> str:
-    """Read the name of the variable through which a brand's agent names the file of a session's exports, from the session-values module's start action."""
-    return _constant_of_wiring_file("session-values", brand, "session_start.py", "ENV_FILE_VARIABLE")
+    """Read the name of the variable through which a brand's agent names the file of a session's exports, from the session module's start action."""
+    return _constant_of_wiring_file("session", brand, "session_start.py", "ENV_FILE_VARIABLE")
 
 
-def wiring_file(module_folder: GivenPath, brand_folder: str, file_name: str) -> ModuleType:
-    """Import a file of a module's `wiring/<brand_folder>/` as the loader imports a connectors file, so that its relative imports work. The folder `shared` loads with the stock brand."""
-    brand = stock_brand() if brand_folder == SHARED_FOLDER_NAME else brand_folder
-    module = SimpleNamespace(key=path_key(module_folder), folder=str(module_folder))
-    wiring = load_wiring([module], brand, Issues())[0]
-    functions = [connector.function for connectors in wiring.connectors.values() for connector in connectors] + [function for _, function in wiring.content_steps]
-    root = functions[0].__module__.rsplit(".", 2)[0]
-    return importlib.import_module(f"{root}.{brand_folder}.{file_name}")
+def wiring_file(module_folder: GivenPath, feature: str, folder: str, file_name: str) -> ModuleType:
+    """Import a file of a feature's `wiring/<folder>/`, `shared` or a brand, as a wiring imports it."""
+    return import_module_file(Path(connectors_file_of(str(module_folder), feature, folder)).with_name(f"{file_name}.py"))
 
 
 def _load_order_entry(module: LoadedModule, brand: str) -> dict:
-    """Give a module's entry in a profile's load order. The brand's agent module gets `install_plugins: false` unless its options state that option."""
+    """Give a module's entry in a profile's load order. The brand's agent module gets the feature `addons` off unless its options state that feature."""
     entry: dict = {"path": str(module.folder)}
     if module.enabled is not None:
         entry["enabled"] = module.enabled
     options = module.options
-    if module.folder.name == agent_module_folder(brand).name and INSTALL_PLUGINS_OPTION not in (options or {}):
-        options = {**(options or {}), INSTALL_PLUGINS_OPTION: False}
+    if module.folder.name == agent_module_folder(brand).name:
+        features = (options or {}).get("features", {})
+        options = {**(options or {}), "features": {ADDONS_FEATURE: False, **features}}
     if options is not None:
         entry["options"] = options
     return entry
@@ -267,36 +268,29 @@ def wire_temporary_profile(
     return TemporaryWiring(result, result.wired_folder, profile, engine, home)
 
 
-# CORE - WRAP PROCEDURE WIRING ---------------------------------------------------------------- #
+# CORE - AMENDED SKILL WIRING ---------------------------------------------------------------- #
 
 
-def wire_with_wrap_procedure(
-    root: Path,
-    brand: str,
-    module_folder: Path,
-    amendments_module_folder: Path,
-    target: str,
-    part: str,
-    *,
-    brings_wrap: bool = True,
-    with_amendments_module: bool = True,
-) -> WireProfileResult:
-    """Wire a temporary profile that loads a module, a fixture module bringing a procedure named `target` with an amendable part (none when `brings_wrap` is false), the amendments module (unless `with_amendments_module` is false), and the agent module of the brand."""
-    fixture = root / "fixtures" / "bakery-day"
-    (fixture / "procedures").mkdir(parents=True)
-    write_json(fixture / MODULE_FILE_NAME, {"name": fixture.name, "engine_version": "1.0.0", "options": {}, "content_types": [], "scripts": {}})
-    if brings_wrap:
-        procedure = f"---\ndescription: Wrap the day of the bakery.\n---\n\n# Wrap\n\n<!-- amendable: {part} -->\n{WRAP_PROCEDURE_BODY}\n<!-- /amendable -->\n"
-        write_text(fixture / "procedures" / f"{target}.md", procedure)
-    modules = [LoadedModule(module_folder), LoadedModule(fixture)]
-    if with_amendments_module:
-        modules.append(LoadedModule(amendments_module_folder))
+def write_skill_module(folder: Path, name: str, part: str) -> Path:
+    """Write a module that hands one skill, whose body has one amendable part, and give its folder."""
+    body = f"# Steps\n\n<!-- amendable: {part} -->\n{AMENDED_SKILL_BODY}\n<!-- /amendable -->\n"
+    connectors = f"from lib.forms.skill import SKILL, build_skill\n\n\ndef hand_skill(context):\n    context.handoffs.hand(SKILL, build_skill({name!r}, 'A skill of a test.', {body!r}))\n\n\nHAND = [hand_skill]\n"
+    write_json(folder / MODULE_FILE_NAME, {"name": folder.name, FEATURES_KEY: {"skill": True}})
+    write_text(connectors_file_of(str(folder), "skill", "shared"), connectors)
+    return folder
+
+
+def wire_with_skill(root: Path, brand: str, module_folder: Path, target: str, part: str, *, brings_skill: bool = True) -> WireProfileResult:
+    """Wire a temporary profile that loads a module, a fixture module with a skill named `target` that has an amendable part (left out when `brings_skill` is false), and the agent module of the brand."""
+    modules = [LoadedModule(module_folder)]
+    if brings_skill:
+        modules.append(LoadedModule(write_skill_module(root / "fixtures" / "bakery-day", target, part)))
     modules.append(LoadedModule(agent_module_folder(brand)))
     return wire_temporary_profile(root / "profile", brand, modules).result
 
 
-def wired_procedure_text(result: WireProfileResult, target: str) -> str:
-    """Read the one wired file of the procedure `target`, failing when there is not exactly one."""
+def wired_skill_text(result: WireProfileResult, target: str) -> str:
+    """Read the one wired file of the skill `target`, failing when there is not exactly one."""
     found = [path for path in files_under(result.wired_folder) if target in Path(path).parts or Path(path).stem == target]
     if len(found) != 1:
         raise AssertionError(f"expected one wired file of {target}, found {found}")

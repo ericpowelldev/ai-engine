@@ -1,4 +1,4 @@
-"""Running a watcher to its message, and the wiring of one: its settings file and the handler that runs it at an event. A watcher is a Python file with `watch(event, wired_folder, module_key, clock)`, which gives a message or nothing. The module key is the one of the module that wires the watcher."""
+"""Running a watcher to its message, and the wiring of one: its settings file and the handler that runs it at an event. A watcher is a Python file of a module with `watch(event, wired_folder, module_key, clock)`, which gives a message or nothing. The module key is the one of the module that wires the watcher."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -11,16 +11,17 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable, Dict, Mapping, Optional
 
-from lib.files.python_file import load_python_file
+from lib.forms.handed import is_text
 from lib.forms.transcript_reader import transcript_reader_for
 from lib.names.names import module_file_path
-from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY, OptionCheck, check_options, render_settings
+from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY, OptionCheck, add_issue, read_options, read_settings, render_settings
 from lib.sessions.watching import Clock
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-WATCHER_MODULE_NAME = "engine_watcher"
 WATCH_FUNCTION_NAME = "watch"
+# The option of a watcher that sets its longest run.
+GIVE_UP_SECONDS = "give_up_seconds"
 # What a watcher's option must be.
 SECONDS_WANTED = "a number of seconds above zero"
 # A background handler is stopped at its timeout, which is set this far above the watcher's own end.
@@ -29,18 +30,13 @@ TIMEOUT_MARGIN_SECONDS = 60
 # CORE - WATCHER RUNS ---------------------------------------------------------------- #
 
 
-def load_watcher(path: Path) -> ModuleType:
-    """Load a watcher file as a module of its own, raising ImportError when it cannot be loaded."""
-    return load_python_file(path, WATCHER_MODULE_NAME)
-
-
-def run_watcher(path: Path, event_text: str, wired_folder: Path, module_key: str, clock: Optional[Clock] = None) -> Optional[str]:
-    """Run the watcher of a file on an event given as JSON text, for the module of the module key, and give its message. A crash, an event that is not an object, and a message that is empty or not text all give None, so a broken watcher never disturbs a session."""
+def run_watcher(path: Path, event_text: str, wired_folder: Path, module_key: str, load_file: Callable[[Path], ModuleType], clock: Optional[Clock] = None) -> Optional[str]:
+    """Run the watcher of a file on an event given as JSON text, for the module of the module key, and give its message. `load_file` loads the file inside its module's package, so that its relative imports work. A crash, an event that is not an object, and a message that is empty or not text all give None, so a broken watcher never disturbs a session."""
     try:
         event = json.loads(event_text)
         if not isinstance(event, dict):
             return None
-        watch = getattr(load_watcher(Path(path)), WATCH_FUNCTION_NAME)
+        watch = getattr(load_file(Path(path)), WATCH_FUNCTION_NAME)
         message = watch(event, Path(wired_folder), module_key, clock or Clock())
     except Exception:  # noqa: BLE001
         return None
@@ -60,7 +56,7 @@ def last_handed_wake(handoffs, name: str) -> Optional[dict]:
 
 def report_missing_wake(context, name: str, what: str) -> None:
     """Report that no loaded module hands the wake adapter under `name`, so that `what` is not wired."""
-    context.issues.add(context.issues.module_source(context.module_key), f"no loaded module hands {name} with a command and a handler, so no {what} is wired")
+    add_issue(context, f"no loaded module hands {name} with a command and a handler, so no {what} is wired")
 
 
 def watcher_handler(wake: dict, watcher_file: Path, wired_folder: Path, module_key: str, give_up_seconds: float) -> dict:
@@ -71,14 +67,31 @@ def watcher_handler(wake: dict, watcher_file: Path, wired_folder: Path, module_k
 
 def write_watcher_settings(context, checks: Mapping[str, Callable[[Any], bool]], file_name: str, what: str) -> Optional[Dict[str, Any]]:
     """Check the options named in `checks`, and write the settings file `file_name` into the module's folder of the wired folder with the options, the state folder, and the path of the transcript reader handed for the brand, and give its values. An option of the wrong form takes its default, with a wiring issue. With no transcript reader it reports it and gives None, so that no `what` is wired."""
-    checked = check_options(context.options, {name: OptionCheck(check, SECONDS_WANTED) for name, check in checks.items()}, context.option_defaults)
-    source = context.issues.module_source(context.module_key)
-    for problem in checked.problems:
-        context.issues.add(source, problem)
+    options = read_options(context, {name: OptionCheck(check, SECONDS_WANTED) for name, check in checks.items()})
     reader, reader_problem = transcript_reader_for(context.handoffs, context.brand)
     if reader is None:
-        context.issues.add(source, f"{reader_problem}, so no {what} is wired")
+        add_issue(context, f"{reader_problem}, so no {what} is wired")
         return None
-    values = {**checked.values, STATE_FOLDER_KEY: context.places.state_folder, TRANSCRIPT_READER_KEY: reader["path"]}
+    values = {**options, STATE_FOLDER_KEY: context.places.state_folder, TRANSCRIPT_READER_KEY: reader["path"]}
     context.writer.write(module_file_path(context.module_key, file_name),render_settings(values))
     return values
+
+
+def watcher_handler_for(context, wake_name: str, watcher_file: Path, option_checks: Mapping[str, Callable[[Any], bool]], file_name: str, what: str) -> Optional[dict]:
+    """Write the watcher's settings file, and give the handler that runs the watcher through the wake adapter handed under `wake_name`, or None when the adapter or the transcript reader is missing."""
+    wake = last_handed_wake(context.handoffs, wake_name)
+    if wake is None:
+        report_missing_wake(context, wake_name, what)
+    settings = write_watcher_settings(context, option_checks, file_name, what)
+    if wake is None or settings is None:
+        return None
+    return watcher_handler(wake, watcher_file, Path(context.writer.wired_folder), context.module_key, settings[GIVE_UP_SECONDS])
+
+
+# CORE - SETTINGS READING ---------------------------------------------------------------- #
+
+
+def read_watcher_settings(wired_folder: Path, module_key: str, file_name: str, option_checks: Mapping[str, Callable[[Any], bool]]) -> Optional[Dict[str, Any]]:
+    """Read a watcher's settings file in a wired folder, or give None when it is missing or not of its form."""
+    checks = {**option_checks, STATE_FOLDER_KEY: is_text, TRANSCRIPT_READER_KEY: is_text}
+    return read_settings(Path(wired_folder) / module_file_path(module_key, file_name), checks)

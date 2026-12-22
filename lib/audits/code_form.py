@@ -7,7 +7,7 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
-from typing import List, Sequence, Tuple
+from typing import Container, List, Sequence, Set, Tuple
 
 from lib.audits.findings import Finding
 from lib.audits.inventory import read_lines, relative_name
@@ -15,9 +15,11 @@ from lib.audits.inventory import read_lines, relative_name
 # CONSTANTS ---------------------------------------------------------------- #
 
 AUDIT_NAME = "code_form"
-SECTION_ORDER = ("IMPORTS", "TYPES", "CONSTANTS", "VARIABLES", "HELPERS", "CORE", "EXPORTS", "EXECUTE")
+SECTION_ORDER = ("IMPORTS", "TYPES", "ARGUMENTS", "CONSTANTS", "VARIABLES", "HELPERS", "CORE", "EXPORTS", "EXECUTE")
 SEPARATOR_DASHES = 64
-LABEL = r"[A-Z]+(?: [A-Z]+)*(?: - [A-Z]+(?: [A-Z]+)*)?"
+# A word of a section label, which a hyphen may join, such as `ON-DEMAND`.
+WORD = r"[A-Z]+(?:-[A-Z]+)*"
+LABEL = rf"{WORD}(?: {WORD})*(?: - {WORD}(?: {WORD})*)?"
 SEPARATOR_PATTERN = re.compile(rf"^# ({LABEL}) -{{{SEPARATOR_DASHES}}} #$")
 LOOSE_SEPARATOR_PATTERN = re.compile(r"^#\s*[A-Z][A-Z -]*?\s*-{3,}\s*#?\s*$")
 
@@ -27,12 +29,24 @@ UNTITLED_METHOD_PATTERN = re.compile(r"^(test|setUp|tearDown|__)")
 # HELPERS ---------------------------------------------------------------- #
 
 
-def check_separators(lines: List[str]) -> List[Tuple[int, str]]:
-    """Check the section separators of a file: at least one, each in the standard form, with labels from the list and in its order."""
+def quoted_lines(tree: ast.AST) -> Set[int]:
+    """Give the numbers of the lines that a Python string of several lines holds after its first line."""
+    return {
+        number
+        for node in ast.walk(tree)
+        if isinstance(node, ast.JoinedStr) or (isinstance(node, ast.Constant) and isinstance(node.value, str))
+        for number in range(node.lineno + 1, node.end_lineno + 1)
+    }
+
+
+def check_separators(lines: List[str], quoted: Container[int] = ()) -> List[Tuple[int, str]]:
+    """Check the section separators of a file, the quoted lines left out: at least one, each in the standard form, with labels from the list and in its order."""
     problems: List[Tuple[int, str]] = []
     seen = False
     last_rank = -1
     for number, line in enumerate(lines, start=1):
+        if number in quoted:
+            continue
         strict = SEPARATOR_PATTERN.match(line)
         if not strict:
             if LOOSE_SEPARATOR_PATTERN.match(line):
@@ -74,7 +88,7 @@ def check_python(text: str, lines: List[str]) -> List[Tuple[int, str]]:
     except (SyntaxError, ValueError) as error:
         return [(1, f"the file cannot be parsed: {error}")]
     problems = [] if ast.get_docstring(tree) else [(1, "the file does not open with a description")]
-    return problems + check_separators(lines) + python_function_problems(tree)
+    return problems + check_separators(lines, quoted_lines(tree)) + python_function_problems(tree)
 
 
 def check_shell(lines: List[str]) -> List[Tuple[int, str]]:

@@ -1,7 +1,8 @@
 {
   "modules": [
-    { "path": "../../modules/swap-organizer", "after": "engine:modules/content-type-instructions" },
-    { "path": "engine:modules/content-type-flows", "options": { "default_flow": "swap-day" } },
-    { "path": "engine:modules/engine-study", "remove": true }
+    { "path": "../../modules/swap-organizer", "after": "engine:modules/content" },
+    { "path": "engine:modules/flows", "options": { "default_flow": "swap-day" } },
+    { "path": "engine:modules/authoring", "options": { "features": { "study": false } } },
+    { "path": "engine:modules/usage", "remove": true }
   ]
 }

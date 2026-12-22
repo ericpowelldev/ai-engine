@@ -16,9 +16,9 @@ from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, link_engine_parts, write_json, write_stock_profile
 from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, LIB_FOLDER_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PROFILE_FILE_NAME
-from baseline.profiles.profile_file import ENGINE_PATH_PREFIX
-from baseline.scripts.python_version import MINIMUM_PYTHON_VERSION
-from baseline.scripts.script_output import START_FAILURE_EXIT_CODE
+from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
+from baseline.features.entry.python_version import MINIMUM_PYTHON_VERSION
+from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE
 from lib.files.python_file import load_python_file
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
@@ -42,7 +42,7 @@ class EntryScriptTest(unittest.TestCase):
     def test_each_word_names_a_script_of_the_baseline(self) -> None:
         for word in ENGINE.SCRIPT_WORDS:
             with self.subTest(word=word):
-                self.assertTrue((ENGINE_SOURCE_ROOT / BASELINE_FOLDER_NAME / "scripts" / f"{word.replace('-', '_')}.py").is_file())
+                self.assertTrue((ENGINE_SOURCE_ROOT / BASELINE_FOLDER_NAME / "features" / "entry" / "scripts" / f"{word.replace('-', '_')}.py").is_file())
 
     def test_each_word_reaches_its_script(self) -> None:
         for word in ENGINE.SCRIPT_WORDS:

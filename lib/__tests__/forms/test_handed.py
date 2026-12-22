@@ -4,10 +4,11 @@
 
 from __future__ import annotations
 
+import os
 import unittest
 
 from lib.__tests__.forms.handed_values import Handed
-from lib.forms.handed import handed_forms, name_problem, text_of
+from lib.forms.handed import folder_problem, handed_forms, name_problem, text_of
 from lib.forms.worker_part import WORKER_PART, build_worker_part, worker_part_problem
 
 # CORE - HANDED VALUES ---------------------------------------------------------------- #
@@ -36,6 +37,9 @@ class HandedFormsTest(unittest.TestCase):
 
     def test_a_name_of_letters_digits_hyphens_and_underscores_passes(self) -> None:
         self.assertIsNone(name_problem({"name": "flow-order--take_2"}, "name"))
+
+    def test_a_folder_with_a_nul_character_is_refused(self) -> None:
+        self.assertIsNotNone(folder_problem({"folder": os.path.abspath("till\0drawer")}, "folder"))
 
 
 # EXECUTE ---------------------------------------------------------------- #

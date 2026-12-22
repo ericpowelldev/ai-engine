@@ -32,6 +32,12 @@ class CountsAsRepeatableTest(unittest.TestCase):
         self.assertFalse(counts_as_repeatable("# " + LONG_LINE))
         self.assertFalse(counts_as_repeatable("|---|" + "-" * len(LONG_LINE)))
 
+    def test_the_metadata_of_an_entry_does_not_count(self) -> None:
+        for key in ("background", "enforced_by", "metadata"):
+            self.assertFalse(counts_as_repeatable(f'"{key}": "{LONG_LINE}",'))
+            self.assertFalse(counts_as_repeatable(f"{key}: {LONG_LINE}"))
+        self.assertTrue(counts_as_repeatable(f'"statement": "{LONG_LINE}",'))
+
 
 class RepeatedLineFindingsTest(unittest.TestCase):
     def test_a_line_in_two_files_is_found_once_at_its_first_place_with_both_places_named(self) -> None:
@@ -61,6 +67,14 @@ class RepeatedLineFindingsTest(unittest.TestCase):
             write_files(folder, {"a.md": "Nothing that repeats appears in this one, for sure.\n", "b.md": f"{LONG_LINE}\n", "c.md": f"{LONG_LINE}\n"})
             findings = repeated_line_findings([folder / "a.md"], folder, [folder / "b.md", folder / "c.md"], folder)
         self.assertEqual(findings, [])
+
+    def test_a_line_that_a_template_asks_for_is_not_found_and_another_repeated_line_is(self) -> None:
+        other = "A second line that two documents share and that no template gives."
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            write_files(folder, {"a.md": f"- {LONG_LINE}\n{other}\n", "b.md": f"- {LONG_LINE}\n{other}\n", "template.md": f"Write the line: {LONG_LINE}\n"})
+            findings = repeated_line_findings([folder / "a.md", folder / "b.md"], folder, templates=[folder / "template.md"])
+        self.assertEqual([(finding.path, finding.line) for finding in findings], [("a.md", 2)])
 
 
 if __name__ == "__main__":

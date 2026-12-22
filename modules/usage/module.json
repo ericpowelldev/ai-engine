@@ -1,0 +1,14 @@
+{
+  "name": "usage",
+  "engine_version": "1.0.0",
+  "options": {},
+  "features": {
+    "ledger": true
+  },
+  "content_types": [],
+  "scripts": {
+    "collect": "features/ledger/wiring/{brand}/collect_event.py",
+    "measure-session": "features/ledger/scripts/measure_session.py",
+    "usage-report": "features/ledger/scripts/usage_report.py"
+  }
+}

@@ -37,6 +37,11 @@ def run_line(engine_root, wired_folder, module_folder, script_name: str, argumen
     return " ".join(shlex.quote(word) for word in run_words(engine_root, wired_folder, module_folder, script_name, arguments))
 
 
+def event_run_line(engine_root, wired_folder, module_folder, script_name: str, arguments: Sequence[str] = ()) -> str:
+    """Build the line of `run_line` for an event of the agent, which exits 0 without starting anything when the engine's entry script is gone, since Python's own exit code for a missing file is one that an agent can read as a block or a wake. More arguments can follow the line, and the script's exit code stays."""
+    return f"[ ! -f {shlex.quote(entry_script_path(engine_root))} ] || {run_line(engine_root, wired_folder, module_folder, script_name, arguments)}"
+
+
 def double_quoted_run_line(engine_root, wired_folder, module_folder, script_name: str) -> str:
     """Build the line of `run_line` with no arguments, with the Python's path, the entry script's path, the wired folder, and the module's folder in double quotes, as an agent often types it."""
     return f'"{sys.executable}" "{entry_script_path(engine_root)}" {RUN_WORD} {WIRED_OPTION} "{wired_folder}" "{module_folder}" {script_name}'

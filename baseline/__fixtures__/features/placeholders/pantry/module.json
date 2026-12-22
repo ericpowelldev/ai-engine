@@ -1,0 +1,24 @@
+{
+  "name": "pantry",
+  "options": {
+    "label_style": "plain"
+  },
+  "features": {
+    "shelves": true
+  },
+  "content_types": [
+    {
+      "name": "skills",
+      "path": "content/skills",
+      "validator": "features/shelves/validate.py"
+    },
+    {
+      "name": "trips",
+      "path": "content/trips",
+      "validator": "features/shelves/validate.py"
+    }
+  ],
+  "scripts": {
+    "stock": "features/shelves/scripts/stock.py"
+  }
+}

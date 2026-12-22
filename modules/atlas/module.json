@@ -1,0 +1,23 @@
+{
+  "name": "atlas",
+  "engine_version": "1.0.0",
+  "options": {
+    "project": "",
+    "statuses": ["ready", "in_progress", "in_review", "blocked", "done"],
+    "records": {
+      "research": { "store": "local", "path": "explore/research" },
+      "blueprint": { "store": "local", "path": "blueprint" },
+      "tasks": { "store": "local", "path": "work" },
+      "plans": { "store": "local", "path": "work" },
+      "log": { "store": "local", "path": "notes/log.md" },
+      "notes": { "store": "local", "path": "notes" },
+      "assets": { "store": "local", "path": "assets" }
+    }
+  },
+  "features": {
+    "atlas": true
+  },
+  "scripts": {
+    "atlas": "features/atlas/scripts/atlas.py"
+  }
+}

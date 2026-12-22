@@ -5,11 +5,13 @@
 from __future__ import annotations
 
 import shlex
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, RUN_WORD, WIRED_OPTION, double_quoted_run_line, entry_script_path, run_line, run_words
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, RUN_WORD, WIRED_OPTION, double_quoted_run_line, entry_script_path, event_run_line, run_line, run_words
 
 # CORE - RUNS TESTS ---------------------------------------------------------------- #
 
@@ -29,6 +31,16 @@ class RunLineTest(unittest.TestCase):
         self.assertTrue(line.startswith('"'))
         self.assertIn('"/my modules/m"', line)
         self.assertEqual(shlex.split(line), shlex.split(run_line("/my engine", "/my wired", "/my modules/m", "s")))
+
+    def test_the_line_of_an_event_exits_zero_for_a_missing_engine_and_keeps_the_exit_code_of_one_that_is_there(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            engine = Path(temporary) / "my engine"
+            line = event_run_line(engine, "/wired", "/modules/a", "check", ["one"]) + " two"
+            self.assertEqual(subprocess.run(["bash", "-c", line], capture_output=True, timeout=30).returncode, 0)
+            engine.mkdir()
+            Path(entry_script_path(engine)).write_text("import sys\nprint(sys.argv[-2:])\nsys.exit(2)\n", encoding="utf-8")
+            found = subprocess.run(["bash", "-c", line], capture_output=True, text=True, timeout=30)
+        self.assertEqual((found.returncode, found.stdout.strip()), (2, "['one', 'two']"))
 
     def test_the_entry_script_is_at_the_engine_root(self) -> None:
         path = Path(entry_script_path("/engine"))

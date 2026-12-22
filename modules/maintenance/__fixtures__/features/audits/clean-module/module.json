@@ -1,0 +1,11 @@
+{
+  "name": "clean-module",
+  "engine_version": "1.0.0",
+  "options": {},
+  "features": {
+    "trays": true
+  },
+  "scripts": {
+    "tally": "features/trays/scripts/tally.py"
+  }
+}

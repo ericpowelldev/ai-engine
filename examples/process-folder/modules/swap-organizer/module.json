@@ -1,9 +1,11 @@
 {
   "name": "swap-organizer",
   "engine_version": "1.0.0",
-  "options": {},
-  "content_types": [],
+  "features": {
+    "reminder": true,
+    "tables": true
+  },
   "scripts": {
-    "tables": "utils/tables/count.py"
+    "tables": "features/tables/scripts/count.py"
   }
 }

@@ -1,6 +1,6 @@
 # agent-claude
 
-The wiring of the brand of agent that this module is named for: the facts the agent is launched with, the agent's files in the wired folder, its merged settings, and the add-ons that those settings enable. It does nothing until a profile names that brand.
+The wiring of the brand of agent that this module is named for: the files that a session of that agent reads, its merged settings, and what the engine needs to launch it. It does nothing until a profile is wired for that brand.
 
 ## Options
 
@@ -8,14 +8,33 @@ The wiring of the brand of agent that this module is named for: the facts the ag
 
 | Option | Default |
 |---|---|
-| `install_plugins` | `true` |
+| `model` | `null` |
 | `plugin_install_seconds` | `30` |
+| `features.launching` | `true` |
+| `features.always_on` | `true` |
+| `features.skills` | `true` |
+| `features.settings` | `true` |
+| `features.addons` | `true` |
+| `features.transcripts` | `true` |
+| `features.waking` | `true` |
 
 <!-- /generated -->
 
-- `install_plugins`: whether the wiring installs the add-ons that the written settings enable and the wired folder lacks.
+- `model`: the name of the model that a session starts with. It wins over a model of a settings document.
 - `plugin_install_seconds`: the time budget, in seconds, of all add-on installs in one wiring.
 
-It also hands a claim, in the form `outside_changes_claim`, for each place where the agent writes files by itself in the wired folder, so that no change there is reported as a change from outside.
+## Features
+
+Each feature with something of the brand to know has a `README.md` in its `wiring/<brand>/`.
+
+| Feature | What it does |
+|---|---|
+| `launching` | Hands the facts that the agent is launched with, and lists the words of the brand's product |
+| `always_on` | Writes the always-on text |
+| `skills` | Writes each skill by who may start it, the pointers to skills by file pattern, and each name of a skill in a text |
+| `settings` | Merges the settings that modules hand, then the settings documents over them (`docs/settings-documents.md`), and lets the agent start the modules' scripts without asking |
+| `addons` | Installs the add-ons that the written settings enable |
+| `transcripts` | Hands the reader of the agent's transcripts |
+| `waking` | Hands what a module needs to wake an idle session |
 
 `docs/` holds one document per concept.

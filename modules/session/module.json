@@ -1,0 +1,23 @@
+{
+  "name": "session",
+  "engine_version": "1.0.0",
+  "options": {
+    "give_up_seconds": 21600,
+    "idle_seconds": 3300,
+    "part_chars": 2400,
+    "shown_parts": []
+  },
+  "features": {
+    "values": true,
+    "orientation": true,
+    "wrap": true,
+    "cold_wrap": true
+  },
+  "content_types": [],
+  "scripts": {
+    "entry-documents": "features/orientation/scripts/entry_documents.py",
+    "get": "features/values/scripts/get_value.py",
+    "session-start": "features/values/wiring/{brand}/session_start.py",
+    "set": "features/values/scripts/set_value.py"
+  }
+}

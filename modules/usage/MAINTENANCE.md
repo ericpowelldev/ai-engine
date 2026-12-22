@@ -1,0 +1,26 @@
+# Maintaining usage
+
+## Tests
+
+Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says. They sit in `__tests__/features/ledger/`, mirroring the feature:
+
+- `test_collector.py`: the collector, the read state, the failure file, and an event collected through the usage settings file, on the fixture transcripts of `__fixtures__/features/ledger/`. `usage_test_case.py` holds the helpers the files share.
+- `test_usage_state.py` (the lock) and `test_usage_settings.py` (the settings file).
+- `scripts/`: each table of the usage report with its refusals, and the measure of one session.
+- `wiring/<brand>/`: a temporary profile with this module and the brand's agent module: the issues, what the brand's settings receive, the settings file, and the collector and reports run through the entry script.
+
+## Generated files
+
+- The usage settings file in each wired folder, at the path that `features/ledger/usage_settings.py` names.
+- The ledger, the read state, the lock, and the failure file, in the module's own folder of the profile's module data.
+
+## Forms that others rely on
+
+- The handed form `transcript_reader`, which this module reads.
+- The session value `flow`, which labels each line, read through `lib/sessions/flow.py`.
+- The settings entry that each brand's wiring hands to that brand's settings file.
+- The form of a ledger line (`docs/ledger.md`), which the reports and any outside reader rely on.
+
+## The engine's maintenance
+
+The engine's rules for module code, tests, and texts apply as they stand. Reading an agent's event input stays in that brand's wiring.

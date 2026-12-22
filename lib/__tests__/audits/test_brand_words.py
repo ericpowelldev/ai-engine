@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lib.audits.brand_words import brand_words_in, neutral_brand_words, product_words_in, product_words_of
-from lib.audits.neutral_parts import WIRING_FOLDER, neutral_module_files
+from lib.audits.brand_words import brand_words_in, module_product_words, product_words_in, product_words_of
+from lib.audits.neutral_parts import FEATURES_FOLDER, WIRING_FOLDER, neutral_module_files
 from lib.forms.product_words import PRODUCT_WORDS_FILE
 from lib.names.names import BRAND_MODULE_PREFIX
 
@@ -24,8 +24,8 @@ MODULE_FILES = (
     "docs/notes.txt",
     "docs/__tests__/test_notes.py",
     "docs/__fixtures__/planted.md",
-    f"{WIRING_FOLDER}/shared/connector.py",
-    f"{WIRING_FOLDER}/{BRAND}/connector.py",
+    f"{FEATURES_FOLDER}/till/{WIRING_FOLDER}/shared/connector.py",
+    f"{FEATURES_FOLDER}/till/{WIRING_FOLDER}/{BRAND}/connector.py",
     "scratch/notes.md",
 )
 
@@ -47,11 +47,11 @@ class BrandWordsTest(unittest.TestCase):
         cls.temporary.cleanup()
 
     def test_the_scan_finds_each_neutral_line_that_names_a_brand(self) -> None:
-        found = neutral_brand_words(self.module, [BRAND])
         neutral = neutral_module_files(self.module, [BRAND])
+        found = brand_words_in(neutral, [BRAND])
         self.assertTrue(neutral)
         self.assertEqual(sorted((word.path.relative_to(self.module).as_posix(), word.line, word.brand) for word in found), sorted((path.relative_to(self.module).as_posix(), 1, BRAND) for path in neutral))
-        self.assertEqual(neutral_brand_words(self.module, []), [])
+        self.assertEqual(brand_words_in(neutral, []), [])
 
     def test_a_brand_is_found_as_a_whole_word_in_any_case_and_not_in_its_own_module_name(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -66,28 +66,26 @@ class BrandWordsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             modules = Path(folder)
             for name, brand, words in ((f"{BRAND_MODULE_PREFIX}{BRAND}", BRAND, ["gadget"]), ("topic", "other", ["widget"]), (f"{BRAND_MODULE_PREFIX}{BRAND}2", BRAND, ["gadget"])):
-                wiring = modules / name / WIRING_FOLDER / brand
+                wiring = modules / name / FEATURES_FOLDER / "till" / WIRING_FOLDER / brand
                 wiring.mkdir(parents=True)
                 (wiring / PRODUCT_WORDS_FILE).write_text(json.dumps({"words": words}), encoding="utf-8")
             found = product_words_of(sorted(modules.iterdir()))
         self.assertEqual(found, {"gadget": BRAND})
 
-    def test_a_product_word_is_found_outside_tests_and_fixtures_and_not_in_a_settings_path(self) -> None:
+    def test_a_product_word_is_found_outside_tests_and_fixtures(self) -> None:
         settings_file = "settings" + ".json"
         words = {"gadget": BRAND, settings_file: BRAND}
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            lines = {"docs/a.md": f"A Gadget and a {settings_file}.", "docs/b.md": f"See {WIRING_FOLDER}/<brand>/{settings_file}.", "__tests__/c.md": "A gadget.", "x/__fixtures__/d.md": "A gadget."}
+            lines = {"docs/a.md": f"A Gadget and a {settings_file}.", "__tests__/c.md": "A gadget.", "x/__fixtures__/d.md": "A gadget."}
             for relative, text in lines.items():
                 (root / relative).parent.mkdir(parents=True, exist_ok=True)
                 (root / relative).write_text(text + "\n", encoding="utf-8")
             found = product_words_in([root / relative for relative in lines], root, words)
         self.assertEqual(sorted((word.path.relative_to(root).as_posix(), word.product_word, word.brand) for word in found), [("docs/a.md", "gadget", BRAND), ("docs/a.md", settings_file, BRAND)])
 
-    def test_a_module_scan_finds_product_words_but_not_the_names_of_files(self) -> None:
-        found = neutral_brand_words(self.module, [], {"agent": BRAND, "connector.py": BRAND})
-        self.assertEqual(sorted({word.product_word for word in found}), ["agent"])
-        self.assertTrue(all(word.brand == BRAND for word in found))
+    def test_the_product_words_of_a_module_leave_out_the_names_of_files(self) -> None:
+        self.assertEqual(module_product_words({"agent": BRAND, "connector.py": BRAND}), {"agent": BRAND})
 
 
 if __name__ == "__main__":

@@ -1,7 +1,0 @@
-{
-  "name": "fast-audits",
-  "when": "after_write",
-  "on_finding": "warns",
-  "script": "check.py",
-  "enabled": false
-}

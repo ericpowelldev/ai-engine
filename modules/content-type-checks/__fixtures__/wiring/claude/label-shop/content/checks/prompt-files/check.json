@@ -1,8 +1,0 @@
-{
-  "name": "prompt-files",
-  "when": "prompt",
-  "filetypes": ["labels/*.txt"],
-  "on_finding": "warns",
-  "script": "check.py",
-  "enabled": false
-}

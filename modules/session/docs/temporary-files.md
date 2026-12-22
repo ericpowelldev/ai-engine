@@ -1,0 +1,7 @@
+# Temporary files
+
+The always-on text of every session names one folder for temporary files, `~tmp/` in the profile's `.local/`. It is the same folder for a session in a project that has its own profile: that of the launched profile.
+
+- The agent creates the folder when it is missing, and removes each file once it has served. The skill `wrap` removes the ones that a session left.
+- The engine writes the rest of `.local/`, so no file of the agent's own goes there.
+- For a file that is kept and whose place nothing says, the text has the agent ask where to put it.

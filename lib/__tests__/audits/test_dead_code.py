@@ -14,11 +14,37 @@ DEFINITIONS = "def called():\n    return 1\n\n\ndef never_called():\n    return 
 OTHER = "from definitions import used_elsewhere\n\nused_elsewhere()\n"
 SHELL = "#!/usr/bin/env bash\nhelper() {\n  echo x\n}\n"
 
+LIBRARY_CALLED = """import ast
+from html.parser import HTMLParser
+
+
+class Reader(HTMLParser):
+    def handle_data(self, data):
+        pass
+
+    def never_called(self):
+        pass
+
+
+class Walker(ast.NodeTransformer):
+    def visit_Name(self, node):
+        return node
+
+
+class Own:
+    def visit_Name(self, node):
+        return node
+
+
+Reader(), Walker(), Own()
+"""
+
 # CORE - TESTS ---------------------------------------------------------------- #
 
 
 class DeadCodeTest(unittest.TestCase):
     def write(self, folder: Path, name: str, text: str) -> Path:
+        """Write a file into a folder and give its path."""
         path = folder / name
         path.write_text(text, encoding="utf-8")
         return path
@@ -43,6 +69,12 @@ class DeadCodeTest(unittest.TestCase):
             folder = Path(temporary)
             findings = dead_code_findings([self.write(folder, "run.sh", SHELL)], [], folder)
         self.assertEqual([(finding.path, finding.line) for finding in findings], [("run.sh", 2)])
+
+    def test_a_method_that_the_standard_library_calls_is_no_finding(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            findings = dead_code_findings([self.write(folder, "parts.py", LIBRARY_CALLED)], [], folder)
+        self.assertEqual(sorted(finding.message for finding in findings), ["no other line names the function never_called", "no other line names the function visit_Name"])
 
 
 if __name__ == "__main__":

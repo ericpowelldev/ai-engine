@@ -12,7 +12,14 @@ from lib.names.names import is_valid_path_name
 
 BRACES = "{}"
 FILETYPES_KEY = "filetypes"
+# The field of an item or an entry that holds its `wiring` group.
+WIRING_KEY = "wiring"
 CURRENT_FOLDER_PREFIX = "./"
+
+# The lists of a `wiring` group that route an entry. Every other key of the group is the group of keys for one brand.
+ROUTING_LISTS = ("agent_roles", "agent_brands", "platforms")
+# The routing lists of what only a main session runs, to which `agent_roles` does not apply.
+SESSION_ROUTING_LISTS = ("agent_brands", "platforms")
 
 # CORE - ROUTING CHECKS ---------------------------------------------------------------- #
 
@@ -32,6 +39,11 @@ def wiring_problem(wiring: Any, lists: Tuple[str, ...], other_lists: Tuple[str, 
         elif not isinstance(value, dict):
             return f"wiring {key} must be a group for one brand"
     return None
+
+
+def brand_keys_of(wiring: dict) -> dict:
+    """Give the groups of keys per brand of a `wiring` group: each key that is no routing list."""
+    return {key: dict(group) for key, group in wiring.items() if key not in ROUTING_LISTS}
 
 
 def count_limit(limits: Any, key: str) -> Optional[int]:

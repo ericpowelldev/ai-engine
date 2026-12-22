@@ -1,6 +1,0 @@
-{
-  "name": "bread",
-  "description": "How the bread is baked.",
-  "body": "Bake the bread in {{SHOP}}, then follow {{PROCEDURE:close-till}}.",
-  "filetypes": ["*.dough"]
-}

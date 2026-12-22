@@ -1,0 +1,16 @@
+{
+  "name": "statusline",
+  "engine_version": "1.0.0",
+  "options": {
+    "groups": []
+  },
+  "features": {
+    "line": true,
+    "limits": true
+  },
+  "content_types": [],
+  "scripts": {
+    "limits-line": "features/limits/wiring/{brand}/figures.py",
+    "status-line": "features/line/wiring/{brand}/status_adapter.py"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "bakery",
+  "engine_version": "1.0.0",
+  "options": {},
+  "features": {
+    "drive": true
+  },
+  "scripts": {
+    "drive": "features/drive/scripts/drive.py"
+  }
+}

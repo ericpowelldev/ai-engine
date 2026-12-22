@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lib.audits.gate import ANSWERED, DROPPED, KEPT, LEDGER_SUFFIX, NOT_IN_AREA, VERDICTS_FILE, check_gate, check_gate_files, parse_gate_arguments, passed_line, result_lines
+from lib.audits.gate import ANSWERED, DROPPED, KEPT, LEDGER_SUFFIX, NOT_IN_AREA, VERDICTS_FILE, check_gate, check_gate_files, passed_line, result_lines
 from lib.audits.inventory import build_inventory, inventory_items, read_audited_files
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -125,10 +125,6 @@ class GateTest(unittest.TestCase):
         self.write_ledger(self.full_ledger(), [{"finding": f"{self.area}/f1", "verdict": KEPT, "reason": "real"}])
         result, _problem = check_gate_files(inventory_file, self.ledgers)
         self.assertEqual(result_lines(result), [passed_line(result)])
-
-    def test_the_command_line_names_the_inventory_and_the_ledgers(self) -> None:
-        arguments = parse_gate_arguments("gate", ["inventory.json", "ledgers"])
-        self.assertEqual((arguments.inventory, arguments.ledgers), ("inventory.json", "ledgers"))
 
 
 # EXECUTE ---------------------------------------------------------------- #

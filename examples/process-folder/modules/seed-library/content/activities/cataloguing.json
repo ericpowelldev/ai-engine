@@ -4,10 +4,25 @@
   "filetypes": ["catalogue/**/*.csv"],
   "rules": [
     {
+      "name": "cataloguing-label-file-year",
+      "statement": "Name each label file for its plant and its harvest year, such as `tomato-2026.txt`.",
+      "metadata": {
+        "date_created": "2026-03-02",
+        "date_modified": "2026-03-02",
+        "enforced_by": "label-year",
+        "background": "Two labels for one plant were told apart only by opening them, and seed of the older harvest was lent out."
+      }
+    },
+    {
       "name": "cataloguing-one-row-per-variety",
       "statement": "Give each variety one row in the catalogue, never one row per packet.",
       "parts": [{ "label": "Count", "text": "Add the packet count to the row's count column." }],
-      "why": "A member looks a variety up by name, so one row answers the question."
+      "why": "A member looks a variety up by name, so one row answers the question.",
+      "metadata": {
+        "date_created": "2026-02-10",
+        "date_modified": "2026-04-18",
+        "background": "A catalogue with a row per packet listed one bean many times, and members could not tell how much of it there was."
+      }
     }
   ],
   "gotchas": [
@@ -15,7 +30,12 @@
       "name": "cataloguing-same-name-different-plant",
       "trap": "Two packets with the same common name are logged as one variety.",
       "cause": "A common name such as `mint` covers several plants.",
-      "do": "Log the species name next to the common name, and give each species its own row."
+      "do": "Log the species name next to the common name, and give each species its own row.",
+      "metadata": {
+        "date_created": "2026-04-18",
+        "date_modified": "2026-04-18",
+        "background": "Two mints shared one row, and a member who asked for one of them took home the other."
+      }
     }
   ]
 }

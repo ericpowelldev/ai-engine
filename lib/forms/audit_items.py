@@ -1,4 +1,4 @@
-"""The form of the items of an audit: a module's `audit/items.json`, a list of questions that a reader answers with evidence."""
+"""The form of the items of an audit: a module's `audit/items.json`, a list of questions that a reader answers with evidence. An item may state its `target`, the one kind of thing that it judges: a module or the engine."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -15,12 +15,21 @@ from lib.forms.handed import text_fields_problem
 AUDIT_ITEMS_FILE = Path("audit") / "items.json"
 AUDIT_ITEM_FIELDS = ("name", "question", "evidence")
 
+# The optional field of an item that judges only a module or only the engine. An item without it judges both.
+TARGET_FIELD = "target"
+TARGET_MODULE = "module"
+TARGET_ENGINE = "engine"
+TARGETS = (TARGET_ENGINE, TARGET_MODULE)
+
 # CORE - AUDIT ITEMS ---------------------------------------------------------------- #
 
 
 def audit_item_problem(value: Any) -> Optional[str]:
     """Return what is wrong with one item of an audit, or None."""
-    return text_fields_problem(value, AUDIT_ITEM_FIELDS)
+    problem = text_fields_problem(value, AUDIT_ITEM_FIELDS)
+    if problem is None and value.get(TARGET_FIELD, TARGET_MODULE) not in TARGETS:
+        return f"{TARGET_FIELD} must be one of {', '.join(TARGETS)}"
+    return problem
 
 
 def audit_items_of(value: Any) -> Tuple[List[dict], List[str]]:
@@ -34,7 +43,7 @@ def audit_items_of(value: Any) -> Tuple[List[dict], List[str]]:
         if problem:
             problems.append(f"audit item {position}: {problem}")
         else:
-            items.append({field: item[field] for field in AUDIT_ITEM_FIELDS})
+            items.append({field: item[field] for field in (*AUDIT_ITEM_FIELDS, TARGET_FIELD) if field in item})
     return items, problems
 
 

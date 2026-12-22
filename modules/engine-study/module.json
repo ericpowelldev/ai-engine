@@ -1,9 +1,0 @@
-{
-  "name": "engine-study",
-  "engine_version": "1.0.0",
-  "options": {},
-  "content_types": [],
-  "scripts": {
-    "places": "utils/study/study_places.py"
-  }
-}

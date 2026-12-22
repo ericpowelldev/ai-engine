@@ -1,7 +1,0 @@
-{
-  "name": "counter-clear",
-  "when": "prompt",
-  "on_finding": "warns",
-  "script": "check.py",
-  "enabled": false
-}

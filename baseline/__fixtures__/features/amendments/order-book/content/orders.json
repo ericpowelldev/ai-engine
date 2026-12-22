@@ -1,0 +1,26 @@
+[
+  {
+    "name": "swap-day",
+    "fields": {
+      "documents": {
+        "guests": "<!-- amendable: Tip -->\nList the guests.\n<!-- /amendable -->",
+        "start": "<!-- amendable: Tip -->\nOpen the door.\n<!-- /amendable -->"
+      },
+      "skills": {
+        "swap": {
+          "documents": {
+            "table": "<!-- amendable: Tip -->\nSet the table.\n<!-- /amendable -->"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "wrap",
+    "fields": {
+      "documents": {
+        "prices": "<!-- amendable: Tip -->\nCheck the prices.\n<!-- /amendable -->"
+      }
+    }
+  }
+]

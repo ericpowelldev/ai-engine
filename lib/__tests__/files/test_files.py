@@ -12,6 +12,7 @@ from pathlib import Path
 from lib.files.files import (
     NotAnObjectError,
     differs_from_disk,
+    json_object_of,
     read_json_object,
     read_json_object_or_problem,
     remove_empty_parents,
@@ -195,6 +196,13 @@ class RemoveEmptyParentsTest(TemporaryFolderTest):
         inside.mkdir(parents=True)
         remove_empty_parents(outside, self.folder / "root")
         self.assertTrue(outside.is_dir())
+
+
+class JsonObjectOfTest(unittest.TestCase):
+    def test_a_text_that_holds_no_object_gives_an_empty_one(self) -> None:
+        self.assertEqual(json_object_of('{"loaf": 2}'), {"loaf": 2})
+        for text in ("", "not json", "[1]", '"text"', "null"):
+            self.assertEqual(json_object_of(text), {}, text)
 
 
 # EXECUTE ---------------------------------------------------------------- #

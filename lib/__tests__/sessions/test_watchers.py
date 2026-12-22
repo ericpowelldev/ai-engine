@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from baseline.features.modules.module_code import import_module_file
 from lib.forms.transcript_reader import TRANSCRIPT_READER, build_transcript_reader
 from lib.options.number_checks import is_positive_number
 from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
@@ -24,6 +25,60 @@ from lib.sessions.watchers import (
     write_watcher_settings,
 )
 from lib.sessions.watching import Clock
+
+# TYPES ---------------------------------------------------------------- #
+
+
+class Handed:
+    """Anything with `get`: the values handed under each name."""
+
+    def __init__(self, values: dict) -> None:
+        self.values = values
+
+    def get(self, name: str):
+        """Give the values handed under a name."""
+        return self.values.get(name, [])
+
+
+class Issues:
+    """Records each issue added, with its source."""
+
+    def __init__(self) -> None:
+        self.added = []
+
+    def module_source(self, module_key: str) -> str:
+        """Name a module as an issue's source."""
+        return f"module {module_key}"
+
+    def add(self, source: str, message: str) -> None:
+        """Record an issue."""
+        self.added.append((source, message))
+
+
+class Writer:
+    """Records each file written, by its path under the wired folder."""
+
+    def __init__(self) -> None:
+        self.written = {}
+
+    def write(self, path: str, text: str) -> None:
+        """Record a written file."""
+        self.written[path] = text
+
+
+def make_context(options: dict, handed: dict):
+    """Build the part of a wiring's context that a watcher's wiring reads."""
+    return SimpleNamespace(
+        options=options,
+        option_defaults={"wait_seconds": 9},
+        handoffs=Handed(handed),
+        brand=BRAND,
+        module_key=MODULE_KEY,
+        places=SimpleNamespace(state_folder="/state"),
+        issues=Issues(),
+        writer=Writer(),
+    )
+
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -46,56 +101,6 @@ SETTINGS_FILE_NAME = "oven.json"
 WHAT = "oven check"
 CHECKS = {"wait_seconds": is_positive_number}
 
-# TYPES ---------------------------------------------------------------- #
-
-
-class Handed:
-    """Anything with `get`: the values handed under each name."""
-
-    def __init__(self, values: dict) -> None:
-        self.values = values
-
-    def get(self, name: str):
-        return self.values.get(name, [])
-
-
-class Issues:
-    """Records each issue added, with its source."""
-
-    def __init__(self) -> None:
-        self.added = []
-
-    def module_source(self, module_key: str) -> str:
-        return f"module {module_key}"
-
-    def add(self, source: str, message: str) -> None:
-        self.added.append((source, message))
-
-
-class Writer:
-    """Records each file written, by its path under the wired folder."""
-
-    def __init__(self) -> None:
-        self.written = {}
-
-    def write(self, path: str, text: str) -> None:
-        self.written[path] = text
-
-
-def make_context(options: dict, handed: dict):
-    """Build the part of a wiring's context that a watcher's wiring reads."""
-    return SimpleNamespace(
-        options=options,
-        option_defaults={"wait_seconds": 9},
-        handoffs=Handed(handed),
-        brand=BRAND,
-        module_key=MODULE_KEY,
-        places=SimpleNamespace(state_folder="/state"),
-        issues=Issues(),
-        writer=Writer(),
-    )
-
-
 # CORE - WATCHERS TESTS ---------------------------------------------------------------- #
 
 
@@ -103,17 +108,19 @@ class RunWatcherTest(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder, True)
+        (self.folder / "module.json").write_text("{}", encoding="utf-8")
         self.wired = self.folder / "wired"
         self.clock = Clock(now=lambda: 42.0, sleep=lambda seconds: None)
 
     def watcher(self, name: str, text: str) -> Path:
+        """Write a watcher file and give its path."""
         path = self.folder / f"{name}.py"
         path.write_text(textwrap.dedent(text), encoding="utf-8")
         return path
 
     def run_on(self, path: Path, event_text: str):
         """Run a watcher file on an event for the module key, with the fixed clock."""
-        return run_watcher(path, event_text, self.wired, MODULE_KEY, self.clock)
+        return run_watcher(path, event_text, self.wired, MODULE_KEY, import_module_file, self.clock)
 
     def test_a_message_is_given_from_the_event_the_wired_folder_the_module_key_and_the_clock(self) -> None:
         message = self.run_on(self.watcher("speaks", SPEAKS), json.dumps({"name": "stop"}))
@@ -127,6 +134,11 @@ class RunWatcherTest(unittest.TestCase):
         for name, text in (("crashes", CRASHES), ("no_watch", NO_WATCH), ("bad_syntax", BAD_SYNTAX)):
             self.assertIsNone(self.run_on(self.watcher(name, text), "{}"), name)
         self.assertIsNone(self.run_on(self.folder / "missing.py", "{}"))
+
+    def test_a_watcher_reaches_another_file_of_its_module_by_a_relative_import(self) -> None:
+        self.watcher("words", 'GREETING = "hello"\n')
+        text = "from .words import GREETING\n\ndef watch(event, wired_folder, module_key, clock):\n    return GREETING\n"
+        self.assertEqual(self.run_on(self.watcher("greets", text), "{}"), "hello")
 
     def test_an_event_that_is_not_a_json_object_gives_none(self) -> None:
         speaks = self.watcher("speaks", SPEAKS)

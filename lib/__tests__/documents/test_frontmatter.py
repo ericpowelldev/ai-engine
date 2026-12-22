@@ -33,6 +33,11 @@ class SplitDocumentTest(unittest.TestCase):
         self.assertIsNone(problem)
         self.assertEqual(group, {"q": 'a: "b"', "s": "single", "l": ["x", "y"], "empty": ""})
 
+    def test_an_unquoted_true_or_false_is_a_boolean_and_a_quoted_one_stays_text(self) -> None:
+        group, _, problem = split_document("---\na: true\nb: false\nc: \"true\"\nd: 'false'\nl:\n  - true\n---\n")
+        self.assertIsNone(problem)
+        self.assertEqual(group, {"a": True, "b": False, "c": "true", "d": "false", "l": [True]})
+
     def test_a_nested_group_is_read_by_indent(self) -> None:
         group, _, problem = split_document("---\nouter:\n  inner: 1\n  deeper:\n    leaf: 2\nafter: 3\n---\n")
         self.assertIsNone(problem)
