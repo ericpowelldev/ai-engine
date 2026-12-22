@@ -86,7 +86,7 @@ class ScriptModuleTest(unittest.TestCase):
         cls.module = root / "modules" / "baker"
         write_json(cls.module / MODULE_FILE_NAME, {"name": "baker", "options": {"heat": 180}})
         cls.profile = root / "profiles" / "bakery"
-        write_json(cls.profile / PROFILE_FILE_NAME, {"brands": ["brandx"]})
+        write_json(cls.profile / PROFILE_FILE_NAME, {})
         write_json(cls.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(cls.module)}]})
         cls.other = root / "modules" / "pastry"
         write_json(cls.other / MODULE_FILE_NAME, {"name": "pastry"})

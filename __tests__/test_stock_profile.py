@@ -14,6 +14,7 @@ from baseline.contributions.procedures import gather_procedures
 from baseline.file_names import ENGINE_ROOT, ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULES_FOLDER_NAME, STOCK_PROFILE_FOLDER, STOCK_PROFILE_FOLDER_NAME
 from baseline.issues.issues import Issues
 from baseline.modules.engine_version import read_engine_version
+from baseline.profiles.brands import brands_of_profile
 from baseline.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.profiles.resolve import REASON_OFF, resolve_profile
 from lib.forms.worker_tiers import WORKER_TIERS
@@ -66,11 +67,11 @@ class StockProfileTest(unittest.TestCase):
             config = json.load(file)
         self.assertNotIn("modules", config)
 
-    def test_it_is_named_by_its_folder_names_no_brand_and_extends_nothing(self) -> None:
+    def test_it_is_named_by_its_folder_is_launched_for_no_brand_and_extends_nothing(self) -> None:
         profile = self.resolved.profile
         self.assertEqual(STOCK_PROFILE_FOLDER_NAME, profile.name)
         self.assertTrue(profile.description)
-        self.assertEqual([], profile.brands)
+        self.assertEqual([], brands_of_profile(STOCK_PROFILE_FOLDER, os.path.expanduser("~"), ENGINE_ROOT))
         self.assertIsNone(profile.extends)
         self.assertEqual([STOCK_PROFILE_FOLDER], [link.folder for link in self.resolved.chain])
 

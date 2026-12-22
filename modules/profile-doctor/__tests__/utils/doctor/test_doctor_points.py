@@ -59,7 +59,7 @@ class DoctorPointsTest(test_case.DoctorTestCase):
 
     # Launchers //
 
-    def test_the_launchers_point_needs_a_recorded_launcher_file_for_each_listed_brand(self) -> None:
+    def test_the_launchers_point_needs_a_recorded_launcher_file_for_each_of_its_brands(self) -> None:
         self.assertTrue(doctor_points.launchers_point(str(self.engine), str(self.profile), []).holds)
         cases = (("none recorded", None, False), ("file missing", False, False), ("file present", True, True))
         for label, write_file, holds in cases:
@@ -95,12 +95,10 @@ class DoctorPointsTest(test_case.DoctorTestCase):
         self.assertFalse(point.holds)
         self.assertIn(str(project), point.sentence)
 
-    def test_a_listed_brand_without_its_own_wired_folder_fails(self) -> None:
-        self.list_brands()
-        resolved, _issues = self.resolve()
-        self.assertEqual([point.name for point in doctor_points.unwired_brand_points(resolved)], [doctor_points.wired_point_name(BRAND, None)])
+    def test_a_brand_without_its_own_wired_folder_fails(self) -> None:
+        self.assertEqual([point.name for point in doctor_points.unwired_brand_points(str(self.profile), [BRAND])], [doctor_points.wired_point_name(BRAND, None)])
         self.wire()
-        self.assertEqual(doctor_points.unwired_brand_points(resolved), [])
+        self.assertEqual(doctor_points.unwired_brand_points(str(self.profile), [BRAND]), [])
 
     def test_the_points_check_the_profiles_own_wired_folder_and_each_projects(self) -> None:
         project = self.root / "project" / PROJECT_PROFILE_FOLDER_NAME

@@ -54,7 +54,7 @@ class WireProfileTest(unittest.TestCase):
         write_json(self.engine / ENGINE_VERSION_FILE_NAME, {"version": "1.0.0"})
         self.stock = write_stock_profile(self.engine, ["../../modules/brand-writer"])
         self.profile = self.root / "profiles" / "bakery"
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", "brands": [BRAND]})
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
         write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": "../../engine/modules/kitchen"}]})
         self.project = self.root / "projects" / "shop"
         shutil.copytree(self.engine / "modules" / "shop-extra", self.project / ".module")
@@ -173,7 +173,7 @@ class WireProfileTest(unittest.TestCase):
         self.assert_no_issue(self.wire(brand="brandy"))
 
     def test_a_profile_name_of_any_form_wires_and_names_no_folder(self) -> None:
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "../outside", "brands": [BRAND]})
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "../outside"})
         write_json(self.project / ".profile" / PROFILE_FILE_NAME, {"name": "Two Words"})
         result = self.wire(project=self.project / ".profile")
         self.assertEqual(result.wired_folder, self.wired_folder(self.project / ".profile"))

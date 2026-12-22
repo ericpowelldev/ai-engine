@@ -278,7 +278,7 @@ class StockSessionTest(unittest.TestCase):
     def run_flow(cls) -> None:
         """Create the profile with the fixture module, launch it in the project and alone, run the session's actions, and unwire everything."""
         cls.profile.parent.mkdir()
-        cls.created = cls.run_words("create-profile", "--folder", str(cls.profile), "--brand", BRAND, "--name", PROFILE_NAME)
+        cls.created = cls.run_words("create-profile", "--folder", str(cls.profile), "--name", PROFILE_NAME)
         if cls.created.returncode:
             raise AssertionError(f"the profile was not created: {cls.created.stderr}")
         shutil.copytree(FIXTURE_MODULE, cls.base / MODULES_FOLDER_NAME / FIXTURE_MODULE.name)

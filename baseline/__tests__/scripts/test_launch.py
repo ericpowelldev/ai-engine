@@ -62,7 +62,7 @@ def files_holding(folder: Path, text: str) -> List[str]:
 class LaunchTest(TemporaryEngineTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.profile = self.make_profile(self.base / "profiles" / "bakery", {"name": "bakery", "brands": [BRAND]})
+        self.profile = self.make_profile(self.base / "profiles" / "bakery", {"name": "bakery"})
         self.project = self.base / "projects" / "shop"
         self.project_profile = self.make_profile(self.project / PROJECT_PROFILE_FOLDER_NAME, {"name": "shop"})
         self.started: List[tuple] = []

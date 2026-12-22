@@ -46,7 +46,7 @@ class HandedContributionsWiringTest(unittest.TestCase):
         write_json(engine / ENGINE_VERSION_FILE_NAME, {"version": "1.0.0"})
         stock = write_stock_profile(engine, ["../../modules/brand-writer"])
         profile = root / "profiles" / "bakery"
-        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery", "brands": [BRAND]})
+        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery"})
         modules = [{"path": f"../../engine/modules/{name}"} for name in ("kitchen", "pantry")]
         write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": modules})
         cls.result: WireProfileResult = wire_profile(

@@ -175,7 +175,7 @@ class PlaceholdersWiringTest(unittest.TestCase):
         shutil.copy(ENGINE_SOURCE_ROOT / ENGINE_VERSION_FILE_NAME, engine / ENGINE_VERSION_FILE_NAME)
         stock = write_stock_profile(engine)
         profile = root / "profiles" / "bakery"
-        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery", "brands": [BRAND]})
+        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery"})
         write_json(profile / ENVS_FILE_NAME, {"envs": {ENV_NAME: ENV_VALUE}})
         modules = [
             {"path": str(MODULE_FOLDER)},

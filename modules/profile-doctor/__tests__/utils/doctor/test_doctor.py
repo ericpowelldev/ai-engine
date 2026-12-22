@@ -32,7 +32,7 @@ class DoctorTest(test_case.DoctorTestCase):
     # The Script //
 
     def test_the_script_exits_by_whether_every_point_holds(self) -> None:
-        self.list_brands()
+        self.load_agent()
         self.wire()
         add_known_profile(self.engine, self.profile)
         self.record_launcher(f"{BRAND}-{PROFILE_NAME}", True)
@@ -55,8 +55,8 @@ class DoctorTest(test_case.DoctorTestCase):
 
     # Repair //
 
-    def test_the_repair_adds_the_profile_to_the_known_profiles_and_wires_each_listed_brand(self) -> None:
-        self.list_brands()
+    def test_the_repair_adds_the_profile_to_the_known_profiles_and_wires_each_of_its_brands(self) -> None:
+        self.load_agent()
         own_wired_point = doctor_points.wired_point_name(BRAND, None)
         code, lines = self.repair()
         mended = [doctor_points.KNOWN_POINT, doctor_points.LAUNCHERS_POINT, own_wired_point]
@@ -67,7 +67,7 @@ class DoctorTest(test_case.DoctorTestCase):
         self.assertEqual(code, FAILURE_EXIT_CODE)
 
     def test_the_repair_writes_nothing_while_the_profile_point_fails(self) -> None:
-        self.list_brands()
+        self.load_agent()
         self.write_load_order([{"path": str(self.root / "modules" / "gone")}])
         before = files_with_bytes(self.root)
         code, lines = self.repair()

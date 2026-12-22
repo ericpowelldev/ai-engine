@@ -91,7 +91,7 @@ class ProfileDoctorWiringTest(unittest.TestCase):
         self.engine = link_engine_parts(self.root / "engine", (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME))
         self.stock = write_stock_profile(self.engine)
         self.profile = self.root / "profiles" / PROFILE_NAME
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, "brands": [BRAND]})
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME})
         self.machine = Machine(MAC, self.home)
 
     def write_load_order(self, folders: List[Path]) -> None:

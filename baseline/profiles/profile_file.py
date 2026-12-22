@@ -1,13 +1,13 @@
-"""Read one `profile.json`: the profile's name, description, brands, and the profile it extends."""
+"""Read one `profile.json`: the profile's name, description, and the profile it extends."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 from baseline.file_names import PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
 from baseline.issues.issues import Issues
@@ -24,7 +24,6 @@ class ProfileFile:
     folder: str
     name: str
     description: str = ""
-    brands: List[str] = field(default_factory=list)
     extends: Optional[str] = None
 
 
@@ -83,23 +82,6 @@ def _text_part(data: dict, key: str, source: str, issues: Issues) -> str:
     return value
 
 
-def _brands_part(data: dict, source: str, issues: Issues) -> List[str]:
-    """Read `brands`: its non-empty texts without repeats, in order. Anything else is reported and left out."""
-    value = data.get("brands")
-    if value is None:
-        return []
-    if not isinstance(value, list):
-        issues.add(source, "brands is not a list, so the profile has no brand")
-        return []
-    brands: List[str] = []
-    for item in value:
-        if not isinstance(item, str) or not item.strip():
-            issues.add(source, f"the brand {item!r} is not a name, so it is ignored")
-        elif item not in brands:
-            brands.append(item)
-    return brands
-
-
 # CORE - PROFILE FILE READING ---------------------------------------------------------------- #
 
 
@@ -120,6 +102,5 @@ def read_profile_file(folder: str, home_folder: str, engine_root: str, issues: I
         folder=folder,
         name=name,
         description=_text_part(data, "description", path, issues),
-        brands=_brands_part(data, path, issues),
         extends=resolve_path(extends_text, folder, home_folder, engine_root) if extends_text else None,
     )

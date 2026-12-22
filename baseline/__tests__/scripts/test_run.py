@@ -114,7 +114,7 @@ class RunScriptTest(unittest.TestCase):
         write_text(os.path.join(cls.root, "outside.py"), PYTHON_SCRIPT)
         os.symlink(os.path.join(cls.root, "outside.py"), os.path.join(cls.module, "utils", "escape.py"))
         cls.profile = os.path.join(cls.root, "profiles", "bakery")
-        write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), {"brands": ["brandx"]})
+        write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), {})
         write_json(os.path.join(cls.profile, LOAD_ORDER_FILE_NAME), {"modules": []})
         cls.engine_path = f"{ENGINE_PATH_PREFIX}{MODULES_FOLDER_NAME}/baker"
         cls.relative_path = os.path.join("engine", MODULES_FOLDER_NAME, "baker")
@@ -216,7 +216,7 @@ class RunScriptTest(unittest.TestCase):
     def envs_profile(self, shared: dict, local: Optional[dict] = None) -> str:
         """Write a profile of its own with the envs files given, and give its folder."""
         folder = os.path.join(self._output.name, "envs-profile")
-        write_json(os.path.join(folder, PROFILE_FILE_NAME), {"brands": ["brandx"]})
+        write_json(os.path.join(folder, PROFILE_FILE_NAME), {})
         write_json(os.path.join(folder, LOAD_ORDER_FILE_NAME), {"modules": []})
         write_json(os.path.join(folder, ENVS_FILE_NAME), shared)
         if local is not None:
@@ -304,7 +304,7 @@ class RunBrandScriptTest(unittest.TestCase):
         write_text(os.path.join(cls.root, "outside", "check.py"), WITNESS_SCRIPT)
         os.symlink(os.path.join(cls.root, "outside"), os.path.join(module, "wiring", "brandz"))
         cls.profile = os.path.join(cls.root, "profiles", "bakery")
-        write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), {"brands": [BRAND]})
+        write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), {})
         write_json(os.path.join(cls.profile, LOAD_ORDER_FILE_NAME), {"modules": [{"path": "../../modules/baker"}]})
 
     @classmethod

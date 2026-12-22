@@ -19,7 +19,7 @@ Bring the records up to date, clean up, and report. Do not stop to ask the archi
 <!-- amendable: Records -->
 1. Write each item that is missing from the records to the place that the project's own content names for it. Record only what the architect confirmed in this session. Put every other item in the report.
 2. Rewrite each living document that the session made stale, so it states what is true now.
-3. Remove the temporary files the session made, and stop what it started.
+3. Remove the files that the session left in the folder for temporary files, and any it made elsewhere, and stop what it started.
 <!-- /amendable -->
 
 ## Report

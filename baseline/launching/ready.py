@@ -1,4 +1,4 @@
-"""Make a profile ready to launch: add it to the known profiles, wire it for each brand it lists, and write its launchers."""
+"""Make a profile ready to launch: add it to the known profiles, wire it for the brand of each agent module it loads, and write its launchers."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -16,6 +16,7 @@ from baseline.launching.launch_facts import LaunchFacts, read_launch_facts
 from baseline.launching.launcher_texts import CMD_SUFFIX
 from baseline.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY, load_record, write_profile_launchers
 from baseline.launching.machine import Machine
+from baseline.profiles.brands import brands_of_profile
 from baseline.profiles.known import add_known_profile
 from baseline.profiles.profile_file import read_profile_file
 from baseline.wired_folder.location import wired_folder_of
@@ -87,7 +88,9 @@ def stored_launch_facts(profile_folder: str, brand: str) -> Optional[LaunchFacts
 
 
 def write_ready_launchers(ready: ReadyProfile, engine_root: Path, brands: Sequence[str], facts: Mapping[str, LaunchFacts], machine: Machine) -> None:
-    """Write the launchers of a ready profile for its brands from the launch facts by brand, and note its launchers and the lines."""
+    """Write the launchers of a ready profile for its brands from the launch facts by brand, removing those of a brand it no longer has, and note its launchers and the lines. A profile with no brand and no launcher leaves the record as it is."""
+    if not brands and not _launchers_of(engine_root, ready.folder):
+        return
     ready.lines += write_profile_launchers(engine_root, Path(ready.folder), ready.name, brands, facts, machine)
     ready.launchers = _launchers_of(engine_root, ready.folder)
 
@@ -96,7 +99,7 @@ def write_ready_launchers(ready: ReadyProfile, engine_root: Path, brands: Sequen
 
 
 def ready_profile(profile_folder: str, *, engine_root: Path, machine: Machine, environ: Mapping[str, str]) -> ReadyProfile:
-    """Add a profile to the known profiles and, when it lists brands, wire it for each and write its launchers. A brand with no launch facts gets a line and no launcher, and the rest still happens."""
+    """Add a profile to the known profiles, wire it for the brand of each agent module it loads, and write its launchers. A brand with no launch facts gets a line and no launcher, and the rest still happens."""
     issues = Issues()
     folder = os.path.abspath(profile_folder)
     profile = read_profile_file(folder, str(machine.home), str(engine_root), issues)
@@ -104,12 +107,11 @@ def ready_profile(profile_folder: str, *, engine_root: Path, machine: Machine, e
         return ReadyProfile(folder, problem="; ".join(issue.message for issue in issues))
     ready = ReadyProfile(folder, profile.name, lines=[f"{issue.source}: {issue.message}" for issue in issues])
     ready.lines += add_known_profile(engine_root, Path(folder))
-    if not profile.brands:
-        return ready
+    brands = brands_of_profile(folder, str(machine.home), str(engine_root))
     facts: Dict[str, LaunchFacts] = {}
-    for brand in profile.brands:
+    for brand in brands:
         handed = _wire_brand(ready, brand, engine_root, machine, environ)
         if handed is not None:
             facts[brand] = handed
-    write_ready_launchers(ready, engine_root, profile.brands, facts, machine)
+    write_ready_launchers(ready, engine_root, brands, facts, machine)
     return ready

@@ -253,7 +253,6 @@
       "text_name": "Optional[str]"
     },
     "profile": {
-      "brands": "List[str]",
       "description": "str",
       "extends": "Optional[str]",
       "folder": "str",

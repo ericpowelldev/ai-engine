@@ -62,7 +62,7 @@ class SessionStartTest(unittest.TestCase):
     def test_the_handed_hook_exports_the_identifier_and_makes_the_session_folder_through_the_entry_script(self) -> None:
         engine = link_engine_parts(self.engine, (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME))
         write_stock_profile(engine)
-        write_json(self.root / "profile" / PROFILE_FILE_NAME, {"brands": [BRAND]})
+        write_json(self.root / "profile" / PROFILE_FILE_NAME, {})
         write_json(self.wired / WIRING_LOG_FILE_NAME, {"brand": BRAND})
         hook = SESSION_START_HOOK.session_start_hook(str(engine), str(self.wired), str(MODULE_FOLDER))
         environment = {

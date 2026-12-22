@@ -5,11 +5,11 @@ A brand is a brand of agent: one maker's agent, with its own program and its own
 ## A brand in the engine
 
 - **Its name** is lowercase letters and digits joined by single hyphens, since it builds paths. `shared` is never a brand.
-- **A profile names its brands** in `brands` of its `profile.json`. Each brand listed gets a wired folder and a launcher, named `<brand>-<profile name>` (`profiles.md`). No brand is a default.
+- **A profile's brands** are those of the modules named `agent-<brand>` that its load order turns on. Each gets a wired folder and a launcher, named `<brand>-<profile name>` (`profiles.md`). A profile that should not run a brand turns that brand's module off in its load order.
 - **The brands that a wiring knows** are the names of the `wiring/<brand>/` folders of the loaded modules. They are the brands that an entry's routing fields may name, so one entry of content can go to some brands only (`contributions-and-wiring.md`).
 - **The brands the engine wires for** are its modules named `agent-<brand>`, in `modules/`, one module per brand. `stock-modules.md` lists them.
 
-Each brand's own document is `modules/agent-<brand>/wiring/<brand>/README.md`. It has the exact calls of that brand: the `create-profile` call with the brand filled in, the launcher's name, the files the wiring writes, and the names of the brand's own handoffs.
+Each brand's own document is `modules/agent-<brand>/wiring/<brand>/README.md`. It has the exact calls of that brand: the `create-profile` call, the launcher's name, the files the wiring writes, and the names of the brand's own handoffs.
 
 ## Where the code of a brand lives
 
@@ -47,9 +47,6 @@ A module with no folder for a brand runs only its `wiring/shared/` connectors in
 
 ## Wiring another brand
 
-A brand that the engine has no module for needs two things:
-
-1. **A module of that brand,** named `agent-<brand>` by the naming rule of the stock modules (`stock-modules.md`), whose `wiring/<brand>/` does what *The wiring of a brand* lists. It is a module of the architect's own, loaded by its path in a profile's load order (`load-order-and-settings.md`).
-2. **A profile that lists the brand** in its `brands`.
+A brand that the engine has no module for needs a module of that brand, named `agent-<brand>` by the naming rule of the stock modules (`stock-modules.md`), whose `wiring/<brand>/` does what *The wiring of a brand* lists. It is a module of the architect's own, loaded by its path in a profile's load order (`load-order-and-settings.md`), and each profile that loads it gets the brand's launcher.
 
 Each other module of the profile that needs that brand's form for a feature then gets its own `wiring/<brand>/`. A brand's document, at `modules/agent-<brand>/wiring/<brand>/README.md`, shows each handoff and file that a module of a brand states.

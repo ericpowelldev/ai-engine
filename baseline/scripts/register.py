@@ -1,7 +1,7 @@
-"""register.py: add every profile under a folder to the known profiles, and wire each that lists brands and write its launchers.
+"""register.py: add every profile under a folder to the known profiles, and wire each for the brand of each agent module it loads and write its launchers.
 When a profile gets a launcher and the launcher folder is not on the path, it prints the line that the architect adds once on this machine.
 
-A profile is a folder with a `profile.json`: the folder itself, a project's `.profile/` folder, or any folder below, never inside a `.local/` folder. A profile with no brands, such as a project's `.profile/`, is only added.
+A profile is a folder with a `profile.json`: the folder itself, a project's `.profile/` folder, or any folder below, never inside a `.local/` folder. A project's `.profile/`, and a profile that loads no agent module, is only added.
 
 Usage: engine.py register <folder>
 

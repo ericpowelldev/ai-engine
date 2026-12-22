@@ -93,7 +93,7 @@ class RunnerWiringTest(unittest.TestCase):
         cls.fixtures = cls.root / "fixtures"
         shutil.copytree(FIXTURES, cls.fixtures)
         cls.profile = cls.root / "profiles" / PROFILE_NAME
-        write_json(cls.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, "brands": [BRAND]})
+        write_json(cls.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME})
         modules = [{"path": str(folder)} for folder in (*HANDLER_FOLDERS, MODULE_FOLDER, AGENT_MODULE_FOLDER)]
         write_json(cls.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
         cls.result = wire_profile(str(cls.profile), BRAND, engine_root=str(cls.engine), stock_profile_folder=str(stock), home_folder=str(cls.home), platform=PLATFORM, environ={})

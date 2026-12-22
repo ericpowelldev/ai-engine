@@ -12,6 +12,7 @@ from typing import Dict, Iterable, List, Optional, Sequence
 from lib.audits.inventory import FIXTURES_FOLDER, TESTS_FOLDER
 from lib.audits.neutral_parts import SHARED_WIRING_FOLDER, WIRING_FOLDER, neutral_module_files
 from lib.forms.product_words import PRODUCT_WORDS_FILE, product_word_patterns, read_product_words
+from lib.names.names import BRAND_MODULE_PREFIX
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -28,7 +29,6 @@ class BrandWord:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-BRAND_MODULE_PREFIX = "agent-"
 # The path of a module's agent settings document, which is no product word.
 SETTINGS_PATH_ALLOWANCE = f"(?<!{WIRING_FOLDER}/<brand>/)"
 

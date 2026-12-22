@@ -37,7 +37,7 @@ class LaunchFactsTest(unittest.TestCase):
         shutil.copy(Path(ENGINE_ROOT) / ENGINE_VERSION_FILE_NAME, self.engine / ENGINE_VERSION_FILE_NAME)
         self.stock = write_stock_profile(self.engine)
         self.profile = self.root / "profiles" / "bakery"
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", "brands": [BRAND]})
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
         write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(MODULE_FOLDER)}]})
 
     def test_a_wiring_run_returns_and_writes_the_handed_launch_facts(self) -> None:

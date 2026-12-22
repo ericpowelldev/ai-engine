@@ -18,8 +18,7 @@ Together the two modules show each content-type that a stock module handles, a c
 ## Using it
 
 1. Copy the folder to where the architect keeps their own files.
-2. Add the brand of the agent the architect uses to `brands` in each profile's `profile.json`. The brands the engine wires for are its modules named `agent-<brand>`.
-3. Run `python3 "<engine>/engine.py" register <the copied folder>`. It adds every profile under the folder to the known profiles, wires each for its brands, and writes its launchers. When the folder of the launchers is not on `PATH` yet, it prints the line that puts it there, and the architect adds that line once to the shell's startup file.
-4. Open a new terminal, and start the launcher `<brand>-<profile name>` in any folder.
+2. Run `python3 "<engine>/engine.py" register <the copied folder>`. It adds every profile under the folder to the known profiles, wires each for the brand of each agent module it loads, and writes its launchers. When the folder of the launchers is not on `PATH` yet, it prints the line that puts it there, and the architect adds that line once to the shell's startup file.
+3. Open a new terminal, and start the launcher `<brand>-<profile name>` in any folder.
 
-A new profile of the folder is created with `python3 "<engine>/engine.py" create-profile --folder <the copied folder>/profiles/<name> --brand <brand> --name <name>`, and a new module with `python3 "<engine>/engine.py" create-module --folder <the copied folder>/modules/<name> --profile <profile folder> --name <name>`.
+A new profile of the folder is created with `python3 "<engine>/engine.py" create-profile --folder <the copied folder>/profiles/<name> --name <name>`, and a new module with `python3 "<engine>/engine.py" create-module --folder <the copied folder>/modules/<name> --profile <profile folder> --name <name>`.

@@ -37,7 +37,7 @@ The engine's root is the folder of `engine.py` as it was started, with links kep
 engine.py wire --profile <folder> --brand <brand> [--project-profile <folder>] [--dry-run]
 ```
 
-Wires one profile for one brand, with a project's profile laid over it when given (`connectors.md`). Without `--dry-run`, it then adds the profile to the known profiles and writes its launchers for every brand it lists (`launching.md`). For a listed brand other than the one wired, the launcher uses the launch facts that the last wiring of the profile's own wired folder for that brand left.
+Wires one profile for one brand, with a project's profile laid over it when given (`connectors.md`). Without `--dry-run`, it then adds the profile to the known profiles and writes its launchers for each of its brands (`launching.md`). For a brand other than the one wired, the launcher uses the launch facts that the last wiring of the profile's own wired folder for that brand left.
 
 It prints `wired folder: <folder>`, one line per change (`<action> <path>`, the path relative to the wired folder), and one line per wiring issue (`issue: <source>: <message>`), then one `launcher for <brand>: <name>` line per launcher. A dry run writes nothing and says so on standard error. It exits with `FAILURE_EXIT_CODE` when no home folder is known, when the profile cannot be read, or when the wiring raises: a brand that cannot name a wired folder, or an unusable version file of the engine. Wiring issues never change the exit code.
 
@@ -63,7 +63,7 @@ The call that a launcher makes. `--program` names the program that starts the br
 ### `create-profile` and `create-module`
 
 ```
-engine.py create-profile --folder <folder> --name <name> --brand <brand> [<brand>...] [--description <text>] [--extends <profile folder>]
+engine.py create-profile --folder <folder> --name <name> [--description <text>] [--extends <profile folder>]
 engine.py create-module --folder <folder> --name <name> [--profile <profile folder>]
 ```
 
@@ -75,7 +75,7 @@ Create a profile or a module from the engine's templates (`creating.md`). `creat
 engine.py register <folder>
 ```
 
-Makes every profile under a folder ready: the folder itself and every folder below it that holds a `profile.json`, in sorted order. It never enters a `.local/` folder and follows no link to a folder. A profile that lists no brand, such as a project's `.profile/`, is only added to the known profiles. It prints one line per profile: skipped with its problem, or known, with the brands wired and the launchers; then, when the launcher folder is not on this machine's path, the line that the architect adds once to put it there. It exits with `FAILURE_EXIT_CODE` when the folder is missing or holds no profile.
+Makes every profile under a folder ready: the folder itself and every folder below it that holds a `profile.json`, in sorted order. It never enters a `.local/` folder and follows no link to a folder. A project's `.profile/`, and a profile that loads no agent module, is only added to the known profiles. It prints one line per profile: skipped with its problem, or known, with the brands wired and the launchers; then, when the launcher folder is not on this machine's path, the line that the architect adds once to put it there. It exits with `FAILURE_EXIT_CODE` when the folder is missing or holds no profile.
 
 ### `desktop`
 

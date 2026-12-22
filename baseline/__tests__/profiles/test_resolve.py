@@ -39,7 +39,7 @@ class ResolveProfileTest(unittest.TestCase):
         os.makedirs(self.home)
         self.issues = Issues()
         self.stock = self.profile("engine/profiles/stock", {"name": "stock"})
-        self.launched = self.profile("profiles/bakery", {"brands": ["brandx"]})
+        self.launched = self.profile("profiles/bakery", {})
 
     def module(self, relative: str, options: Optional[dict] = None, name: str = "") -> str:
         """Make a module folder with a module.json and give its path."""

@@ -154,7 +154,7 @@ class CoreWiringTest(unittest.TestCase):
     def run_flow(cls) -> None:
         """Create, add the module, wire, launch with and without a known project's profile, and unwire everything, noting what each step left."""
         cls.profile.parent.mkdir()
-        cls.created =cls.run_words("create-profile", "--folder", str(cls.profile), "--brand", BRAND, "--name", PROFILE_NAME)
+        cls.created =cls.run_words("create-profile", "--folder", str(cls.profile), "--name", PROFILE_NAME)
         if cls.created.returncode:
             raise AssertionError(f"the profile was not created: {cls.created.stderr}")
         cls.launcher_name = f"{BRAND}-{PROFILE_NAME}"

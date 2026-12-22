@@ -1,6 +1,6 @@
 """wire.py: wire one profile for one brand, with a project's profile laid over it when given, then make the profile ready to launch.
 
-Without `--dry-run`, the profile is added to the known profiles, and its launchers are written for the brands it lists. A dry run writes nothing and lists the changes it would make.
+Without `--dry-run`, the profile is added to the known profiles, and its launchers are written for the brand of each agent module it loads. A dry run writes nothing and lists the changes it would make.
 
 Usage: engine.py wire --profile <folder> --brand <brand> [--project-profile <folder>] [--dry-run]
 
@@ -23,6 +23,7 @@ from baseline.issues.issues import Issues
 from baseline.launching.launch_facts import LaunchFacts
 from baseline.launching.machine import Machine, this_machine
 from baseline.launching.ready import ReadyProfile, stored_launch_facts, write_ready_launchers
+from baseline.profiles.brands import brands_of_profile
 from baseline.profiles.known import add_known_profile
 from baseline.profiles.profile_file import ProfileFile, read_profile_file
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, say
@@ -52,22 +53,22 @@ def result_lines(result: WireProfileResult) -> List[str]:
     return lines
 
 
-def launch_facts_by_brand(profile: ProfileFile, brand: str, result: WireProfileResult) -> Dict[str, LaunchFacts]:
-    """Map each brand of the profile to its launch facts: this run's for the wired brand, and for each other brand those that its last wiring left."""
+def launch_facts_by_brand(profile_folder: str, brands: Sequence[str], wired_brand: str, result: WireProfileResult) -> Dict[str, LaunchFacts]:
+    """Map each of a profile's brands to its launch facts: this run's for the wired brand, and for each other brand those that its last wiring left."""
     facts: Dict[str, LaunchFacts] = {}
-    for listed in profile.brands:
-        handed = result.launch_facts if listed == brand else stored_launch_facts(profile.folder, listed)
+    for brand in brands:
+        handed = result.launch_facts if brand == wired_brand else stored_launch_facts(profile_folder, brand)
         if handed is not None:
-            facts[listed] = handed
+            facts[brand] = handed
     return facts
 
 
 def make_ready(profile: ProfileFile, brand: str, result: WireProfileResult, engine_root: Path, machine: Machine) -> ReadyProfile:
-    """Add the profile to the known profiles and write its launchers for the brands it lists."""
+    """Add the profile to the known profiles and write its launchers for its brands."""
     ready = ReadyProfile(profile.folder, profile.name)
     ready.lines += add_known_profile(engine_root, Path(profile.folder))
-    if profile.brands:
-        write_ready_launchers(ready, engine_root, profile.brands, launch_facts_by_brand(profile, brand, result), machine)
+    brands = brands_of_profile(profile.folder, str(machine.home), str(engine_root))
+    write_ready_launchers(ready, engine_root, brands, launch_facts_by_brand(profile.folder, brands, brand, result), machine)
     return ready
 
 

@@ -6,7 +6,7 @@ Launching writes nothing outside the engine: no shell startup file, no Windows P
 
 ## Making a profile ready
 
-`ready_profile` of `baseline/launching/ready.py` makes a profile ready: it adds it to the known profiles and, when it lists brands, wires it for each and writes its launchers. A brand whose wiring fails, or hands no launch facts, gets a line and no launcher, and the other brands still get theirs. `register` and `create-profile` call it. `wire` wires one brand, then adds the profile to the known profiles and writes its launchers for every brand it lists, from the launch facts that each brand's last wiring left (`stored_launch_facts`).
+`ready_profile` of `baseline/launching/ready.py` makes a profile ready: it adds it to the known profiles, wires it for each of its brands, and writes its launchers. Its brands are those of the agent modules that its load order turns on (`brands_of_profile` of `baseline/profiles/brands.py`), and a project's `.profile/` and the engine's own profile have none. A brand whose wiring fails, or hands no launch facts, gets a line and no launcher, and the other brands still get theirs. `register` and `create-profile` call it. `wire` wires one brand, then adds the profile to the known profiles and writes its launchers for each of its brands, from the launch facts that each brand's last wiring left (`stored_launch_facts`).
 
 ## Launchers
 
@@ -15,7 +15,7 @@ Launching writes nothing outside the engine: no shell startup file, no Windows P
 - Its name is `<brand>-<profile name>` (`launcher_name` of `lib/names/names.py`). A name that `launcher_name_issue` refuses, such as one that would shadow a program of the machine, gets no launcher, with a line.
 - Its text, from `baseline/launching/launcher_texts.py`, is a POSIX shell script that starts `engine.py launch` with `SHELL_PYTHON_COMMAND`, the profile's folder, the brand, and `--program <program>`, the program of the brand's launch facts, then passes on the arguments it was started with. On Windows, a `.cmd` file beside it makes the same call with `WINDOWS_PYTHON_COMMAND`, the Python launcher of Windows.
 - A brand without launch facts gets no launcher.
-- When a profile known before it would have the same launcher name, that profile keeps it and this profile gets no launcher for the brand, with one line that names both profiles' folders (`launcher_clash_line`). Each profile's name is read from its `profile.json`.
+- When a profile known before it would have the same launcher name, that profile keeps it and this profile gets no launcher for the brand, with one line that names both profiles' folders (`launcher_clash_line`). Each profile's name is read from its `profile.json`, and its brands from its load order.
 - A file in `bin/` that the record does not list, or lists for another profile, is left alone, with a line.
 - A recorded launcher of the profile that is not among the launchers it gets is removed, and so are the launchers of profiles whose folders are gone.
 - A recorded launcher that changed since it was written is left in place when it would be removed, with a line.

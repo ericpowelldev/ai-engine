@@ -10,7 +10,7 @@ The engine is the most versatile and modular it can be, and as simple as it can 
 - **A module is identified only by its path.** Nothing in the engine finds, loads, keys, orders, or builds a folder or file name from a module's `name`. The `name` in a module's `module.json` is a label, shown beside the module's folder for reading only (`modules.md`).
 - **A profile organizes modules.** A profile lists the modules that load, their order, and their settings. An architect can have any number of profiles, anywhere on a machine (`profiles.md`).
 - **Every profile builds on the engine's own profile.** The engine's own profile lists the stock modules in their tested order. Every profile's chain ends there, so a profile states only what differs, and gets the stock modules of a later engine version by itself.
-- **Any brand of agent.** Wherever something needs a brand, it names the brand, and no brand is a default (`brands.md`).
+- **Any brand of agent.** Wherever something needs a brand, it names the brand or takes it from the agent modules that a profile loads, and no brand is a default (`brands.md`).
 
 ## The aims of its design
 

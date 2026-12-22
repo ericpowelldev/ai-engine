@@ -32,16 +32,16 @@ seed-work/
 
 Each profile gets a `.local/` folder for what belongs to one machine only, so a version-controlled process folder ignores it with one line, `.local/`, in its `.gitignore`. `examples/process-folder/` is a filled-in one to learn from.
 
-## 3. Choose a brand
+## 3. Know the brands
 
-A brand is a brand of agent. The brands the engine wires for are its modules named `agent-<brand>`, in `<engine>/modules/`: one module per brand. For a brand, `<engine>/modules/agent-<brand>/wiring/<brand>/README.md` shows the exact start: the call below with the brand filled in, and the name of the launcher it writes.
+A brand is a brand of agent. The brands the engine wires for are its modules named `agent-<brand>`, in `<engine>/modules/`: one module per brand. For a brand, `<engine>/modules/agent-<brand>/wiring/<brand>/README.md` shows the exact start: the call below, and the name of the launcher it writes. A profile gets a launcher for each of these brands, unless its load order turns the brand's module off.
 
 ## 4. Create a profile
 
 A profile lists which modules load, in which order, and with which settings (`profiles.md`). One call creates it:
 
 ```
-python3 "<engine>/engine.py" create-profile --folder <process folder>/profiles/<name> --name <name> --brand <brand>
+python3 "<engine>/engine.py" create-profile --folder <process folder>/profiles/<name> --name <name>
 ```
 
 On Windows, the call starts with `py` in place of `python3`.
@@ -50,7 +50,7 @@ The call:
 
 1. creates the profile in the folder from the engine's template. The folder must be missing or empty, and the folder above it must exist.
 2. adds the profile's folder to the engine's list of known profiles.
-3. wires the profile for each brand it lists: it writes the wired folder that the agent reads.
+3. wires the profile for the brand of each agent module it loads: it writes the wired folder that the agent reads.
 4. writes a launcher for each brand into the engine's launcher folder.
 
 It prints the name of each launcher and how to start it, and, while the engine's launcher folder is not on the machine's path, the one line to add for it (step 5). A profile created this way builds on the engine's own profile, so it loads the stock modules that the engine's own profile turns on, with their settings.
@@ -60,7 +60,6 @@ Options of the call:
 | Option | What it sets |
 |---|---|
 | `--folder <folder>` | The profile's folder. Required |
-| `--brand <brand> [<brand>...]` | The brands it gets a launcher for, one or more. Required |
 | `--name <name>` | The profile's name: its label, and the second word of its launchers. Lowercase letters and digits joined by single hyphens. Required. Two profiles may share a name (`profiles.md`, *Launching*) |
 | `--description <text>` | What the profile is for |
 | `--extends <profile folder>` | Another profile that this one builds on |

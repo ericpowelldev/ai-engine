@@ -15,18 +15,18 @@ seed-swap/
     ├── wired/               the profile's own wired folders, by brand
     ├── projects/            the wired folders of each project it is launched in
     ├── state/               what each session leaves, by session
+    ├── ~tmp/                the agent's temporary files
     └── modules/             each module's own data
 ```
 
-Only `profile.json` is required. `load-order.json` and `envs.json`, with their `.local/` parts, are described in `load-order-and-settings.md`. The engine writes `wired/`, `projects/`, `state/`, and `modules/`; an architect writes the rest.
+Only `profile.json` is required. `load-order.json` and `envs.json`, with their `.local/` parts, are described in `load-order-and-settings.md`. The engine writes `wired/`, `projects/`, `state/`, and `modules/`, the agent writes `~tmp/`, and an architect writes the rest.
 
 `profile.json`:
 
 ```json
 {
   "name": "seed-swap",
-  "description": "Everyday work of a community seed library.",
-  "brands": ["<brand>"]
+  "description": "Everyday work of a community seed library."
 }
 ```
 
@@ -34,10 +34,9 @@ Only `profile.json` is required. `load-order.json` and `envs.json`, with their `
 |---|---|---|
 | `name` | The profile's label, and the second word of its launchers, `<brand>-<profile name>`. Lowercase letters and digits joined by single hyphens. Two profiles may have the same name | The folder's name |
 | `description` | What the profile is for | Empty |
-| `brands` | The brands of agent it gets a launcher for, one launcher each. No brand is a default | No launcher |
 | `extends` | The one other profile it builds on, by the path of that profile's folder | It builds on the engine's own profile directly |
 
-A path in `extends` is written in one of the four forms of a path (`load-order-and-settings.md`), and a relative one is from the profile's folder. The name and the brands of a profile are never inherited from the profile it extends.
+A path in `extends` is written in one of the four forms of a path (`load-order-and-settings.md`), and a relative one is from the profile's folder. The name of a profile is never inherited from the profile it extends.
 
 ## The process folder
 
@@ -63,6 +62,7 @@ Everything the engine writes for a profile is in the profile's `.local/` folder.
 - `projects/<project key>/wired/<brand>/` is the wired folder for a brand when the profile is launched in a project that has its own profile (`project-profiles.md`). The project key is made from the project's folder as a module key is (`modules.md`).
 - Each wired folder holds the files that the wiring writes, the wiring's log (`wiring-log.json`), the places file that scripts use to find the profile and the modules (`places.json`), and the launch facts that the brand's wiring handed (`launch-facts.json`).
 - `state/` holds what each session leaves, one folder per session.
+- `~tmp/` holds the temporary files of the agent, which the module `session-wrap` tells it to put there. The engine writes nothing in it.
 - `modules/<module key>/` holds a module's own data for the profile, such as a record of usage. Its module key is made from the module's folder (`modules.md`), so two modules whose folders share a final name never share a data folder.
 
 A wired folder is written again at every wiring. A file that the wiring did not write is never written over.
@@ -79,12 +79,12 @@ The engine's folder has a `.local/` folder too, with only what the engine needs 
 
 ## Making a profile ready
 
-A profile is ready to launch when it is known, wired for each brand it lists, and has its launchers. Three calls of the entry script make a profile ready:
+A profile is ready to launch when it is known, wired for each of its brands, and has its launchers. Three calls of the entry script make a profile ready:
 
 | Call | What it does |
 |---|---|
-| `engine.py create-profile --folder <folder> --name <name> --brand <brand>...` | Creates a profile from the template and makes it ready (`getting-started.md`) |
-| `engine.py register <folder>` | Makes every profile under a folder ready, the folder itself included, never inside a `.local/` folder. A profile that lists no brand is only added to the known profiles |
+| `engine.py create-profile --folder <folder> --name <name>` | Creates a profile from the template and makes it ready (`getting-started.md`) |
+| `engine.py register <folder>` | Makes every profile under a folder ready, the folder itself included, never inside a `.local/` folder. A project's `.profile/`, and a profile that loads no agent module, is only added to the known profiles |
 | `engine.py wire --profile <folder> --brand <brand> [--project-profile <folder>] [--dry-run]` | Wires one profile for one brand, with a project's profile laid over it when given, then adds the profile to the known profiles and writes its launchers. With `--dry-run`, it writes nothing and lists the changes it would make |
 
 `engine.py` is `<engine>/engine.py`, started with Python (`getting-started.md`). `register` is the call for a process folder copied to a new machine: it makes every profile in it ready at once. A launcher holds the paths of the engine and of its profile, so after either moves, the launchers are written again with `register` (`upkeep.md`).
@@ -139,9 +139,9 @@ The profile must be wired for the brand first. The call writes nothing and recor
 
 ## Wiring issues of a profile
 
-- A part of `profile.json` of the wrong form, such as `brands` that is not a list. That part is ignored.
+- A part of `profile.json` of the wrong form, such as an `extends` that is not text. That part is ignored.
 - An `extends` that leads nowhere, or back to a profile already in the chain. The chain goes on to the engine's own profile.
-- A brand in `brands` for which no loaded module hands launch facts. That brand gets no launcher.
+- An agent module whose wiring hands no launch facts. Its brand gets no launcher.
 - A launcher name that two known profiles would get (above).
 - A launcher name that would shadow a program of the machine. No launcher is written.
 - The wiring issues of the load order and the settings (`load-order-and-settings.md`).

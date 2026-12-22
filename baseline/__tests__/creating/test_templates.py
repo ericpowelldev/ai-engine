@@ -31,9 +31,9 @@ def read_object(path: Path) -> dict:
 
 
 class ProfileTemplateTest(unittest.TestCase):
-    def test_profile_json_has_an_empty_name_and_description_and_no_brands(self):
+    def test_profile_json_has_an_empty_name_and_description(self):
         profile = read_object(PROFILE / PROFILE_FILE_NAME)
-        self.assertEqual((profile["name"], profile["description"], profile["brands"]), ("", "", []))
+        self.assertEqual((profile["name"], profile["description"]), ("", ""))
         self.assertNotIn("extends", profile)
 
     def test_load_order_is_an_empty_list_of_modules(self):

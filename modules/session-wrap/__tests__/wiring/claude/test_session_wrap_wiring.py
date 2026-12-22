@@ -38,6 +38,7 @@ FIXTURES = MODULE_FOLDER / "__fixtures__" / "wiring" / "claude"
 WATCHER_FILE = WIRING_FOLDER / "cold_wrap_watcher.py"
 DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
 SETTINGS_FILE_NAME = "settings.json"
+INSTRUCTION_FILE = "CLAUDE.md"
 PROMPT_EVENT = "UserPromptSubmit"
 SESSION_ID = "session-1"
 TIMEOUT_SECONDS = 30
@@ -104,6 +105,11 @@ class SessionWrapWiringTest(unittest.TestCase):
         written = files_under(wired)
         for procedure in cold_wrap.WRAP_PROCEDURES:
             self.assertTrue(any(f"/{procedure}" in f"/{path}" for path in written), procedure)
+
+    def test_the_always_on_text_names_the_folder_for_temporary_files_of_the_profile(self) -> None:
+        wired = self.wire().wired_folder
+        text = (wired / INSTRUCTION_FILE).read_text(encoding="utf-8")
+        self.assertIn(f"`{(self.state.parent / '~tmp').as_posix()}`", text)
 
     def test_an_option_of_the_wrong_form_takes_its_default_with_one_issue_and_the_cold_wrap_is_wired(self) -> None:
         result = self.wire({"idle_seconds": 0})

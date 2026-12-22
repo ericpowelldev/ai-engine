@@ -1,4 +1,4 @@
-"""A temporary session for the tests of the audits and the links: an engine root with its version file and its own profile, the fixture modules copied in, a profile that loads some of them with this module, and a wired folder with a places file."""
+"""A temporary session for the tests of the audits and the links: an engine root with its version file and its own profile, the fixture modules copied in, a profile that loads some of them with an agent module and this module, and a wired folder with a places file."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Sequence
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_json, write_stock_profile, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_agent_module, write_json, write_stock_profile, write_text
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
 from baseline.launching.variables import ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.wired_folder.places import places_of
@@ -48,7 +48,7 @@ SECRET_ENVS = ["SECRET_KEY"]
 
 
 def make_audit_session(loaded: Sequence[str]) -> AuditSession:
-    """Make the temporary session whose profile loads the named fixture modules, in order, and then this module."""
+    """Make the temporary session whose profile loads the named fixture modules, in order, then the agent module of the brand, and then this module."""
     temporary = tempfile.TemporaryDirectory()
     root = Path(os.path.realpath(temporary.name))
     home = root / "home"
@@ -61,9 +61,11 @@ def make_audit_session(loaded: Sequence[str]) -> AuditSession:
     for name, folder in modules.items():
         shutil.copytree(FIXTURES / name, folder, ignore=shutil.ignore_patterns("__pycache__"))
     folders: Dict[str, Path] = {path_key(modules[name]): modules[name] for name in loaded}
+    agent = write_agent_module(root / "modules", BRAND)
+    folders[path_key(agent)] = agent
     folders[path_key(MODULE_FOLDER)] = MODULE_FOLDER
     profile = root / "profiles" / PROFILE_NAME
-    write_json(profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, "brands": [BRAND]})
+    write_json(profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME})
     entries: List[dict] = [{"path": str(folder), **({"options": {"test_timeout_seconds": TEST_TIMEOUT_SECONDS}} if folder == MODULE_FOLDER else {})} for folder in folders.values()]
     write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": entries})
     write_json(profile / LOCAL_FOLDER_NAME / ENVS_FILE_NAME, {"envs": ENVS, "secret_envs": SECRET_ENVS})

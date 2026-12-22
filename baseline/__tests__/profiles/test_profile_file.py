@@ -44,9 +44,9 @@ class ReadProfileFileTest(unittest.TestCase):
         return read_profile_file(folder, self.home, self.root, self.issues)
 
     def test_reads_every_part(self) -> None:
-        folder = self.make("bakery", json.dumps({"name": "shop", "description": "Daily.", "brands": ["brandx", "brandy"], "extends": "../base"}))
+        folder = self.make("bakery", json.dumps({"name": "shop", "description": "Daily.", "extends": "../base"}))
         profile = self.read(folder)
-        self.assertEqual((profile.name, profile.description, profile.brands), ("shop", "Daily.", ["brandx", "brandy"]))
+        self.assertEqual((profile.name, profile.description), ("shop", "Daily."))
         self.assertEqual(profile.extends, os.path.join(self.root, "base"))
         self.assertEqual(len(self.issues), 0)
 
@@ -59,7 +59,7 @@ class ReadProfileFileTest(unittest.TestCase):
 
     def test_missing_parts_take_their_defaults(self) -> None:
         profile = self.read(self.make("bakery", "{}"))
-        self.assertEqual((profile.description, profile.brands, profile.extends), ("", [], None))
+        self.assertEqual((profile.description, profile.extends), ("", None))
 
     def test_extends_resolves_absolute_and_home_paths(self) -> None:
         absolute = os.path.join(self.root, "elsewhere")
@@ -82,15 +82,10 @@ class ReadProfileFileTest(unittest.TestCase):
         self.assertEqual(len(self.issues), 2)
 
     def test_wrongly_typed_parts_are_reported_and_ignored(self) -> None:
-        folder = self.make("a", json.dumps({"name": 3, "description": [], "brands": "brandx", "extends": 5}))
+        folder = self.make("a", json.dumps({"name": 3, "description": [], "extends": 5}))
         profile = self.read(folder)
-        self.assertEqual((profile.name, profile.description, profile.brands, profile.extends), ("a", "", [], None))
-        self.assertEqual(len(self.issues), 4)
-
-    def test_brands_drop_bad_items_and_repeats(self) -> None:
-        profile = self.read(self.make("a", json.dumps({"brands": ["brandx", "brandx", "", 4, "brandy"]})))
-        self.assertEqual(profile.brands, ["brandx", "brandy"])
-        self.assertEqual(len(self.issues), 2)
+        self.assertEqual((profile.name, profile.description, profile.extends), ("a", "", None))
+        self.assertEqual(len(self.issues), 3)
 
 
 class ResolvePathTest(unittest.TestCase):

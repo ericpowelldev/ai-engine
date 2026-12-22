@@ -15,6 +15,7 @@ from baseline.file_names import WIRING_LOG_FILE_NAME, stock_profile_folder_of
 from baseline.issues.issues import Issues
 from baseline.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY, load_record
 from baseline.launching.machine import bin_folder_of
+from baseline.profiles.brands import brands_of_profile
 from baseline.profiles.known import is_known_folder, read_known_profiles
 from baseline.profiles.resolve import ResolvedProfile
 from baseline.scripts.python_version import MINIMUM_PYTHON_VERSION
@@ -143,9 +144,9 @@ def known_point(engine_root: str, profile_folder: str) -> Point:
 
 
 def launchers_point(engine_root: str, profile_folder: str, brands: Sequence[str]) -> Point:
-    """Check that each brand the profile lists has its recorded launcher, and that each recorded launcher file is in the engine's launcher folder."""
+    """Check that each of the profile's brands has its recorded launcher, and that each recorded launcher file is in the engine's launcher folder."""
     if not brands:
-        return Point(LAUNCHERS_POINT, True, "the profile lists no brand, so it has no launcher")
+        return Point(LAUNCHERS_POINT, True, "the profile loads no agent module, so it has no launcher")
     launchers, problem = recorded_launchers(engine_root, profile_folder)
     if launchers is None:
         return Point(LAUNCHERS_POINT, False, f"{problem}. Repair that file, then wire the profile again.")
@@ -173,13 +174,12 @@ def wired_point(folder: Path, profile_folder: str, machine: DoctorMachine) -> Po
     return issues_point(name, dry_run_issues(profile_folder, brand, project_folder, machine), "a dry run of the wiring reports no issue", repair)
 
 
-def unwired_brand_points(resolved: ResolvedProfile) -> List[Point]:
-    """Give a failing point for each brand the profile lists whose own wired folder has no wiring's log."""
-    profile = resolved.profile
+def unwired_brand_points(profile_folder: str, brands: Sequence[str]) -> List[Point]:
+    """Give a failing point for each of the profile's brands whose own wired folder has no wiring's log."""
     return [
-        Point(wired_point_name(brand, None), False, f"the profile is not wired for the brand {brand}. Wire it with {wire_command(profile.folder, brand)}.")
-        for brand in profile.brands
-        if not (wired_folder_of(Path(profile.folder), brand) / WIRING_LOG_FILE_NAME).is_file()
+        Point(wired_point_name(brand, None), False, f"the profile is not wired for the brand {brand}. Wire it with {wire_command(profile_folder, brand)}.")
+        for brand in brands
+        if not (wired_folder_of(Path(profile_folder), brand) / WIRING_LOG_FILE_NAME).is_file()
     ]
 
 
@@ -205,12 +205,13 @@ def closing_line(points: Sequence[Point]) -> str:
 def check_points(resolved: ResolvedProfile, resolve_issues: Issues, machine: DoctorMachine) -> List[Point]:
     """Check every point of a resolved profile in order, changing nothing."""
     profile = resolved.profile
+    brands = brands_of_profile(profile.folder, machine.home_folder, machine.engine_root)
     points = [
         python_point(),
         profile_point(resolved, resolve_issues),
         known_point(machine.engine_root, profile.folder),
-        launchers_point(machine.engine_root, profile.folder, profile.brands),
+        launchers_point(machine.engine_root, profile.folder, brands),
     ]
     points += [wired_point(folder, profile.folder, machine) for folder in wired_folders_in(Path(profile.folder))]
-    points += unwired_brand_points(resolved)
+    points += unwired_brand_points(profile.folder, brands)
     return points

@@ -1,4 +1,4 @@
-"""Connectors file of the fixture module brandx-launch for the invented brand brandx: it hands the launch facts of a fake program."""
+"""Connectors file of the fixture module agent-brandx for the invented brand brandx: it hands the launch facts of a fake program."""
 
 # IMPORTS ---------------------------------------------------------------- #
 

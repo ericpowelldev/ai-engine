@@ -27,7 +27,6 @@ from baseline.file_names import (
     LOAD_ORDER_FILE_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
-    PROFILE_FILE_NAME,
     PROFILES_FOLDER_NAME,
     PROJECT_MODULE_FOLDER_NAME,
     PROJECT_PROFILE_FOLDER_NAME,
@@ -422,13 +421,6 @@ class ExamplesTest(unittest.TestCase):
         for path in module_files:
             with self.subTest(module=str(path.relative_to(EXAMPLES_FOLDER))):
                 self.assertEqual(read_json(path)["engine_version"], version)
-
-    def test_no_example_profile_lists_a_brand(self) -> None:
-        profile_files = sorted(EXAMPLES_FOLDER.rglob(PROFILE_FILE_NAME))
-        self.assertTrue(profile_files)
-        for path in profile_files:
-            with self.subTest(profile=str(path.relative_to(EXAMPLES_FOLDER))):
-                self.assertFalse(read_json(path).get("brands"))
 
     def test_the_example_scripts_test_passes(self) -> None:
         script_test = load_python_file(self.library / SCRIPT_TEST_FILE, "example_seed_library_test_list")

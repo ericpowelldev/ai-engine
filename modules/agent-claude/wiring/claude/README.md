@@ -1,13 +1,13 @@
 # The wiring for Claude
 
-The wiring of the brand `claude`: what every session of Claude needs from the engine. Its connectors run when a profile that lists `claude` in its `brands` is wired. This document gives the exact start of the brand, the files that the wiring writes into the wired folder, the launch facts, and the names and shapes of the brand's own handoffs.
+The wiring of the brand `claude`: what every session of Claude needs from the engine. Its connectors run when a profile that loads this module is wired for `claude`. This document gives the exact start of the brand, the files that the wiring writes into the wired folder, the launch facts, and the names and shapes of the brand's own handoffs.
 
 ## Starting with Claude
 
 Create a profile for Claude with one call, from any folder:
 
 ```
-python3 "<engine>/engine.py" create-profile --folder <process folder>/profiles/<name> --brand claude --name <name>
+python3 "<engine>/engine.py" create-profile --folder <process folder>/profiles/<name> --name <name>
 ```
 
 The call creates the profile, wires it for Claude, and writes its launcher, named `claude-<profile name>`. Start it in any folder:

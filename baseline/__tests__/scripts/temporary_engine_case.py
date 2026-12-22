@@ -30,7 +30,7 @@ from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 BRAND = "brandx"
 BRAND_WITHOUT_FACTS = "brandy"
-FIXTURE_MODULE = Path(__file__).resolve().parents[2] / "__fixtures__" / "scripts" / "launch" / "brandx-launch"
+FIXTURE_MODULE = Path(__file__).resolve().parents[2] / "__fixtures__" / "scripts" / "launch" / "agent-brandx"
 LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
 
 # HELPERS ---------------------------------------------------------------- #

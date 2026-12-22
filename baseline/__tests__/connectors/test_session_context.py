@@ -41,7 +41,7 @@ class SessionContextTest(unittest.TestCase):
         cls.stock = cls.folder("engine/profiles/stock")
         write_json(os.path.join(cls.stock, "profile.json"), {"name": "stock"})
         cls.launched = cls.folder("profiles/bakery")
-        write_json(os.path.join(cls.launched, "profile.json"), {"brands": [BRAND]})
+        write_json(os.path.join(cls.launched, "profile.json"), {})
         for name in ("first", "second"):
             write_json(os.path.join(cls.folder(f"modules/{name}"), "module.json"), {"name": name, "options": {"rounding": {"to": 5}}})
         write_json(

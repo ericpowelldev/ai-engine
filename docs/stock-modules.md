@@ -17,7 +17,7 @@ A stock module's folder name has two parts: what the module acts on, then what i
 
 `profiles/stock/` holds three files:
 
-- `profile.json` names the profile and lists no brand, so it gets no launcher.
+- `profile.json` names the profile and gets no launcher.
 - `load-order.json` lists every stock module by its path in the form `engine:modules/<folder>`, so the list holds on every machine. The order of the list is the tested order, and the sections below follow it. Three entries state `options` that name an item another module brings, since a module's own defaults name no other module's items: `exempt_procedures` of `content-budgets`, `see_content_type` of `content-type-glossary`, and `tier_content_types` of `worker-controls`. Each module's documents say what its option means.
 - `envs.json` sets no env.
 
@@ -62,7 +62,7 @@ The forms of content that a module brings, each turned by its module into what t
 - `session-stack` (`modules/session-stack/README.md`): which modules and settings are in effect for a profile, as the engine resolves it.
 - `session-status-line` (`modules/session-status-line/README.md`): the status line, a row of built-in groups followed by the parts that loaded modules hand.
 - `session-usage` (`modules/session-usage/README.md`): the usage ledger of a profile, its two reports, and a part of the status line.
-- `session-wrap` (`modules/session-wrap/README.md`): the procedure `wrap`, which brings a session's records up to date, and the cold wrap, a watcher that wakes an idle session that changed files since its last wrap.
+- `session-wrap` (`modules/session-wrap/README.md`): the procedure `wrap`, which brings a session's records up to date, the text that names the folder for temporary files, and the cold wrap, a watcher that wakes an idle session that changed files since its last wrap.
 
 ## Projects
 
@@ -83,6 +83,6 @@ The forms of content that a module brings, each turned by its module into what t
 
 ## Brands
 
-A module named `agent-<brand>` is the wiring of one brand of agent. The engine's own profile lists it last, and it does nothing until a profile names its brand (`brands.md`).
+A module named `agent-<brand>` is the wiring of one brand of agent. The engine's own profile lists it last, and every profile gets a launcher for its brand unless its load order turns the module off (`brands.md`).
 
 - `agent-claude` (`modules/agent-claude/README.md`): the wiring of the brand that its name gives.

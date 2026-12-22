@@ -25,7 +25,7 @@ spring-swap/                     the project
 { "name": "spring-swap-plan", "description": "The plan for the seed library's spring swap." }
 ```
 
-The name is the project's profile's label, and the second word of its launchers when it is launched by itself (below). When it is missing, the name is the project folder's name.
+The name is the project's profile's label. When it is missing, the name is the project folder's name.
 
 `.profile/load-order.json` introduces the project's module by its path, relative to the file, and sets the options of the modules it changes:
 
@@ -80,9 +80,9 @@ Nothing is written into the project. The wired folder of a launched profile with
 
 The project key is made from the path of the project's folder, the folder that holds `.profile/`. So two projects never share a wired folder, even when their profiles have one name, and each pair of a launched profile and a project has a wired folder of its own. An agent that keeps its login in its configuration folder asks for a login once in each wired folder.
 
-## Launched by itself
+## Never launched by itself
 
-A project's profile that lists a brand can also be launched by itself. `register` writes its launcher, `<brand>-<project's profile name>`, and launched that way it builds on the profile its `extends` names, or else on the engine's own profile, and its wired folder is its own `.profile/.local/wired/<brand>/`. A project's profile that lists no brand gets no launcher, and is only laid over.
+A project's profile gets no launcher: it is only laid over the profile whose launcher starts a session in the project. `register` adds it to the known profiles and wires nothing.
 
 ## An atlas
 

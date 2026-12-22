@@ -15,6 +15,9 @@ from typing import Iterable, Optional
 
 PATH_NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
+# The start of the folder name of a brand's own module, `agent-<brand>`.
+BRAND_MODULE_PREFIX = "agent-"
+
 # The count of hexadecimal digits of a path hash.
 PATH_HASH_DIGITS = 12
 

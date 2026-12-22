@@ -1,6 +1,6 @@
 ---
 name: create-profile
-description: Settle what a new profile is (its work, its name, its description, its folder, its brands, the profile it builds on, its modules, and its settings) through a short interview, confirm it with the architect, then create it with the engine and report how to launch it.
+description: Settle what a new profile is (its work, its name, its description, its folder, the profile it builds on, its modules, and its settings) through a short interview, confirm it with the architect, then create it with the engine and report how to launch it.
 started_by: architect
 input: the work the profile is for
 ---
@@ -20,20 +20,19 @@ Settle each of these, in this order:
 - **The name:** lowercase letters and digits joined by single hyphens. It names the launchers, one per brand, as `<brand>-<name>`. Ask the architect for it, unless the input gives it. When the work suggests a fitting name, offer it in the question, and use it only once the architect accepts it. Another known profile may have the same name: the profile known first keeps each launcher name that the two share, and the engine prints a line that names both folders.
 - **The description:** one sentence on what the profile is for, from the work, shown where profiles are listed.
 - **The folder:** a new or empty folder whose parent exists. Ask the architect where it goes, unless the input gives it. Suggest the folder `<name>/` inside the folder the session started in. When the session shows a folder that already holds other profiles of the architect, also suggest `<name>/` inside that folder, as a second choice. The architect picks one of them or names another folder.
-- **The brands:** the brands of agent that the profile gets a launcher for, at least one. The session's own brand is in `$ENGINE_BRAND`.
 - **The profile it builds on:** none, or one other profile's folder. Every profile builds on the engine's own profile, which loads the engine's modules, so a profile states only what differs.
 
-A project's own profile is a different case: it is the folder `.profile/` at the project's root, it is laid over whichever profile is launched in the project, and it needs no brand. Ask the architect which project folder it is for, suggesting the folder the session started in, and settle its name and its description as above. Once the architect confirms the project folder, the name, and the description, write `.profile/profile.json` with its `name` and `description`, add its `load-order.json` and `envs.json` as step 5 says, and add it to the known profiles with `{{SCRIPT:engine-word}} register <project folder>`. A module of the project's own is optional, and its recommended place is `.module/` at the project's root, introduced in `.profile/load-order.json` with the path `../.module`.
+A project's own profile is a different case: it is the folder `.profile/` at the project's root, it is laid over whichever profile is launched in the project and gets no launcher of its own. Ask the architect which project folder it is for, suggesting the folder the session started in, and settle its name and its description as above. Once the architect confirms the project folder, the name, and the description, write `.profile/profile.json` with its `name` and `description`, add its `load-order.json` and `envs.json` as step 5 says, and add it to the known profiles with `{{SCRIPT:engine-word}} register <project folder>`. A module of the project's own is optional, and its recommended place is `.module/` at the project's root, introduced in `.profile/load-order.json` with the path `../.module`.
 
 ## 3. Confirm
 
-Before the call, say in one message the folder, the name, the description, the brands, and the profile it builds on, and ask the architect to confirm them. Run step 4 only on the architect's yes. When the architect changes a value, settle it as step 2 says and confirm again.
+Before the call, say in one message the folder, the name, the description, and the profile it builds on, and ask the architect to confirm them. Run step 4 only on the architect's yes. When the architect changes a value, settle it as step 2 says and confirm again.
 
 ## 4. Create it
 
-Run `{{SCRIPT:engine-word}} create-profile --folder <folder> --brand <brand> [<brand>...] --name <name> [--description <text>] [--extends <profile folder>]`.
+Run `{{SCRIPT:engine-word}} create-profile --folder <folder> --name <name> [--description <text>] [--extends <profile folder>]`.
 
-It creates the profile from the engine's template: a `profile.json` with the name, the description, the brands, and the profile it extends, an empty `load-order.json`, and an `envs.json` with empty `envs`. Then it adds the profile to the known profiles, wires it for each brand, and writes its launchers. It prints each launcher's name and how to start it, and a line for each launcher name that a profile known before it keeps. When it refuses, it prints the problems and creates nothing: tell the architect why in one line, ask for the value to change, confirm it as step 3 says, and run it again.
+It creates the profile from the engine's template: a `profile.json` with the name, the description, and the profile it extends, an empty `load-order.json`, and an `envs.json` with empty `envs`. Then it adds the profile to the known profiles, wires it for the brand of each agent module it loads, and writes its launchers. It prints each launcher's name and how to start it, and a line for each launcher name that a profile known before it keeps. When it refuses, it prints the problems and creates nothing: tell the architect why in one line, ask for the value to change, confirm it as step 3 says, and run it again.
 
 ## 5. Modules and settings
 
@@ -50,4 +49,4 @@ Write an example entry only when the architect asks for one, to show the form of
 
 ## 7. Report
 
-Report the profile's folder, its name, its description, its brands, the profile it builds on, the modules and settings it adds, and each launcher with how to start it: the architect types the launcher's name in the folder to work in. Name each launcher name that a profile known before it keeps, and each problem that is left for the architect to settle.
+Report the profile's folder, its name, its description, the profile it builds on, the modules and settings it adds, and each launcher with how to start it: the architect types the launcher's name in the folder to work in. Name each launcher name that a profile known before it keeps, and each problem that is left for the architect to settle.

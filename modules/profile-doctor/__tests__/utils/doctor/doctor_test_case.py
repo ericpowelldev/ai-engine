@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from typing import Dict, List
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_json, write_stock_profile, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_agent_module, write_json, write_stock_profile, write_text
 from baseline.connectors.wire_profile import wire_profile
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME
 from baseline.issues.issues import Issues
@@ -66,9 +66,9 @@ class DoctorTestCase(unittest.TestCase):
         """Write the profile's local load order."""
         write_json(self.profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": modules})
 
-    def list_brands(self) -> None:
-        """Make the profile list the brand."""
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": PROFILE_NAME, "brands": [BRAND]})
+    def load_agent(self) -> None:
+        """Make the profile load an agent module of the brand, which hands no launch facts."""
+        self.write_load_order([{"path": str(self.module)}, {"path": str(write_agent_module(self.root / "modules", BRAND))}])
 
     def wire(self, project_folder: str = None) -> Path:
         """Wire the profile for the brand, with a project's profile when given, and give its wired folder."""

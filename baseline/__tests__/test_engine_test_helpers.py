@@ -140,7 +140,7 @@ class EngineTestHelpersTest(unittest.TestCase):
         profile = self.root / "pantry"
         first, second = self.root / "first", self.root / "second"
         write_temporary_profile(profile, BRAND, [LoadedModule(first, options={"a": 1}), LoadedModule(second, enabled=False)])
-        self.assertEqual(read_json(profile / PROFILE_FILE_NAME), {"name": "pantry", "brands": [BRAND]})
+        self.assertEqual(read_json(profile / PROFILE_FILE_NAME), {"name": "pantry"})
         entries = read_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME)["modules"]
         self.assertEqual(entries, [{"path": str(first), "options": {"a": 1}}, {"path": str(second), "enabled": False}])
         self.assertFalse((profile / ENVS_FILE_NAME).exists())

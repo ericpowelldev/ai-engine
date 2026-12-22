@@ -13,9 +13,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from baseline.__tests__.engine_test_helpers import write_json, write_program
+from baseline.__tests__.engine_test_helpers import write_agent_module, write_json, write_program
 from baseline.__tests__.launching.launching_test_case import LaunchingTestCase
-from baseline.file_names import LOCAL_FOLDER_NAME, RECORD_FILE_NAME
+from baseline.file_names import LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, RECORD_FILE_NAME
 from baseline.launching.launch_facts import LaunchFacts
 from baseline.launching.launcher_texts import CMD_SUFFIX, SHELL_PYTHON_COMMAND, WINDOWS_PYTHON_COMMAND, launch_words
 from baseline.launching.launchers import (
@@ -67,6 +67,11 @@ class LaunchersTestCase(LaunchingTestCase):
         folder = self.base / "profiles" / folder_name
         folder.mkdir(parents=True)
         return folder
+
+    def load_agent(self, folder: Path, name: str, brand: str) -> None:
+        """Write a profile with a name that loads the agent module of a brand."""
+        write_json(folder / PROFILE_FILE_NAME, {"name": name})
+        write_json(folder / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(write_agent_module(self.base / "modules", brand))}]})
 
     def write(self, folder: Path, name: str, brands=("brandx",), platform: str = "mac") -> list:
         """Write the launchers of a profile on the temporary machine."""
@@ -157,7 +162,7 @@ class TestLaunchersThatAreRefused(LaunchersTestCase):
     def test_a_profile_known_second_whose_launcher_name_is_taken_gets_none_with_one_line_naming_both_folders(self) -> None:
         first, second = self.profile("one"), self.profile("two")
         for folder in (first, second):
-            write_json(folder / "profile.json", {"name": "bakery", "brands": ["brandx"]})
+            self.load_agent(folder, "bakery", "brandx")
         add_known_profile(self.root, first)
         add_known_profile(self.root, second)
         self.write(first, "bakery")
@@ -169,8 +174,8 @@ class TestLaunchersThatAreRefused(LaunchersTestCase):
 
     def test_a_name_another_known_profile_has_for_another_brand_keeps_its_launcher(self) -> None:
         first, second = self.profile("one"), self.profile("two")
-        write_json(first / "profile.json", {"name": "bakery", "brands": ["brandy"]})
-        write_json(second / "profile.json", {"name": "bakery", "brands": ["brandx"]})
+        self.load_agent(first, "bakery", "brandy")
+        self.load_agent(second, "bakery", "brandx")
         add_known_profile(self.root, first)
         add_known_profile(self.root, second)
         lines = self.write(second, "bakery", ("brandx",))

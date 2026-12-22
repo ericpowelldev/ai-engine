@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import List
 
 from baseline.__tests__.engine_test_helpers import write_json
-from baseline.__tests__.scripts.temporary_engine_case import BRAND, TemporaryEngineTestCase
+from baseline.__tests__.scripts.temporary_engine_case import BRAND, FIXTURE_MODULE, TemporaryEngineTestCase
 from baseline.file_names import LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_FILE_NAME
 from baseline.launching.machine import bin_folder_of
 from baseline.profiles.known import list_known_profiles
@@ -37,7 +37,7 @@ SECOND_BRAND_CONNECTORS = (
 class WireScriptTest(TemporaryEngineTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.profile = self.make_profile(self.base / "profiles" / "bakery", {"name": "bakery", "brands": [BRAND]})
+        self.profile = self.make_profile(self.base / "profiles" / "bakery", {"name": "bakery"})
 
     def wire(self, *words: str) -> tuple:
         """Run the script on the temporary machine, and give its exit code, its output lines, and its stderr."""
@@ -85,11 +85,10 @@ class WireScriptTest(TemporaryEngineTestCase):
         self.assertEqual(self.known(), [str(self.profile)])
 
     def test_wiring_one_brand_keeps_the_launcher_of_another_brand_of_the_profile(self) -> None:
-        module = self.base / "modules" / "brandz-launch"
-        write_json(module / "module.json", {"name": "brandz-launch"})
+        module = self.base / "modules" / "agent-brandz"
+        write_json(module / "module.json", {"name": "agent-brandz"})
         (module / "wiring" / SECOND_BRAND).mkdir(parents=True)
         (module / "wiring" / SECOND_BRAND / "connectors.py").write_text(SECOND_BRAND_CONNECTORS, encoding="utf-8")
-        self.make_profile(self.profile, {"name": "bakery", "brands": [BRAND, SECOND_BRAND]})
         write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(module)}]})
         self.assertEqual(self.wire("--profile", str(self.profile), "--brand", SECOND_BRAND)[0], 0)
         self.assertTrue(self.launcher(SECOND_BRAND).is_file())
@@ -98,6 +97,13 @@ class WireScriptTest(TemporaryEngineTestCase):
         self.assertEqual(code, 0)
         self.assertTrue(self.launcher().is_file())
         self.assertTrue(self.launcher(SECOND_BRAND).is_file())
+
+    def test_turning_an_agent_module_off_removes_its_launcher(self) -> None:
+        self.assertEqual(self.wire("--profile", str(self.profile), "--brand", BRAND)[0], 0)
+        self.assertTrue(self.launcher().is_file())
+        write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(self.engine / "modules" / FIXTURE_MODULE.name), "enabled": False}]})
+        self.assertEqual(self.wire("--profile", str(self.profile), "--brand", BRAND)[0], 0)
+        self.assertFalse(self.launcher().exists())
 
     def test_a_folder_without_a_profile_or_a_brand_that_cannot_be_one_fails_and_writes_nothing(self) -> None:
         cases = (("no profile", self.base / "missing", BRAND), ("shared", self.profile, "shared"))

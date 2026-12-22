@@ -1,6 +1,5 @@
 {
   "name": "spring-swap",
   "description": "The seed library's spring swap day: everything of seed-swap, with the swap organizer's terms and its reminder at the start of a session.",
-  "brands": [],
   "extends": "../seed-swap"
 }

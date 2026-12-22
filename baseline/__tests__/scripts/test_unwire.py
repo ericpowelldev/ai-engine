@@ -24,8 +24,8 @@ from lib.names.names import launcher_name
 class UnwireScriptTest(TemporaryEngineTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.bakery = self.make_profile(self.base / "profiles" / "bakery", {"name": "bakery", "brands": [BRAND]})
-        self.catering = self.make_profile(self.base / "profiles" / "catering", {"name": "catering", "brands": [BRAND]})
+        self.bakery = self.make_profile(self.base / "profiles" / "bakery", {"name": "bakery"})
+        self.catering = self.make_profile(self.base / "profiles" / "catering", {"name": "catering"})
         self.project = self.make_profile(self.base / "projects" / "shop" / PROJECT_PROFILE_FOLDER_NAME, {"name": "shop"})
         for words in (
             ["--profile", str(self.bakery), "--brand", BRAND],

@@ -14,6 +14,7 @@ The wiring writes `<module key>/cold-wrap.json` into the wired folder: the waits
 ## Forms that others rely on
 
 - It reads the place of a transcript reader (`lib/forms/transcript_reader.py`) handed for the brand, and the command of the brand's wake adapter, under the handoff that the brand's own wiring documents name. Without either, the wiring reports an issue and wires no cold wrap.
+- It hands a piece of the always-on text (`lib/forms/always_on_text.py`).
 - It hands its entry for the agent's event to the brand's settings file, under the handoff that the brand's own wiring documents name.
 - The procedure `wrap` has the amendable parts `Records` and `Report`, and the procedure `cold-wrap` has the amendable part `Records`, which another module may amend.
 - It reads the session's identifier variable and the session's values through the library's `sessions` folder.

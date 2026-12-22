@@ -32,9 +32,8 @@ from baseline.file_names import (
     STOCK_PROFILE_FOLDER_NAME,
 )
 from baseline.issues.issues import Issues, module_text
-from lib.audits.brand_words import BRAND_MODULE_PREFIX
 from lib.audits.neutral_parts import WIRING_FOLDER, brands_of
-from lib.names.names import path_key
+from lib.names.names import BRAND_MODULE_PREFIX, path_key
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 from lib.sessions.watching import Clock
 
@@ -160,6 +159,14 @@ def write_stock_profile(engine: Path, modules: Optional[Sequence[str]] = None) -
     return stock
 
 
+def write_agent_module(parent: Path, brand: str) -> Path:
+    """Write an agent module of a brand that hands nothing, `agent-<brand>`, into a folder of modules, and give its folder."""
+    folder = Path(parent) / f"{BRAND_MODULE_PREFIX}{brand}"
+    write_json(folder / MODULE_FILE_NAME, {"name": folder.name})
+    (folder / WIRING_FOLDER / brand).mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 # CORE - TEMPORARY WIRING ---------------------------------------------------------------- #
 
 
@@ -229,8 +236,8 @@ def _load_order_entry(module: LoadedModule, brand: str) -> dict:
 
 
 def write_temporary_profile(profile: Path, brand: str, modules: Sequence[LoadedModule]) -> None:
-    """Write a profile that names a brand, and its local load order of the modules with their options."""
-    write_json(profile / PROFILE_FILE_NAME, {"name": profile.name, "brands": [brand]})
+    """Write a profile, and its local load order of the modules with their options."""
+    write_json(profile / PROFILE_FILE_NAME, {"name": profile.name})
     (profile / ENVS_FILE_NAME).unlink(missing_ok=True)
     write_json(profile / LOCAL_FOLDER_NAME / LOAD_ORDER_FILE_NAME, {"modules": [_load_order_entry(module, brand) for module in modules]})
 

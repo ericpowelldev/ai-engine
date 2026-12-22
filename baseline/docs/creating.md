@@ -7,14 +7,14 @@ Both calls require `--folder`, the folder to create in, and `--name`, both from 
 ## A profile
 
 ```
-engine.py create-profile --folder <folder> --name <name> --brand <brand> [<brand>...] [--description <text>] [--extends <profile folder>]
+engine.py create-profile --folder <folder> --name <name> [--description <text>] [--extends <profile folder>]
 ```
 
 `create_profile` of `baseline/creating/profile.py`:
 
-1. checks the folder, the name, the brands, and the profile to extend. The name builds the profile's launchers' names, so it is lowercase letters and digits joined by single hyphens. At least one brand is given, and each is a brand's name (`brand_problem` of `baseline/connectors/wiring_load.py`). The folder that `--extends` names holds a `profile.json`.
-2. copies the files of `templates/profile/` into the folder, and writes its `profile.json` from the template's with the name and the brands set, the description when given, and `extends` written by `path_text` (`profiles.md`). Without `--description`, the template's description stays.
-3. makes the profile ready: known, wired for each brand, and with its launchers (`launching.md`). When a profile known before it would have the same launcher name, the profile is still created and gets no launcher of that name.
+1. checks the folder, the name, and the profile to extend. The name builds the profile's launchers' names, so it is lowercase letters and digits joined by single hyphens. The folder that `--extends` names holds a `profile.json`.
+2. copies the files of `templates/profile/` into the folder, and writes its `profile.json` from the template's with the name set, the description when given, and `extends` written by `path_text` (`profiles.md`). Without `--description`, the template's description stays.
+3. makes the profile ready: known, wired for each of its brands, and with its launchers (`launching.md`). When a profile known before it would have the same launcher name, the profile is still created and gets no launcher of that name.
 
 ## A module
 
@@ -33,4 +33,4 @@ The module is then wired with the next wiring of the profile that loads it.
 
 ## A project's profile
 
-`create_project_profile` of `baseline/creating/profile.py` writes a project's `.profile/` (`PROJECT_PROFILE_FOLDER_NAME` of `baseline/file_names.py`): a `profile.json` with a name and a description and no brand, and, when entries are given, a `load-order.json` with those entries. It wires nothing and makes no launcher, and raises `OSError` when a file cannot be written. A module's script that sets up a project calls it, then makes the `.profile/` known with `ready_profile` of `baseline/launching/ready.py`, so that a launcher started in the project picks it up (`launching.md`).
+`create_project_profile` of `baseline/creating/profile.py` writes a project's `.profile/` (`PROJECT_PROFILE_FOLDER_NAME` of `baseline/file_names.py`): a `profile.json` with a name and a description, and, when entries are given, a `load-order.json` with those entries. It wires nothing and makes no launcher, and raises `OSError` when a file cannot be written. A module's script that sets up a project calls it, then makes the `.profile/` known with `ready_profile` of `baseline/launching/ready.py`, so that a launcher started in the project picks it up (`launching.md`).

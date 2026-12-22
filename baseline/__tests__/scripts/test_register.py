@@ -27,9 +27,9 @@ class RegisterTest(TemporaryEngineTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tree = self.base / "work"
-        self.bakery = self.make_profile(self.tree / "profiles" / "bakery", {"name": "bakery", "brands": [BRAND]})
+        self.bakery = self.make_profile(self.tree / "profiles" / "bakery", {"name": "bakery"})
         self.project_profile = self.make_profile(self.tree / "projects" / "shop" / PROJECT_PROFILE_FOLDER_NAME, {})
-        self.make_profile(self.bakery / LOCAL_FOLDER_NAME / "copies" / "old", {"name": "old", "brands": [BRAND]})
+        self.make_profile(self.bakery / LOCAL_FOLDER_NAME / "copies" / "old", {"name": "old"})
 
     def register(self, folder: Path) -> tuple:
         """Run the script on the temporary machine, and give its exit code, its output lines, and its stderr."""
@@ -49,7 +49,7 @@ class RegisterTest(TemporaryEngineTestCase):
         self.assertEqual(refused.exception.code, USAGE_EXIT_CODE)
         self.assertTrue(stderr.getvalue().startswith(f"usage: engine.py {register.SCRIPT_NAME}"))
 
-    def test_each_profile_under_the_folder_is_known_and_one_with_brands_is_wired_with_its_launcher(self) -> None:
+    def test_each_profile_under_the_folder_is_known_and_all_but_a_projects_are_wired_with_their_launcher(self) -> None:
         code, lines, stderr = self.register(self.tree)
         self.assertEqual((code, stderr), (0, ""))
         self.assertEqual(sorted(self.known()), sorted([str(self.bakery), str(self.project_profile)]))
@@ -61,7 +61,7 @@ class RegisterTest(TemporaryEngineTestCase):
         self.assertIn(launcher_name(BRAND, "bakery"), bakery_line)
 
     def test_register_prints_the_path_lines_once_when_a_profile_gets_a_launcher(self) -> None:
-        self.make_profile(self.tree / "profiles" / "catering", {"name": "catering", "brands": [BRAND]})
+        self.make_profile(self.tree / "profiles" / "catering", {"name": "catering"})
         code, lines, stderr = self.register(self.tree)
         self.assertEqual((code, stderr), (0, ""))
         intro = path_lines(bin_folder_of(self.engine), self.machine().platform, os.environ.get("PATH", ""))[0]

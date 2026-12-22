@@ -1,10 +1,10 @@
 """doctor.py: check that a profile is set up and wired correctly on this machine, one point at a time, and with `--repair` first mend what making the profile ready again mends.
 
-The points: the Python that runs the engine, the profile resolves with no issue, the profile is one of the engine's known profiles, each brand it lists has its launcher, and a dry run of the wiring of each of its wired folders reports no issue. The profile is the one given with `--profile`, else the session's.
+The points: the Python that runs the engine, the profile resolves with no issue, the profile is one of the engine's known profiles, each of its brands has its launcher, and a dry run of the wiring of each of its wired folders reports no issue. The profile is the one given with `--profile`, else the session's.
 
 It prints one line per point (`pass: <name>: <sentence>` or `fail: <name>: <sentence>`, where a failing sentence names the repair) and a closing line. It exits 0 when every point holds, 1 when one does not, and 2 when no profile can be checked.
 
-With `--repair`, when the profile point holds and a point that making the profile ready mends fails (the known point, the launchers point, or the point of the profile's own wired folder of a brand it lists), it prints a line per such point, makes the profile ready again, prints a note per line that this gives, then checks again and prints that check. It writes only in the profile's `.local/` and the engine's `.local/`. Without `--repair` it writes nothing.
+With `--repair`, when the profile point holds and a point that making the profile ready mends fails (the known point, the launchers point, or the point of the profile's own wired folder of one of its brands), it prints a line per such point, makes the profile ready again, prints a note per line that this gives, then checks again and prints that check. It writes only in the profile's `.local/` and the engine's `.local/`. Without `--repair` it writes nothing.
 
 Usage: engine.py run <module path> doctor [--profile <folder>] [--repair]
 """
@@ -23,6 +23,7 @@ from typing import List, Mapping, Optional, Sequence, Tuple
 from baseline.issues.issues import Issues
 from baseline.launching.machine import home_folder_of, machine_platform, this_machine
 from baseline.launching.ready import ready_profile
+from baseline.profiles.brands import brands_of_profile
 from baseline.profiles.resolve import ResolvedProfile
 from baseline.scripts.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
 from baseline.scripts.script_session import ScriptSessionError, resolve_script_profile, script_engine_root
@@ -86,7 +87,7 @@ def note_line(line: str) -> str:
 
 
 def repaired_point_names(points: Sequence[Point], brands: Sequence[str]) -> List[str]:
-    """Name each failing point that making the profile ready again mends, in the order of the points: the known point, the launchers point, and the point of the profile's own wired folder of each brand it lists."""
+    """Name each failing point that making the profile ready again mends, in the order of the points: the known point, the launchers point, and the point of the profile's own wired folder of each of its brands."""
     mended = {KNOWN_POINT, LAUNCHERS_POINT} | {wired_point_name(brand, None) for brand in brands}
     return [point.name for point in points if not point.holds and point.name in mended]
 
@@ -104,7 +105,7 @@ def repair_and_check(
     """Mend the failing points that making the profile ready again mends, printing a line per point mended and a note per line that making it ready gives, and give the points of a second check with no closing lines. Give the points unchanged with the one closing line that says why nothing was mended when the profile point fails or no failing point is one it mends."""
     if not all(point.holds for point in points if point.name == PROFILE_POINT):
         return points, [REPAIR_BLOCKED_LINE]
-    names = repaired_point_names(points, resolved.profile.brands)
+    names = repaired_point_names(points, brands_of_profile(resolved.profile.folder, machine.home_folder, machine.engine_root))
     if not names:
         return points, [NOTHING_TO_REPAIR_LINE]
     for name in names:

@@ -13,6 +13,7 @@ from typing import List, Set, Tuple
 from baseline.connectors.wire_profile import wire_profile
 from baseline.file_names import stock_profile_folder_of
 from baseline.launching.machine import machine_platform
+from baseline.profiles.brands import agent_brands
 from lib.audits.findings import Finding
 from lib.files.python_file import load_python_file
 
@@ -32,8 +33,8 @@ PROFILE_NAME = "module-audit"
 
 
 def brands_of(session: ModuleSession) -> List[str]:
-    """Give the brands to wire: the profile's, else the session's own brand."""
-    brands = list(session.resolved.profile.brands)
+    """Give the brands to wire: those of the agent modules it loads, else the session's own brand."""
+    brands = agent_brands(module.folder for module in session.resolved.modules)
     return brands or ([session.brand] if session.brand else [])
 
 
@@ -53,11 +54,11 @@ def run(context: AuditContext) -> List[Finding]:
     session = context.session
     brands = brands_of(session)
     if not brands:
-        return [Finding(AUDIT_NAME, "", 0, "the session's profile names no brand, so the module was not wired")]
+        return [Finding(AUDIT_NAME, "", 0, "the session has no brand, so the module was not wired")]
     reported: Set[Tuple[str, str]] = set()
     with tempfile.TemporaryDirectory(prefix="module-audit-") as temporary:
         folder = Path(os.path.realpath(temporary)) / PROFILE_NAME
-        wire_copy.write_copy_profile(folder, session, context.target, brands, PROFILE_NAME)
+        wire_copy.write_copy_profile(folder, session, context.target, PROFILE_NAME)
         for brand in brands:
             try:
                 result = wire_profile(

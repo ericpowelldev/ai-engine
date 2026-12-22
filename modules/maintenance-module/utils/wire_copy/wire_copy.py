@@ -63,9 +63,9 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     return parser.parse_args(list(argv))
 
 
-def write_copy_profile(folder: Path, session: ModuleSession, target: AuditTarget, brands: List[str], name: str) -> None:
-    """Write a profile with the name given in the folder: it extends the session's profile, names the brands, and lists the module by its folder when the session's profile does not load it."""
-    write_whole(folder / PROFILE_FILE_NAME, render_json_object({"name": name, "extends": session.places.profile_folder, "brands": brands}))
+def write_copy_profile(folder: Path, session: ModuleSession, target: AuditTarget, name: str) -> None:
+    """Write a profile with the name given in the folder: it extends the session's profile, and lists the module by its folder when the session's profile does not load it."""
+    write_whole(folder / PROFILE_FILE_NAME, render_json_object({"name": name, "extends": session.places.profile_folder}))
     if loaded_module_at(session, target.folder) is None:
         write_whole(folder / LOAD_ORDER_FILE_NAME, render_json_object({LOAD_ORDER_MODULES_KEY: [{"path": str(target.folder)}]}))
 
@@ -78,7 +78,7 @@ def wire_copy(session: ModuleSession, target: AuditTarget, brand: str, temporary
     engine_root = str(session.places.engine_root)
     with tempfile.TemporaryDirectory(prefix=COPY_FOLDER_PREFIX, dir=None if temporary_parent is None else str(temporary_parent)) as temporary:
         folder = Path(os.path.realpath(temporary)) / COPY_PROFILE_NAME
-        write_copy_profile(folder, session, target, [brand], COPY_PROFILE_NAME)
+        write_copy_profile(folder, session, target, COPY_PROFILE_NAME)
         result = wire_profile(
             str(folder),
             brand,

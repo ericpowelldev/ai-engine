@@ -14,7 +14,7 @@ from baseline.creating.module import create_module as create_module_in_home
 from baseline.file_names import ENGINE_ROOT, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, TEMPLATES_FOLDER_NAME
 from baseline.modules.engine_version import read_engine_version
 from baseline.profiles.profile_file import ENGINE_PATH_PREFIX
-from lib.audits.brand_words import BRAND_MODULE_PREFIX
+from lib.names.names import BRAND_MODULE_PREFIX
 
 # CONSTANTS ---------------------------------------------------------------- #
 

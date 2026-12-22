@@ -1,7 +1,7 @@
-"""create_profile.py: create a profile from the template in a folder, add it to the known profiles, wire it for each brand, and write its launchers.
+"""create_profile.py: create a profile from the template in a folder, add it to the known profiles, wire it for the brand of each agent module it loads, and write its launchers.
 When a profile gets a launcher and the launcher folder is not on the path, it prints the line that the architect adds once on this machine.
 
-Usage: engine.py create-profile --folder <folder> --brand <brand> [<brand>...] --name <name> [--description <text>] [--extends <profile folder>]
+Usage: engine.py create-profile --folder <folder> --name <name> [--description <text>] [--extends <profile folder>]
 
 It prints each launcher's name and how to start it, and each warning on stderr. It exits 1 with the problems when it creates nothing.
 """
@@ -34,7 +34,6 @@ def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     """Read the command line of `create-profile`."""
     parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}",description="Create a profile from the template and make it ready to launch.", allow_abbrev=False)
     parser.add_argument("--folder", required=True, help="the folder to create the profile in (missing or empty, and its parent must exist)")
-    parser.add_argument("--brand", required=True, nargs="+", action="extend", help="a brand of agent that the profile gets a launcher for (one or more)")
     parser.add_argument("--name", required=True, help="the profile's name: its label, and the second word of each of its launchers, <brand>-<name>")
     parser.add_argument("--description", help="what the profile is for, shown where profiles are listed (by default the template's empty one)")
     parser.add_argument("--extends", help="the folder of a profile that this one builds on")
@@ -68,7 +67,6 @@ def main(
         return FAILURE_EXIT_CODE
     result = create_profile(
         arguments.folder,
-        arguments.brand,
         engine_root=Path(engine_root or ENGINE_ROOT),
         machine=machine,
         environ=environ,

@@ -13,7 +13,7 @@ Run the doctor with its repair on a profile, and report each point left with wha
 
 Run `{{SCRIPT:doctor}} --repair`, with `--profile <folder>` when the input names a profile other than the session's.
 
-- When a point fails that making the profile ready again mends, it first prints one line per such point, makes the profile ready again (adds it to the engine's known profiles, wires it in its own wired folder for each brand it lists, and writes its launchers), and prints a note per line that this gives. It writes only in the profile's `.local/` and the engine's `.local/`.
+- When a point fails that making the profile ready again mends, it first prints one line per such point, makes the profile ready again (adds it to the engine's known profiles, wires it in its own wired folder for each of its brands, and writes its launchers), and prints a note per line that this gives. It writes only in the profile's `.local/` and the engine's `.local/`.
 - It then prints one line per point, `pass: <name>: <sentence>` or `fail: <name>: <sentence>`, and a closing line that says whether every point holds. A failing sentence names what mends the point.
 - When it mends nothing, a last line says why: the profile does not resolve cleanly, or no failing point is one it mends.
 - When it cannot check the profile, it prints the reason on one line and nothing else.

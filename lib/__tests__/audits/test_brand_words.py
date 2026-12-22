@@ -9,9 +9,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lib.audits.brand_words import BRAND_MODULE_PREFIX, brand_words_in, neutral_brand_words, product_words_in, product_words_of
+from lib.audits.brand_words import brand_words_in, neutral_brand_words, product_words_in, product_words_of
 from lib.audits.neutral_parts import WIRING_FOLDER, neutral_module_files
 from lib.forms.product_words import PRODUCT_WORDS_FILE
+from lib.names.names import BRAND_MODULE_PREFIX
 
 # CONSTANTS ---------------------------------------------------------------- #
 

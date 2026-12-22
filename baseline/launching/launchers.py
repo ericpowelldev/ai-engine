@@ -15,6 +15,7 @@ from baseline.launching.launch_facts import LaunchFacts
 from baseline.launching.launcher_texts import launcher_texts
 from baseline.launching.machine import WINDOWS, Machine, bin_folder_of
 from baseline.launching.shell_lines import export_line, powershell_literal
+from baseline.profiles.brands import brands_of_profile
 from baseline.profiles.known import is_known_folder, list_known_profiles
 from baseline.profiles.profile_file import read_profile_file
 from lib.files.files import read_json_object, render_json_object, write_whole
@@ -61,7 +62,7 @@ def launcher_clash_line(first_folder: str, second_folder: str, launcher: str, br
 
 
 def _launchers_known_before(engine_root: Path, profile_folder: str, home_folder: str) -> Tuple[Dict[str, str], List[str]]:
-    """Map each launcher name that a profile known before this one would have to that profile's folder, the first one keeping it, with its name and brands read from its `profile.json`. Give the lines of reading the known profiles too."""
+    """Map each launcher name that a profile known before this one would have to that profile's folder, the first one keeping it, with its name read from its `profile.json` and its brands from its load order. Give the lines of reading the known profiles too."""
     known, lines = list_known_profiles(engine_root)
     taken: Dict[str, str] = {}
     for entry in known:
@@ -70,7 +71,7 @@ def _launchers_known_before(engine_root: Path, profile_folder: str, home_folder:
         profile = read_profile_file(entry.path, home_folder, str(engine_root), Issues())
         if profile is None:
             continue
-        for brand in profile.brands:
+        for brand in brands_of_profile(entry.path, home_folder, str(engine_root)):
             taken.setdefault(launcher_name(brand, profile.name), entry.path)
     return taken, lines
 
