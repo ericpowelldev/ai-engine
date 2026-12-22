@@ -1,6 +1,6 @@
 {
   "name": "stock",
-  "description": "Every stock module, in alphabetical order.",
+  "description": "Every stock module, in alphabetical order, with the default limits.",
   "modules": {
     "engine-baseline": "engine:baseline",
     "engine-agent-claude": "engine:modules/agent-claude",
@@ -27,5 +27,52 @@
     "engine-statusline",
     "engine-usage",
     "engine-workers"
-  ]
+  ],
+  "configuration": {
+    "engine-baseline": {
+      "options": {
+        "caps": { "cut_percent": 10 },
+        "limits": { "amendments": {} }
+      }
+    },
+    "engine-content": {
+      "options": {
+        "budgets": {
+          "content_type_limits": {},
+          "exempt_skills": ["audit-module", "entry", "retro", "study"],
+          "load_limits": { "always_on_chars": 6000, "body_chars": 12000, "description_chars": 320 }
+        },
+        "limits": {
+          "activities": { "gotcha": { "entry_chars": 800 }, "rule": { "entry_chars": 800 } },
+          "glossary": { "meaning_chars": 250 },
+          "instructions": {},
+          "skills": {}
+        }
+      }
+    },
+    "engine-flows": {
+      "options": {
+        "limits": { "flows": {} }
+      }
+    },
+    "engine-session": {
+      "options": {
+        "orientation": { "part_chars": 2400 }
+      }
+    },
+    "engine-workers": {
+      "options": {
+        "limits": {
+          "headroom_percent": 10,
+          "tier_limits": {
+            "xs": { "soft_token_limit": 90000, "soft_token_step": 10000, "turn_limit": 40 },
+            "sm": { "soft_token_limit": 100000, "soft_token_step": 20000, "turn_limit": 60 },
+            "md": { "soft_token_limit": 120000, "soft_token_step": 20000, "turn_limit": 80 },
+            "lg": { "soft_token_limit": 150000, "soft_token_step": 20000, "turn_limit": 120 },
+            "xl": { "soft_token_limit": 180000, "soft_token_step": 20000, "turn_limit": 150 }
+          }
+        }
+      }
+    }
+  }
 }

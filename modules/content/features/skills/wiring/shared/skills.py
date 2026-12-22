@@ -6,9 +6,18 @@ from __future__ import annotations
 
 from baseline.features.content.entry import for_role
 from baseline.features.content.route import MAIN_ROLE
-from lib.documents.copies import point_to_copies, write_copies
+from baseline.features.wired_folder.writer import PART_BODY, Load
+from lib.documents.copies import DocumentCopy, point_to_copies, write_copies
 from lib.documents.skill_item import handed_skill
 from lib.forms.skill import DEFAULT_CONTENT_TYPE as CONTENT_TYPE, SKILL
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def document_load(entry, copy: DocumentCopy) -> Load:
+    """Give the load of a background document of the skills, a body counted to the module of its skill."""
+    return Load(CONTENT_TYPE, PART_BODY, entry.module, text=copy.text.strip())
+
 
 # CORE - CONNECTORS ---------------------------------------------------------------- #
 
@@ -26,4 +35,4 @@ def point_to_skill_documents(text: str, facts, _issues) -> str:
 
 def write_skill_documents(context) -> None:
     """Write the copy of each background document of the skills, after the content steps."""
-    write_copies(context, CONTENT_TYPE)
+    write_copies(context, CONTENT_TYPE, document_load)

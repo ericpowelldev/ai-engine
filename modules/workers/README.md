@@ -23,10 +23,18 @@ The workers of a session: which tier a worker runs on, with the parts its tier c
 | `hang_check.repeat_seconds` | `1800` |
 | `limits.guard` | `true` |
 | `limits.headroom_percent` | `10` |
-| `limits.soft_token_limit` | `100000` |
-| `limits.soft_token_step` | `50000` |
-| `limits.tier_limits` | `{}` |
-| `limits.turn_limit` | `150` |
+| `limits.soft_token_limit` | `120000` |
+| `limits.soft_token_step` | `20000` |
+| `limits.tier_limits.xs.soft_token_limit` | `90000` |
+| `limits.tier_limits.xs.soft_token_step` | `10000` |
+| `limits.tier_limits.xs.turn_limit` | `40` |
+| `limits.tier_limits.sm.soft_token_limit` | `100000` |
+| `limits.tier_limits.sm.turn_limit` | `60` |
+| `limits.tier_limits.lg.soft_token_limit` | `150000` |
+| `limits.tier_limits.lg.turn_limit` | `120` |
+| `limits.tier_limits.xl.soft_token_limit` | `180000` |
+| `limits.tier_limits.xl.turn_limit` | `150` |
+| `limits.turn_limit` | `80` |
 | `tiers.brand_tiers` | `{}` |
 | `tiers.place` | `40` |
 | `tiers.tier_content_types.xs` | `["activities", "glossary"]` |
@@ -52,7 +60,7 @@ Of the feature `limits`:
 - `limits.headroom_percent`: how far below its soft token limit and its turn limit a worker is noted or stopped, in percent, a whole number of at least 0 and below 100.
 - `limits.soft_token_limit`: the context in tokens at which the first note comes, a whole number above zero.
 - `limits.soft_token_step`: the tokens between two further notes, a whole number above zero.
-- `limits.tier_limits`: by tier, any of `soft_token_limit`, `soft_token_step`, and `turn_limit`, laid over the general ones for that tier's workers.
+- `limits.tier_limits`: by tier, any of `soft_token_limit`, `soft_token_step`, and `turn_limit`, laid over the general ones for that tier's workers. The engine's own profile states each of them for every tier, and those win over the general ones, so change a limit under its tier.
 - `limits.turn_limit`: the model calls at which a worker's calls are blocked, a whole number, where zero means none.
 
 Of the feature `hang_check`:

@@ -15,7 +15,23 @@ The feature `on_demand` works from the skills that carry `filetypes`, whatever t
 
 ## Budgets
 
-The feature `budgets` judges every measured load against `budgets.load_limits`, or the content-type's own limits in `budgets.content_type_limits`, less `budgets.headroom_percent`. `always_on_chars` of `budgets.load_limits` limits each file's whole always-on text, and that of a content-type limits each of its pieces. Every judged load goes to `loads.json` in the module's folder of the wired folder, and the script `loads` prints it, with `--check` to exit 1 when a load is over.
+The feature `budgets` judges every measured load of a wiring against its caps. A cap only warns, as a wiring issue, and never leaves content out.
+
+| What is measured | Soft cap | Hard cap |
+|---|---|---|
+| A description | `description_chars` | None |
+| A body: a skill, an activity, a flow's text, or a background document | `body_chars` | Yes |
+| Each file's whole always-on text, such as the definition of a worker | `always_on_chars` of `budgets.load_limits` | Yes |
+
+- **Soft cap:** from `budgets.load_limits`, or the content-type's own limits in `budgets.content_type_limits`, where `always_on_chars` limits each piece of the always-on text. `budgets.exempt_skills` exempts the body of a skill from it, and not the skill's background documents.
+- **Hard cap:** one number that no option raises, held in `lib/options/caps.py` of the engine. A limit set above it is lowered to it, with a wiring issue.
+- **Warnings:** a warning names the size, the cap, and the size to cut to: the cap less the baseline's option `caps.cut_percent`. A size over both caps gets the hard warning alone, with the size to cut to of the soft cap.
+
+Every judged load goes to `loads.json` in the module's folder of the wired folder, and the script `loads` reads it:
+
+- `loads` prints each load and each always-on total with its caps and what is left below them.
+- `loads --path <wired file> --after <file> [--before <file>]` prints what a change to a wired file would give: each cap that the change counts toward, the size after it, and what is left. `--after` holds the new text, and `--before` the text that it replaces, left out for added text. Both hold only the text that the agent gets, with no frontmatter.
+- With `--check`, the script exits 1 when a size is over a cap. It exits 2 for a wrong argument, a path with no load, or no readable loads file.
 
 ## Lookup
 

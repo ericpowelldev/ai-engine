@@ -9,9 +9,10 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
 
-from baseline.features.wiring.wiring_load import PHASE_LAST, PHASE_WRITE
+from baseline.features.wiring.wiring_load import PHASE_MEASURE, PHASE_WRITE
 from baseline.features.content.collect import SessionTexts
 from baseline.features.content.entry import Entry
+from baseline.features.content.gather import cut_percent_of
 from baseline.features.issues.issues import Issues
 from baseline.features.profiles.envs import value_or_environment
 from baseline.features.profiles.loaded_modules import LoadedModule
@@ -166,7 +167,7 @@ class ModuleAmender:
 
 @dataclass(frozen=True)
 class SessionFacts:
-    """What the baseline knows of one wiring, the same for every connector and content step: the wired folder as an absolute path and the routed content before the content steps, read-only. It holds no module's settings: a connector reads its own in its context's options."""
+    """What the baseline knows of one wiring, the same for every connector and content step: the wired folder as an absolute path and the routed content before the content steps, read-only. `cut_percent` is how far below a cap a cut goes, as the baseline's option states it. It holds no other setting of a module: a connector reads its own in its context's options."""
 
     places: Places
     wired_folder: str
@@ -180,11 +181,12 @@ class SessionFacts:
     handoffs: Handoffs
     amender: Amender
     content: RoutedContent = field(default_factory=lambda: MappingProxyType({}))
+    cut_percent: Optional[int] = None
 
 
 @dataclass(frozen=True)
 class SessionContext:
-    """What one connector sees in one phase, with its module's key and its module's folder. The routed content, before the content steps, is there in every phase. The texts of the session are there only in the write phase, and the measured loads only in the last phase; otherwise each is None."""
+    """What one connector sees in one phase, with its module's key and its module's folder. The routed content, before the content steps, is there in every phase. The texts of the session are there only in the write phase, and the measured loads only in the measure phase; otherwise each is None."""
 
     phase: str
     module_key: str
@@ -206,6 +208,7 @@ class SessionContext:
     content: RoutedContent
     texts: Optional[SessionTexts] = None
     measured_loads: Optional[Tuple[MeasuredLoad, ...]] = None
+    cut_percent: Optional[int] = None
 
 
 # CORE - SESSION CONTEXT ---------------------------------------------------------------- #
@@ -243,6 +246,7 @@ def build_session_facts(
         handoffs=Handoffs(),
         amender=Amender(amendments, [module.key for module in resolved.modules], issues),
         content=MappingProxyType({name: tuple(copy.deepcopy(list(entries))) for name, entries in content.items()}),
+        cut_percent=cut_percent_of(resolved.modules),
     )
 
 
@@ -275,5 +279,6 @@ def context_for(
         amender=ModuleAmender(facts.amender, module.key),
         content=facts.content,
         texts=texts if phase == PHASE_WRITE else None,
-        measured_loads=tuple(writer.measured_loads()) if phase == PHASE_LAST else None,
+        measured_loads=tuple(writer.measured_loads()) if phase == PHASE_MEASURE else None,
+        cut_percent=facts.cut_percent,
     )

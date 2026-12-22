@@ -8,7 +8,7 @@
 2. Open the writer of the wired folder (`wired-folder.md`), load the wiring of every loaded module, gather and route the content (`content.md`), and order the content steps.
 3. Run the phase hand.
 4. Collect the texts of the session, and run the content steps (`content.md`).
-5. Run the phases read, write, and last.
+5. Run the phases read, write, last, and measure.
 6. Read the launch facts, and write the places file and the launch facts file.
 7. Write the files and the wiring's log.
 

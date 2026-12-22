@@ -7,11 +7,14 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import List, Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, amendment_added_text, files_under, stock_brand, wire_temporary_profile, wired_skill_text
 from baseline.features.modules.module_code import import_module_file
+from baseline.features.wired_folder.writer import PART_BODY
 from baseline.features.wiring.wire_profile import WireProfileResult
+from lib.documents.copies import DocumentCopy
 from lib.documents.documents import read_document
 from lib.forms.orientation_report_part import is_script_part
 from lib.names.names import path_words
@@ -35,9 +38,17 @@ PARTS_FILE = "report-parts.json"
 
 WIRING_FOLDER = MODULE_FOLDER / "features" / "flows" / "wiring" / "shared"
 FLOW_SKILLS = import_module_file(WIRING_FOLDER / "flow_skills.py")
+FLOW_FILES = import_module_file(WIRING_FOLDER / "flow_files.py")
 FLOW_PARTS = import_module_file(WIRING_FOLDER / "flow_parts.py")
 
 # CORE - TESTS ---------------------------------------------------------------- #
+
+
+class DocumentLoadTest(unittest.TestCase):
+    def test_every_document_of_a_flow_is_measured_as_a_body_of_its_module(self) -> None:
+        for name in ("start", "end", "pricing-notes"):
+            load = FLOW_FILES.document_load(SimpleNamespace(module="bakery"), DocumentCopy(f"{name}.md", f"{name}.md", "\n Text of a document. \n"))
+            self.assertEqual((load.part, load.module, load.text), (PART_BODY, "bakery", "Text of a document."))
 
 
 class FlowsWiringTest(unittest.TestCase):

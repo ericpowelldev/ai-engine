@@ -16,10 +16,15 @@
     "limits": {
       "guard": true,
       "headroom_percent": 10,
-      "soft_token_limit": 100000,
-      "soft_token_step": 50000,
-      "tier_limits": {},
-      "turn_limit": 150
+      "soft_token_limit": 120000,
+      "soft_token_step": 20000,
+      "tier_limits": {
+        "xs": {"soft_token_limit": 90000, "soft_token_step": 10000, "turn_limit": 40},
+        "sm": {"soft_token_limit": 100000, "turn_limit": 60},
+        "lg": {"soft_token_limit": 150000, "turn_limit": 120},
+        "xl": {"soft_token_limit": 180000, "turn_limit": 150}
+      },
+      "turn_limit": 80
     },
     "tiers": {
       "brand_tiers": {},

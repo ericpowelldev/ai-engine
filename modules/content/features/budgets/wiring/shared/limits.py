@@ -1,14 +1,14 @@
-"""The budgets of loads: the checks of the module's options, and the judgment of each measured load and of each file's always-on text against its limit less the headroom."""
+"""The budgets of loads: the checks of the module's options, and the judgment of each measured load and of each file's always-on text against its soft cap and the hard cap."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.features.wired_folder.writer import LOAD_PARTS, PART_ALWAYS_ON, PART_BODY, MeasuredLoad
 from lib.forms.handed import is_text
-from lib.options.headroom import HEADROOM_PERCENT_TEXT, is_headroom_percent, with_headroom
+from lib.options.caps import HARD_CAP, hard_cap_warning, soft_cap_warning
 from lib.options.number_checks import is_count
 from lib.options.settings_file import OptionCheck
 
@@ -20,7 +20,6 @@ CONTENT_TYPE_LIMITS_OPTION = "content_type_limits"
 # The group of the module's options that holds those of the budgets.
 OPTION_GROUP = "budgets"
 
-HEADROOM_PERCENT_OPTION = "headroom_percent"
 EXEMPT_SKILLS_OPTION = "exempt_skills"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -53,7 +52,6 @@ def _is_usable_content_type_limits(value: Any) -> bool:
 OPTION_CHECKS = {
     LOAD_LIMITS_OPTION: OptionCheck(_is_usable_load_limits, "an object"),
     CONTENT_TYPE_LIMITS_OPTION: OptionCheck(_is_usable_content_type_limits, "an object"),
-    HEADROOM_PERCENT_OPTION: OptionCheck(is_headroom_percent, HEADROOM_PERCENT_TEXT),
     EXEMPT_SKILLS_OPTION: OptionCheck(lambda value: isinstance(value, list) and all(is_text(name) for name in value), "a list of texts"),
 }
 
@@ -68,57 +66,79 @@ def piece_limit(options: Mapping[str, Any], content_type: str, part: str) -> Opt
 
 
 def is_exempt(load: MeasuredLoad, exempt_skills: Sequence[str]) -> bool:
-    """Tell whether a load is the body of an exempt skill, which is measured and never reported. Only a skill has a body."""
+    """Tell whether a load is the body of an exempt skill, which no soft cap judges. Only a skill has a body."""
     return load.part == PART_BODY and load.name in exempt_skills
 
 
-def _is_over(size: int, limit: Optional[int], headroom_percent: int) -> bool:
-    """Tell whether a size is over its limit less the headroom. No limit is never over."""
-    return limit is not None and size > with_headroom(limit, headroom_percent)
+def _lowered_limits(limits: Mapping[str, int], shown: str, problems: List[str]) -> Dict[str, int]:
+    """Give one object of limits with each value above the hard cap lowered to it, adding a problem for each."""
+    for key, limit in limits.items():
+        if limit > HARD_CAP:
+            problems.append(f"the option {shown}.{key} is {limit}, over the hard cap of {HARD_CAP}, so the hard cap applies")
+    return {key: min(limit, HARD_CAP) for key, limit in limits.items()}
+
+
+# CORE - OPTIONS ---------------------------------------------------------------- #
+
+
+def lower_to_hard_cap(options: Mapping[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """Give the checked options with each limit above the hard cap lowered to it, and one problem for each such limit."""
+    problems: List[str] = []
+    shown = f"{OPTION_GROUP}.{CONTENT_TYPE_LIMITS_OPTION}"
+    lowered = {
+        **options,
+        LOAD_LIMITS_OPTION: _lowered_limits(options[LOAD_LIMITS_OPTION], f"{OPTION_GROUP}.{LOAD_LIMITS_OPTION}", problems),
+        CONTENT_TYPE_LIMITS_OPTION: {name: _lowered_limits(limits, f"{shown}.{name}", problems) for name, limits in options[CONTENT_TYPE_LIMITS_OPTION].items()},
+    }
+    return lowered, problems
 
 
 # CORE - JUDGMENT ---------------------------------------------------------------- #
 
 
+def cap_warning(what: str, judged: Mapping[str, Any], cut_percent: Optional[int]) -> Optional[str]:
+    """Give the warning for a judged load or total: the hard one where the hard cap applies and the size is over it, else the soft one unless the load is exempt, or None within its caps."""
+    soft_limit = None if judged.get("exempt") else judged["limit"]
+    hard = hard_cap_warning(what, judged["chars"], soft_limit, cut_percent) if judged["hard_limit"] is not None else None
+    return hard or soft_cap_warning(what, judged["chars"], soft_limit, cut_percent)
+
+
+def is_over_a_cap(judged: Mapping[str, Any]) -> bool:
+    """Tell whether a judged load or total is over a cap."""
+    return cap_warning("", judged, None) is not None
+
+
 def judge_load(load: MeasuredLoad, options: Mapping[str, Any]) -> Dict[str, Any]:
-    """Give a measured load with its limit, whether it is exempt, and whether it is over its limit less the headroom, from checked options."""
-    limit = piece_limit(options, load.content_type, load.part)
-    exempt = is_exempt(load, options[EXEMPT_SKILLS_OPTION])
-    return {
+    """Give a measured load with its soft cap, the hard cap when it is a body, whether it is exempt, and whether it is over a cap, from checked options."""
+    judged = {
         "path": load.path,
         "module": load.module,
         "content_type": load.content_type,
         "part": load.part,
         "chars": load.size,
-        "limit": limit,
-        "exempt": exempt,
-        "over": not exempt and _is_over(load.size, limit, options[HEADROOM_PERCENT_OPTION]),
+        "limit": piece_limit(options, load.content_type, load.part),
+        "hard_limit": HARD_CAP if load.part == PART_BODY else None,
+        "exempt": is_exempt(load, options[EXEMPT_SKILLS_OPTION]),
     }
+    return {**judged, "over": is_over_a_cap(judged)}
 
 
 def judge_always_on_totals(loads: Sequence[MeasuredLoad], options: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    """Give, for each file that holds always-on text, its whole always-on size with the general limit and whether it is over that limit less the headroom, in the order of the loads, from checked options. With no general limit for the always-on text there is nothing to judge, and the list is empty."""
+    """Give, for each file that holds always-on text, its whole always-on size with the general soft cap, the hard cap, and whether it is over a cap, in the order of the loads, from checked options."""
     limit = options[LOAD_LIMITS_OPTION].get(limit_key(PART_ALWAYS_ON))
-    if limit is None:
-        return []
-    totals: Dict[str, int] = {}
+    sizes: Dict[str, int] = {}
     for load in loads:
         if load.part == PART_ALWAYS_ON:
-            totals[load.path] = totals.get(load.path, 0) + load.size
-    return [{"path": path, "chars": chars, "limit": limit, "over": _is_over(chars, limit, options[HEADROOM_PERCENT_OPTION])} for path, chars in totals.items()]
+            sizes[load.path] = sizes.get(load.path, 0) + load.size
+    totals = [{"path": path, "chars": chars, "limit": limit, "hard_limit": HARD_CAP} for path, chars in sizes.items()]
+    return [{**total, "over": is_over_a_cap(total)} for total in totals]
 
 
-def over_text(judged: Mapping[str, Any], headroom_percent: int, module_text: str) -> str:
-    """Say in a sentence that a judged load is over its limit less the headroom, naming its module by the text given."""
-    return (
-        f"the {judged['part']} of {judged['content_type']} from {module_text} in {judged['path']} is {judged['chars']} characters, "
-        f"over its limit of {judged['limit']} less a headroom of {headroom_percent} percent ({with_headroom(judged['limit'], headroom_percent)})"
-    )
+def over_text(judged: Mapping[str, Any], module_text: str, cut_percent: Optional[int]) -> Optional[str]:
+    """Give the warning for a judged load over a cap, naming its module by the text given, or None within its caps."""
+    return cap_warning(f"the {judged['part']} of {judged['content_type']} from {module_text} in {judged['path']}", judged, cut_percent)
 
 
-def total_over_text(total: Mapping[str, Any], headroom_percent: int) -> str:
-    """Say in a sentence that a file's always-on text is over its limit less the headroom."""
-    return (
-        f"the always-on text in {total['path']} is {total['chars']} characters, "
-        f"over its limit of {total['limit']} less a headroom of {headroom_percent} percent ({with_headroom(total['limit'], headroom_percent)})"
-    )
+def total_over_text(total: Mapping[str, Any], cut_percent: Optional[int]) -> Optional[str]:
+    """Give the warning for a file's always-on text over a cap, or None within its caps."""
+    return cap_warning(f"the always-on text in {total['path']}", total, cut_percent)

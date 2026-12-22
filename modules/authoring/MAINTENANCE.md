@@ -12,7 +12,7 @@ None.
 
 ## Forms that others rely on
 
-None is handed. The scripts read the places file of a wired folder, the option `limits` of the module that handles a content-type, the engine's version file, and the form of a stable version tag.
+None is handed. The skill `entry` marks the part `Size of a draft`, which other modules amend by that name. The scripts read the places file of a wired folder, the option `limits` of the module that handles a content-type, the engine's version file, and the form of a stable version tag.
 
 ## The engine's maintenance
 

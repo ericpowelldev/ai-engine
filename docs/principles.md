@@ -19,7 +19,10 @@ The engine is the most versatile and modular it can be, and as simple as it can 
 - **No limit the engine has no need of,** such as one on the number of profiles, modules, flows, projects, or atlases.
 - **Missing or empty means all, or the default.** This holds for a field, a list, an option, and a setting.
 - **Every feature can be turned off:** by its switch in the profile's configuration, or with its whole module by the load order or the configuration. The features of the baseline are the exception: they are fixed.
-- **Every limit has a headroom held in a setting.** Wherever the engine works to a limit or a budget, it stays below it by a headroom, and the headroom is an option of the module that works to that limit.
+- **A cap on content only warns.** Content over a cap stays in, with a wiring issue that names its size, the cap, and the size to cut to, which is below the soft cap by the baseline's option `caps.cut_percent`, or below the hard cap where there is no soft one. A cut is always an offer: no agent cuts content before the architect approves the wording.
+  - **A soft cap** is an option, and says how large the architect wants a text to be.
+  - **The hard cap** is `HARD_CAP` of `lib/options/caps.py`, for any body and for the whole always-on text of a file. No setting raises it, since agents may cut off what is longer, and its warning says that the engine may not work as expected.
+- **A limit on a worker has a headroom held in a setting.** The engine acts before a worker reaches its limit, by a percentage that is an option of the module that works to that limit.
 - **The engine manages nothing outside itself.** Everything connects to the engine. Whatever the engine creates, the architect says where and what: the engine creates nothing without a place and a name from the architect.
 - **The engine reads only what it is pointed to:** its own folder, the profiles it is given or has in its list of known profiles, and the modules those profiles list. It requires no other folder and looks for none. Of a project, it reads nothing but its `.profile/`, and it makes no other folder of the project reachable (`project-profiles.md`).
 - **A minimal baseline.** The baseline reads a profile, orders its modules, collects what they bring, amends and fills their texts, runs their wiring, reports the changes made from outside, and launches an agent. Every opinion of the engine beyond that is a stock module that a profile can leave out.
@@ -27,7 +30,7 @@ The engine is the most versatile and modular it can be, and as simple as it can 
 - **Wiring issues in place of rules.** Compatibility is the architect's to manage. A problem found while wiring is a wiring issue: the engine says what could break or is ignored, and the agent still starts.
 - **Agent-agnostic code.** Only a module's `wiring/<brand>/` folders have code or words of one brand (`brands.md`).
 - **Later wins.** Where two modules bring the same thing, the one later in the load order wins, and settings are merged from the weakest file to the strongest (`load-order-and-settings.md`).
-- **Each value in one place.** A default is stated once, in the `module.json` of its module, and each name of the engine's files and of a profile's files is stated once in the baseline's code.
+- **Each value in one place.** A default is stated once, in the `module.json` of its module. The limits are the exception: the engine's own profile states them all in one file, and the ones in a `module.json` hold only where a profile's value is unusable. Each default of one brand is in that brand's folder, and each name of the engine's files and of a profile's files is stated once in the baseline's code.
 
 ## Where rules protect
 

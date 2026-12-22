@@ -194,5 +194,26 @@ class HandlerLimitsTest(unittest.TestCase):
         self.assertEqual(module.settings[LIMITS_OPTION], {"stones": {"max_text": 1}})
 
 
+class CutPercentTest(unittest.TestCase):
+    def baseline(self, stated: object) -> LoadedModule:
+        """Build a loaded baseline whose default percentage is 20, with the percentage it states."""
+        module = loaded("baseline", STONES, settings={"caps": {"cut_percent": stated}})
+        module.entry = LoadOrderEntry(str(STONES), is_baseline=True)
+        module.declaration.options = {"caps": {"cut_percent": 20}}
+        return module
+
+    def test_every_type_gets_the_percentage_of_the_baseline_with_its_limits(self) -> None:
+        stones = loaded("stones", STONES, [DECLARATION], {LIMITS_OPTION: {"stones": {"max_text": 1}}})
+        self.assertEqual(handler_limits([self.baseline(5), stones])("stones"), {"max_text": 1, "cut_percent": 5})
+
+    def test_an_unusable_percentage_takes_the_default_with_one_issue(self) -> None:
+        modules = [self.baseline(100), loaded("stones", STONES, [DECLARATION, dict(DECLARATION, name="gems")])]
+        issues = Issues()
+        gather_content(modules, KNOWN_BRANDS, issues)
+        own = [issue for issue in issues.as_dicts() if "caps.cut_percent" in issue["message"]]
+        self.assertEqual(len(own), 1)
+        self.assertEqual(handler_limits(modules)("stones"), {"cut_percent": 20})
+
+
 if __name__ == "__main__":
     unittest.main()

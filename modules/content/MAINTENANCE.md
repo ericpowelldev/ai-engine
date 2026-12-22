@@ -12,7 +12,8 @@ The table of options in `README.md` is generated from `module.json`. In the modu
 
 - **The content-types** `activities`, `glossary`, `skills`, and `instructions` (`docs/forms.md`, and the engine's `docs/content.md` for skills).
 - **Handed:** `skill`, `always_on_text`, `on_demand_pointers`, `worker_part`, and `orientation_report_part`.
+- **Read:** the part `Size of a draft` of a skill named `entry`, which `content/amendments/entry.md` amends to name the skill `measure-loads`. Where no loaded module marks that part, the amendment changes nothing.
 
 ## The engine's maintenance
 
-The audit items in `audit/items.json` judge the content of these content-types, and `features/options.py` reads the options that several features share.
+The audit items in `audit/items.json` judge the content of these content-types, and `features/options.py` reads the options that several features share. The skill `measure-loads` teaches the arguments and the output of the script `loads`: a change to either changes the skill.

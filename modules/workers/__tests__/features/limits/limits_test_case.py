@@ -60,10 +60,10 @@ class LimitsTestCase(unittest.TestCase):
         self.transcript = self.root / "transcripts" / f"{SESSION_ID}.jsonl"
 
     def write_settings(self, **changes) -> None:
-        """Write the settings file of the temporary wired folder from the default options with some changed."""
+        """Write the settings file of the temporary wired folder from the default options with some changed, no tier having limits of its own unless given."""
         path = self.wired / f"{WIRED_MODULE}/{SETTINGS.SETTINGS_FILE_NAME}"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(SETTINGS.render_limit_settings(options_with(**changes), str(self.state), str(FIXTURE_READER)), encoding="utf-8")
+        path.write_text(SETTINGS.render_limit_settings(options_with(**{SETTINGS.TIER_LIMITS_OPTION: {}, **changes}), str(self.state), str(FIXTURE_READER)), encoding="utf-8")
 
     def write_worker_transcript(self, contexts) -> None:
         """Write the worker's transcript in the fixture reader's form."""

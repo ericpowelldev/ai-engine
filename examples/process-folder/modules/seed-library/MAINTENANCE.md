@@ -8,7 +8,7 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 
 `__tests__/content/checks/label-year/scripts/test_check.py` runs the check `label-year` with a file name in its variable: a name with a four-digit year passes, and a name without one, or with a longer number, is a finding that names the file.
 
-`__tests__/features/varieties/test_validate.py` runs the validator of `varieties` through the baseline's validator runner: a document with a description and a body is one entry named by its file, each document of the module's content is valid, and a document with no frontmatter, an empty description, no body, a description over the limit `description_chars`, or a file that is no markdown is refused.
+`__tests__/features/varieties/test_validate.py` runs the validator of `varieties` through the baseline's validator runner: a document with a description and a body is one entry named by its file, each document of the module's content is valid, and a document with no frontmatter, an empty description, no body, or a file that is no markdown is refused. A document with a description over the cap `description_chars` stays, with a warning.
 
 ## Generated files
 

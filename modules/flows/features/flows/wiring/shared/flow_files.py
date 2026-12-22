@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import Collection, Optional
+from typing import Collection
 
 from baseline.features.content.entry import Entry
 from baseline.features.wired_folder.writer import PART_BODY, Load
@@ -13,18 +13,14 @@ from lib.options.settings_file import OptionCheck, read_options
 from lib.sessions.flow import DEFAULT_FLOW_OPTION, FLOWS_CONTENT_TYPE
 
 from ...flow_settings import SETTINGS_FILE_NAME, render_flow_settings
-from ...validate import END_DOCUMENT, START_DOCUMENT
-from .flow_skills import document_source, flow_skill_name, flows_in_name_order
+from .flow_skills import flows_in_name_order
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def document_load(entry: Entry, copy: DocumentCopy) -> Optional[Load]:
-    """Give the load of the start or the end document of a flow, which the agent reads with the flow, or None for a document that loads only when the agent reads it."""
-    for document in (START_DOCUMENT, END_DOCUMENT):
-        if copy.source == document_source(entry, document):
-            return Load(FLOWS_CONTENT_TYPE, PART_BODY, entry.module, name=f"{flow_skill_name(entry.name)}/{document}.md")
-    return None
+def document_load(entry: Entry, copy: DocumentCopy) -> Load:
+    """Give the load of a background document of the flows, a body counted to the module of its flow."""
+    return Load(FLOWS_CONTENT_TYPE, PART_BODY, entry.module, text=copy.text.strip())
 
 
 def checked_default_flow(context, known_flows: Collection[str]) -> str:

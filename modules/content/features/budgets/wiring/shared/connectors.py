@@ -6,4 +6,4 @@ from . import judge_loads
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-LAST = [judge_loads.judge_loads]
+MEASURE = [judge_loads.judge_loads]

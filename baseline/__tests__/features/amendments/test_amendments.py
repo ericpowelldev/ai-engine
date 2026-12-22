@@ -124,12 +124,12 @@ class AmendmentsWiringTest(unittest.TestCase):
         self.assertEqual(len(unfilled), len(targets))
         self.assertFalse(any(module_source(self.extra) in issue["source"] for issue in unfilled))
 
-    def test_the_limit_of_the_baseline_s_options_leaves_a_section_out_with_an_issue(self) -> None:
+    def test_the_cap_of_the_baseline_s_options_keeps_a_section_with_an_issue(self) -> None:
         over = [issue["source"] for issue in self.result.issues.as_dicts() if "SHOP" not in issue["message"]]
         self.assertEqual(over, [f"{module_source(self.extra)} amendments/wrap--long.md"])
 
     def test_an_amendment_of_an_absent_text_is_only_listed_and_one_of_a_feature_that_is_off_is_not(self) -> None:
-        expected = [f"{self.place / 'opening.md'}: the part Tip of opening"]
+        expected = [f"{self.place / 'opening.md'}: the part Tip of opening", f"{self.place / 'wrap--long.md'}: the part Tip of wrap--long"]
         self.assertEqual(self.result.unapplied_amendments, expected)
         self.assertEqual(read_log(self.result.wired_folder / WIRING_LOG_PATH).unapplied_amendments, expected)
 

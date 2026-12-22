@@ -85,9 +85,11 @@ class ValidateSkillTest(unittest.TestCase):
         self.write("README.md", text)
         self.assertEqual(self.run_on(self.skill), ([], [f"README.md: {split_document(text)[2]}"]))
 
-    def test_a_description_over_the_limit_leaves_the_skill_out_and_a_limit_that_is_no_number_is_none(self) -> None:
-        self.assertEqual(self.run_on(self.skill, {"description_chars": 5}), ([], ["README.md: the description is over the limit of description_chars"]))
-        self.assertEqual(len(self.run_on(self.skill, {"description_chars": "short"})[0]), 1)
+    def test_a_description_over_the_cap_keeps_the_skill_and_a_limit_that_is_no_number_is_none(self) -> None:
+        entries, problems = self.run_on(self.skill, {"description_chars": 5})
+        self.assertEqual((len(entries), len(problems)), (1, 1))
+        self.assertIn("description", problems[0])
+        self.assertEqual(self.run_on(self.skill, {"description_chars": "short"})[1], [])
 
     def test_a_file_out_of_the_form_is_left_out_alone(self) -> None:
         self.write("prices.csv", "a,b")

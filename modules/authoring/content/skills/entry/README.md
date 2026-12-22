@@ -35,7 +35,7 @@ Run `{{SCRIPT:entry_context}} <content-type> <keyword>`, with one or two words t
 
 - the module that handles the content-type, and the content-type's place in a module;
 - the places an entry may go: that place in each loaded module outside the engine's root, each marked as existing or absent;
-- the limits in effect for the content-type;
+- the limits in effect for the content-type, each a cap on one part of an entry, with `cut_percent`, the setting for how far below a cap a cut goes;
 - the entries whose name or text holds every word of the keyword, each with its module and whether it is in effect;
 - the names that two modules define, each with the module in effect.
 
@@ -59,8 +59,20 @@ Read the target file and each entry the script lists. When an entry covers this 
 ## 7. Draft the entry
 
 1. Follow the form that the README and the `docs/` of the content-type's module give. An item that is a folder has the form below.
-2. Stay within each limit that the script printed. Count each limited part exactly as the limit counts, and never by eye. When a part does not fit, shorten or split it and measure again.
-3. Write plain, compact, positive text that says what the thing does.
+2. Write plain, compact, positive text that says what the thing does.
+3. Measure the draft, and cut what is over a cap, as *The size of a draft* below says.
+
+### The size of a draft
+
+<!-- amendable: Size of a draft -->
+A cap only warns, and accuracy comes before size: a cut never drops something that the content needs to say. A cut is always an offer: the architect sees its wording beside the uncut text, and nothing is cut before they approve it.
+
+1. **Measure** the draft against every cap that it counts toward: each limit that the script of step 4 printed, and each cap on a text that the draft becomes part of, such as the whole always-on text. Count a limited part exactly as the content-type's validator counts it, with a script and never by eye. The `module.json` of the module that handles the content-type names the validator, which is `features/<feature>/validate.py` when it names none.
+2. **At or below its cap,** leave a piece as it is, and note how much is left.
+3. **Over its cap,** draft a cut of the piece to the size to cut to, measure it, and keep the uncut text to show beside it. The warning of a wiring names that size. For a limit that the script of step 4 printed, it is the limit less its `cut_percent`, rounded down. Cut repetition and spare words first.
+4. **When a text of several entries is over its cap,** such as the whole always-on text, propose cuts across its entries, or moves of entries to content that loads on demand, which together bring it to the size to cut to. Draft the new text of each entry that changes.
+5. **When a cut would lose something needed,** propose a split, or a move of the detail to a place that loads when the work needs it.
+<!-- /amendable -->
 
 ### An item that is a folder
 
@@ -103,16 +115,18 @@ In a `README.md`, `metadata` is a group in the frontmatter. Write `date_created`
 
 ## 8. Get the architect's approval
 
-1. Show the architect the final text, with its content-type, its module, and its place.
-2. Wait for the architect's answer. When the architect asks for a change, make it, measure each limited part again, and show the new final text.
-3. Go on to step 9 only once the architect approves the final text as shown.
+1. Show the architect the final text, with its content-type, its module, its place, and how close it is to each cap that it counts toward. When you drafted a cut of it, show the uncut text beside the cut one, with what the cut loses, and ask which of the two to write.
+2. Show each other entry that a cut, a split, or a move of step 7 changes, with its module and place, its text now and its new text, and what it loses. The architect approves or refuses each one.
+3. Wait for the architect's answer. When the architect asks for a change, make it, measure it again as step 7 says, and show the new final text.
+4. Go on to step 9 only once the architect approves the final text as shown.
 
 ## 9. Write it and wire again
 
-1. Write the approved text in its place, unchanged.
-2. Run `{{SCRIPT:engine-word}} wire --dry-run`, which wires the session's own profile and brand. It lists the changes it would make and each wiring issue, and writes nothing. Fix each wiring issue that the entry causes, and run it again until none remains that the entry causes. A fix that changes the approved text goes back to step 8 before it is written.
-3. When the entry changes or removes a name, search the loaded modules for each document that names it, show the architect each one that is now wrong with its corrected text, and write each correction once the architect approves it.
+1. Write each approved text in its place, unchanged, and nothing that the architect has not approved.
+2. Run `{{SCRIPT:engine-word}} wire --dry-run`, which wires the session's own profile and brand. It lists the changes it would make and each wiring issue, and writes nothing. Fix each wiring issue that the entry causes, other than a warning about a cap, and run it again until none of them remains. A fix that changes the approved text goes back to step 8 before it is written.
+3. A warning of that run about a cap that the entry counts toward goes back to step 7, with the size to cut to that the warning names. When the architect has chosen to leave the text over that cap, the warning stays.
+4. When the entry changes or removes a name, search the loaded modules for each document that names it, show the architect each one that is now wrong with its corrected text, and write each correction once the architect approves it.
 
 ## 10. Report
 
-Report the content-type, the module and place, the final text, and the reason for each choice. Name each wiring issue that you fixed, and each existing entry that you corrected.
+Report the content-type, the module and place, the final text, how close it is to each cap that it counts toward, and the reason for each choice. Name each cap warning that stays, each wiring issue that you fixed, and each existing entry that you corrected.

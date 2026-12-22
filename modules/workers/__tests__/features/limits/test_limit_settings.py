@@ -60,6 +60,13 @@ class OptionsTest(unittest.TestCase):
         self.assertEqual(limits[SMALLEST]["soft_token_limit"], DEFAULT_OPTIONS["soft_token_limit"])
         self.assertEqual(limits[LARGEST]["turn_limit"], DEFAULT_OPTIONS["turn_limit"])
 
+    def test_by_default_no_limit_of_a_tier_is_below_that_of_a_smaller_one(self) -> None:
+        limits = SETTINGS.limits_by_tier(DEFAULT_OPTIONS)
+        for name in SETTINGS.LIMIT_MINIMUMS:
+            with self.subTest(limit=name):
+                values = [limits[tier][name] for tier in WORKER_TIERS]
+                self.assertEqual(values, sorted(values))
+
 
 class SettingsFileTest(kit.LimitsTestCase):
     def test_the_settings_file_holds_the_headroom(self) -> None:

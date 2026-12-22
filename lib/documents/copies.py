@@ -103,12 +103,12 @@ def point_to_copies(text: str, folder: Optional[str], context: Any, content_type
     return rewrite_pointers(text, pointers)
 
 
-def write_copies(context: Any, content_type: str, load_of: Callable[[Any, DocumentCopy], Any] = lambda entry, copy: None) -> None:
-    """Write the copy of each background document of a content-type's items, from their texts after the content steps, and of each shared document in use. `load_of` gives the load of a copy, or None for a document that loads only when the agent reads it."""
+def write_copies(context: Any, content_type: str, load_of: Callable[[Any, DocumentCopy], Any]) -> None:
+    """Write the copy of each background document of a content-type's items, from their texts after the content steps, and of each shared document in use, each once. `load_of` gives the measured load of a copy, from an entry whose module brings it."""
     entries = context.texts.content.get(content_type, ())
-    for entry in entries:
-        for copy in copies_of(entry, content_type, context.places):
-            context.writer.write(copy.path, copy.text.rstrip("\n") + "\n", load_of(entry, copy))
-    shared = [copy for entry in entries for copy in shared_copies_of(entry, content_type, context.places)]
-    for copy in _copies_in_use(shared, _texts_of_session(context.texts) if shared else (), str(context.writer.wired_folder)):
-        context.writer.write(copy.path, copy.text.rstrip("\n") + "\n")
+    owned = [(entry, copy) for entry in entries for copy in copies_of(entry, content_type, context.places)]
+    shared = {copy.path: (entry, copy) for entry in entries for copy in shared_copies_of(entry, content_type, context.places)}
+    texts = _texts_of_session(context.texts) if shared else ()
+    used = _copies_in_use([copy for _, copy in shared.values()], texts, str(context.writer.wired_folder))
+    for entry, copy in (*owned, *(shared[copy.path] for copy in used)):
+        context.writer.write(copy.path, copy.text.rstrip("\n") + "\n", load_of(entry, copy))

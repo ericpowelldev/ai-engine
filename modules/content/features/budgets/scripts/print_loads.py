@@ -1,9 +1,12 @@
-"""print_loads.py: print each load of a wired folder with its size, its estimated tokens, and its limit, then each file's always-on total, then each load over its limit.
+"""print_loads.py: print each load of a wired folder with its size, its estimated tokens, and each of its caps with what is left below it, then each file's always-on total, then the warning of each one over a cap.
+
+With `--path` and `--after` it prints what a change to a wired file would give: each cap that the change counts toward, the size after it, and what is left below the cap, then the warning of each cap that it is over, which names the size to cut to. `--after` is a file with the new text, and `--before` a file with the text that it replaces, left out for added text. Both files hold only the text that the agent gets.
 
 The loads come from the loads file that the wiring wrote in the wired folder for the entry the script was started under, and nothing is changed. The wired folder is the session's.
-With `--check` the exit code is 1 when a load is over its limit. A missing or unreadable loads file exits 2.
+With `--check` the exit code is 1 when a size is over a cap. A missing or unreadable loads file, a wrong argument, or a path with no load exits 2.
 
 Usage: engine.py run <module path> loads [--check]
+       engine.py run <module path> loads --path <wired file> --after <file> [--before <file>] [--check]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -13,27 +16,50 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import List, Mapping, Optional, Sequence
+from pathlib import Path
+from typing import List, Mapping, Optional, Sequence, Tuple
 
 from baseline.features.issues.issues import module_text
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
 from baseline.features.entry.script_session import ScriptSessionError, script_wired_module_folder
+from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
+from baseline.features.wired_folder.writer import PART_ALWAYS_ON, PART_DESCRIPTION
+from lib.documents.documents import read_document
+from lib.options.caps import cut_percent_in
 
 from ..loads_file import LOADS_FILE_NAME, read_loads
+from ..wiring.shared.limits import is_over_a_cap, over_text, total_over_text
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 SCRIPT_NAME = "loads"
 CHARS_PER_TOKEN = 4
+# The key of a skill file's frontmatter that holds its description.
+DESCRIPTION_KEY = "description"
+
+# TYPES ---------------------------------------------------------------- #
+
+
+class ChangeError(Exception):
+    """The arguments of a change cannot be used, with the reason as its message."""
+
 
 # HELPERS ---------------------------------------------------------------- #
 
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
-    """Read the wired folder and the switch `--check`."""
-    parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Print the loads of a wired folder.")
-    parser.add_argument("--check", action="store_true", help="exit 1 when a load is over its limit")
-    return parser.parse_args(list(argv))
+    """Read the switch `--check`, and the wired file and the text files of a change."""
+    parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Print the loads of a wired folder, or what a change to one of its files would give.")
+    parser.add_argument("--check", action="store_true", help="exit 1 when a size is over a cap")
+    parser.add_argument("--path", help="the wired file that changes")
+    parser.add_argument("--after", help="a file with the new text")
+    parser.add_argument("--before", help="a file with the text that is replaced, left out for added text")
+    arguments = parser.parse_args(list(argv))
+    if (arguments.path is None) != (arguments.after is None):
+        parser.error("--path and --after go together")
+    if arguments.before is not None and arguments.path is None:
+        parser.error("--before needs --path and --after")
+    return arguments
 
 
 def estimated_tokens(chars: int) -> int:
@@ -41,9 +67,25 @@ def estimated_tokens(chars: int) -> int:
     return -(-chars // CHARS_PER_TOKEN)
 
 
-def limit_text(limit: Optional[int]) -> str:
-    """Write a load's limit, or say that it has none of its own."""
-    return f"limit {limit}" if limit is not None else "no limit of its own"
+def cap_text(size: int, name: str, cap: int) -> str:
+    """Write one cap with what is left below it, or how far a size is over it."""
+    return f"{name} {cap} ({cap - size} left)" if size <= cap else f"{name} {cap} (over by {size - cap})"
+
+
+def caps_text(judged: Mapping) -> str:
+    """Write each cap of a judged load or total. A size over the hard cap has that cap alone."""
+    size = judged["chars"]
+    soft, hard = judged["limit"], judged["hard_limit"]
+    if hard is not None and size > hard:
+        return cap_text(size, "hard cap", hard)
+    found = []
+    if judged.get("exempt"):
+        found.append("exempt from the soft cap")
+    elif soft is not None:
+        found.append(cap_text(size, "soft cap", soft))
+    if hard is not None:
+        found.append(cap_text(size, "hard cap", hard))
+    return ", ".join(found) or "no cap of its own"
 
 
 def load_module_text(load: Mapping) -> str:
@@ -51,43 +93,122 @@ def load_module_text(load: Mapping) -> str:
     return module_text(load["module_folder"], load["module_label"])
 
 
+def load_label(load: Mapping) -> str:
+    """Name one load by its part, content-type, module, and file."""
+    return f"{load['part']} of {load['content_type']} (module {load_module_text(load)}, {load['path']})"
+
+
 def load_line(load: Mapping) -> str:
-    """Write one load: its part, content-type, module, file, size, estimated tokens, and limit, and whether it is over or exempt."""
-    flag = " OVER" if load["over"] else (" exempt" if load["exempt"] else "")
-    return (
-        f"{load['part']} of {load['content_type']} (module {load_module_text(load)}, {load['path']}): {load['chars']} characters, "
-        f"about {estimated_tokens(load['chars'])} tokens, {limit_text(load['limit'])}{flag}"
-    )
+    """Write one load: its name, size, estimated tokens, and caps, and whether it is over."""
+    flag = " OVER" if load["over"] else ""
+    return f"{load_label(load)}: {load['chars']} characters, about {estimated_tokens(load['chars'])} tokens, {caps_text(load)}{flag}"
 
 
 def total_line(total: Mapping) -> str:
-    """Write one file's always-on total with its limit, and whether it is over."""
+    """Write one file's always-on total with its caps, and whether it is over."""
     flag = " OVER" if total["over"] else ""
-    return f"always-on text in {total['path']}: {total['chars']} characters, about {estimated_tokens(total['chars'])} tokens, limit {total['limit']}{flag}"
+    return f"always-on text in {total['path']}: {total['chars']} characters, about {estimated_tokens(total['chars'])} tokens, {caps_text(total)}{flag}"
 
 
 def report_lines(data: Mapping) -> List[str]:
-    """Give every line of the report: the loads, their sum, the always-on totals, then each load and total over its limit."""
+    """Give every line of the report: the loads, their sum, the always-on totals, how far below a cap a cut goes, then the warning of each load and total over a cap."""
     loads = data["loads"]
     total_chars = sum(load["chars"] for load in loads)
     lines = [load_line(load) for load in loads]
     lines.append(f"{len(loads)} loads, {total_chars} characters, about {estimated_tokens(total_chars)} tokens")
     lines += [total_line(total) for total in data["always_on_totals"]]
-    lines += [f"over its limit: {load['part']} of {load['content_type']} (module {load_module_text(load)}, {load['path']}): {load['chars']} of {load['limit']}" for load in loads if load["over"]]
-    lines += [f"over its limit: always-on text in {total['path']}: {total['chars']} of {total['limit']}" for total in data["always_on_totals"] if total["over"]]
+    cut_percent = cut_percent_in(data)
+    if cut_percent is not None:
+        lines.append(f"the size to cut to is the cap less {cut_percent}%, rounded down")
+    lines += [over_text(load, load_module_text(load), cut_percent) for load in loads if load["over"]]
+    lines += [total_over_text(total, cut_percent) for total in data["always_on_totals"] if total["over"]]
     return lines
 
 
-def has_over(data: Mapping) -> bool:
-    """Tell whether a load or an always-on total is over its limit."""
-    return any(item["over"] for item in [*data["loads"], *data["always_on_totals"]])
+def has_over(items: Sequence[Mapping]) -> bool:
+    """Tell whether a load or an always-on total is over a cap."""
+    return any(item["over"] for item in items)
+
+
+# CORE - CHANGE ---------------------------------------------------------------- #
+
+
+def wired_relative(path: str, wired_folder: Path) -> str:
+    """Give a wired file's path from the wired folder, from an absolute path or one from that folder."""
+    try:
+        relative = os.path.relpath(os.path.realpath(wired_folder / path), os.path.realpath(wired_folder))
+    except ValueError as error:
+        raise ChangeError(f"{path} is not in the wired folder: {error}") from error
+    return Path(relative).as_posix()
+
+
+def read_text(path: str, option: str) -> str:
+    """Read the text of one file of a change, without the line breaks that end it."""
+    try:
+        return Path(path).read_text(encoding="utf-8-sig").rstrip("\n")
+    except (OSError, ValueError) as error:
+        raise ChangeError(f"cannot read the file of {option}: {error}") from error
+
+
+def counted_loads(loads: Sequence[Mapping], wired_file: Path, before: str) -> List[Mapping]:
+    """Give the loads of a file that a change counts toward: those of the descriptions or of the other text, by where the replaced text is. Added text counts toward the other text, and toward a description only in a file that has nothing else."""
+    descriptions = [load for load in loads if load["part"] == PART_DESCRIPTION]
+    others = [load for load in loads if load["part"] != PART_DESCRIPTION]
+    if not before:
+        return others or descriptions
+    metadata, body, problem = read_document(wired_file)
+    if problem:
+        raise ChangeError(f"{wired_file}: {problem}")
+    description = (metadata or {}).get(DESCRIPTION_KEY, body)
+    found = descriptions if before in description else []
+    found += others if before in body else []
+    if not found:
+        raise ChangeError(f"the text of --before is in no measured text of {wired_file}")
+    return found
+
+
+def changed(judged: Mapping, delta: int) -> Mapping:
+    """Give a judged load or total with its size after a change, and whether it is then over a cap."""
+    after = {**judged, "chars": judged["chars"] + delta}
+    return {**after, "over": is_over_a_cap(after)}
+
+
+def change_report(data: Mapping, path: str, wired_folder: Path, before_file: Optional[str], after_file: str) -> Tuple[List[str], bool]:
+    """Give the lines of what a change to a wired file would give, and whether a size is then over a cap."""
+    relative = wired_relative(path, wired_folder)
+    loads = [load for load in data["loads"] if load["path"] == relative]
+    if not loads:
+        raise ChangeError(f"no load is measured in {path}")
+    before = "" if before_file is None else read_text(before_file, "--before")
+    if before_file is not None and not before:
+        raise ChangeError("the file of --before is empty: leave --before out for added text")
+    delta = len(read_text(after_file, "--after")) - len(before)
+    counted = counted_loads(loads, wired_folder / relative, before)
+    pieces = [load for load in counted if load["part"] == PART_ALWAYS_ON]
+    in_several = len(pieces) > 1 or len({load["part"] for load in counted}) > 1
+    lines, judged = [], []
+    cut_percent = cut_percent_in(data)
+    for load in counted:
+        after = changed(load, delta)
+        if after["limit"] is None and after["hard_limit"] is None:
+            continue
+        note = " (counts only if the change is in this piece)" if in_several else ""
+        lines.append(f"{load_label(load)}: {load['chars']} -> {after['chars']} characters, {caps_text(after)}{note}")
+        judged.append((after, over_text(after, load_module_text(load), cut_percent)))
+    for total in data["always_on_totals"]:
+        if pieces and total["path"] == relative:
+            after = changed(total, delta)
+            lines.append(f"always-on text in {relative}: {total['chars']} -> {after['chars']} characters, {caps_text(after)}")
+            judged.append((after, total_over_text(after, cut_percent)))
+    lines += [f"after the change, {warning}" for _, warning in judged if warning]
+    return lines, has_over([item for item, _ in judged])
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
-    """Print the loads of the wired folder, and give the exit code."""
+    """Print the loads of the wired folder, or what a change would give, and give the exit code."""
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
     try:
@@ -99,9 +220,17 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     if data is None:
         say(SCRIPT_NAME, f"no readable {path}")
         return USAGE_EXIT_CODE
-    for line in report_lines(data):
+    if arguments.path is None:
+        lines, over = report_lines(data), has_over([*data["loads"], *data["always_on_totals"]])
+    else:
+        try:
+            lines, over = change_report(data, arguments.path, Path(environ[WIRED_FOLDER_VARIABLE]), arguments.before, arguments.after)
+        except ChangeError as error:
+            say(SCRIPT_NAME, str(error))
+            return USAGE_EXIT_CODE
+    for line in lines:
         print(line)
-    return FAILURE_EXIT_CODE if arguments.check and has_over(data) else 0
+    return FAILURE_EXIT_CODE if arguments.check and over else 0
 
 
 # EXECUTE ---------------------------------------------------------------- #

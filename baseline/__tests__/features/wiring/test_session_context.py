@@ -13,7 +13,7 @@ from typing import Optional
 
 from baseline.__tests__.engine_test_helpers import profile_parts, write_json
 from baseline.features.wiring.session_context import SessionFacts, build_session_facts, context_for
-from baseline.features.wiring.wiring_load import PHASE_HAND, PHASE_LAST, PHASE_READ, PHASE_WRITE, PHASES
+from baseline.features.wiring.wiring_load import PHASE_HAND, PHASE_LAST, PHASE_MEASURE, PHASE_READ, PHASE_WRITE, PHASES
 from baseline.features.content.entry import Entry
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.engine_version import parse_version
@@ -147,24 +147,24 @@ class SessionContextTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             envs.values["KEY"] = "abc"  # type: ignore[index]
 
-    def test_the_writer_writes_for_the_connector_module_and_the_last_phase_sees_the_loads(self) -> None:
+    def test_the_writer_writes_for_the_connector_module_and_the_measure_phase_sees_the_loads(self) -> None:
         resolved = self.resolved()
         facts = self.facts(resolved)
         writing = context_for(facts, resolved.modules[1], "a-writer", PHASE_WRITE, self.writer)
         writing.writer.write("notes/body.md", "Some text.", Load("recipes", PART_BODY))
         self.assertEqual([{"path": "notes/body.md", "module": self.second_key, "connector": "a-writer"}], [{key: item[key] for key in ("path", "module", "connector")} for item in self.writer.log.files])
-        last = context_for(facts, resolved.modules[0], "a-reader", PHASE_LAST, self.writer)
-        self.assertEqual(self.writer.measured_loads(), list(last.measured_loads))
-        self.assertEqual(self.second_key, last.measured_loads[0].module)
+        measuring = context_for(facts, resolved.modules[0], "a-reader", PHASE_MEASURE, self.writer)
+        self.assertEqual(self.writer.measured_loads(), list(measuring.measured_loads))
+        self.assertEqual(self.second_key, measuring.measured_loads[0].module)
 
-    def test_the_texts_are_there_in_the_write_phase_only_and_the_loads_in_the_last_only(self) -> None:
+    def test_the_texts_are_there_in_the_write_phase_only_and_the_loads_in_the_measure_phase_only(self) -> None:
         resolved = self.resolved()
         facts = self.facts(resolved)
         texts = object()
         for phase in PHASES:
             context = context_for(facts, resolved.modules[0], "a-connector", phase, self.writer, texts)
             self.assertEqual(phase == PHASE_WRITE, context.texts is texts)
-            self.assertEqual(phase == PHASE_LAST, context.measured_loads is not None)
+            self.assertEqual(phase == PHASE_MEASURE, context.measured_loads is not None)
 
     def test_the_handoffs_carry_values_between_modules(self) -> None:
         resolved = self.resolved()

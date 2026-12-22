@@ -90,6 +90,23 @@ A module's settings are its options and the switches of its features. Their defa
 "engine-content": { "options": { "limits": { "skills": { "description_chars": 500 } } } }
 ```
 
+### Where each limit is set
+
+The caps on content and the limits of workers are options of several modules. Their defaults are all in one file, the engine's own profile, `<engine>/profiles/stock/profile.json`, which every profile builds on. Edit them there to change them for every profile. A profile that needs another value states it in its own `configuration`, and it wins there.
+
+| What | Module | Option |
+|---|---|---|
+| How far below its cap a text is cut | `engine-baseline` | `caps.cut_percent` |
+| The soft caps on what a session loads | `engine-content` | `budgets` |
+| The soft caps on a rule, a gotcha, a term, a skill, and an instructions document | `engine-content` | `limits` |
+| The soft caps on an amendment, and on a flow | `engine-baseline`, `engine-flows` | `limits` |
+| The tokens and turns of a worker, by tier | `engine-workers` | `limits` |
+| The most characters of a part of the orientation report | `engine-session` | `orientation.part_chars` |
+
+The model and effort of a worker belong to one brand, so their defaults are in that brand's folder, `modules/workers/features/tiers/wiring/<brand>/`. A profile changes them with the option `tiers.brand_tiers` of `engine-workers`.
+
+`engine.py load-order --profile <folder>` prints each option in effect with the file that sets it. No option raises the hard cap (`principles.md`).
+
 ## Envs
 
 An env is a named value of one machine or of one person. Each profile of the chain can have envs in its `.local/env.json`:

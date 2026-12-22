@@ -17,6 +17,7 @@ from baseline.features.wiring.session_context import Handoffs, SessionFacts, bui
 from baseline.features.wiring.wiring_load import (
     PHASE_HAND,
     PHASE_LAST,
+    PHASE_MEASURE,
     PHASE_READ,
     PHASE_WRITE,
     ModuleWiring,
@@ -219,11 +220,12 @@ def wire_profile(
     texts = session_texts(collected, content_types, routed, steps, facts, settings)
     writer.log.unapplied_amendments = amendments.unapplied()
 
-    # Read, Write, And Last Phases //
+    # Read, Write, Last, And Measure Phases //
 
     runner.run(PHASE_READ)
     runner.run(PHASE_WRITE, texts)
     runner.run(PHASE_LAST)
+    runner.run(PHASE_MEASURE)
     report_late_handed(facts.handoffs, collected, issues)
     launch_facts, launch_value = handed_launch_facts(facts.handoffs, issues)
     write_baseline_files(writer, places, launch_value)

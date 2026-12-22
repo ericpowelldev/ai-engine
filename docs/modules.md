@@ -118,7 +118,7 @@ def validate(path, limits):
 ```
 
 - **`path`** is one item.
-- **`limits`** is the handler's option `limits.<type>` as the profile's settings resolve it, empty when there is none. So a profile sets the limits of a content-type in the configuration of the module that handles it.
+- **`limits`** is the handler's option `limits.<type>` as the profile's settings resolve it, empty when there is none, with `cut_percent` added: the baseline's option `caps.cut_percent` (`cut_percent_in` of `lib/options/caps.py` reads it, and the warnings of that file take it). So a profile sets the limits of a content-type in the configuration of the module that handles it.
 - **`entries`** is a list, each entry an object with `name`, a text, and `fields`, an object.
 - **`problems`** is a list of texts, each a wiring issue of that item.
 

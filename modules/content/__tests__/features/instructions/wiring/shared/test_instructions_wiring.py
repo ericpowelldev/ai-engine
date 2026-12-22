@@ -57,12 +57,12 @@ class InstructionsWiringTest(unittest.TestCase):
         self.assertIn(SEED_BODY, text)
         self.assertNotIn("description:", text)
 
-    def test_a_limit_of_the_profile_settings_leaves_out_a_body_over_it_with_an_issue(self) -> None:
+    def test_a_cap_of_the_profile_settings_keeps_a_body_over_it_with_an_issue(self) -> None:
         result = self.wire({"limits": {"instructions": {"body_chars": 1}}, "features": {"budgets": False, "lookup": False}})
-        self.assertNotIn(SEED_BODY, self.always_on_text(result))
+        self.assertIn(SEED_BODY, self.always_on_text(result))
         added = result.issues.as_dicts()
         self.assertEqual(len(added), 1)
-        self.assertIn("over the limit", added[0]["message"])
+        self.assertIn("over the soft cap", added[0]["message"])
 
     def test_only_the_instructions_of_the_last_loaded_module_that_brings_any_are_handed(self) -> None:
         for fixtures, last_body, other_body in (((FIXTURE_MODULE, SHELF_MODULE), SHELF_BODY, SEED_BODY), ((SHELF_MODULE, FIXTURE_MODULE), SEED_BODY, SHELF_BODY)):

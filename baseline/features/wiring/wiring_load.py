@@ -50,9 +50,10 @@ PHASE_HAND = "hand"
 PHASE_READ = "read"
 PHASE_WRITE = "write"
 PHASE_LAST = "last"
+PHASE_MEASURE = "measure"
 
-# The four phases in the order a wiring runs them.
-PHASES = (PHASE_HAND, PHASE_READ, PHASE_WRITE, PHASE_LAST)
+# The five phases in the order a wiring runs them.
+PHASES = (PHASE_HAND, PHASE_READ, PHASE_WRITE, PHASE_LAST, PHASE_MEASURE)
 
 AMENDMENTS_LIST_NAME = "AMENDMENTS"
 CONTENT_STEPS_LIST_NAME = "CONTENT_STEPS"

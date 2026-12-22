@@ -55,5 +55,5 @@ def write_loads(context):
 
 HAND = [hand_launch_facts]
 WRITE = [write_skills, write_always_on]
-LAST = [write_loads]
+MEASURE = [write_loads]
 CONTENT_STEPS = [fill_skill_names]

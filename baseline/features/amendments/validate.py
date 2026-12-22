@@ -11,6 +11,7 @@ from baseline.features.modules.declaration import FEATURE_KEY
 from lib.documents.documents import read_document
 from lib.documents.item import MARKDOWN_SUFFIX, part_name
 from lib.documents.routing import count_limit
+from lib.options.caps import cut_percent_in, soft_cap_warning
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -72,6 +73,12 @@ def _section_problem(section: dict) -> Optional[str]:
     return None if section["text"] else "has no text"
 
 
+def _cap_warnings(sections: List[dict], cap: Optional[int], cut_percent: Optional[int]) -> List[str]:
+    """List the warnings of the sections over their cap."""
+    found = (soft_cap_warning(f"the part {section['part']}", len(section["text"]), cap, cut_percent) for section in sections)
+    return [warning for warning in found if warning]
+
+
 def _file_problems(frontmatter: dict, sections: List[dict]) -> List[str]:
     """List what is wrong with a file's frontmatter and with its sections."""
     problems = [f"{key} is no field of an amendment, which states only {FEATURE_KEY}" for key in frontmatter if key != FEATURE_KEY]
@@ -85,7 +92,7 @@ def _file_problems(frontmatter: dict, sections: List[dict]) -> List[str]:
 
 
 def validate(path, limits) -> Tuple[List[dict], List[str]]:
-    """Give the entry of an amendment file, named by its absolute path, and the problems found. A section over the limit `part_chars` is left out, and a file with any other problem gives no entry."""
+    """Give the entry of an amendment file, named by its absolute path, and the problems found. A file with a fault in its form gives no entry. A section over the cap `part_chars` is reported, and stays."""
     path = Path(path)
     if path.suffix != MARKDOWN_SUFFIX or path.is_dir():
         return [], ["only a markdown file is an amendment"]
@@ -94,10 +101,7 @@ def validate(path, limits) -> Tuple[List[dict], List[str]]:
         return [], [problem]
     sections, problems = _split_sections(body)
     problems += _file_problems(frontmatter or {}, sections)
+    warnings = _cap_warnings(sections, count_limit(limits, PART_LIMIT), cut_percent_in(limits))
     if problems:
-        return [], problems
-    limit = count_limit(limits, PART_LIMIT)
-    over = [section for section in sections if limit is not None and len(section["text"]) > limit]
-    problems = [f"the part {section['part']} is over the limit of {PART_LIMIT}, so it is not applied" for section in over]
-    kept = [section for section in sections if section not in over]
-    return [{"name": str(path.resolve()), "fields": {"target": _target_of(path), "parts": kept}}] if kept else [], problems
+        return [], problems + warnings
+    return [{"name": str(path.resolve()), "fields": {"target": _target_of(path), "parts": sections}}], warnings

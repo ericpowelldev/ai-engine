@@ -1,4 +1,4 @@
-"""The four phases of a wiring: hand, read, write, and last, each running the connectors of every loaded module in load order."""
+"""The five phases of a wiring: hand, read, write, last, and measure, each running the connectors of every loaded module in load order."""
 
 # IMPORTS ---------------------------------------------------------------- #
 

@@ -29,7 +29,7 @@ The work of a community seed library: its instructions and terms for every sessi
 <!-- /generated -->
 
 - `label_style`: what a packet's label shows: `plain` for the plant's name, `dated` adds the harvest year and the donor's initials, `swap` adds the swap table's number.
-- `limits`: by content-type, here `varieties`, which this module handles. `description_chars` is the most characters a variety's description may have.
+- `limits`: by content-type, here `varieties`, which this module handles. `description_chars` is the soft cap on the characters of a variety's description: a longer one stays in, with a wiring issue.
 
 ## Scripts
 

@@ -20,10 +20,10 @@ EFFORT_KEY = "effort"
 
 # The model and effort of each tier, by its name. An empty effort leaves the agent's own default.
 DEFAULT_TIER_MODELS = {
-    "xs": {MODEL_KEY: "haiku", EFFORT_KEY: "low"},
-    "sm": {MODEL_KEY: "sonnet", EFFORT_KEY: "low"},
-    "md": {MODEL_KEY: "sonnet", EFFORT_KEY: ""},
-    "lg": {MODEL_KEY: "opus", EFFORT_KEY: ""},
+    "xs": {MODEL_KEY: "haiku", EFFORT_KEY: "medium"},
+    "sm": {MODEL_KEY: "sonnet", EFFORT_KEY: "medium"},
+    "md": {MODEL_KEY: "sonnet", EFFORT_KEY: "high"},
+    "lg": {MODEL_KEY: "opus", EFFORT_KEY: "high"},
     "xl": {MODEL_KEY: "opus", EFFORT_KEY: "xhigh"},
 }
 

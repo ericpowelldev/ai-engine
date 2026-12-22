@@ -18,6 +18,9 @@ from baseline.features.issues.issues import Issues
 from baseline.features.modules.declaration import FEATURE_KEY, ON_DEMAND_KEY
 from baseline.features.profiles.resolve import LoadedModule
 from lib.documents.item import SKILLS_FIELD, visible_items
+from lib.options.caps import CUT_PERCENT_KEY
+from lib.options.headroom import HEADROOM_PERCENT_TEXT, is_headroom_percent
+from lib.options.settings_file import OptionCheck, check_options
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -40,15 +43,22 @@ class ContentType:
 
 # The option of a handling module that holds an object of limits for each content-type it handles, as `limits.<content-type>`.
 LIMITS_OPTION = "limits"
+# The group of the baseline's options that holds the settings of the caps.
+CAPS_OPTION = "caps"
+
+cap_checks = {CUT_PERCENT_KEY: OptionCheck(is_headroom_percent, HEADROOM_PERCENT_TEXT)}
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _limits_of(module_settings: Mapping[str, Any], content_type: str) -> dict:
-    """Give a copy of the limits of one content-type in its handler's resolved settings, empty when they are missing or no object."""
+def _limits_of(module_settings: Mapping[str, Any], content_type: str, cut_percent: Optional[int]) -> dict:
+    """Give a copy of the limits of one content-type in its handler's resolved settings, empty when they are missing or no object, with the cut percentage when there is one."""
     by_type = module_settings.get(LIMITS_OPTION)
     found = by_type.get(content_type) if isinstance(by_type, dict) else None
-    return copy.deepcopy(found) if isinstance(found, dict) else {}
+    limits = copy.deepcopy(found) if isinstance(found, dict) else {}
+    if cut_percent is not None:
+        limits[CUT_PERCENT_KEY] = cut_percent
+    return limits
 
 
 def content_items(module: LoadedModule, content_type: ContentType) -> List[Path]:
@@ -144,15 +154,30 @@ def handled_content_types(modules: Iterable[LoadedModule], issues: Optional[Issu
     return handled
 
 
+def cut_percent_of(modules: Iterable[LoadedModule], issues: Optional[Issues] = None) -> Optional[int]:
+    """Give the checked `caps.cut_percent` of the baseline, or None when no loaded baseline states a default. An unusable value takes the default, and is an issue when `issues` is given."""
+    baseline = next((module for module in modules if module.entry.is_baseline), None)
+    defaults = baseline.declaration.default_settings.get(CAPS_OPTION) if baseline is not None else None
+    if not isinstance(defaults, dict):
+        return None
+    stated = baseline.settings.get(CAPS_OPTION)
+    checked = check_options(stated if isinstance(stated, dict) else {}, cap_checks, defaults, CAPS_OPTION)
+    if issues is not None:
+        for problem in checked.problems:
+            issues.add(issues.module_source(baseline.key), problem)
+    return checked.values[CUT_PERCENT_KEY]
+
+
 def handler_limits(modules: Iterable[LoadedModule]) -> Callable[[str], dict]:
-    """Give a reader of the limits of each content-type: a copy of its own object in the option `limits` of the module that handles it, empty when it is missing or no object."""
+    """Give a reader of the limits of each content-type: a copy of its own object in the option `limits` of the module that handles it, empty when it is missing or no object, with the cut percentage."""
     loaded = list(modules)
+    cut_percent = cut_percent_of(loaded)
     settings = {module.key: module.settings for module in loaded}
     handlers = {name: content_type.handler for name, content_type in handled_content_types(loaded).items()}
 
     def limits(name: str) -> dict:
         """Give the limits of one content-type."""
-        return _limits_of(settings.get(handlers.get(name, ""), {}), name)
+        return _limits_of(settings.get(handlers.get(name, ""), {}), name, cut_percent)
 
     return limits
 
@@ -162,7 +187,8 @@ def gather_content(modules: Iterable[LoadedModule], known_brands: Iterable[str],
     loaded = list(modules)
     brands = list(known_brands)
     content_types = handled_content_types(loaded, issues)
+    cut_percent = cut_percent_of(loaded, issues)
     for content_type in content_types.values():
         module_settings = next((module.settings for module in loaded if module.key == content_type.handler), {})
-        _fill_content_type(content_type, loaded, _limits_of(module_settings, content_type.name), brands, issues)
+        _fill_content_type(content_type, loaded, _limits_of(module_settings, content_type.name, cut_percent), brands, issues)
     return content_types

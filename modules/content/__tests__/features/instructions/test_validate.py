@@ -34,13 +34,17 @@ class ValidateTest(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return run_validator(self.function, path, limits or {})
 
-    def test_a_body_over_the_limit_body_chars_gives_no_entry_and_one_problem(self) -> None:
+    def test_a_body_over_the_cap_body_chars_keeps_the_entry_with_one_warning(self) -> None:
         text = "---\ndescription: Opens a session.\n---\n\nText.\n"
         body_length = len("Text.")
-        for limit, kept in ((body_length - 1, False), (body_length, True), ("short", True)):
+        for limit, count in ((body_length - 1, 1), (body_length, 0), ("short", 0)):
             with self.subTest(limit=limit):
                 entries, problems = self.run_on_text(text, limits={"body_chars": limit})
-                self.assertEqual((len(entries), len(problems)), (1, 0) if kept else (0, 1))
+                self.assertEqual((len(entries), len(problems)), (1, count))
+
+    def test_a_document_with_a_fault_of_form_and_a_body_over_its_cap_reports_both(self) -> None:
+        entries, problems = self.run_on_text("---\ntitle: Opening\n---\n\nText.\n", limits={"body_chars": 1})
+        self.assertEqual((entries, len(problems)), ([], 2))
 
     def test_a_document_gives_one_entry_named_by_its_file_with_its_description_and_body(self) -> None:
         entries, problems = self.run_on_text("---\ndescription: Opens a session.\n---\n\n# Title\n\nText.\n")

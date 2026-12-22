@@ -36,14 +36,14 @@ class ValidAmendmentTest(unittest.TestCase):
         targets = [validate(FILES / "order" / name, {})[0][0]["fields"]["target"] for name in ("README.md", "take.md")]
         self.assertEqual(targets, ["order--README", "order--take"])
 
-    def test_a_section_over_the_limit_is_left_out_with_a_problem_and_a_file_of_none_left_gives_no_entry(self) -> None:
+    def test_a_section_over_the_cap_is_kept_with_one_warning(self) -> None:
         parts = validate(FILES / "wrap.md", {})[0][0]["fields"]["parts"]
         longest = max(len(part["text"]) for part in parts)
         entries, problems = validate(FILES / "wrap.md", {"part_chars": longest - 1})
-        kept = [part for part in parts if len(part["text"]) < longest]
-        self.assertEqual((entries[0]["fields"]["parts"], len(problems)), (kept, len(parts) - len(kept)))
+        over = [part for part in parts if len(part["text"]) == longest]
+        self.assertEqual((entries[0]["fields"]["parts"], len(problems)), (parts, len(over)))
         entries, problems = validate(FILES / "order" / "take.md", {"part_chars": 0})
-        self.assertEqual((entries, len(problems)), ([], 1))
+        self.assertEqual((len(entries), len(problems)), (1, 1))
 
 
 class InvalidAmendmentTest(unittest.TestCase):
@@ -53,6 +53,10 @@ class InvalidAmendmentTest(unittest.TestCase):
         self.assertEqual((entries, len(found)), ([], len(problems)), found)
         for expected, problem in zip(problems, found):
             self.assertIn(expected, problem)
+
+    def test_a_file_with_a_fault_of_form_and_a_section_over_the_cap_reports_both(self) -> None:
+        entries, problems = validate(FILES / "wrong-field.md", {"part_chars": 0})
+        self.assertEqual((entries, len(problems)), ([], 2), problems)
 
     def test_a_file_out_of_the_form_gives_its_problems_and_no_entry(self) -> None:
         self.assert_refused("bad-heading.md", "adds|removes|replaces", "no section")

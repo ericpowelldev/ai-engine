@@ -4,4 +4,4 @@
 
 A document is markdown with a frontmatter `description`, which says when the document applies, and a body. The module hands each document as a skill that only the agent starts: a session sees the descriptions and loads a body when the work needs it.
 
-The validator `features/varieties/validate.py` refuses a document with no description, no body, or a description over the limit `description_chars` under `limits.varieties`.
+The validator `features/varieties/validate.py` refuses a document with no description or no body. A description over the soft cap `description_chars` under `limits.varieties` is a wiring issue, and the document stays.

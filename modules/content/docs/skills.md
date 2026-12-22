@@ -2,7 +2,7 @@
 
 The content-type sits at `content/skills/` of any module, and each skill is a folder there, named for the skill. A skill of a later module replaces the skill of the same name of an earlier one. The engine's `docs/content.md` gives the form of a skill, who may start it, and the documents that skills share.
 
-A description over the option `limits.skills.description_chars` leaves the skill out, with a wiring issue.
+A description over the option `limits.skills.description_chars` is a wiring issue, and the skill stays.
 
 ## What a wiring makes of it
 

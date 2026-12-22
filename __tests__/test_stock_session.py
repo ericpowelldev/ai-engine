@@ -432,6 +432,12 @@ class StockSessionTest(unittest.TestCase):
         for addition in added:
             self.assertIn(addition, self.cold_wrap_text)
 
+    def test_the_wired_entry_holds_the_addition_of_the_content_module(self) -> None:
+        addition = re.split(r"^## .*$", (STOCK_MODULES_FOLDER / CONTENT_MODULE / "content" / "amendments" / "entry.md").read_text(encoding="utf-8"), flags=re.M)[1].strip()
+        before_placeholder = addition.split("{{")[0]
+        self.assertTrue(before_placeholder)
+        self.assertIn(before_placeholder, self.wired_documents[SKILL_FILES.SKILL_PATH.format(name="entry")])
+
     def test_each_piece_loaded_on_demand_has_its_file_and_a_pointer_with_its_file_patterns(self) -> None:
         self.assertTrue(self.pieces)
         for name, patterns in self.pieces.items():
@@ -444,6 +450,11 @@ class StockSessionTest(unittest.TestCase):
         for tier in WORKER_TIERS:
             self.assertIn(workers.WORKER_FILE.format(tier=tier), self.wired_files)
         self.assertIn(workers.EXPLORER_FILE, self.wired_files)
+
+    def test_the_budgets_measure_the_definition_of_every_worker(self) -> None:
+        workers = FILES["worker_definitions"]
+        always_on_files = {load["path"] for load in self.loads if load["part"] == "always_on"}
+        self.assertLessEqual({workers.EXPLORER_FILE, *(workers.WORKER_FILE.format(tier=tier) for tier in WORKER_TIERS)}, always_on_files)
 
     def test_the_settings_file_starts_the_actions_of_every_module_with_one_through_the_temporary_engine(self) -> None:
         commands = [hook["command"] for groups in self.settings["hooks"].values() for group in groups for hook in group["hooks"]] + [self.settings["statusLine"]["command"]]

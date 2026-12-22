@@ -15,8 +15,7 @@
     "budgets": {
       "content_type_limits": {},
       "exempt_skills": ["audit-module", "entry", "retro", "study"],
-      "headroom_percent": 10,
-      "load_limits": { "always_on_chars": 8000, "body_chars": 20000, "description_chars": 320 }
+      "load_limits": { "always_on_chars": 6000, "body_chars": 12000, "description_chars": 320 }
     },
     "on_demand": {
       "file_pointers": true,
@@ -27,7 +26,12 @@
       "prompt_line": true,
       "prompt_line_text": "Before you work on a file, load the skill that its pointer names."
     },
-    "limits": { "activities": {}, "glossary": {}, "instructions": {}, "skills": {} },
+    "limits": {
+      "activities": { "gotcha": { "entry_chars": 800 }, "rule": { "entry_chars": 800 } },
+      "glossary": { "meaning_chars": 250 },
+      "instructions": {},
+      "skills": {}
+    },
     "place": { "activities": 20, "instructions": 0 }
   },
   "content_types": {

@@ -1,4 +1,4 @@
-"""Tests of the four phases of a wiring: the order of the connectors, a failing connector, amendments by load order, what each phase sees, and the warnings for handed forms that nothing reads."""
+"""Tests of the five phases of a wiring: the order of the connectors, a failing connector, amendments by load order, what each phase sees, and the warnings for handed forms that nothing reads."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -13,7 +13,7 @@ from typing import Callable, Dict, List, Sequence, Tuple
 
 from baseline.features.wiring.phases import PhaseRunner
 from baseline.features.wiring.session_context import Amender, Handoffs, ProfileFacts, SessionEnvs, SessionFacts
-from baseline.features.wiring.wiring_load import PHASE_HAND, PHASE_LAST, PHASE_READ, PHASE_WRITE, PHASES, SHARED_FOLDER_NAME, Connector, ModuleWiring
+from baseline.features.wiring.wiring_load import PHASE_HAND, PHASE_LAST, PHASE_MEASURE, PHASE_READ, PHASE_WRITE, PHASES, SHARED_FOLDER_NAME, Connector, ModuleWiring
 from baseline.features.issues.issues import Issues, module_text
 from baseline.features.launching.launch_facts import LAUNCH_FACTS_HANDOFF
 from baseline.features.modules.declaration import ModuleDeclaration
@@ -81,7 +81,7 @@ class PhasesTest(unittest.TestCase):
         return PhaseRunner(built, modules, facts, writer), facts, writer
 
     def run_all(self, runner: PhaseRunner, texts: object = None) -> None:
-        """Run the four phases in order, then finish them."""
+        """Run the five phases in order, then finish them."""
         for phase in PHASES:
             runner.run(phase, texts)
         runner.finish()
@@ -173,21 +173,21 @@ class PhasesTest(unittest.TestCase):
         self.assertEqual(results, ["hello from after"])
         self.assertEqual(list(facts.issues), [])
 
-    def test_the_texts_reach_only_the_write_phase_and_the_measured_loads_only_the_last(self) -> None:
+    def test_the_texts_reach_only_the_write_phase_and_the_measured_loads_only_the_measure_phase(self) -> None:
         seen: Dict[str, tuple] = {}
 
         def looks(context) -> None:
-            """Write a file in the write phase and record what each phase sees."""
-            if context.phase == PHASE_WRITE:
+            """Write a file in the last phase and record what each phase sees."""
+            if context.phase == PHASE_LAST:
                 context.writer.write("piece.md", "a body\n", Load("notes", PART_BODY))
             seen[context.phase] = (context.texts, context.measured_loads)
 
         texts = object()
         runner, _facts, _writer = self.runner({"first": [(BRAND, phase, looks) for phase in PHASES]})
         self.run_all(runner, texts)
-        self.assertEqual({phase: seen[phase][0] is texts for phase in PHASES}, {PHASE_HAND: False, PHASE_READ: False, PHASE_WRITE: True, PHASE_LAST: False})
-        self.assertIsNone(seen[PHASE_WRITE][1])
-        self.assertEqual([(load.path, load.module, load.content_type) for load in seen[PHASE_LAST][1]], [("piece.md", "first", "notes")])
+        self.assertEqual({phase: seen[phase][0] is texts for phase in PHASES}, {PHASE_HAND: False, PHASE_READ: False, PHASE_WRITE: True, PHASE_LAST: False, PHASE_MEASURE: False})
+        self.assertIsNone(seen[PHASE_LAST][1])
+        self.assertEqual([(load.path, load.module, load.content_type) for load in seen[PHASE_MEASURE][1]], [("piece.md", "first", "notes")])
 
     def test_a_handed_form_that_nothing_reads_gives_no_issue(self) -> None:
         def hands(context) -> None:

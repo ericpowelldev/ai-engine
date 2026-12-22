@@ -64,15 +64,20 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual([entry["name"] for entry in entries], ["packet"])
         self.assertEqual(len(problems), len(bad_terms))
 
-    def test_a_meaning_over_the_limit_meaning_chars_leaves_only_that_term_out(self) -> None:
+    def test_a_meaning_over_the_cap_meaning_chars_keeps_the_term_with_one_warning(self) -> None:
         terms = [{"term": "packet", "meaning": "Short."}, {"term": "swap day", "meaning": "A longer meaning."}]
         path = self.folder / "terms.json"
         path.write_text(json.dumps({"terms": terms}), encoding="utf-8")
-        for limit, kept in ((len("Short."), ["packet"]), (True, ["packet", "swap day"])):
+        for limit, count in ((len("Short."), 1), (True, 0)):
             with self.subTest(limit=limit):
                 entries, problems = run_validator(self.function, path, {"meaning_chars": limit})
-                self.assertEqual([entry["name"] for entry in entries], kept)
-                self.assertEqual(len(problems), len(terms) - len(kept))
+                self.assertEqual(([entry["name"] for entry in entries], len(problems)), (["packet", "swap day"], count))
+
+    def test_a_term_with_a_fault_of_form_and_a_cap_is_left_out_and_reports_both(self) -> None:
+        path = self.folder / "terms.json"
+        path.write_text(json.dumps({"terms": [{"term": "packet", "meaning": "A meaning.", "also": "no list"}]}), encoding="utf-8")
+        entries, problems = run_validator(self.function, path, {"meaning_chars": 3})
+        self.assertEqual((entries, len(problems)), ([], 2))
 
     def test_a_term_used_twice_keeps_its_first_entry(self) -> None:
         entries, problems = self.run_on_terms([{"term": "packet", "meaning": "First."}, {"term": "packet", "meaning": "Second."}])

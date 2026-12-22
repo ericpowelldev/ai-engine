@@ -78,13 +78,13 @@ class SkillsWiringTest(unittest.TestCase):
             if path.endswith(".md"):
                 self.assertNotIn(str(SKILLS_FOLDER), (result.wired_folder / path).read_text(encoding="utf-8"), path)
 
-    def test_a_skill_over_the_limit_of_its_content_type_is_an_issue_and_is_not_handed(self) -> None:
+    def test_a_skill_over_the_cap_of_its_content_type_is_an_issue_and_is_still_handed(self) -> None:
         shorter = read_document(SKILLS_FOLDER / "till-closing" / "README.md")[0]["description"]
         result = self.wire(limits={"description_chars": len(shorter)})
         [issue] = result.issues.as_dicts()
         self.assertIn("catering-quote", issue["source"] + issue["message"])
-        self.assertIn("over the limit", issue["message"])
-        self.assertFalse(any("catering-quote" in path for path in files_under(result.wired_folder)))
+        self.assertIn("over the soft cap", issue["message"])
+        self.assertTrue(any("catering-quote" in path for path in files_under(result.wired_folder)))
 
 
 class SharedDocumentsTest(unittest.TestCase):

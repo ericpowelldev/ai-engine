@@ -3,6 +3,9 @@
   "forms": {
     "options": {
       "baseline": {
+        "caps": {
+          "cut_percent": "int"
+        },
         "limits": {
           "amendments": {}
         },
@@ -61,7 +64,6 @@
         "budgets": {
           "content_type_limits": {},
           "exempt_skills": "list",
-          "headroom_percent": "int",
           "load_limits": {
             "always_on_chars": "int",
             "body_chars": "int",
@@ -69,8 +71,17 @@
           }
         },
         "limits": {
-          "activities": {},
-          "glossary": {},
+          "activities": {
+            "gotcha": {
+              "entry_chars": "int"
+            },
+            "rule": {
+              "entry_chars": "int"
+            }
+          },
+          "glossary": {
+            "meaning_chars": "int"
+          },
           "instructions": {},
           "skills": {}
         },
@@ -131,7 +142,25 @@
           "headroom_percent": "int",
           "soft_token_limit": "int",
           "soft_token_step": "int",
-          "tier_limits": {},
+          "tier_limits": {
+            "lg": {
+              "soft_token_limit": "int",
+              "turn_limit": "int"
+            },
+            "sm": {
+              "soft_token_limit": "int",
+              "turn_limit": "int"
+            },
+            "xl": {
+              "soft_token_limit": "int",
+              "turn_limit": "int"
+            },
+            "xs": {
+              "soft_token_limit": "int",
+              "soft_token_step": "int",
+              "turn_limit": "int"
+            }
+          },
           "turn_limit": "int"
         },
         "tiers": {
@@ -262,6 +291,7 @@
       "brand": "str",
       "connector": "str",
       "content": "RoutedContent",
+      "cut_percent": "Optional[int]",
       "envs": "SessionEnvs",
       "handoffs": "ModuleHandoffs",
       "issues": "Issues",

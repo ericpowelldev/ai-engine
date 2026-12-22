@@ -5,7 +5,7 @@ Auditing a module or the engine with scripted audits, readers, and a gate that p
 | Feature | What it does |
 |---|---|
 | `audits` | The scripted audits and the scripts of a run, which both features below need |
-| `module_audit` | The skill `audit-module`, which audits one module, and the checks `fast-audits` and `names-in-step` |
+| `module_audit` | The skill `audit-module`, which audits one module and then drafts a cut for each of its pieces over a cap, and the checks `fast-audits` and `names-in-step` |
 | `engine_audit` | The skills `audit-engine` and `engine-standards`, and the scripts for the engine's version forms, its changelog, the tables of options, and the fixes of an audit. Off unless the architect turns it on to maintain the engine |
 
 ## Options

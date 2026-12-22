@@ -181,35 +181,39 @@ class LimitsTest(unittest.TestCase):
         self.assertEqual(self.run_with(document, {})[1], [])
         self.assertEqual(self.run_with(document, {"rule": {}, "activity": {}})[1], [])
 
-    def test_each_limit_of_a_rule_is_enforced_and_names_itself(self) -> None:
+    def test_each_cap_of_a_rule_gives_one_warning_and_keeps_the_entry(self) -> None:
         example = {"type": "text", "lines": ["abcdef", "ghi"]}
         cases = (
-            ("statement_chars", 3, {}),
-            ("why_chars", 3, {"why": "abcd"}),
-            ("max_parts", 1, {"parts": [{"label": "a", "text": "b"}, {"label": "c", "text": "d"}]}),
-            ("part_chars", 2, {"parts": [{"label": "a", "text": "bcd"}]}),
-            ("example_lines", 1, {"prefer": example}),
-            ("example_chars", 5, {"avoid": example}),
-            ("entry_chars", 3, {"why": "abcd"}),
+            ("statement_chars", 3, "statement", {}),
+            ("why_chars", 3, "why", {"why": "abcd"}),
+            ("max_parts", 1, "parts", {"parts": [{"label": "a", "text": "b"}, {"label": "c", "text": "d"}]}),
+            ("part_chars", 2, "part a", {"parts": [{"label": "a", "text": "bcd"}]}),
+            ("example_lines", 1, "prefer", {"prefer": example}),
+            ("example_chars", 5, "avoid", {"avoid": example}),
+            ("entry_chars", 9, "the entry", {"why": "abcd"}),
         )
-        document_statement = "statement"
-        for key, limit, fields in cases:
+        for key, limit, named, fields in cases:
             with self.subTest(key=key):
-                document = {"rules": [{"name": "r", "statement": document_statement, **fields}]}
+                document = {"rules": [{"name": "r", "statement": "statement", **fields}]}
                 entries, problems = self.run_with(document, {"rule": {key: limit}})
-                self.assertEqual(entries, [])
-                self.assertIn(key, problems[0])
+                self.assertEqual(([entry["name"] for entry in entries], len(problems)), (["r"], 1), problems)
+                self.assertIn(named, problems[0])
+
+    def test_an_entry_with_a_fault_of_form_and_a_cap_is_left_out_and_reports_both(self) -> None:
+        document = self.rule(statement="long", why="")
+        entries, problems = self.run_with(document, {"rule": {"statement_chars": 1}})
+        self.assertEqual((entries, len(problems)), ([], 2), problems)
 
     def test_an_entry_at_the_limit_is_valid(self) -> None:
         document = self.rule(why="abcd")
         self.assertEqual(self.run_with(document, {"rule": {"statement_chars": 1, "why_chars": 4}})[1], [])
 
-    def test_each_limit_of_a_gotcha_is_enforced(self) -> None:
+    def test_each_cap_of_a_gotcha_warns(self) -> None:
         for key, field in (("trap_chars", "trap"), ("cause_chars", "cause"), ("do_chars", "do")):
             with self.subTest(key=key):
                 gotcha = {"name": "g", "trap": "abc", "cause": "abc", "do": "abc"}
                 entries, problems = self.run_with({"gotchas": [gotcha]}, {"gotcha": {key: 2}})
-                self.assertEqual(entries, [])
+                self.assertEqual(([entry["name"] for entry in entries], len(problems)), (["g"], 1))
                 self.assertIn(field, problems[0])
 
     def test_the_groups_are_kept_apart(self) -> None:
@@ -221,4 +225,4 @@ class LimitsTest(unittest.TestCase):
         entries, problems = self.run_with(self.rule(), {"activity": {"load_when_chars": 3}})
         self.assertEqual([entry["name"] for entry in entries], ["r"])
         self.assertEqual(len(problems), 1)
-        self.assertIn("load_when_chars", problems[0])
+        self.assertIn("load_when", problems[0])

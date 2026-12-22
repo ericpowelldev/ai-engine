@@ -1,4 +1,4 @@
-"""Tests of the budgets of loads: the checks of the options, the limit of each part, the exemption of a skill's body, and the always-on total of each file."""
+"""Tests of the budgets of loads: the checks of the options, the limit of each part, the soft and the hard cap, the exemption of a skill's body, and the always-on total of each file."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,23 +7,22 @@ from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.features.wired_folder.writer import MeasuredLoad
+from lib.options.caps import HARD_CAP
 from lib.options.settings_file import check_options
-from lib.options.headroom import with_headroom
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
+CUT_PERCENT = 30
 OPTIONS = {
     "load_limits": {"always_on_chars": 100, "description_chars": 10, "body_chars": 50},
     "content_type_limits": {"notes": {"body_chars": 80}},
-    "headroom_percent": 0,
     "exempt_skills": ["close-till"],
 }
 # The options a wrong one takes, which differ from OPTIONS in each value.
 DEFAULTS = {
     "load_limits": {"always_on_chars": 1000, "description_chars": 100, "body_chars": 500},
     "content_type_limits": {},
-    "headroom_percent": 10,
     "exempt_skills": [],
 }
 
@@ -51,7 +50,6 @@ class CheckedOptionsTest(unittest.TestCase):
         cases = {
             "load_limits": [{"always_on_chars": 100, "body_chars": 50}, {**OPTIONS["load_limits"], "title_chars": 5}, "wrong"],
             "content_type_limits": [{"notes": {"body_chars": 0}}, {"notes": "wrong"}, []],
-            "headroom_percent": [100, 5.5, None],
             "exempt_skills": [["close-till", 3], ["close-till", ""], "close-till"],
         }
         for name, values in cases.items():
@@ -69,8 +67,8 @@ class CheckedOptionsTest(unittest.TestCase):
         self.assertIn("exempt_skills", checked.problems[0])
         self.assertEqual(checked.values["exempt_skills"], DEFAULTS["exempt_skills"])
 
-    def test_a_content_type_with_its_own_limit_still_judges_after_a_wrong_headroom(self) -> None:
-        checked = check_limits({**OPTIONS, "headroom_percent": None}, DEFAULTS)
+    def test_a_content_type_with_its_own_limit_still_judges_after_a_wrong_option(self) -> None:
+        checked = check_limits({**OPTIONS, "exempt_skills": None}, DEFAULTS)
         body = limits.judge_load(MeasuredLoad("notes/a.md", "m", "notes", "body", 60), checked.values)
         self.assertEqual(body["limit"], OPTIONS["content_type_limits"]["notes"]["body_chars"])
 
@@ -97,18 +95,44 @@ class JudgeLoadTest(unittest.TestCase):
             with self.subTest(load=load):
                 self.assertTrue(limits.judge_load(load, OPTIONS)["over"])
 
-    def test_the_headroom_lowers_the_size_that_is_reported(self) -> None:
-        limit = OPTIONS["load_limits"]["description_chars"]
-        load = MeasuredLoad("a.md", "m", "notes", "description", limit - 1)
-        self.assertFalse(limits.judge_load(load, OPTIONS)["over"])
-        self.assertTrue(limits.judge_load(load, {**OPTIONS, "headroom_percent": 50})["over"])
+    def test_a_load_near_its_cap_is_not_over_and_one_above_it_is(self) -> None:
+        limit = OPTIONS["load_limits"]["body_chars"] * 100
+        options = {**OPTIONS, "load_limits": {**OPTIONS["load_limits"], "body_chars": limit}}
+        for size, over in ((limit * 95 // 100, False), (limit, False), (limit + 1, True)):
+            with self.subTest(size=size):
+                self.assertEqual(limits.judge_load(MeasuredLoad("a.md", "m", "rules", "body", size), options)["over"], over)
 
-    def test_a_load_is_over_from_one_above_its_limit_less_the_headroom(self) -> None:
-        limit = OPTIONS["load_limits"]["description_chars"]
-        options = {**OPTIONS, "headroom_percent": 10}
-        lowered = with_headroom(limit, 10)
-        self.assertFalse(limits.judge_load(MeasuredLoad("a.md", "m", "notes", "description", lowered), options)["over"])
-        self.assertTrue(limits.judge_load(MeasuredLoad("a.md", "m", "notes", "description", lowered + 1), options)["over"])
+    def test_a_body_over_both_caps_gets_the_hard_warning_alone(self) -> None:
+        judged = limits.judge_load(MeasuredLoad("a.md", "m", "rules", "body", HARD_CAP + 1), OPTIONS)
+        warning = limits.over_text(judged, "the shop", CUT_PERCENT)
+        self.assertIn("hard cap", warning)
+        self.assertNotIn("soft cap", warning)
+
+    def test_an_exempt_skill_is_judged_by_the_hard_cap_only(self) -> None:
+        under = limits.judge_load(MeasuredLoad("a.md", "m", "skills", "body", HARD_CAP, "close-till"), OPTIONS)
+        over = limits.judge_load(MeasuredLoad("a.md", "m", "skills", "body", HARD_CAP + 1, "close-till"), OPTIONS)
+        self.assertIsNone(limits.over_text(under, "the shop", CUT_PERCENT))
+        self.assertIn("hard cap", limits.over_text(over, "the shop", CUT_PERCENT))
+
+    def test_a_description_has_no_hard_cap(self) -> None:
+        judged = limits.judge_load(MeasuredLoad("a.md", "m", "notes", "description", HARD_CAP + 1), OPTIONS)
+        self.assertNotIn("hard cap", limits.over_text(judged, "the shop", CUT_PERCENT))
+
+
+class LowerToHardCapTest(unittest.TestCase):
+    def test_only_a_limit_above_the_hard_cap_is_lowered_with_one_problem_each(self) -> None:
+        options = {
+            **OPTIONS,
+            "load_limits": {**OPTIONS["load_limits"], "body_chars": HARD_CAP + 2000},
+            "content_type_limits": {"notes": {"body_chars": HARD_CAP + 1, "description_chars": HARD_CAP}},
+        }
+        lowered, problems = limits.lower_to_hard_cap(options)
+        self.assertEqual(lowered["load_limits"], {**OPTIONS["load_limits"], "body_chars": HARD_CAP})
+        self.assertEqual(lowered["content_type_limits"], {"notes": {"body_chars": HARD_CAP, "description_chars": HARD_CAP}})
+        self.assertEqual(len(problems), 2)
+        for text in ("budgets.load_limits.body_chars", str(HARD_CAP + 2000), str(HARD_CAP)):
+            self.assertIn(text, problems[0])
+        self.assertIn("budgets.content_type_limits.notes.body_chars", problems[1])
 
 
 class AlwaysOnTotalsTest(unittest.TestCase):
@@ -123,9 +147,11 @@ class AlwaysOnTotalsTest(unittest.TestCase):
         totals = limits.judge_always_on_totals(loads, OPTIONS)
         self.assertEqual([(total["path"], total["chars"], total["over"]) for total in totals], [("main.md", 2 * half, True), ("other.md", half, False)])
 
-    def test_with_no_general_always_on_limit_no_total_is_judged(self) -> None:
-        options = {**OPTIONS, "load_limits": {"description_chars": 10, "body_chars": 50}}
-        self.assertEqual(limits.judge_always_on_totals([MeasuredLoad("main.md", "a", "rules", "always_on", 10_000)], options), [])
+    def test_a_total_over_both_caps_gets_the_hard_warning_alone(self) -> None:
+        [total] = limits.judge_always_on_totals([MeasuredLoad("main.md", "a", "rules", "always_on", HARD_CAP + 1)], OPTIONS)
+        warning = limits.total_over_text(total, CUT_PERCENT)
+        self.assertIn("hard cap", warning)
+        self.assertNotIn("soft cap", warning)
 
 
 if __name__ == "__main__":

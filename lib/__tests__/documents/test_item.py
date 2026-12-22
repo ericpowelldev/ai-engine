@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from typing import Dict
 
-from lib.documents.item import DESCRIPTION_LIMIT, SHARED_FOLDER, read_item, read_shared
+from lib.documents.item import SHARED_FOLDER, description_problem, description_warning, read_item, read_shared
 from lib.documents.routing import ROUTING_LISTS, brand_keys_of
 from lib.documents.skill_item import skill_fields
 from lib.forms.skill import TRIGGERED_BY_ANY, TRIGGERED_BY_VALUES
@@ -82,10 +82,10 @@ class ReadSharedTest(ItemTestCase):
 
 
 class SkillFieldsTest(ItemTestCase):
-    def fields(self, frontmatter: str, limit=None):
+    def fields(self, frontmatter: str):
         """Read the fields of a skill whose frontmatter holds the given lines beside its description."""
         folder = self.write({"README.md": f"---\ndescription: Bake the bread.\n{frontmatter}\n---\nBake it.", "oven.md": "Hot."}, f"skill{len(list(self.root.iterdir()))}")
-        return skill_fields(read_item(folder)[0], limit)
+        return skill_fields(read_item(folder)[0])
 
     def test_a_missing_field_takes_its_plain_case(self) -> None:
         fields, problem = self.fields("")
@@ -104,7 +104,14 @@ class SkillFieldsTest(ItemTestCase):
                 fields, problem = self.fields(line)
                 self.assertIsNone(fields)
                 self.assertIn(name, problem)
-        self.assertIn(DESCRIPTION_LIMIT, self.fields("", 3)[1])
+
+    def test_a_description_over_its_cap_is_a_warning_and_no_fault_of_the_form(self) -> None:
+        frontmatter = {"description": "abcd"}
+        self.assertIsNone(description_problem(frontmatter))
+        self.assertIn("description", description_warning(frontmatter, 3, None))
+        for cap in (4, None):
+            self.assertIsNone(description_warning(frontmatter, cap, None))
+        self.assertIsNone(description_warning({"description": 12345}, 3, None))
 
     def test_brand_keys_are_the_keys_that_are_no_routing_list(self) -> None:
         self.assertEqual(brand_keys_of({ROUTING_LISTS[0]: ["main"], "brandx": {"model": "small"}}), {"brandx": {"model": "small"}})

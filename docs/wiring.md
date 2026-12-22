@@ -1,27 +1,28 @@
 # Wiring
 
-Wiring turns a profile into a wired folder for one brand of agent: the folder of files that the agent reads. A launcher wires its profile at every start, and `engine.py wire` wires one on demand (`profiles.md`). A wiring resolves the profile, gathers the content of its modules, runs their wiring code in four phases, and writes the wired folder.
+Wiring turns a profile into a wired folder for one brand of agent: the folder of files that the agent reads. A launcher wires its profile at every start, and `engine.py wire` wires one on demand (`profiles.md`). A wiring resolves the profile, gathers the content of its modules, runs their wiring code in five phases, and writes the wired folder.
 
 This document has what a module's wiring code is written against. `writing-a-module.md` shows a first connector, and `baseline/docs/connectors.md` how the baseline's code runs a wiring.
 
 ## Connectors
 
-A module's wiring code is in its features. `features/<feature>/wiring/shared/connectors.py` runs for every brand, and `features/<feature>/wiring/<brand>/connectors.py` only when that brand is wired. A feature may have either file, both, or none. A connectors file states up to six lists, each optional:
+A module's wiring code is in its features. `features/<feature>/wiring/shared/connectors.py` runs for every brand, and `features/<feature>/wiring/<brand>/connectors.py` only when that brand is wired. A feature may have either file, both, or none. A connectors file states up to seven lists, each optional:
 
 | List | What it holds |
 |---|---|
-| `HAND`, `READ`, `WRITE`, `LAST` | The connectors of each phase: functions that receive the context |
+| `HAND`, `READ`, `WRITE`, `LAST`, `MEASURE` | The connectors of each phase: functions that receive the context |
 | `AMENDMENTS` | Pairs of a part's name and a function that amends it (*Amending what a connector builds*) |
 | `CONTENT_STEPS` | Functions on a text, each alone or in a pair of its stage and the function (*Content steps*) |
 
 A file imports other files of its module by relative imports that follow the folders. From `features/<feature>/wiring/<brand>/connectors.py`, `from . import sibling` reaches the same folder, `from ..shared import lines` the shared wiring, `from ...ledger import f` the feature's `ledger.py`, and `from ....<other feature>.ledger import f` a file of another feature.
 
-## The four phases
+## The five phases
 
 1. **Hand.** Connectors hand their values. The baseline then collects the skills and the pieces of the always-on text, and runs the content steps once over every text.
 2. **Read.** Connectors that read handed forms run, and may build from them.
 3. **Write.** Connectors read the texts of the session and write them in that agent's form, and a module's wiring writes its own files.
-4. **Last.** Connectors that need the finished result run, with the measured loads.
+4. **Last.** Connectors that need what the write phase handed or wrote run, and write their own files.
+5. **Measure.** Connectors that judge the finished result run, with the measured loads of every file that the earlier phases wrote.
 
 Each phase runs the connectors of every loaded module in load order. Inside a module, it follows the order of the features, and inside a feature, `shared` comes before the brand. So a module that reads a form sees every value handed under it, wherever each handing module is in the load order.
 
@@ -45,7 +46,8 @@ Every connector receives one context:
 | `content` | The routed content before the content steps, read-only: the entries of each content-type in load order, each with its `name`, its `module` (a module key), its `fields`, and the lists of its routing |
 | `handoffs`, `amender`, `writer`, `issues` | Handing, amending, writing, and reporting (below) |
 | `texts` | The texts of the session, in the write phase only, else None |
-| `measured_loads` | The measured loads, in the last phase only, else None |
+| `measured_loads` | The measured loads, in the measure phase only, else None |
+| `cut_percent` | How far below a cap a cut goes, from the baseline's option `caps.cut_percent` |
 
 A connector reads the settings of its own module only.
 
@@ -162,7 +164,7 @@ A connector writes only through `context.writer`:
 
 ### Measured loads
 
-A load is a text that the agent carries. A write states each load in its file as a `Load` of `baseline/features/wired_folder/writer.py`, one or a list, and connectors of the last phase read the sizes in `context.measured_loads`:
+A load is a text that the agent carries. A write states each load in its file as a `Load` of `baseline/features/wired_folder/writer.py`, one or a list, and connectors of the measure phase read the sizes in `context.measured_loads`:
 
 | Field | What it is |
 |---|---|

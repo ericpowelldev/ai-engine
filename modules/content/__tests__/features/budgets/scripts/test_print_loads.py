@@ -16,6 +16,7 @@ from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
 from lib.names.names import path_key, path_words
+from lib.options.caps import HARD_CAP, cut_size
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -25,6 +26,7 @@ SCRIPT_FOLDER = MODULE_FOLDER / "features" / "budgets" / "scripts"
 MODULE_KEY = path_key(MODULE_FOLDER)
 WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 ENTRY = {MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER)}
+CUT_PERCENT = 30
 
 # VARIABLES ---------------------------------------------------------------- #
 
@@ -33,9 +35,15 @@ print_loads = import_module_file(SCRIPT_FOLDER / "print_loads.py")
 # HELPERS ---------------------------------------------------------------- #
 
 
-def load(path: str, chars: int, over: bool, exempt: bool = False) -> dict:
+def load(path: str, chars: int, over: bool, exempt: bool = False, part: str = "body", limit: int = 50) -> dict:
     """Build one judged load of the loads file."""
-    return {"path": path, "module": "bakery", "module_folder": "/shop/bakery", "module_label": "Bakery", "content_type": "notes", "part": "body", "chars": chars, "limit": 50, "exempt": exempt, "over": over}
+    hard_limit = HARD_CAP if part == "body" else None
+    return {"path": path, "module": "bakery", "module_folder": "/shop/bakery", "module_label": "Bakery", "content_type": "notes", "part": part, "chars": chars, "limit": limit, "hard_limit": hard_limit, "exempt": exempt, "over": over}
+
+
+def total(path: str, chars: int, limit: int, over: bool) -> dict:
+    """Build one judged always-on total of the loads file."""
+    return {"path": path, "chars": chars, "limit": limit, "hard_limit": HARD_CAP, "over": over}
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -51,8 +59,8 @@ class PrintLoadsTest(unittest.TestCase):
     def write_loads(self, loads: list, totals: list) -> None:
         """Write a loads file into the temporary wired folder."""
         target = self.wired / WIRED_MODULE / print_loads.LOADS_FILE_NAME
-        target.parent.mkdir(parents=True)
-        target.write_text(json.dumps({"headroom_percent": 0, "loads": loads, "always_on_totals": totals}), encoding="utf-8")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps({"loads": loads, "always_on_totals": totals, "cut_percent": CUT_PERCENT}), encoding="utf-8")
 
     def run_script(self, argv: list, environ: dict) -> tuple:
         """Run the script, giving its exit code and what it printed."""
@@ -65,15 +73,86 @@ class PrintLoadsTest(unittest.TestCase):
         self.write_loads([load("a.md", 60, True), load("b.md", 10, False, exempt=True)], [])
         code, lines = self.run_script(["--check"], {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)})
         self.assertEqual(code, FAILURE_EXIT_CODE)
-        self.assertTrue(lines[0].endswith("OVER") and lines[1].endswith("exempt"))
-        self.assertEqual(lines[-1], "over its limit: body of notes (module /shop/bakery (Bakery), a.md): 60 of 50")
+        self.assertTrue(lines[0].endswith("OVER") and "exempt from the soft cap" in lines[1])
+        self.assertIn(f"hard cap {HARD_CAP} ({HARD_CAP - 10} left)", lines[1])
+        self.assertIn("over the soft cap of 50", lines[-1])
+        self.assertIn(f"at most {cut_size(50, CUT_PERCENT)} characters", lines[-1])
         self.assertNotIn("bakery,", "".join(lines))
 
     def test_an_always_on_total_over_its_limit_fails_the_check_and_without_check_the_exit_is_zero(self) -> None:
-        self.write_loads([load("a.md", 10, False)], [{"path": "main.md", "chars": 90, "limit": 80, "over": True}])
+        self.write_loads([load("a.md", 10, False)], [total("main.md", 90, 80, True)])
         session = {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)}
         self.assertEqual(self.run_script(["--check"], session)[0], FAILURE_EXIT_CODE)
         self.assertEqual(self.run_script([], session)[0], 0)
+
+    def change(self, path: str, after: str, before: str = None, extra: tuple = ()) -> tuple:
+        """Run the script for a change to a wired file, with the texts written to files."""
+        argv = ["--path", path, *extra]
+        for option, text in (("--after", after), ("--before", before)):
+            if text is not None:
+                file = self.wired / f"{option[2:]}.txt"
+                file.write_text(text + "\n", encoding="utf-8")
+                argv += [option, str(file)]
+        return self.run_script(argv, {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)})
+
+    def write_skill(self) -> None:
+        """Write a wired skill file and its two loads."""
+        (self.wired / "skill.md").write_text('---\nname: "bake"\ndescription: "Bake bread."\n---\n\nKnead the dough.\n', encoding="utf-8")
+        loads = [load("skill.md", 11, False, part="description", limit=20), load("skill.md", 16, False, limit=30)]
+        self.write_loads(loads, [])
+
+    def test_a_replaced_text_counts_toward_the_cap_of_the_part_that_holds_it(self) -> None:
+        self.write_skill()
+        code, lines = self.change("skill.md", "Bake rye bread.", "Bake bread.", ("--check",))
+        self.assertEqual(code, 0)
+        self.assertEqual(len(lines), 1)
+        for text in ("description of notes", "11 -> 15", "soft cap 20 (5 left)"):
+            self.assertIn(text, lines[0])
+        code, lines = self.change(str(self.wired / "skill.md"), "Knead the dough for ten long minutes.", "Knead the dough.", ("--check",))
+        self.assertEqual(code, FAILURE_EXIT_CODE)
+        for text in ("body of notes", "16 -> 37", "soft cap 30 (over by 7)", f"hard cap {HARD_CAP}"):
+            self.assertIn(text, lines[0])
+        self.assertIn(f"at most {cut_size(30, CUT_PERCENT)} characters", lines[-1])
+
+    def test_the_report_says_how_far_below_a_cap_a_cut_goes(self) -> None:
+        self.write_loads([load("a.md", 10, False)], [])
+        _, lines = self.run_script([], {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)})
+        self.assertIn(f"less {CUT_PERCENT}%", lines[-1])
+
+    def test_a_text_in_both_the_description_and_the_body_says_that_only_one_may_count(self) -> None:
+        (self.wired / "skill.md").write_text('---\ndescription: "Bake bread."\n---\n\nBake bread.\n', encoding="utf-8")
+        self.write_loads([load("skill.md", 11, False, part="description", limit=20), load("skill.md", 11, False, limit=30)], [])
+        _, lines = self.change("skill.md", "Bake rye bread.", "Bake bread.")
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertIn("counts only if", line)
+
+    def test_added_text_counts_toward_the_body_and_a_size_over_the_hard_cap_names_it_alone(self) -> None:
+        self.write_skill()
+        _, lines = self.change("skill.md", "x" * HARD_CAP)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("body of notes", lines[0])
+        self.assertNotIn("soft cap", "".join(lines))
+        self.assertIn("may not work as expected", lines[1])
+
+    def test_a_change_to_always_on_text_counts_toward_the_file_s_total(self) -> None:
+        (self.wired / "main.md").write_text("Rule one.\n", encoding="utf-8")
+        self.write_loads([load("main.md", 9, False, part="always_on", limit=None)], [total("main.md", 9, 12, False)])
+        _, lines = self.change("main.md", "Rule number one.", "Rule one.")
+        self.assertIn("always-on text in main.md: 9 -> 16", lines[0])
+        self.assertIn(f"at most {cut_size(12, CUT_PERCENT)} characters", lines[-1])
+
+    def test_a_wrong_change_exits_with_the_usage_code(self) -> None:
+        self.write_skill()
+        for path, after, before in (("other.md", "a", None), ("../skill.md", "a", None), ("skill.md", "a", "Not there."), ("skill.md", "a", "")):
+            with self.subTest(path=path, before=before):
+                self.assertEqual(self.change(path, after, before)[0], USAGE_EXIT_CODE)
+        session = {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)}
+        self.assertEqual(self.run_script(["--path", "skill.md", "--after", str(self.wired / "missing.txt")], session)[0], USAGE_EXIT_CODE)
+        for argv in (["--path", "skill.md"], ["--after", "a"], ["--before", "a"]):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit) as raised:
+                self.run_script(argv, session)
+            self.assertEqual(raised.exception.code, USAGE_EXIT_CODE)
 
     def test_no_wired_folder_no_module_folder_or_no_loads_file_of_the_module_exit_with_the_usage_code(self) -> None:
         self.assertEqual(self.run_script([], ENTRY)[0], USAGE_EXIT_CODE)

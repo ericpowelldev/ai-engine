@@ -11,6 +11,7 @@ from typing import Collection, Dict, Iterator, List, Optional, Tuple
 
 from lib.documents.documents import read_document
 from lib.forms.handed import is_text
+from lib.options.caps import soft_cap_warning
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -79,14 +80,17 @@ def shared_folder_of(folder: str) -> str:
     return os.path.join(os.path.dirname(folder), SHARED_FOLDER)
 
 
-def description_problem(frontmatter: dict, limit: Optional[int]) -> Optional[str]:
-    """Return what is wrong with the description in a frontmatter, or None. It is checked against the limit when one is given."""
-    description = frontmatter.get("description")
-    if not is_text(description):
+def description_problem(frontmatter: dict) -> Optional[str]:
+    """Return what is wrong with the form of the description in a frontmatter, or None."""
+    if not is_text(frontmatter.get("description")):
         return "description must be a text with something in it"
-    if limit is not None and len(description) > limit:
-        return f"the description is over the limit of {DESCRIPTION_LIMIT}"
     return None
+
+
+def description_warning(frontmatter: dict, cap: Optional[int], cut_percent: Optional[int]) -> Optional[str]:
+    """Return the warning for a description over its cap, or None, also when there is no cap or no text."""
+    description = frontmatter.get("description")
+    return soft_cap_warning("the description", len(description), cap, cut_percent) if is_text(description) else None
 
 
 def _read_readme(folder: Path) -> Tuple[dict, str, Optional[str]]:
