@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import write_json, write_stock_profile
-from baseline.file_names import ENGINE_ROOT, ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_ROOT, ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULE_FILE_NAME, PLACES_PATH, PROFILE_FILE_NAME
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.profiles.resolve import LoadedModule
@@ -41,8 +41,8 @@ class SessionPlacesTest(unittest.TestCase):
         self.root = Path(os.path.realpath(temporary.name))
         self.places = places_of(self.root / "profile", self.root / "engine", {})
         self.wired = self.root / "wired"
-        self.wired.mkdir()
-        (self.wired / PLACES_FILE_NAME).write_text(render_json_object(self.places.to_dict()), encoding="utf-8")
+        (self.wired / PLACES_PATH).parent.mkdir(parents=True)
+        (self.wired / PLACES_PATH).write_text(render_json_object(self.places.to_dict()), encoding="utf-8")
 
     def test_the_places_are_those_of_the_session_wired_folder(self) -> None:
         self.assertEqual(session_places({WIRED_FOLDER_VARIABLE: str(self.wired)}).to_dict(), self.places.to_dict())

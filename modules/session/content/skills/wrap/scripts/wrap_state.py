@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Iterator, List, Mapping, Optional, Tuple
 
-from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.entry.script_session import ScriptSessionError, session_state_folder
 from lib.sessions.values import given_session_id, read_values
 
@@ -59,7 +59,7 @@ def session_start(session_folder: Path) -> float:
 def is_wired(folder: Path) -> bool:
     """Tell whether a folder holds a wiring's log, false when it cannot be read."""
     try:
-        return (folder / WIRING_LOG_FILE_NAME).is_file()
+        return (folder / WIRING_LOG_PATH).is_file()
     except OSError:
         return False
 

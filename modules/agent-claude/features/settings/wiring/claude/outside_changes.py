@@ -1,4 +1,4 @@
-"""The settings changed outside the wiring: compares the settings file on disk by value with the copy of the settings it was last written from, and reports each difference that no `ignore` pattern of a settings document covers."""
+"""The settings changed outside the wiring: compares the settings file on disk by value with the settings it was last written from, which the wiring's log keeps, reports each difference that no `ignore` pattern of a settings document covers, and hands each one that a pattern covers, so that the settings file keeps it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,15 +6,15 @@ from __future__ import annotations
 
 import fnmatch
 import json
-from typing import Any, Iterable, List, Tuple
+from typing import Any, Iterable, List, Sequence, Tuple
 
-from lib.files.files import read_json_object, read_json_object_or_problem
+from lib.files.files import read_json_object_or_problem
 from lib.forms.outside_changes_claim import OUTSIDE_CHANGES_CLAIM, build_path_claim
 from lib.forms.settings_document import PATTERNS_KEY
 from lib.options.settings_file import add_issue
 
 from .settings_documents import loaded_documents
-from .settings_file import SETTINGS_COPY_FILE, SETTINGS_FILE
+from .settings_file import KEPT_CHANGES_HANDOFF, KEYS_KEY, SETTINGS_FILE, VALUE_KEY
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -89,21 +89,36 @@ def is_ignored(path: str, patterns: Iterable[str]) -> bool:
     return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
 
 
+def ignored_changes(written: dict, current: dict, patterns: Sequence[str], parents: Tuple[str, ...] = ()) -> List[dict]:
+    """Give each changed setting whose dotted path matches a pattern, as its keys from the top and its value on disk, with no value for one that was removed. An ignored list or object is one setting."""
+    found: List[dict] = []
+    for key in sorted(set(written) | set(current)):
+        keys = (*parents, key)
+        if key in written and key in current and _same(written[key], current[key]):
+            continue
+        if is_ignored(".".join(keys), patterns):
+            found.append({KEYS_KEY: list(keys), **({VALUE_KEY: current[key]} if key in current else {})})
+        elif isinstance(written.get(key), dict) and isinstance(current.get(key), dict):
+            found += ignored_changes(written[key], current[key], patterns, keys)
+    return found
+
+
 # CORE - REPORT ---------------------------------------------------------------- #
 
 
 def report_outside_changes(context) -> None:
-    """Claim the settings file, so that no other report covers it, and report each setting of it that was changed since the last wiring wrote it. A settings file that the last wiring did not write is left alone."""
-    log, folder = context.writer.previous_log, context.writer.wired_folder
-    copy = folder / SETTINGS_COPY_FILE
-    if log is None or SETTINGS_FILE not in log.file_paths() or not copy.is_file():
+    """Claim the settings file, so that no other report covers it, report each setting of it that was changed since the last wiring wrote it, and hand the changes that an `ignore` pattern covers. A settings file that the last wiring did not write is left alone."""
+    log = context.writer.previous_log
+    written = None if log is None else log.value_of(SETTINGS_FILE)
+    if not isinstance(written, dict):
         return
     context.handoffs.hand(OUTSIDE_CHANGES_CLAIM, build_path_claim(SETTINGS_FILE))
-    current, problem = read_json_object_or_problem(folder / SETTINGS_FILE)
+    current, problem = read_json_object_or_problem(context.writer.wired_folder / SETTINGS_FILE)
     if current is None:
         add_issue(context, f"the settings file {SETTINGS_FILE} was changed outside the wiring ({problem}), and the wiring writes it again")
         return
     patterns = [pattern for _source, document in loaded_documents(context) for group in document.ignore for pattern in group[PATTERNS_KEY]]
-    for setting, text in differences(read_json_object(copy), current):
+    context.handoffs.hand(KEPT_CHANGES_HANDOFF, ignored_changes(written, current, patterns))
+    for setting, text in differences(written, current):
         if not is_ignored(setting, patterns):
             add_issue(context, f"the setting {setting} was changed outside the wiring ({text}), and the wiring writes the settings again")

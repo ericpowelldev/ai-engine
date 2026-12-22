@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, RUN_WORD, WIRED_OPTION, double_quoted_run_line, entry_script_path, event_run_line, run_line, run_words
+from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, RUN_WORD, WIRED_OPTION, entry_script_path, event_run_line, run_line, run_line_start, run_words
 
 # CORE - RUNS TESTS ---------------------------------------------------------------- #
 
@@ -26,11 +26,11 @@ class RunLineTest(unittest.TestCase):
         self.assertEqual(words, [sys.executable, entry_script_path("/my engine"), RUN_WORD, WIRED_OPTION, "/my wired", "/my modules/m", "s", "a b", "3"])
         self.assertEqual(shlex.split(run_line("/my engine", "/my wired", "/my modules/m", "s", ["a b", 3])), words)
 
-    def test_the_double_quoted_line_reads_as_the_run_line_with_no_arguments_and_quotes_the_module_folder(self) -> None:
-        line = double_quoted_run_line("/my engine", "/my wired", "/my modules/m", "s")
-        self.assertTrue(line.startswith('"'))
-        self.assertIn('"/my modules/m"', line)
-        self.assertEqual(shlex.split(line), shlex.split(run_line("/my engine", "/my wired", "/my modules/m", "s")))
+    def test_every_run_line_of_a_wired_folder_opens_with_its_start(self) -> None:
+        start = run_line_start("/my engine", "/my wired")
+        self.assertEqual(shlex.split(start), [sys.executable, entry_script_path("/my engine"), RUN_WORD, WIRED_OPTION, "/my wired"])
+        for module, script in (("/my modules/m", "s"), ("/a", "check")):
+            self.assertTrue(run_line("/my engine", "/my wired", module, script).startswith(start + " "))
 
     def test_the_line_of_an_event_exits_zero_for_a_missing_engine_and_keeps_the_exit_code_of_one_that_is_there(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

@@ -13,7 +13,7 @@ Each option the watcher uses is a number above zero. A value of the wrong form t
 
 ## The settings file
 
-The wiring writes `<module key>/<file>` in the wired folder, through `write_watcher_settings`. It holds the options as the profile's settings resolve them, and two keys that every watcher has:
+The wiring writes `<file>` in the module's folder of the wired folder, through `write_watcher_settings`. It holds the options as the profile's settings resolve them, and two keys that every watcher has:
 
 | Key | What it holds |
 |---|---|

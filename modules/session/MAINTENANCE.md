@@ -10,8 +10,8 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 
 ## Generated files
 
-- `<module key>/report-parts.json` in the wired folder, written by the shared wiring of `orientation`. Its form belongs to `features/orientation/parts_file.py`.
-- `<module key>/cold-wrap.json` in the wired folder, written by the brand's wiring of `cold_wrap`, which the watcher reads.
+- `report-parts.json` in the module's folder of the wired folder, written by the shared wiring of `orientation`. Its form belongs to `features/orientation/parts_file.py`.
+- `cold-wrap.json` in the module's folder of the wired folder, written by the brand's wiring of `cold_wrap`, which the watcher reads.
 - In the session's folder of the state folder: the values, the notes of `cold-wrap`, and the watcher's state.
 
 ## Forms that others rely on

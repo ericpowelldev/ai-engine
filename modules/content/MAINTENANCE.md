@@ -6,7 +6,7 @@ Tests sit in `__tests__/` and fixtures in `__fixtures__/`, each mirroring the fo
 
 ## Generated files
 
-The table of options in `README.md` is generated from `module.json`. In the wired folder, under the module's key, the wiring writes the loads file, the definitions file, the file patterns of the activities and of the guarded skills, and the prompt line.
+The table of options in `README.md` is generated from `module.json`. In the module's folder of the wired folder, the wiring writes the loads file, the definitions file, the file patterns of the activities and of the guarded skills, and the prompt line.
 
 ## Forms that others rely on
 

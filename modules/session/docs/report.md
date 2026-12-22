@@ -4,7 +4,7 @@ Each wiring settles the report's parts and writes them to the parts file. The re
 
 ## The parts file
 
-The last connector of `features/orientation/wiring/shared/report_parts.py` writes the parts file, `<module key>/report-parts.json` in the wired folder. Its form belongs to `features/orientation/parts_file.py`:
+The last connector of `features/orientation/wiring/shared/report_parts.py` writes the parts file, `report-parts.json` in the module's folder of the wired folder. Its form belongs to `features/orientation/parts_file.py`:
 
 ```json
 {

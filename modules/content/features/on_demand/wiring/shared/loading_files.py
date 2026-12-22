@@ -10,14 +10,13 @@ from baseline.features.wiring.wiring_load import wiring_brands
 from lib.forms.handed import is_text
 from lib.forms.on_demand_pointers import ON_DEMAND_POINTERS, build_on_demand_pointers
 from lib.forms.skill import TRIGGERED_BY_AGENT, TRIGGERED_BY_ANY
-from lib.names.names import module_file_path
 from lib.options.number_checks import is_count
 from lib.options.settings_file import OptionCheck, add_issue, read_options
 from lib.patterns.pattern_files import render_patterns
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The files of the wired folder, under a folder named for this module's key.
+# The files in this module's folder of the wired folder.
 FEATURE = "on_demand"
 GUARD_FILE_NAME = "guarded.json"
 PROMPT_LINE_FILE_NAME = "prompt-line.txt"
@@ -48,16 +47,6 @@ OPTION_CHECKS: Dict[str, OptionCheck] = {
 GUARDED_TRIGGERS = (TRIGGERED_BY_ANY, TRIGGERED_BY_AGENT)
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def guard_file_path(module: str) -> str:
-    """Give the path of the guard file in the wired folder."""
-    return module_file_path(module, GUARD_FILE_NAME)
-
-
-def prompt_line_path(module: str) -> str:
-    """Give the path of the file of the line added to each prompt in the wired folder."""
-    return module_file_path(module, PROMPT_LINE_FILE_NAME)
 
 
 def guarded_skills(skills) -> List[Tuple[str, Tuple[str, ...]]]:
@@ -94,9 +83,9 @@ def write_loading_files(context) -> None:
     """Write the line added to each prompt while it is on, and the guard file while the guard is on. The line is read by a script, never loaded as content, so it states no load."""
     options = loading_options(context)
     if options[PROMPT_LINE]:
-        context.writer.write(prompt_line_path(context.module_key), options[PROMPT_LINE_TEXT].strip() + "\n")
+        context.writer.write(context.places.wired_module_file(context.module_key, PROMPT_LINE_FILE_NAME), options[PROMPT_LINE_TEXT].strip() + "\n")
     if options[GUARD]:
         guarded = dict(guarded_skills(context.texts.skills.values()))
         if guarded and context.brand not in wiring_brands(context.module_folder, [FEATURE]):
             add_issue(context, f"the write guard has no wiring for the brand {context.brand}, so it blocks no write")
-        context.writer.write(guard_file_path(context.module_key), render_patterns(guarded))
+        context.writer.write(context.places.wired_module_file(context.module_key, GUARD_FILE_NAME), render_patterns(guarded))

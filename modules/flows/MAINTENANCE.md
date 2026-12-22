@@ -11,8 +11,8 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 
 ## Generated files
 
-- The copies of the documents, at `documents/<module key>/flows/<flow>/` of the wired folder.
-- The settings file `<module key>/flows.json` of the wired folder, with the checked `default_flow`. `features/flows/flow_settings.py` holds its form, for the wiring and the scripts.
+- The copies of the documents, at `engine/documents/<module name>/flows/<flow>/` of the wired folder.
+- The settings file `flows.json` in the module's folder of the wired folder, with the checked `default_flow`. `features/flows/flow_settings.py` holds its form, for the wiring and the scripts.
 - The session's value `flow`, which the script `select` writes in the session's folder of the state folder.
 
 ## Forms that others rely on

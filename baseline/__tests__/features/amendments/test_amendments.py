@@ -18,7 +18,7 @@ from baseline.features.amendments.validate import ACTION_ADDS, ACTION_REMOVES, A
 from baseline.features.content.entry import Entry
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.log import read_log
-from baseline.file_names import MODULE_FILE_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import MODULE_FILE_NAME, WIRING_LOG_PATH
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -130,7 +130,7 @@ class AmendmentsWiringTest(unittest.TestCase):
     def test_an_amendment_of_an_absent_text_is_only_listed_and_one_of_a_feature_that_is_off_is_not(self) -> None:
         expected = [f"{self.place / 'opening.md'}: the part Tip of opening"]
         self.assertEqual(self.result.unapplied_amendments, expected)
-        self.assertEqual(read_log(self.result.wired_folder / WIRING_LOG_FILE_NAME).unapplied_amendments, expected)
+        self.assertEqual(read_log(self.result.wired_folder / WIRING_LOG_PATH).unapplied_amendments, expected)
 
 
 if __name__ == "__main__":

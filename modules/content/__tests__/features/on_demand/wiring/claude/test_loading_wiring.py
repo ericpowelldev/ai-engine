@@ -15,14 +15,15 @@ from typing import Dict, List, Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, wire_temporary_profile, wiring_file, write_text
 from baseline.features.wiring.wire_profile import WireProfileResult
-from baseline.file_names import LOCAL_FOLDER_NAME, WIRING_LOG_FILE_NAME
-from lib.names.names import path_key
+from baseline.file_names import LOCAL_FOLDER_NAME, WIRING_LOG_PATH
+from lib.names.names import path_key, path_words
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
 WIRING_FOLDER = MODULE_FOLDER / "features" / "on_demand" / "wiring" / "claude"
 MODULE_NAME = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 BRAND = WIRING_FOLDER.name
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "on_demand" / "wiring" / "claude" / "seed-notes"
 DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
@@ -47,7 +48,7 @@ LOADING_HOOKS = wiring_file(MODULE_FOLDER, "on_demand", BRAND, "loading_hooks")
 
 def files_holding(folder: Path, text: str) -> List[str]:
     """List the files under a wired folder whose text holds the given text, leaving out the wiring's log, which names each module's folder in its issues."""
-    return [path for path in files_under(folder) if Path(path).name != WIRING_LOG_FILE_NAME and text in (folder / path).read_text(encoding="utf-8")]
+    return [path for path in files_under(folder) if path != WIRING_LOG_PATH and text in (folder / path).read_text(encoding="utf-8")]
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -77,15 +78,15 @@ class LoadingWiringTest(unittest.TestCase):
         self.assertEqual(result.issues.as_dicts(), [])
         wired = result.wired_folder
         settings = json.loads((wired / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))
-        expected = LOADING_HOOKS.loading_hooks({**DEFAULTS, **ALL_ON}, str(self.engine), MODULE_NAME, str(MODULE_FOLDER), str(self.state_folder()), str(wired))
+        expected = LOADING_HOOKS.loading_hooks({**DEFAULTS, **ALL_ON}, str(self.engine), WIRED_MODULE, str(MODULE_FOLDER), str(self.state_folder()), str(wired))
         for event, entries in expected.items():
             self.assertIn(entries[0], settings["hooks"][event])
         pointer = DEFAULTS["pointer_line"].replace("{name}", "cataloguing")
         self.assertEqual([path for path in files_holding(wired, pointer) if "catalogue/**/*.csv" in (wired / path).read_text(encoding="utf-8")], ["rules/cataloguing.md"])
         self.assertEqual(files_holding(wired, DEFAULTS["pointer_line"].replace("{name}", "swap-days")), [])
-        guarded = json.loads((wired / MODULE_NAME / "guarded.json").read_text(encoding="utf-8"))
+        guarded = json.loads((wired / WIRED_MODULE / "guarded.json").read_text(encoding="utf-8"))
         self.assertEqual(guarded, {"patterns": {"cataloguing": ["catalogue/**/*.csv"]}})
-        self.assertEqual((wired / MODULE_NAME / "prompt-line.txt").read_text(encoding="utf-8"), DEFAULTS["prompt_line_text"] + "\n")
+        self.assertEqual((wired / WIRED_MODULE / "prompt-line.txt").read_text(encoding="utf-8"), DEFAULTS["prompt_line_text"] + "\n")
 
     def test_options_turn_the_pointers_and_the_hooks_off_and_an_option_of_the_wrong_form_is_an_issue(self) -> None:
         result = self.wire({"file_pointers": False, "guard": True, "prompt_line": False, "loaded_log": False, "loaded_log_keep_days": 0})
@@ -95,7 +96,7 @@ class LoadingWiringTest(unittest.TestCase):
         self.assertTrue(any("guard is off" in message for message in found))
         wired = result.wired_folder
         self.assertFalse((wired / "rules").exists())
-        self.assertFalse((wired / MODULE_NAME).exists())
+        self.assertFalse((wired / WIRED_MODULE).exists())
         events = json.loads((wired / SETTINGS_FILE_NAME).read_text(encoding="utf-8")).get("hooks", {})
         self.assertNotIn(f"{shlex.quote(str(MODULE_FOLDER))} ", json.dumps(events))
 

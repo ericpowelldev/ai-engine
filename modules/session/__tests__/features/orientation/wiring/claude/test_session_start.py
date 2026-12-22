@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Dict
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, module_source, wire_temporary_profile, wiring_file, write_text
-from baseline.file_names import WIRING_LOG_FILE_NAME
+from baseline.file_names import WIRING_LOG_PATH
 from baseline.features.launching.machine import machine_platform
 from baseline.features.launching.variables import LAUNCHED_WIRED_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, orientation_report_part_problem
@@ -73,7 +73,7 @@ class SessionStartTest(unittest.TestCase):
         wiring = wire_temporary_profile(cls.root, BRAND, modules, profile_name="bakery", platform=machine_platform(platform.system()))
         cls.home, cls.engine, cls.result = wiring.home, wiring.engine, wiring.result
         cls.wired = cls.result.wired_folder
-        cls.log_path = cls.wired / WIRING_LOG_FILE_NAME
+        cls.log_path = cls.wired / WIRING_LOG_PATH
 
     def settings(self) -> dict:
         """Read the settings file of the wired folder."""

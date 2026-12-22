@@ -1,4 +1,4 @@
-"""check.py: after a write in a module's `content/`, list the places that still name a skill or an entry that the module no longer defines.
+"""check.py: after a write in a module's `content/`, list the places that still name a skill or a shared document that the module no longer defines.
 
 The written file is the check's variable `ENGINE_CHECK_FILE`, and the session is read from the places file of the session's wired folder. The names that the module defines are recorded between runs in this module's data folder of the session's profile, and the first run for a module only records its names. Exit 0 when no name was removed or no place names a removed name, and 2 with one line per place otherwise.
 
@@ -14,7 +14,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Mapping, Optional, Set
+from typing import Mapping, Optional, Set, Tuple
 
 from baseline.features.issues.issues import module_text
 from baseline.features.modules.module_code import import_module_file
@@ -52,17 +52,16 @@ def read_record(path: Path) -> Optional[Set[str]]:
     return set(recorded) if isinstance(recorded, list) else None
 
 
-def modules_with(session, audited) -> list:
-    """Give the modules of the session's profile with the written one among them, whether the profile loads it or not."""
+def defined_names(session, audited) -> Tuple[Optional[str], Set[str], Set[str]]:
+    """Give the written module's label, the names that it defines, what is off included (its skills and the documents that its skills share), and each skill name that any module brings. The module is read in the session's profile, whether the profile loads it or not, and all three are empty when it cannot be loaded."""
     with wired_copy.copy_profile(session, wired_copy.every_feature_entry(audited)) as folder:
-        return wired_copy.resolve_copy(folder, session, session.places.engine_root, session.places.project_profile_folder).modules
-
-
-def defined_names(modules: list, module_key: str) -> Set[str]:
-    """Give the names that one module defines, what is off included: the entries of its content and the documents that its skills share."""
-    every = content_names.with_every_feature(modules)
-    entries = {name for (_content_type, name), keys in content_names.defining_modules(every).items() if module_key in keys}
-    return entries.union(*(content_names.shared_names(module.folder) for module in every if module.key == module_key))
+        resolved = wired_copy.resolve_copy(folder, session, session.places.engine_root, session.places.project_profile_folder)
+        written = next((loaded for loaded in resolved.modules if loaded.key == audited.key), None)
+        if written is None:
+            return None, set(), set()
+        _facts, links = content_names.skill_links(resolved, session.places.engine_root, wired_copy.session_brands(session))
+    skills = {name for name, keys in links.items() if audited.key in keys}
+    return module_text(str(written.folder), written.label), skills | content_names.shared_names(written.folder), set(links)
 
 
 def places_naming(module_folders: list, removed: list) -> list:
@@ -91,19 +90,17 @@ def main(environ: Optional[Mapping[str, str]] = None) -> int:
     audited, _problem = target.resolve_target(str(module))
     if audited is None:
         return 0
-    modules = modules_with(session, audited)
-    written_module = next((loaded for loaded in modules if loaded.key == audited.key), None)
-    if written_module is None:
+    shown, current, linked = defined_names(session, audited)
+    if shown is None:
         return 0
-    current = defined_names(modules, audited.key)
     record = record_file(session.places.module_data_folder, module)
     before = read_record(record)
     write_whole(record, json.dumps(sorted(current)) + "\n")
-    removed = sorted((before or set()) - current)
+    removed = sorted((before or set()) - current - linked)
     places = places_naming(session.module_folders, removed)
     if not places:
         return 0
-    print(f"These names are no longer defined by {module_text(str(module), written_module.label)}, and these places still name them:", file=sys.stderr)
+    print(f"These names are no longer defined by {shown}, and these places still name them:", file=sys.stderr)
     print("\n".join(places), file=sys.stderr)
     return FINDING_CODE
 

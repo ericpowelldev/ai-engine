@@ -16,6 +16,7 @@ from typing import List, Optional
 
 from baseline.features.modules.module_code import import_module_file
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, wire_temporary_profile
+from baseline.features.wired_folder.places import find_module_file
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.file_names import LOCAL_FOLDER_NAME, STATE_FOLDER_NAME
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
@@ -100,7 +101,7 @@ class SessionWrapWiringTest(unittest.TestCase):
         self.assertIs(handler["asyncRewake"], True)
         self.assertEqual(shlex.split(handler["command"])[-3:], [str(WATCHER_FILE), str(wired), MODULE_NAME])
         self.assertGreater(handler["timeout"], DEFAULTS["give_up_seconds"])
-        values = read_watcher_settings(wired, MODULE_NAME, cold_wrap_settings.SETTINGS_FILE_NAME, cold_wrap_settings.OPTION_CHECKS)
+        values = read_watcher_settings(find_module_file(wired, MODULE_NAME, cold_wrap_settings.SETTINGS_FILE_NAME), cold_wrap_settings.OPTION_CHECKS)
         self.assertEqual({key: values[key] for key in cold_wrap_settings.OPTION_CHECKS}, {key: DEFAULTS[key] for key in cold_wrap_settings.OPTION_CHECKS})
         self.assertEqual(values["state_folder"], str(self.state))
         self.assertTrue(Path(values["transcript_reader"]).is_file())
@@ -120,7 +121,7 @@ class SessionWrapWiringTest(unittest.TestCase):
         self.assertIn("idle_seconds", messages[0])
         self.assertIn("so its default applies", messages[0])
         self.assertTrue((result.wired_folder / SETTINGS_FILE_NAME).exists())
-        self.assertIsNotNone(read_watcher_settings(result.wired_folder, MODULE_NAME, cold_wrap_settings.SETTINGS_FILE_NAME, cold_wrap_settings.OPTION_CHECKS))
+        self.assertIsNotNone(read_watcher_settings(find_module_file(result.wired_folder, MODULE_NAME, cold_wrap_settings.SETTINGS_FILE_NAME), cold_wrap_settings.OPTION_CHECKS))
 
     def test_a_feature_that_is_off_leaves_out_its_skill_and_its_hook(self) -> None:
         result = self.wire({"features": {"cold_wrap": False}})

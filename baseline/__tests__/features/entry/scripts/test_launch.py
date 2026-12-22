@@ -17,7 +17,7 @@ from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import write_json, write_program
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, BRAND_WITHOUT_FACTS, FIXTURE_FACTS, TemporaryEngineTestCase
-from baseline.file_names import ENVS_FILE_NAME, LAUNCH_FACTS_FILE_NAME, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
+from baseline.file_names import ENVS_FILE_NAME, LAUNCH_FACTS_PATH, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
 from baseline.features.launching.machine import MAC, WINDOWS
 from baseline.features.launching.variables import (
     BRAND_VARIABLE,
@@ -98,7 +98,7 @@ class LaunchTest(TemporaryEngineTestCase):
         code, stderr = self.launch(environ=stale)
         self.assertEqual((code, stderr), (0, ""))
         wired = self.wired_folder(self.profile)
-        self.assertTrue((wired / LAUNCH_FACTS_FILE_NAME).is_file())
+        self.assertTrue((wired / LAUNCH_FACTS_PATH).is_file())
         [(program, arguments, environment)] = self.started
         self.assertEqual((program, arguments), (FIXTURE_FACTS["program"], [FIXTURE_FACTS["program"], "--resume", "x y"]))
         self.assertEqual(environment[FIXTURE_FACTS["config_folder_variable"]], str(wired))

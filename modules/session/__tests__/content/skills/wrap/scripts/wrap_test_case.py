@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 from baseline.features.modules.module_code import import_module_file
-from baseline.file_names import PLACES_FILE_NAME
+from baseline.file_names import PLACES_PATH
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import places_of
 from lib.files.files import render_json_object
@@ -49,7 +49,8 @@ class WrapTestCase(unittest.TestCase):
         profile = self.root / "profile"
         places = places_of(profile, self.root / "engine", {})
         self.state = Path(places.state_folder)
-        self.wired = write(self.root / "wired" / PLACES_FILE_NAME, render_json_object(places.to_dict())).parent
+        self.wired = self.root / "wired"
+        write(self.wired / PLACES_PATH, render_json_object(places.to_dict()))
         (self.state / SESSION).mkdir(parents=True)
         self.work = self.root / "work"
         self.work.mkdir()

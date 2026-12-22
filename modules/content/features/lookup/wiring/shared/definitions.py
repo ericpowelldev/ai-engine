@@ -10,7 +10,7 @@ from typing import Any, Dict, Iterable, List, Sequence, Tuple
 from lib.documents.item import SHARED_FIELD
 from lib.files.files import render_json_object
 
-from ...definitions_file import definitions_path
+from ...definitions_file import DEFINITIONS_FILE_NAME
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -96,4 +96,4 @@ def all_definitions(texts, modules: Sequence[Any]) -> List[Dict[str, Any]]:
 def write_definitions(context) -> None:
     """Write the definitions file of the module in the wired folder."""
     definitions = all_definitions(context.texts, context.modules)
-    context.writer.write(definitions_path(context.module_key), render_json_object({"definitions": definitions}))
+    context.writer.write(context.places.wired_module_file(context.module_key, DEFINITIONS_FILE_NAME), render_json_object({"definitions": definitions}))

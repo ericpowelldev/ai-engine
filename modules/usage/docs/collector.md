@@ -4,7 +4,7 @@ An action at the end of a turn, of a worker, and of a session reads the agent's 
 
 ## The usage settings file
 
-The shared wiring, `features/ledger/wiring/shared/usage_settings_file.py`, runs in the read phase and writes the usage settings file, `<module key>/usage.json` in the wired folder. Its keys are named in `features/ledger/usage_settings.py`:
+The shared wiring, `features/ledger/wiring/shared/usage_settings_file.py`, runs in the read phase and writes the usage settings file, `usage.json` in the module's folder of the wired folder. Its keys are named in `features/ledger/usage_settings.py`:
 
 | Key | What it holds |
 |---|---|

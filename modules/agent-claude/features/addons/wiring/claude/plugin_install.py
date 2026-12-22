@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from lib.files.files import read_json_object, render_json_object
-from lib.names.names import module_file_path
 from lib.options.number_checks import is_positive_number
 from lib.options.settings_file import OptionCheck, read_options
 
@@ -96,11 +95,6 @@ def _run(arguments: List[str], wired_folder: Path, timeout: float) -> str:
     return f"`{PROGRAM} {' '.join(arguments)}` failed with exit code {result.returncode}" if result.returncode else ""
 
 
-def failures_path(module_key: str) -> str:
-    """Give the path, relative to the wired folder, of the file that records the failed attempts, under this module's key."""
-    return module_file_path(module_key, FAILURES_FILE)
-
-
 def _read_failures(path: Path) -> Dict[str, str]:
     """Read the recorded failed attempts as plugin id to date, leaving out an entry that is not text."""
     failures = _read_object(path).get(FAILURES_KEY)
@@ -112,7 +106,7 @@ def _read_failures(path: Path) -> Dict[str, str]:
 def _write_failures(context, failures: Dict[str, str]) -> None:
     """Write the failed attempts through the writer when there are any. With none, nothing is written, and the writer removes the file of the run before as stale."""
     if failures:
-        context.writer.write(failures_path(context.module_key), render_json_object({FAILURES_KEY: dict(sorted(failures.items()))}))
+        context.writer.write(context.places.wired_module_file(context.module_key, FAILURES_FILE), render_json_object({FAILURES_KEY: dict(sorted(failures.items()))}))
 
 
 def _add_marketplace(marketplace_entry: Any, wired_folder: Path, timeout: float) -> str:
@@ -162,7 +156,7 @@ def _install_each(context, missing: List[str], declared: dict, budget: float, fa
 
 def install_plugins(context) -> None:
     """Outside a dry run, install into the wired folder each plugin that the written settings enable and the wired folder lacks, and write the failed attempts through the writer. A dry run writes the recorded attempts back as they are."""
-    recorded = _read_failures(context.writer.wired_folder / failures_path(context.module_key))
+    recorded = _read_failures(context.writer.wired_folder / context.places.wired_module_file(context.module_key, FAILURES_FILE))
     if context.writer.dry_run:
         _write_failures(context, recorded)
         return

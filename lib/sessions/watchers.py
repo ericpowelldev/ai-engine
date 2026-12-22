@@ -13,7 +13,6 @@ from typing import Any, Callable, Dict, Mapping, Optional
 
 from lib.forms.handed import is_text
 from lib.forms.transcript_reader import transcript_reader_for
-from lib.names.names import module_file_path
 from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY, OptionCheck, add_issue, read_options, read_settings, render_settings
 from lib.sessions.watching import Clock
 
@@ -73,7 +72,7 @@ def write_watcher_settings(context, checks: Mapping[str, Callable[[Any], bool]],
         add_issue(context, f"{reader_problem}, so no {what} is wired")
         return None
     values = {**options, STATE_FOLDER_KEY: context.places.state_folder, TRANSCRIPT_READER_KEY: reader["path"]}
-    context.writer.write(module_file_path(context.module_key, file_name),render_settings(values))
+    context.writer.write(context.places.wired_module_file(context.module_key, file_name), render_settings(values))
     return values
 
 
@@ -91,7 +90,7 @@ def watcher_handler_for(context, wake_name: str, watcher_file: Path, option_chec
 # CORE - SETTINGS READING ---------------------------------------------------------------- #
 
 
-def read_watcher_settings(wired_folder: Path, module_key: str, file_name: str, option_checks: Mapping[str, Callable[[Any], bool]]) -> Optional[Dict[str, Any]]:
-    """Read a watcher's settings file in a wired folder, or give None when it is missing or not of its form."""
+def read_watcher_settings(path: Optional[Path], option_checks: Mapping[str, Callable[[Any], bool]]) -> Optional[Dict[str, Any]]:
+    """Read a watcher's settings file, or give None when there is no path, or the file is missing or not of its form."""
     checks = {**option_checks, STATE_FOLDER_KEY: is_text, TRANSCRIPT_READER_KEY: is_text}
-    return read_settings(Path(wired_folder) / module_file_path(module_key, file_name), checks)
+    return read_settings(path, checks) if path is not None else None

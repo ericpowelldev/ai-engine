@@ -27,10 +27,6 @@ class DocumentCopy:
     text: str
 
 
-# CONSTANTS ---------------------------------------------------------------- #
-
-COPIES_FOLDER = "documents"
-
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -81,22 +77,23 @@ def _copies_in_use(copies: Iterable[DocumentCopy], texts: Iterable[str], wired_f
 # CORE - DOCUMENT COPIES ---------------------------------------------------------------- #
 
 
-def copies_of(entry: Any, content_type: str) -> List[DocumentCopy]:
-    """Give the copy of each background document of an entry, at `documents/<module>/<content-type>/<item>/<document>.md`."""
-    return _copies_in(entry.fields, entry.folder, f"{COPIES_FOLDER}/{entry.module}/{content_type}/{entry.name}")
+def copies_of(entry: Any, content_type: str, places: Any) -> List[DocumentCopy]:
+    """Give the copy of each background document of an entry, at `<content-type>/<item>/<document>.md` in its module's folder of copies, which the places give."""
+    return _copies_in(entry.fields, entry.folder, f"{places.wired_documents_folder(entry.module)}/{content_type}/{entry.name}")
 
 
-def shared_copies_of(entry: Any, content_type: str) -> List[DocumentCopy]:
-    """Give the copy of each document that an entry's module shares among its items, at `documents/<module>/<content-type>/~shared/<document>.md`."""
+def shared_copies_of(entry: Any, content_type: str, places: Any) -> List[DocumentCopy]:
+    """Give the copy of each document that an entry's module shares among its items, at `<content-type>/~shared/<document>.md` in the module's folder of copies."""
     documents = {DOCUMENTS_FIELD: entry.fields.get(SHARED_FIELD, {})}
-    return _copies_in(documents, shared_folder_of(entry.folder), f"{COPIES_FOLDER}/{entry.module}/{content_type}/{SHARED_FOLDER}")
+    return _copies_in(documents, shared_folder_of(entry.folder), f"{places.wired_documents_folder(entry.module)}/{content_type}/{SHARED_FOLDER}")
 
 
-def point_to_copies(text: str, folder: Optional[str], entries: Iterable[Any], content_type: str, wired_folder: str) -> str:
+def point_to_copies(text: str, folder: Optional[str], context: Any, content_type: str) -> str:
     """Rewrite each pointer of a text to a background document of the entries to the path of the document's copy: the source's path in any text, and the document's name in a text of its item, whose folder is given. In a skill inside an item, a document of the skill comes before one of the item. A shared document is reached by its source's path, and by its name in another one of its folder."""
     pointers: Dict[str, str] = {}
-    for entry in entries:
-        copies, shared = copies_of(entry, content_type), shared_copies_of(entry, content_type)
+    wired_folder = context.wired_folder
+    for entry in context.content.get(content_type, ()):
+        copies, shared = copies_of(entry, content_type, context.places), shared_copies_of(entry, content_type, context.places)
         for copy in (*copies, *shared):
             text = text.replace(copy.source, os.path.join(wired_folder, copy.path))
         if _is_in(folder, entry.folder):
@@ -110,8 +107,8 @@ def write_copies(context: Any, content_type: str, load_of: Callable[[Any, Docume
     """Write the copy of each background document of a content-type's items, from their texts after the content steps, and of each shared document in use. `load_of` gives the load of a copy, or None for a document that loads only when the agent reads it."""
     entries = context.texts.content.get(content_type, ())
     for entry in entries:
-        for copy in copies_of(entry, content_type):
+        for copy in copies_of(entry, content_type, context.places):
             context.writer.write(copy.path, copy.text.rstrip("\n") + "\n", load_of(entry, copy))
-    shared = [copy for entry in entries for copy in shared_copies_of(entry, content_type)]
+    shared = [copy for entry in entries for copy in shared_copies_of(entry, content_type, context.places)]
     for copy in _copies_in_use(shared, _texts_of_session(context.texts) if shared else (), str(context.writer.wired_folder)):
         context.writer.write(copy.path, copy.text.rstrip("\n") + "\n")

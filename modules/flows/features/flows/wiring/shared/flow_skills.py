@@ -1,4 +1,4 @@
-"""Hand connector: each routed flow is handed as a skill whose texts the content steps know as the flow's README, and each of its skills under the flow's name and its own."""
+"""Hand connector: each routed flow is handed as a skill whose texts the content steps know as the flow's README, and each of its skills under the flow's name and its own, its texts known by the text name `<flow>--<skill>`."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -21,6 +21,8 @@ from ...validate import END_DOCUMENT, START_DOCUMENT
 # CONSTANTS ---------------------------------------------------------------- #
 
 FLOW_SKILL_NAME = "flow-{flow}"
+# The name of each skill of a flow.
+OWN_SKILL_NAME = "{flow}-{skill}"
 
 # The part of the name `<flow>--README` that the content steps know the texts of a flow's skill by.
 README_DOCUMENT = "README"
@@ -45,6 +47,11 @@ def flows_in_name_order(content) -> List[Entry]:
 def flow_skill_name(flow: str) -> str:
     """Give the name of the skill of a flow."""
     return FLOW_SKILL_NAME.format(flow=flow)
+
+
+def own_skill_name(flow: str, skill: str) -> str:
+    """Give the name of one skill of a flow."""
+    return OWN_SKILL_NAME.format(flow=flow, skill=skill)
 
 
 def document_source(entry: Entry, document: str) -> str:
@@ -84,11 +91,12 @@ def flow_skill(context, entry: Entry) -> dict:
 def skills_of_flow(context, entry: Entry) -> List[dict]:
     """Build the handed skill of each skill of a flow that goes to the main session, the brand, and the platform of the wiring, its body ending with the line that keeps the flow."""
     skills = [Entry(part_name(entry.name, name), entry.module, fields, os.path.join(entry.folder, SKILLS_FIELD, name)) for name, fields in sorted(entry.fields[SKILLS_FIELD].items())]
+    names = {part_name(entry.name, name): own_skill_name(entry.name, name) for name in entry.fields[SKILLS_FIELD]}
     handed = []
     for skill in for_role(skills, MAIN_ROLE):
         if is_routed(skill, context.brand, context.platform):
             fields = {**skill.fields, "body": f"{skill.fields['body'].strip()}\n\n{keep_line(context, entry)}"}
-            handed.append(handed_skill(skill.name, fields, context.places.module_folders[skill.module], skill.folder, FLOWS_CONTENT_TYPE))
+            handed.append(handed_skill(names[skill.name], fields, context.places.module_folders[skill.module], skill.folder, FLOWS_CONTENT_TYPE, skill.name))
     return handed
 
 

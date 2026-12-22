@@ -15,9 +15,9 @@ from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
     LIB_FOLDER_NAME,
-    PLACES_FILE_NAME,
+    PLACES_PATH,
     PROFILE_FILE_NAME,
-    WIRING_LOG_FILE_NAME,
+    WIRING_LOG_PATH,
 )
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.modules.declaration import FEATURES_KEY
@@ -56,7 +56,7 @@ class SessionStartTest(unittest.TestCase):
         self.engine = self.root / "engine"
         self.wired = self.root / "wired"
         places = places_of(self.root / "profile", self.engine, {MODULE_NAME: MODULE_FOLDER})
-        write_json(self.wired / PLACES_FILE_NAME, places.to_dict())
+        write_json(self.wired / PLACES_PATH, places.to_dict())
         self.state = Path(places.state_folder)
         self.env_file = self.root / "env.sh"
 
@@ -66,7 +66,7 @@ class SessionStartTest(unittest.TestCase):
         engine = link_engine_parts(self.engine, (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME))
         write_stock_profile(engine)
         write_json(self.root / "profile" / PROFILE_FILE_NAME, {})
-        write_json(self.wired / WIRING_LOG_FILE_NAME, {"brand": BRAND})
+        write_json(self.wired / WIRING_LOG_PATH, {"brand": BRAND})
         hook = SESSION_START_HOOK.session_start_hook(str(engine), str(self.wired), str(MODULE_FOLDER), VALUES_ONLY)
         environment = {
             "HOME": str(self.home),

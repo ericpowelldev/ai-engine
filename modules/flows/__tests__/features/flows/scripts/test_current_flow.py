@@ -45,7 +45,7 @@ class CurrentFlowTest(helpers.FlowScriptCase):
 
     def set_default_flow(self, flow: str) -> None:
         """Write this module's settings file in the temporary wired folder, with the default flow."""
-        write_json(self.wired / MODULE_KEY / "flows.json", {"default_flow": flow})
+        write_json(self.wired / helpers.WIRED_MODULE / "flows.json", {"default_flow": flow})
 
     def test_a_session_with_no_selection_gets_the_marked_default_flow_and_its_own_choice_wins(self) -> None:
         nothing = self.run_script(CURRENT_FLOW, [])
@@ -64,7 +64,7 @@ class CurrentFlowTest(helpers.FlowScriptCase):
         nothing = self.run_script(CURRENT_FLOW, [])
         self.set_default_flow("")
         self.assertEqual(self.run_script(CURRENT_FLOW, []), nothing)
-        (self.wired / MODULE_KEY / "flows.json").write_text("not json", encoding="utf-8")
+        (self.wired / helpers.WIRED_MODULE / "flows.json").write_text("not json", encoding="utf-8")
         self.assertEqual(self.run_script(CURRENT_FLOW, []), nothing)
 
     def test_without_the_session_or_its_wired_folder_no_flow_is_selected(self) -> None:

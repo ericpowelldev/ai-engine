@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 from unittest import mock
 
-from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.location import wired_folder_of
 from baseline.features.wired_folder.unwire import unwire_wired_folders
@@ -46,12 +46,12 @@ class UnwireTest(unittest.TestCase):
         keep.write_text("mine")
         other = self.root / "other.txt"
         other.write_text("other")
-        logged = {item["path"] for item in json.loads((folder / WIRING_LOG_FILE_NAME).read_text())["files"]}
+        logged = {item["path"] for item in json.loads((folder / WIRING_LOG_PATH).read_text())["files"]}
         self.assertTrue(logged)
         issues = Issues()
         removed = unwire_wired_folders(self.profile, None, issues)
         self.assertEqual(len(issues), 0)
-        self.assertEqual({Path(p).relative_to(folder.resolve()).as_posix() for p in removed}, logged | {WIRING_LOG_FILE_NAME})
+        self.assertEqual({Path(p).relative_to(folder.resolve()).as_posix() for p in removed}, logged | {WIRING_LOG_PATH})
         self.assertFalse(folder.exists())
         self.assertFalse((self.local / WIRED_FOLDER_NAME).exists())
         self.assertTrue(keep.exists() and other.exists())
@@ -77,7 +77,7 @@ class UnwireTest(unittest.TestCase):
         project = self.wire(project=self.root / "shop" / ".profile")
         unwire_wired_folders(self.profile, "brandx", Issues())
         self.assertFalse(own.exists() or project.exists())
-        self.assertTrue((other_brand / WIRING_LOG_FILE_NAME).exists())
+        self.assertTrue((other_brand / WIRING_LOG_PATH).exists())
 
     def test_a_logged_path_that_leads_outside_is_left_alone(self) -> None:
         folder = self.wire()
@@ -91,15 +91,15 @@ class UnwireTest(unittest.TestCase):
 
     def test_an_unreadable_log_is_reported_and_left(self) -> None:
         folder = self.wire()
-        (folder / WIRING_LOG_FILE_NAME).write_text("not json")
+        (folder / WIRING_LOG_PATH).write_text("not json")
         issues = Issues()
         unwire_wired_folders(self.profile, None, issues)
         self.assertEqual(len(issues), 1)
-        self.assertTrue((folder / WIRING_LOG_FILE_NAME).exists())
+        self.assertTrue((folder / WIRING_LOG_PATH).exists())
 
     def edit_log(self, folder: Path, extra_files: list) -> None:
         """Add the extra files to the wiring log of the folder."""
-        log_path = folder / WIRING_LOG_FILE_NAME
+        log_path = folder / WIRING_LOG_PATH
         data = json.loads(log_path.read_text())
         data["files"] += [{"path": path, "module": "m", "connector": "c"} for path in extra_files]
         log_path.write_text(json.dumps(data))
@@ -107,11 +107,11 @@ class UnwireTest(unittest.TestCase):
     def test_logs_are_searched_only_in_the_wired_folder_layout(self) -> None:
         deep = self.write_folder(self.local / WIRED_FOLDER_NAME / "brandx" / "deeper")
         unwire_wired_folders(self.profile, None, Issues())
-        self.assertTrue((deep / WIRING_LOG_FILE_NAME).exists())
+        self.assertTrue((deep / WIRING_LOG_PATH).exists())
 
     def test_a_log_that_lists_itself_is_an_issue_and_the_run_goes_on(self) -> None:
         folder = self.wire()
-        self.edit_log(folder, [WIRING_LOG_FILE_NAME])
+        self.edit_log(folder, [WIRING_LOG_PATH])
         issues = Issues()
         removed = unwire_wired_folders(self.profile, None, issues)
         self.assertEqual(len(issues), 1)
@@ -132,16 +132,16 @@ class UnwireTest(unittest.TestCase):
             issues = Issues()
             unwire_wired_folders(self.profile, None, issues)
         self.assertGreaterEqual(len(issues), 2)
-        self.assertTrue((folder / WIRING_LOG_FILE_NAME).exists())
+        self.assertTrue((folder / WIRING_LOG_PATH).exists())
 
     def test_a_log_that_is_already_gone_counts_as_done(self) -> None:
         folder = self.wire()
-        log_path = folder / WIRING_LOG_FILE_NAME
+        log_path = folder / WIRING_LOG_PATH
         real = Path.unlink
 
         def unlink_after_it_vanished(path, missing_ok=False):
             """Remove a path as the real removal does, after the log file has vanished."""
-            if path.name == WIRING_LOG_FILE_NAME:
+            if path.name == Path(WIRING_LOG_PATH).name:
                 real(path)
             real(path, missing_ok=missing_ok)
 

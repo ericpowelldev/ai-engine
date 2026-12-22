@@ -106,13 +106,13 @@ class SettingsFileTest(unittest.TestCase):
         self.handoffs.hand(self.files.SETTINGS_HANDOFF, "not an entry", "kitchen")
         self.run_connector()
         self.assertFalse((self.wired / self.files.SETTINGS_FILE).exists())
-        self.assertFalse((self.wired / self.files.SETTINGS_COPY_FILE).exists())
         self.assertEqual(self.handoffs.get(self.files.SETTINGS_WRITTEN_HANDOFF), [])
 
-    def test_the_copy_holds_the_same_settings_as_the_settings_file(self) -> None:
+    def test_the_log_keeps_the_settings_that_the_settings_file_holds(self) -> None:
         self.hand("kitchen", {"model": "small", "permissions": {"allow": ["Read"]}})
         self.run_connector()
-        self.assertEqual((self.wired / self.files.SETTINGS_COPY_FILE).read_text(encoding="utf-8"), (self.wired / self.files.SETTINGS_FILE).read_text(encoding="utf-8"))
+        previous = Writer(self.wired, brand=BRAND, profile=PROFILE_NAME).previous_log
+        self.assertEqual(previous.value_of(self.files.SETTINGS_FILE), self.written())
 
 
 if __name__ == "__main__":

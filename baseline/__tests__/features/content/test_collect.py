@@ -85,6 +85,15 @@ class OneSkillPerNameTest(unittest.TestCase):
                 self.assertEqual(len(replaced), 1)
                 self.assertEqual([issue.source for issue in issues], ["module first skills/wrap"])
 
+    def test_two_flow_skills_of_one_name_with_two_text_names_are_an_issue_and_a_replacement_of_one_is_none(self) -> None:
+        own = Skill("a-b-c", "first", "Do it.", "Steps.", content_type="flows", text_name="a--b-c")
+        for later, count in ((Skill("a-b-c", "second", "Do it.", "Steps.", content_type="flows", text_name="a-b--c"), 1), (Skill("a-b-c", "second", "Do it.", "Steps.", content_type="flows", text_name="a--b-c"), 0)):
+            with self.subTest(later=later.text_name):
+                issues = Issues()
+                kept, _replaced = collect_skills([own, later], self.order, issues)
+                self.assertIs(kept["a-b-c"], later)
+                self.assertEqual(len(issues), count)
+
 
 class AlwaysOnTest(unittest.TestCase):
     def test_pieces_join_by_place_then_load_order_with_empty_ones_left_out(self) -> None:

@@ -16,7 +16,7 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_fo
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.modules.module_code import import_module_file
 from lib.forms.worker_tiers import WORKER_TIERS
-from lib.names.names import path_key
+from lib.names.names import path_key, path_words
 from lib.runs.runs import event_run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -25,6 +25,7 @@ MODULE_FOLDER = Path(__file__).resolve().parents[5]
 DEFAULT_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
 # The module key that the engine keys this module by.
 MODULE_KEY = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 BRAND = Path(__file__).resolve().parent.name
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "tiers" / "wiring" / BRAND
 FIXTURE_MODULE = FIXTURES / "packing-list"
@@ -272,7 +273,7 @@ class WorkersWiringTest(unittest.TestCase):
         result = self.wire({}, with_agent_module=False)
         sources = [issue["source"] for issue in result.issues.as_dicts()]
         self.assertEqual(set(sources), {module_source(MODULE_FOLDER)})
-        self.assertFalse((result.wired_folder / LIMIT_SETTINGS.settings_path(MODULE_KEY)).exists())
+        self.assertFalse((result.wired_folder / f"{WIRED_MODULE}/{LIMIT_SETTINGS.SETTINGS_FILE_NAME}").exists())
 
     # The Hooks Through The Entry Script //
 

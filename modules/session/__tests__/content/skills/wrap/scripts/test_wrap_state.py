@@ -7,7 +7,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_PATH
 from lib.files.python_file import load_python_file
 from lib.sessions.values import SESSION_ID_VARIABLE, set_value
 
@@ -26,7 +26,7 @@ class WrapStateTest(kit.WrapTestCase):
         other = self.root / "other"
         expected = [write(self.work / "a.txt"), write(self.work / PROJECT_MODULE_FOLDER_NAME / "log.md"), write(other / "b.txt")]
         write(self.work / ".hidden" / "c.txt")
-        write(self.work / "wired" / WIRING_LOG_FILE_NAME)
+        write(self.work / "wired" / WIRING_LOG_PATH)
         write(self.work / "wired" / "d.txt")
         (self.work / "linked").symlink_to(other)
         code, out, _error = self.run_script(wrap_state, ["--folder", str(other)])

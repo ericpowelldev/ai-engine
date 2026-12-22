@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, List, Tuple
 
+from baseline.features.wired_folder.places import places_of
 from lib.files.python_file import load_python_file
 from lib.forms.status_line_part import STATUS_LINE_PART, status_line_part_problem
 
@@ -44,6 +45,8 @@ MODULE_FOLDER = Path(__file__).resolve().parents[3]
 CONNECTORS = load_python_file(MODULE_FOLDER / "features" / "tables" / "wiring" / "shared" / "connectors.py", "example_swap_organizer_tables_test")
 MODULE_KEY = "swap-organizer-0123456789"
 
+TABLES_PATH = places_of(Path('/profile'), Path('/engine'), {MODULE_KEY: MODULE_FOLDER}).wired_module_file(MODULE_KEY, CONNECTORS.TABLES_FILE_NAME)
+
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -52,7 +55,7 @@ def test_context() -> SimpleNamespace:
     return SimpleNamespace(
         module_key=MODULE_KEY,
         module_folder=str(MODULE_FOLDER),
-        places=SimpleNamespace(engine_root=Path("/engine")),
+        places=places_of(Path("/profile"), Path("/engine"), {MODULE_KEY: MODULE_FOLDER}),
         handoffs=RecordingHandoffs(),
         writer=RecordingWriter(Path("/wired")),
     )
@@ -76,14 +79,14 @@ class ConnectorsTest(unittest.TestCase):
         CONNECTORS.hand_tables_status_part(context)
         command = context.handoffs.handed[0][1]["command"]
         self.assertIn(CONNECTORS.TABLES_SCRIPT, command)
-        self.assertIn(str(context.writer.wired_folder / MODULE_KEY / CONNECTORS.TABLES_FILE_NAME), command)
+        self.assertIn(str(context.writer.wired_folder / TABLES_PATH), command)
 
-    def test_the_write_connector_writes_the_tables_file_under_the_modules_key(self) -> None:
+    def test_the_write_connector_writes_the_tables_file_in_the_modules_folder(self) -> None:
         context = test_context()
         for connector in CONNECTORS.WRITE:
             connector(context)
-        self.assertEqual(list(context.writer.files), [f"{MODULE_KEY}/{CONNECTORS.TABLES_FILE_NAME}"])
-        written = json.loads(context.writer.files[f"{MODULE_KEY}/{CONNECTORS.TABLES_FILE_NAME}"])
+        self.assertEqual(list(context.writer.files), [TABLES_PATH])
+        written = json.loads(context.writer.files[TABLES_PATH])
         self.assertEqual(written, {"tables": CONNECTORS.TABLES})
 
 

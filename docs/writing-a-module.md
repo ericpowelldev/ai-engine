@@ -80,13 +80,14 @@ READ = [read_status_parts]
 
 ### A module's own files in the wired folder
 
-What no form carries, a module writes into the wired folder itself. A folder named by the module key keeps the files of two modules apart, even when their folders share a final name:
+What no form carries, a module writes into the wired folder itself, in its own folder there (`wiring.md`, *The wired folder*), which keeps the files of two modules apart:
 
 ```python
-context.writer.write(f"{context.module_key}/catalogue.json", text)
+path = context.places.wired_module_file(context.module_key, "catalogue.json")
+context.writer.write(path, text)
 ```
 
-A script of the module then finds that file in the session's wired folder, under the key that `script_module_key` gives (`modules.md`).
+A script of the module then finds that file in the folder that `script_wired_module_folder` gives (`modules.md`).
 
 ## 5. Write its documents
 

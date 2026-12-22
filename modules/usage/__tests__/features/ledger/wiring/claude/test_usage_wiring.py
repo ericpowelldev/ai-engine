@@ -17,7 +17,7 @@ from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME
 from baseline.features.modules.declaration import FEATURES_FOLDER_NAME
 from baseline.features.modules.module_code import import_module_file
-from lib.names.names import path_key
+from lib.names.names import path_key, path_words
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -39,7 +39,7 @@ TIMEOUT_SECONDS = 30
 # VARIABLES ---------------------------------------------------------------- #
 
 USAGE_HOOKS = wiring_file(MODULE_FOLDER, FEATURE, BRAND, "usage_hooks")
-USAGE_HOOKS_SETTINGS_PATH = import_module_file(MODULE_FOLDER / FEATURES_FOLDER_NAME / FEATURE / "usage_settings.py").settings_path(MODULE_KEY)
+USAGE_HOOKS_SETTINGS_PATH = f"engine/modules/{path_words(MODULE_FOLDER)}/{import_module_file(MODULE_FOLDER / FEATURES_FOLDER_NAME / FEATURE / "usage_settings.py").SETTINGS_FILE_NAME}"
 
 # HELPERS ---------------------------------------------------------------- #
 

@@ -24,6 +24,7 @@ Terms the engine's documents use in one sense each.
 - **load**: a text that the agent carries, whose size is measured where it is written.
 - **load order**: the ordered list of modules that load, with their options.
 - **module key**: the key made from the path of a module's folder. A **project key** is made the same way from a project's folder.
+- **module name**: a module's name in a wired folder, taken from the module's folder and not from the `name` of its `module.json`: the word part of its key, or the whole key when that part is empty or another loaded module has it.
 - **option**: a value that a module declares, with its default, in `module.json`. A **setting** is an option's value in effect once the chain is merged.
 - **phase**: one of hand, read, write, and last, the four steps in which connectors run.
 - **process folder**: the recommended single folder of an architect's own `profiles/` and `modules/`.

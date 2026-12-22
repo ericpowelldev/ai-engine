@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from baseline.features.wired_folder.places import find_module_file
 from lib.files.files import write_whole
 from lib.options.number_checks import is_number
 from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
@@ -173,7 +174,7 @@ def watch_until_idle(settings: Dict[str, Any], reader, transcript: Path, files: 
 
 def watch_session(session_id: str, transcript: str, wired_folder: Path, module_key: str, clock: Clock) -> Optional[str]:
     """Become the session's newest watcher and watch the session, with the settings of the module in the wired folder. Give the wake message, or None when the settings, the session, the transcript, or the reader cannot be used."""
-    settings = read_watcher_settings(wired_folder, module_key, cold_wrap_settings.SETTINGS_FILE_NAME, cold_wrap_settings.OPTION_CHECKS)
+    settings = read_watcher_settings(find_module_file(wired_folder, module_key, cold_wrap_settings.SETTINGS_FILE_NAME), cold_wrap_settings.OPTION_CHECKS)
     files = state_files(settings[STATE_FOLDER_KEY], session_id) if settings else None
     if settings is None or files is None or not transcript:
         return None

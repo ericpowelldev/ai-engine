@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import write_json, write_text
-from baseline.file_names import KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.log import read_log
 
@@ -88,7 +88,7 @@ class DoctorPointsTest(test_case.DoctorTestCase):
         project = self.root / "project" / ".profile"
         write_json(project / PROFILE_FILE_NAME, {"name": "wedding"})
         wired = self.wire(str(project))
-        self.assertEqual(read_log(wired / WIRING_LOG_FILE_NAME).project_profile_folder, str(project))
+        self.assertEqual(read_log(wired / WIRING_LOG_PATH).project_profile_folder, str(project))
         self.assertTrue(doctor_points.wired_point(wired, str(self.profile), self.machine).holds)
         shutil.rmtree(project)
         point = doctor_points.wired_point(wired, str(self.profile), self.machine)

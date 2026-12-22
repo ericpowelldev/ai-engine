@@ -46,7 +46,7 @@ def skill(name: str, module: str, body: str, content_type: str = "skills", filet
 class LookupWiringTest(helpers.WiredGardenCase):
     def test_the_wiring_has_no_issue_and_places_the_definitions_file_by_the_module_key(self) -> None:
         self.assertEqual(self.result.issues.as_dicts(), [])
-        self.assertTrue((self.result.wired_folder / lookup.definitions_path(helpers.MODULE_KEY)).is_file())
+        self.assertTrue((self.result.wired_folder / f"{helpers.WIRED_MODULE}/{lookup.DEFINITIONS_FILE_NAME}").is_file())
 
 
 class AllDefinitionsTest(unittest.TestCase):

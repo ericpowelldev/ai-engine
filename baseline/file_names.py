@@ -23,11 +23,14 @@ STATE_FOLDER_NAME = "state"
 MODULE_DATA_FOLDER_NAME = "modules"
 PROJECTS_FOLDER_NAME = "projects"
 
-# What the wiring leaves in a wired folder
-IGNORE_FILE_NAME = ".gitignore"
-LAUNCH_FACTS_FILE_NAME = "launch-facts.json"
-PLACES_FILE_NAME = "places.json"
-WIRING_LOG_FILE_NAME = "wiring-log.json"
+# The folder of the engine's own files in a wired folder, and the folder of the document copies in it
+WIRED_ENGINE_FOLDER_NAME = "engine"
+COPIES_FOLDER_NAME = "documents"
+
+# The files that the wiring leaves there, as paths from the wired folder
+LAUNCH_FACTS_PATH = f"{WIRED_ENGINE_FOLDER_NAME}/launch-facts.json"
+PLACES_PATH = f"{WIRED_ENGINE_FOLDER_NAME}/places.json"
+WIRING_LOG_PATH = f"{WIRED_ENGINE_FOLDER_NAME}/wiring-log.json"
 
 # A project's own profile and module
 PROJECT_PROFILE_FOLDER_NAME = ".profile"

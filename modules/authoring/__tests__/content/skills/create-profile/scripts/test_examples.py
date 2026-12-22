@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 from baseline.__tests__.engine_test_helpers import files_under, write_json, write_text
-from baseline.file_names import MODULE_FILE_NAME, PLACES_FILE_NAME
+from baseline.file_names import MODULE_FILE_NAME, PLACES_PATH
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
@@ -113,7 +113,7 @@ class ExamplesScriptTest(unittest.TestCase):
         write_module(engine_module)
         wired = self.root / "wired"
         places = places_of(self.root / "profile", engine, {path_key(self.module): self.module, path_key(engine_module): engine_module})
-        write_text(wired / PLACES_FILE_NAME, render_json_object(places.to_dict()))
+        write_text(wired / PLACES_PATH, render_json_object(places.to_dict()))
         code, output, errors = self.run_script("list", environ={WIRED_FOLDER_VARIABLE: str(wired)})
         self.assertEqual(code, 0, errors)
         self.assertEqual(len(output.splitlines()), 3)

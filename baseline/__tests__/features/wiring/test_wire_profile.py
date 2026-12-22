@@ -15,22 +15,19 @@ from typing import Optional
 from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import files_under, write_json, write_stock_profile
-from baseline.features.wiring.wire_profile import IGNORE_ALL_TEXT, WireProfileResult, wire_profile
+from baseline.features.wiring.wire_profile import WireProfileResult, wire_profile
 from baseline.file_names import (
     ENGINE_VERSION_FILE_NAME,
-    IGNORE_FILE_NAME,
-    LAUNCH_FACTS_FILE_NAME,
+    LAUNCH_FACTS_PATH,
+    PLACES_PATH,
     LOAD_ORDER_FILE_NAME,
-    LOCAL_FOLDER_NAME,
     PROFILE_FILE_NAME,
-    WIRING_LOG_FILE_NAME,
+    WIRING_LOG_PATH,
 )
-from baseline.features.issues.issues import Issues
 from baseline.features.launching.launch_facts import read_launch_facts
 from baseline.features.wired_folder.location import wired_folder_of
 from baseline.features.wired_folder.log import read_log
 from baseline.features.wired_folder.places import read_places
-from baseline.features.wired_folder.unwire import unwire_folder
 from baseline.features.wired_folder.writer import ACTION_REMOVE, PART_ALWAYS_ON, PART_BODY
 from lib.names.names import path_key
 
@@ -95,7 +92,7 @@ class WireProfileTest(unittest.TestCase):
         self.assertEqual(result.wired_folder, folder)
         self.assertEqual(
             files_under(folder),
-            sorted([IGNORE_FILE_NAME, "ALWAYS.txt", "skills/close-till.txt", "skills/bread.txt", "pointers.txt", "loads.json", "places.json", LAUNCH_FACTS_FILE_NAME, WIRING_LOG_FILE_NAME]),
+            sorted(["ALWAYS.txt", "skills/close-till.txt", "skills/bread.txt", "pointers.txt", "loads.json", PLACES_PATH, LAUNCH_FACTS_PATH, WIRING_LOG_PATH]),
         )
         always_on = (folder / "ALWAYS.txt").read_text(encoding="utf-8")
         self.assertIn(SHOP_NAME, always_on)
@@ -106,13 +103,13 @@ class WireProfileTest(unittest.TestCase):
         places = read_places(folder)
         self.assertEqual((places.profile_folder, places.project_profile_folder), (str(self.profile), None))
         self.assertEqual(list(places.module_folders), [self.baseline_key, self.brand_writer_key, self.kitchen_key])
-        log = read_log(folder / WIRING_LOG_FILE_NAME)
+        log = read_log(folder / WIRING_LOG_PATH)
         self.assertEqual((log.brand, log.profile, log.project_profile), (BRAND, "bakery", None))
         self.assertIn("skills/close-till.txt", log.file_paths())
 
     def test_the_launch_facts_are_returned_and_written_for_the_brand(self) -> None:
         result = self.wire()
-        facts, problem = read_launch_facts(json.loads((self.wired_folder() / LAUNCH_FACTS_FILE_NAME).read_text(encoding="utf-8")))
+        facts, problem = read_launch_facts(json.loads((self.wired_folder() / LAUNCH_FACTS_PATH).read_text(encoding="utf-8")))
         self.assertIsNone(problem)
         self.assertEqual(facts, result.launch_facts)
         self.assertTrue(result.launch_facts.program)
@@ -144,7 +141,7 @@ class WireProfileTest(unittest.TestCase):
         self.assertEqual(result.wired_folder, folder)
         self.assertIn("triggered by: architect", (folder / "skills" / "open-shop.txt").read_text(encoding="utf-8"))
         self.assertEqual(read_places(folder).project_profile_folder, str(self.project / ".profile"))
-        self.assertEqual(read_log(folder / WIRING_LOG_FILE_NAME).project_profile, "shop")
+        self.assertEqual(read_log(folder / WIRING_LOG_PATH).project_profile, "shop")
         self.assertFalse(self.wired_folder().exists())
         self.assertEqual(files_under(self.project), before)
 
@@ -182,8 +179,8 @@ class WireProfileTest(unittest.TestCase):
     def test_a_brand_that_no_module_wires_gets_no_launch_facts(self) -> None:
         result = self.wire(brand="brandy")
         self.assertIsNone(result.launch_facts)
-        self.assertFalse((result.wired_folder / LAUNCH_FACTS_FILE_NAME).exists())
-        self.assertTrue((result.wired_folder / "places.json").is_file())
+        self.assertFalse((result.wired_folder / LAUNCH_FACTS_PATH).exists())
+        self.assertTrue((result.wired_folder / PLACES_PATH).is_file())
 
     def test_a_name_that_is_no_brand_is_refused(self) -> None:
         for brand in ("shared", "../x"):
@@ -198,7 +195,7 @@ class WireProfileTest(unittest.TestCase):
         write_json(self.project / ".profile" / PROFILE_FILE_NAME, {"name": "Two Words"})
         result = self.wire(project=self.project / ".profile")
         self.assertEqual(result.wired_folder, self.wired_folder(self.project / ".profile"))
-        self.assertTrue((result.wired_folder / WIRING_LOG_FILE_NAME).is_file())
+        self.assertTrue((result.wired_folder / WIRING_LOG_PATH).is_file())
         self.assertFalse((self.root / "profiles" / "outside").exists())
 
     def test_two_projects_whose_profiles_share_a_name_get_two_wired_folders_with_no_issue(self) -> None:
@@ -209,18 +206,8 @@ class WireProfileTest(unittest.TestCase):
         self.assert_no_issue(first)
         self.assert_no_issue(second)
         self.assertNotEqual(first.wired_folder, second.wired_folder)
-        self.assertEqual(read_log(first.wired_folder / WIRING_LOG_FILE_NAME).project_profile_folder, str(self.project / ".profile"))
-        self.assertEqual(read_log(second.wired_folder / WIRING_LOG_FILE_NAME).project_profile_folder, str(other))
-
-    def test_each_wired_folder_holds_an_ignore_file_of_everything_that_unwiring_removes(self) -> None:
-        own = self.wire().wired_folder
-        project = self.wire(project=self.project / ".profile").wired_folder
-        for folder in (own, project):
-            text = (folder / IGNORE_FILE_NAME).read_text(encoding="utf-8")
-            self.assertIn(IGNORE_ALL_TEXT.strip(), text.splitlines())
-            self.assertIn(IGNORE_FILE_NAME, read_log(folder / WIRING_LOG_FILE_NAME).file_paths())
-        unwire_folder(own / WIRING_LOG_FILE_NAME, self.profile / LOCAL_FOLDER_NAME, Issues(), [])
-        self.assertFalse((own / IGNORE_FILE_NAME).exists())
+        self.assertEqual(read_log(first.wired_folder / WIRING_LOG_PATH).project_profile_folder, str(self.project / ".profile"))
+        self.assertEqual(read_log(second.wired_folder / WIRING_LOG_PATH).project_profile_folder, str(other))
 
 
 if __name__ == "__main__":

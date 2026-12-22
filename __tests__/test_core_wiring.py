@@ -25,14 +25,14 @@ from baseline.file_names import (
     LOAD_ORDER_FILE_NAME,
     LOCAL_FOLDER_NAME,
     MODULES_FOLDER_NAME,
-    PLACES_FILE_NAME,
+    PLACES_PATH,
     PROFILE_FILE_NAME,
     PROFILES_FOLDER_NAME,
     PROJECT_PROFILE_FOLDER_NAME,
     PROJECTS_FOLDER_NAME,
     TEMPLATES_FOLDER_NAME,
     WIRED_FOLDER_NAME,
-    WIRING_LOG_FILE_NAME,
+    WIRING_LOG_PATH,
 )
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.launchers import path_lines
@@ -162,7 +162,7 @@ class CoreWiringTest(unittest.TestCase):
         cls.wired_folder = wired_folder_of(cls.profile, BRAND)
         cls.wired_files = files_under(cls.wired_folder)
         cls.wired_texts = {path: (cls.wired_folder / path).read_text(encoding="utf-8") for path in cls.wired_files}
-        cls.log = read_log(cls.wired_folder / WIRING_LOG_FILE_NAME)
+        cls.log = read_log(cls.wired_folder / WIRING_LOG_PATH)
         cls.places = read_places(cls.wired_folder)
 
         cls.launched = cls.launch(cls.base, "launched.json")
@@ -196,7 +196,7 @@ class CoreWiringTest(unittest.TestCase):
         self.assertIsNotNone(self.log)
         self.assertEqual([], self.log.issues)
         self.assertEqual((BRAND, PROFILE_NAME, None), (self.log.brand, self.log.profile, self.log.project_profile))
-        self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_FILE_NAME}, set(self.wired_files))
+        self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_PATH}, set(self.wired_files))
 
     def test_the_skill_is_written_and_named_by_its_start_call_in_the_texts(self) -> None:
         start_call = SKILL_REFERENCES.SLASH_NAME.format(name=SKILL_NAME)
@@ -220,7 +220,7 @@ class CoreWiringTest(unittest.TestCase):
         self.assertEqual("open", settings["env"]["KITCHEN"])
 
     def test_the_places_file_names_the_profile_the_engine_and_each_module(self) -> None:
-        self.assertIn(PLACES_FILE_NAME, self.wired_files)
+        self.assertIn(PLACES_PATH, self.wired_files)
         self.assertEqual((str(self.profile), str(self.engine)), (self.places.profile_folder, self.places.engine_root))
         loaded = resolve_profile_folder(str(self.profile), None, str(self.engine), str(self.home), Issues(), environ={}).modules
         self.assertEqual({module.key: module.folder for module in loaded}, self.places.module_folders)

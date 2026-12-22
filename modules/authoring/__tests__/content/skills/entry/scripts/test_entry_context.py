@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, module_text_of, write_json, write_stock_profile, write_text
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULES_FOLDER_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, LOAD_ORDER_FILE_NAME, MODULES_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
@@ -61,7 +61,7 @@ class EntryContextTest(unittest.TestCase):
         write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery"})
         write_json(self.profile / LOAD_ORDER_FILE_NAME, {"modules": [{"path": str(folder)} for folder in folders.values()]})
         self.wired = self.root / "wired"
-        write_text(self.wired / PLACES_FILE_NAME, render_json_object(places_of(self.profile, self.engine, {path_key(folder): folder for folder in folders.values()}).to_dict()))
+        write_text(self.wired / PLACES_PATH, render_json_object(places_of(self.profile, self.engine, {path_key(folder): folder for folder in folders.values()}).to_dict()))
         self.handler_text = module_text_of(folders[HANDLER])
         self.bringer_text = module_text_of(folders[BRINGER])
         self.environ = {"HOME": str(home), WIRED_FOLDER_VARIABLE: str(self.wired)}

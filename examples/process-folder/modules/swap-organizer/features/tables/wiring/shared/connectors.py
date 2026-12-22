@@ -18,8 +18,8 @@ TABLES = ["beans", "greens", "herbs", "tomatoes"]
 
 
 def tables_file_path(context) -> str:
-    """Give the path of the tables file in the wired folder, under the folder named for this module's entry."""
-    return f"{context.module_key}/{TABLES_FILE_NAME}"
+    """Give the path of the tables file in the wired folder, in this module's folder there."""
+    return context.places.wired_module_file(context.module_key, TABLES_FILE_NAME)
 
 
 # CORE - HAND PHASE ---------------------------------------------------------------- #

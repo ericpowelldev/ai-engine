@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from baseline.features.wiring.wire_profile import wire_profile
-from baseline.file_names import WIRING_LOG_FILE_NAME, stock_profile_folder_of
+from baseline.file_names import WIRING_LOG_PATH, stock_profile_folder_of
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.launchers import BRAND_KEY, LAUNCHERS_KEY, PROFILE_KEY, load_record
 from baseline.features.launching.machine import bin_folder_of
@@ -165,7 +165,7 @@ def launchers_point(engine_root: str, profile_folder: str, brands: Sequence[str]
 def wired_point(folder: Path, profile_folder: str, machine: DoctorMachine) -> Point:
     """Check one wired folder of the profile by a dry run of its wiring, with the project's profile that its log names."""
     brand = folder.name
-    log = read_log(folder / WIRING_LOG_FILE_NAME)
+    log = read_log(folder / WIRING_LOG_PATH)
     project_folder = log.project_profile_folder if log is not None else None
     name = wired_point_name(brand, project_folder)
     if project_folder and not os.path.isdir(project_folder):
@@ -179,7 +179,7 @@ def unwired_brand_points(profile_folder: str, brands: Sequence[str]) -> List[Poi
     return [
         Point(wired_point_name(brand, None), False, f"the profile is not wired for the brand {brand}. Wire it with {wire_command(profile_folder, brand)}.")
         for brand in brands
-        if not (wired_folder_of(Path(profile_folder), brand) / WIRING_LOG_FILE_NAME).is_file()
+        if not (wired_folder_of(Path(profile_folder), brand) / WIRING_LOG_PATH).is_file()
     ]
 
 

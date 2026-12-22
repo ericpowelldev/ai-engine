@@ -14,7 +14,7 @@ from baseline.features.wiring.wire_profile import wire_profile
 from baseline.file_names import (
     ENGINE_ROOT,
     ENGINE_VERSION_FILE_NAME,
-    LAUNCH_FACTS_FILE_NAME,
+    LAUNCH_FACTS_PATH,
     LOAD_ORDER_FILE_NAME,
     PROFILE_FILE_NAME,
 )
@@ -58,7 +58,7 @@ class LaunchFactsTest(unittest.TestCase):
         self.assertIsNotNone(facts.desktop)
         self.assertEqual(facts.desktop.variable, facts.config_folder_variable)
         self.assertTrue(facts.desktop.app_label.strip())
-        written, problem = read_launch_facts(json.loads((result.wired_folder / LAUNCH_FACTS_FILE_NAME).read_text(encoding="utf-8")))
+        written, problem = read_launch_facts(json.loads((result.wired_folder / LAUNCH_FACTS_PATH).read_text(encoding="utf-8")))
         self.assertIsNone(problem)
         self.assertEqual(written, facts)
         self.assertTrue(str(result.wired_folder).startswith(str(self.profile)))

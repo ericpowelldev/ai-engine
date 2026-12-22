@@ -8,7 +8,7 @@
 
 ## The writer
 
-`Writer` of `baseline/features/wired_folder/writer.py` is the one way to write a wired file. A connector gets a `ConnectorWriter`, which writes in the name of its module and connector. Every write is kept in memory, and the last write of a path wins. When the run ends, `finish`:
+`Writer` of `baseline/features/wired_folder/writer.py` is the one way to write a wired file. A connector gets a `ConnectorWriter`, which writes in the name of its module and connector, and can give a value of plain JSON data that the log keeps with the file. Every write is kept in memory, and the last write of a path wins. When the run ends, `finish`:
 
 1. reports each file that belongs to the architect and each path that two writers wrote.
 2. writes the wiring's log, listing this run's files with every other file of the previous log, so a run that stops part of the way leaves a log of every file on disk.
@@ -18,7 +18,7 @@
 
 A dry run writes nothing, not even a log, and still lists every change: `create`, `update`, or `remove`, with its path.
 
-The places file and the launch facts go through the same writer, logged under the module name `baseline`. The writer writes the wiring's log itself, and the log lists no entry for itself.
+The places file (`places_of` and `write_places` of `baseline/features/wired_folder/places.py`) and the launch facts go through the same writer, logged under the module name `baseline`. The writer writes the wiring's log itself, and the log lists no entry for itself.
 
 ### The rules that protect
 
@@ -27,7 +27,7 @@ The places file and the launch facts go through the same writer, logged under th
 
 ### The mark
 
-`baseline/features/wired_folder/mark.py` adds the mark: a sentence that starts with `MARK_OPENING`, names the module and the connector, and asks that the file not be edited. It is a `#` comment in a file whose suffix is in `HASH_COMMENT_SUFFIXES` or whose name is in `HASH_COMMENT_NAMES`, and an HTML comment in a file whose suffix is in `HTML_COMMENT_SUFFIXES`. It goes first, after a `#!` line, or after the frontmatter of a markdown file. A file of another format gets no mark. `has_mark` tells whether a text carries it.
+`baseline/features/wired_folder/mark.py` adds the mark: a sentence that starts with `MARK_OPENING`, names the module and the connector, and asks that the file not be edited. It is a `#` comment in a file whose suffix is in `HASH_COMMENT_SUFFIXES`, and an HTML comment in a file whose suffix is in `HTML_COMMENT_SUFFIXES`. It goes first, after a `#!` line, or after the frontmatter of a markdown file. A file of another format gets no mark. `has_mark` tells whether a text carries it.
 
 ### Measured loads
 
@@ -45,7 +45,7 @@ A claim out of its form is a wiring issue and claims nothing. The reported chang
 
 ## The wiring's log
 
-`baseline/features/wired_folder/log.py` reads and writes the wiring's log (`WIRING_LOG_FILE_NAME` of `baseline/file_names.py`), at the root of each wired folder:
+`baseline/features/wired_folder/log.py` reads and writes the wiring's log (`WIRING_LOG_PATH` of `baseline/file_names.py`), in the folder `engine/` of each wired folder:
 
 ```json
 {
@@ -53,7 +53,7 @@ A claim out of its form is a wiring issue and claims nothing. The reported chang
   "profile": "<launched profile's name>",
   "project_profile": "<project's profile's name, or null>",
   "project_profile_folder": "<project's profile's folder, or null>",
-  "files": [{"path": "<path>", "module": "<module key>", "connector": "<connector>", "sha256": "<fingerprint of the text written>"}],
+  "files": [{"path": "<path>", "module": "<module key>", "connector": "<connector>", "sha256": "<fingerprint of the text written>", "value": "<the value kept with the file, when it has one>"}],
   "issues": [{"source": "<source>", "message": "<message>"}],
   "unapplied_amendments": ["<file>: the part <part> of <target>"]
 }

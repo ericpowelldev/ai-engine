@@ -12,7 +12,7 @@ from lib.documents.copies import DocumentCopy, point_to_copies, write_copies
 from lib.options.settings_file import OptionCheck, read_options
 from lib.sessions.flow import DEFAULT_FLOW_OPTION, FLOWS_CONTENT_TYPE
 
-from ...flow_settings import render_flow_settings, settings_path
+from ...flow_settings import SETTINGS_FILE_NAME, render_flow_settings
 from ...validate import END_DOCUMENT, START_DOCUMENT
 from .flow_skills import document_source, flow_skill_name, flows_in_name_order
 
@@ -38,7 +38,7 @@ def checked_default_flow(context, known_flows: Collection[str]) -> str:
 
 def point_to_flow_documents(text: str, facts, _issues) -> str:
     """Write each pointer to a background document of a flow as the path of its copy."""
-    return point_to_copies(text, facts.folder, facts.context.content.get(FLOWS_CONTENT_TYPE, ()), FLOWS_CONTENT_TYPE, facts.context.wired_folder)
+    return point_to_copies(text, facts.folder, facts.context, FLOWS_CONTENT_TYPE)
 
 
 # CORE - WRITE CONNECTORS ---------------------------------------------------------------- #
@@ -53,4 +53,4 @@ def write_flow_settings(context) -> None:
     """Write the settings file with the checked default flow, while at least one flow is routed."""
     flows = [entry.name for entry in flows_in_name_order(context.content)]
     if flows:
-        context.writer.write(settings_path(context.module_key), render_flow_settings(checked_default_flow(context, flows)))
+        context.writer.write(context.places.wired_module_file(context.module_key, SETTINGS_FILE_NAME), render_flow_settings(checked_default_flow(context, flows)))

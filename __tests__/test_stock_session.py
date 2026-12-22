@@ -34,7 +34,7 @@ from baseline.file_names import (
     PROJECTS_FOLDER_NAME,
     TEMPLATES_FOLDER_NAME,
     WIRED_FOLDER_NAME,
-    WIRING_LOG_FILE_NAME,
+    WIRING_LOG_PATH,
 )
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE
@@ -299,19 +299,20 @@ class StockSessionTest(unittest.TestCase):
         """Read what the launch in the project wrote: its files, log, places, settings, loads, and the profile as resolved."""
         cls.wired_files = files_under(cls.wired_folder)
         cls.wired_documents = {relative: (cls.wired_folder / relative).read_text(encoding="utf-8") for relative in cls.wired_files if relative.endswith(".md")}
-        cls.log = read_log(cls.wired_folder / WIRING_LOG_FILE_NAME)
-        cls.alone_log = read_log(cls.alone_folder / WIRING_LOG_FILE_NAME)
+        cls.log = read_log(cls.wired_folder / WIRING_LOG_PATH)
+        cls.alone_log = read_log(cls.alone_folder / WIRING_LOG_PATH)
         cls.places = read_places(cls.wired_folder)
         cls.settings = json.loads((cls.wired_folder / FILES["settings_file"].SETTINGS_FILE).read_text(encoding="utf-8"))
         cls.resolved = resolve_profile_folder(str(cls.profile), str(cls.project_profile), str(cls.engine), str(cls.home), Issues(), environ={})
         cls.wrap_text = cls.wired_documents[SKILL_FILES.SKILL_PATH.format(name="wrap")]
         cls.cold_wrap_text = cls.wired_documents[SKILL_FILES.SKILL_PATH.format(name="cold-wrap")]
-        cls.loads = LOADS_FILE.read_loads(cls.wired_folder, CONTENT_KEY)["loads"]
-        cls.pieces = read_patterns(cls.wired_folder / FILES["loading_files"].guard_file_path(CONTENT_KEY))
-        cls.report_parts = json.loads((cls.wired_folder / REPORT_PARTS_FILE.parts_file_path(SESSION_KEY)).read_text(encoding="utf-8"))["parts"]
-        cls.status_parts = json.loads((cls.wired_folder / STATUS_PARTS_FILE.parts_file_path(STATUS_LINE_KEY)).read_text(encoding="utf-8"))
+        content_folder = cls.places.wired_module_folder(CONTENT_KEY)
+        cls.loads = LOADS_FILE.read_loads(cls.wired_folder / content_folder / LOADS_FILE.LOADS_FILE_NAME)["loads"]
+        cls.pieces = read_patterns(cls.wired_folder / content_folder / FILES["loading_files"].GUARD_FILE_NAME)
+        cls.report_parts = json.loads((cls.wired_folder / cls.places.wired_module_file(SESSION_KEY, REPORT_PARTS_FILE.PARTS_FILE_NAME)).read_text(encoding="utf-8"))["parts"]
+        cls.status_parts = json.loads((cls.wired_folder / cls.places.wired_module_file(STATUS_LINE_KEY, STATUS_PARTS_FILE.PARTS_FILE_NAME)).read_text(encoding="utf-8"))
         cls.pointers = {name: (cls.wired_folder / SKILL_FILES.RULE_PATH.format(name=name)).read_text(encoding="utf-8") for name in cls.pieces}
-        prompt_line = FILES["loading_files"].prompt_line_path(CONTENT_KEY)
+        prompt_line = f"{content_folder}/{FILES['loading_files'].PROMPT_LINE_FILE_NAME}"
         cls.prompt_lines = [(folder / prompt_line).read_text(encoding="utf-8") for folder in (cls.wired_folder, cls.alone_folder)]
 
     @classmethod
@@ -377,6 +378,10 @@ class StockSessionTest(unittest.TestCase):
             edit_after=edit_after,
         )
 
+    def bash_patterns(self) -> List[str]:
+        """Give the pattern of each Bash allow rule of the settings file."""
+        return [rule[len("Bash(") : -1] for rule in self.settings["permissions"]["allow"] if rule.startswith("Bash(")]
+
     # Tests: Wiring //
 
     def test_the_profile_is_created_and_launched_in_the_project_and_alone(self) -> None:
@@ -393,7 +398,7 @@ class StockSessionTest(unittest.TestCase):
         stock = sorted(path.name for path in STOCK_MODULES_FOLDER.iterdir() if path.is_dir())
         self.assertEqual(stock, sorted(set(folders + skipped) - {FIXTURE_MODULE.name}))
         self.assertEqual(sorted(module.key for module in self.resolved.modules), sorted(self.places.module_folders))
-        self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_FILE_NAME}, set(self.wired_files))
+        self.assertEqual(set(self.log.file_paths()) | {WIRING_LOG_PATH}, set(self.wired_files))
 
     def test_the_wired_folder_holds_every_skill_and_the_always_on_file_with_its_pieces(self) -> None:
         names = [
@@ -446,19 +451,19 @@ class StockSessionTest(unittest.TestCase):
     def test_every_script_line_of_the_wired_content_is_allowed_to_run_alone_and_with_arguments(self) -> None:
         prefix = f"{shlex.quote(sys.executable)} {shlex.quote(str(self.entry_script))} run {WIRED_OPTION} {shlex.quote(str(self.wired_folder))} "
         start = re.compile(re.escape(prefix) + r"(\S+) ([\w./-]+)")
-        allowed = set(self.settings["permissions"]["allow"])
         lines = set()
         for relative, text in self.wired_documents.items():
             found = [prefix + " ".join(match.groups()) for match in start.finditer(text)]
             self.assertEqual(text.count(f"{shlex.quote(str(self.entry_script))} run "), len(found), relative)
             lines.update(found)
         self.assertTrue(lines)
+        patterns = self.bash_patterns()
         for line in lines:
-            self.assertIn(f"Bash({line})", allowed)
-            self.assertIn(f"Bash({line} *)", allowed)
+            for run in (line, f"{line} argument"):
+                self.assertTrue(any(allow_pattern_matches(pattern, run) for pattern in patterns), run)
 
     def test_every_shell_command_line_of_the_wired_content_is_matched_by_an_allow_rule(self) -> None:
-        patterns = [rule[len("Bash(") : -1] for rule in self.settings["permissions"]["allow"] if rule.startswith("Bash(")]
+        patterns = self.bash_patterns()
         found = 0
         for relative, text in self.wired_documents.items():
             for line in shell_command_lines(text):

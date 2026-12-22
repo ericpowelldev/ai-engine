@@ -10,6 +10,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set
 
+from baseline.file_names import WIRING_LOG_PATH
 from baseline.features.wired_folder.log import WiringLog, fingerprint
 from lib.files.files import TEMPORARY_PREFIX, TEMPORARY_SUFFIX
 
@@ -65,7 +66,7 @@ def _added_files(wired_folder: Path, subfolder: str, logged: Set[str]) -> List[s
     for folder, _names, files in os.walk(wired_folder / subfolder):
         for name in files:
             relative = (Path(folder) / name).relative_to(wired_folder).as_posix()
-            if relative not in logged and not _is_temporary(name):
+            if relative not in logged and relative != WIRING_LOG_PATH and not _is_temporary(name):
                 added.append(relative)
     return added
 

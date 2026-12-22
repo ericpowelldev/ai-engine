@@ -45,10 +45,12 @@ Each rule and each gotcha is one entry, named by its own `name`, unique within i
 
 | Activities | Handed as |
 |---|---|
-| An activity that is not always on, with an entry for the main session | A skill of the content-type `activities`: its `load_when` as the description, its entries in name order as the body, and its file patterns |
+| An activity that is not always on, with an entry for the main session | The skill `activity-<activity>` of the content-type `activities`: its `load_when` as the description, its entries in name order as the body, and its file patterns |
 | An always-on activity, with an entry for the main session | A piece of the always-on text of the content-type `activities`, at the option `place.activities` |
 | The always-on entries for workers | One part for a worker of the content-type `activities` |
 | The activities that are skills and have file patterns | A part for the orientation report, `predicted activities`, that runs the script `predict` at the start of a session |
+
+An amendment of an activity's skill and a `{{SKILL:activity-<activity>}}` link both name it `activity-<activity>`.
 
 When the entries of one activity come from several modules, the activity's `load_when` is the one of the last module in load order that states one, and its file patterns are those of the last that states any. That module brings the activity, so its place in the load order and its measured loads are the activity's.
 

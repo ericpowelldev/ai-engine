@@ -21,7 +21,7 @@ One watcher runs per session.
 
 ### The settings file
 
-What every watcher shares is in `lib/docs/watchers.md`. The settings file is `<module key>/hang-check.json` in the wired folder. Its keys are the options `hang_seconds`, `repeat_seconds`, and `give_up_seconds`, named in `features/hang_check/hang_settings.py`, and those that every watcher has.
+What every watcher shares is in `lib/docs/watchers.md`. The settings file is `hang-check.json` in the module's folder of the wired folder. Its keys are the options `hang_seconds`, `repeat_seconds`, and `give_up_seconds`, named in `features/hang_check/hang_settings.py`, and those that every watcher has.
 
 ### The neutral event
 

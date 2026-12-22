@@ -1,4 +1,4 @@
-"""What the engine's scripts share in reading their session: the places file of the session's wired folder, the session's state folder, the profile of the run, the script's own module folder and module key, and its module's settings in effect.
+"""What the engine's scripts share in reading their session: the places file of the session's wired folder, the session's state folder, the profile of the run, the script's own module folder, the module key that names its data folder, its module's folder in the wired folder, and its module's settings in effect.
 
 A script reads its own module's folder only through `script_module_folder`, and its key only through `script_module_key`: `engine.py run` sets the folder for each script it starts, so a module never finds itself by a name.
 """
@@ -79,8 +79,17 @@ def script_module_folder(environ: Mapping[str, str]) -> str:
 
 
 def script_module_key(environ: Mapping[str, str]) -> str:
-    """Give the module key of the module whose script runs, the key made from its folder's path that names its wired files and its data folder, raising ScriptSessionError when the script was not started through `engine.py run`."""
+    """Give the module key of the module whose script runs, the key made from its folder's path that names its data folder, raising ScriptSessionError when the script was not started through `engine.py run`."""
     return path_key(script_module_folder(environ))
+
+
+def script_wired_module_folder(environ: Mapping[str, str]) -> Path:
+    """Give the folder of the script's own module in the session's wired folder, raising ScriptSessionError when there is no wired folder or usable places file, or the places list no such module."""
+    places = session_places(environ)
+    try:
+        return Path(environ[WIRED_FOLDER_VARIABLE]) / places.wired_module_folder(script_module_key(environ))
+    except PlacesError as error:
+        raise ScriptSessionError(str(error)) from error
 
 
 def script_engine_root(environ: Mapping[str, str], given: Optional[str] = None) -> str:

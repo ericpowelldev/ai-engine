@@ -4,18 +4,20 @@
 
 import contextlib
 import io
-import json
 import shutil
 import unittest
 from pathlib import Path
 from typing import Tuple
 
+from baseline.__tests__.engine_test_helpers import write_text
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
 from baseline.file_names import LOAD_ORDER_FILE_NAME
 from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[4]
+CONTENT_MODULE = MODULE_FOLDER.parent / "content"
+FLOWS_MODULE = MODULE_FOLDER.parent / "flows"
 
 audit_session_case = import_module_file(MODULE_FOLDER / "__tests__" / "features" / "audits" / "audit_session_case.py")
 check = import_module_file(MODULE_FOLDER / "content" / "checks" / "names-in-step" / "scripts" / "check.py")
@@ -84,11 +86,36 @@ class NamesInStepTest(unittest.TestCase):
         written = self.handler / "content" / "notes" / "shop.json"
         self.assertEqual(self.run_check(written), (0, ""))
         load_order = self.session.root / "profiles" / audit_session_case.PROFILE_NAME / LOAD_ORDER_FILE_NAME
-        order = json.loads(load_order.read_text(encoding="utf-8"))
-        for entry in order["modules"]:
-            if entry["path"] == str(self.handler):
-                entry["options"] = {"features": {"notes": False}}
-        load_order.write_text(json.dumps(order), encoding="utf-8")
+        audit_session_case.switch_feature_off(load_order, self.handler, "notes")
+        self.assertEqual(self.run_check(written), (0, ""))
+
+    def test_a_removed_skill_of_a_flow_is_a_finding(self) -> None:
+        self.session = audit_session_case.make_audit_session(["notes-handler", "clean-module"], others=[FLOWS_MODULE])
+        self.addCleanup(self.session.temporary.cleanup)
+        handler = self.session.modules["notes-handler"]
+        flow = handler / "content" / "flows" / "swap"
+        for relative in ("README.md", "skills/set/README.md"):
+            write_text(flow / relative, "---\ndescription: Set out the tables.\n---\n\nSet them out.\n")
+        with (self.session.modules["clean-module"] / "content" / "skills" / "bake" / "README.md").open("a", encoding="utf-8") as readme:
+            readme.write("\nThen {{SKILL:swap-set}}.\n")
+        written = flow / "README.md"
+        self.assertEqual(self.run_check(written), (0, ""))
+        shutil.rmtree(flow / "skills" / "set")
+        code, errors = self.run_check(written)
+        self.assertEqual(code, check.FINDING_CODE, errors)
+        self.assertIn("swap-set: ", errors)
+
+    def test_an_activity_that_a_later_module_brings_is_not_removed(self) -> None:
+        self.session = audit_session_case.make_audit_session(["notes-handler", "clean-module"], others=[CONTENT_MODULE])
+        self.addCleanup(self.session.temporary.cleanup)
+        handler, other = self.session.modules["notes-handler"], self.session.modules["clean-module"]
+        activity = '{"name": "sowing", "load_when": "Load when sowing.", "rules": [{"name": "%s", "statement": "Sow."}]}'
+        written = handler / "content" / "activities" / "sowing.json"
+        write_text(written, activity % "sowing-space")
+        with (other / "content" / "skills" / "bake" / "README.md").open("a", encoding="utf-8") as readme:
+            readme.write("\nThen {{SKILL:activity-sowing}}.\n")
+        self.assertEqual(self.run_check(written), (0, ""))
+        write_text(other / "content" / "activities" / "sowing.json", activity % "sowing-water")
         self.assertEqual(self.run_check(written), (0, ""))
 
     def test_a_file_outside_content_or_outside_a_session_passes_and_records_nothing(self) -> None:

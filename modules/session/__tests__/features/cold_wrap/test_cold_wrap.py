@@ -8,8 +8,7 @@ import unittest
 from pathlib import Path
 
 from baseline.features.modules.module_code import import_module_file
-from baseline.__tests__.engine_test_helpers import FakeClock
-from lib.names.names import module_file_path
+from baseline.__tests__.engine_test_helpers import FakeClock, write_test_places
 from lib.options.settings_file import render_settings
 from lib.sessions import watching
 
@@ -24,6 +23,7 @@ cold_wrap_settings = import_module_file(COLD_WRAP_FOLDER / "cold_wrap_settings.p
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "cold_wrap"
 READER = FIXTURES / "reader.py"
 MODULE_KEY = "wrap-entry"
+WIRED_MODULE = f"engine/modules/{MODULE_KEY}"
 # The time of the latest entry of `wrote-a-file.jsonl`, and the time each watcher of a test starts at.
 LAST_ENTRY = 1020.0
 START = LAST_ENTRY + 40
@@ -43,13 +43,16 @@ class ColdWrapWatcherTest(unittest.TestCase):
         self.state, self.wired = root / "state", root / "wired"
         self.transcript = root / "transcripts" / f"{SESSION}.jsonl"
         self.transcript.parent.mkdir(parents=True)
+        write_test_places(self.wired, [MODULE_KEY])
+        write_test_places(self.wired, [MODULE_KEY])
+        write_test_places(self.wired, [MODULE_KEY])
         self.write_settings()
         self.clock = FakeClock(START)
 
     def write_settings(self, idle: float = IDLE) -> None:
         """Write the settings file that the wiring would write, pointing to the fixture reader."""
         values = {"give_up_seconds": GIVE_UP, "idle_seconds": idle, "state_folder": str(self.state), "transcript_reader": str(READER)}
-        path = self.wired / module_file_path(MODULE_KEY, cold_wrap_settings.SETTINGS_FILE_NAME)
+        path = self.wired / f"{WIRED_MODULE}/{cold_wrap_settings.SETTINGS_FILE_NAME}"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_settings(values), encoding="utf-8")
 
@@ -126,7 +129,7 @@ class ColdWrapWatcherTest(unittest.TestCase):
         self.use_transcript("wrote-a-file.jsonl")
         self.write_settings(idle=0)
         self.assertIsNone(self.watch())
-        (self.wired / module_file_path(MODULE_KEY, cold_wrap_settings.SETTINGS_FILE_NAME)).unlink()
+        (self.wired / f"{WIRED_MODULE}/{cold_wrap_settings.SETTINGS_FILE_NAME}").unlink()
         self.assertIsNone(self.watch())
         self.write_settings()
         self.assertIsNone(self.watch(session="../escape"))

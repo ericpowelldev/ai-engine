@@ -8,7 +8,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from lib.files.files import read_json_object
 
@@ -27,17 +27,23 @@ class WiringLog:
     issues: List[dict] = field(default_factory=list)
     unapplied_amendments: List[str] = field(default_factory=list)
 
-    def add_file(self, path: str, module: str, connector: str, sha256: str = "") -> None:
-        """Record a wired file with the fingerprint of its text when given, replacing an earlier record of the same path."""
+    def add_file(self, path: str, module: str, connector: str, sha256: str = "", value: Any = None) -> None:
+        """Record a wired file with the fingerprint of its text and a value of plain JSON data, each when given, replacing an earlier record of the same path."""
         self.drop_file(path)
         item = {"path": path, "module": module, "connector": connector}
         if sha256:
             item["sha256"] = sha256
+        if value is not None:
+            item["value"] = value
         self.files.append(item)
 
     def drop_file(self, path: str) -> None:
         """Remove the record of a wired file, when it has one."""
         self.files = [item for item in self.files if item["path"] != path]
+
+    def value_of(self, path: str) -> Any:
+        """Give the value kept with a wired file, or None when the file is not logged or has none."""
+        return next((item.get("value") for item in self.files if item["path"] == path), None)
 
     def file_paths(self) -> List[str]:
         """List the logged files' paths, relative to the wired folder."""

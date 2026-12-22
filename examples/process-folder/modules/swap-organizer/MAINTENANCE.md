@@ -6,7 +6,7 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 
 `__tests__/features/reminder/test_connectors.py` runs the connectors of the reminder on a test context: they hand the orientation part.
 
-`__tests__/features/tables/test_connectors.py` runs the connectors of the tables on a test context: they hand a status line part whose command runs the script `tables` on the written file, and write `tables.json` under the module's key.
+`__tests__/features/tables/test_connectors.py` runs the connectors of the tables on a test context: they hand a status line part whose command runs the script `tables` on the written file, and write `tables.json` in the module's folder of the wired folder.
 
 The engine's `__tests__/test_examples.py` proves that its flow, its amendment, its parts, and its file reach a wired folder.
 

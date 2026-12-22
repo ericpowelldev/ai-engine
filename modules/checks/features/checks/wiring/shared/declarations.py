@@ -7,12 +7,13 @@ from __future__ import annotations
 import json
 from typing import Iterable, Sequence, Tuple
 
+from baseline.file_names import WIRED_ENGINE_FOLDER_NAME
 from lib.documents.routing import FILETYPES_KEY
 from lib.patterns.file_patterns import pattern_expression
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-DECLARATION_PATH = "checks/{name}.json"
+DECLARATION_PATH = WIRED_ENGINE_FOLDER_NAME + "/checks/{name}.json"
 # Joins the values of `when` in the name of a declaration whose checks run at one event of a brand.
 WHEN_SEPARATOR = "-"
 

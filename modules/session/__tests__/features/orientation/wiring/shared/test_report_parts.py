@@ -26,7 +26,7 @@ from baseline.features.entry.script_output import USAGE_EXIT_CODE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import read_places
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, build_script_part, build_text_part, orientation_report_part_problem
-from lib.names.names import path_key
+from lib.names.names import path_key, path_words
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 from lib.sessions.values import SESSION_ID_VARIABLE
 
@@ -38,6 +38,7 @@ REPORT_FOLDER = MODULE_FOLDER / "features" / "orientation"
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "orientation" / "report-notes"
 MODULE_NAME = "session"
 MODULE_KEY = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 FIXTURE_NAME = "report-notes"
 BRAND = "brandx"
 SESSION_ID = "session-1"
@@ -83,7 +84,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(self.result.issues.as_dicts(), EXPECTED_ISSUES)
 
     def test_the_parts_file_lists_the_handed_parts_then_the_entry_documents_with_only_the_readme(self) -> None:
-        data = json.loads((self.result.wired_folder / PARTS_FILE.parts_file_path(MODULE_KEY)).read_text(encoding="utf-8"))
+        data = json.loads((self.result.wired_folder / f"{WIRED_MODULE}/{PARTS_FILE.PARTS_FILE_NAME}").read_text(encoding="utf-8"))
         self.assertEqual([part["name"] for part in data["parts"]], ["notes", "empty", "greeting", "broken", VALUES_PART_NAME, REPORT_PARTS.ENTRY_DOCUMENTS_PART_NAME])
         self.assertEqual(data["parts"][-1]["arguments"], [REPORT_PARTS.README_NAME])
         scripts = [part for part in data["parts"] if "script" in part]

@@ -8,9 +8,9 @@ import copy
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-from baseline.file_names import WIRING_LOG_FILE_NAME
+from baseline.file_names import WIRING_LOG_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.log import WiringLog, fingerprint, log_text, read_log
 from baseline.features.wired_folder.mark import add_mark, has_mark
@@ -89,9 +89,9 @@ class ConnectorWriter:
         """A copy of the log that the wired folder held before this run, or None, so that no connector changes the writer's own."""
         return copy.deepcopy(self._writer.previous_log)
 
-    def write(self, path: str, content: str, loads: StatedLoads = None) -> bool:
-        """Keep a file of the wired folder for the end of the run, giving True when its content differs from the disk."""
-        return self._writer.write(path, content, self._module, self._connector, loads)
+    def write(self, path: str, content: str, loads: StatedLoads = None, *, value: Any = None) -> bool:
+        """Keep a file of the wired folder for the end of the run, with a value of plain JSON data that the log keeps for it, giving True when its content differs from the disk."""
+        return self._writer.write(path, content, self._module, self._connector, loads, value=value)
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -182,7 +182,7 @@ class Writer:
         self._pending: Dict[str, _Pending] = {}
         self._collisions: List[str] = []
         self._users_files: Dict[str, None] = {}
-        self._previous = read_log(self.wired_folder / WIRING_LOG_FILE_NAME)
+        self._previous = read_log(self.wired_folder / WIRING_LOG_PATH)
         self._previous_paths = self._previous.file_paths() if self._previous else []
 
     @property
@@ -202,8 +202,8 @@ class Writer:
         """Keep the previous log's files of a module, or of one connector of it, as a run that could not wire them."""
         self.log.carry_forward(self._previous, module, connector)
 
-    def write(self, path: str, content: str, module: str, connector: str, loads: StatedLoads = None) -> bool:
-        """Keep one marked file, the last write of a path winning, and give True when it differs from the disk. Its loads are measured with it."""
+    def write(self, path: str, content: str, module: str, connector: str, loads: StatedLoads = None, *, value: Any = None) -> bool:
+        """Keep one marked file, the last write of a path winning, and give True when it differs from the disk. Its loads are measured with it, and the log keeps its value."""
         kept_loads = stated_loads(loads)
         target = self.resolve(path)
         relative = target.relative_to(self.wired_folder).as_posix()
@@ -215,7 +215,7 @@ class Writer:
             return False
         self._note_collision(relative, module, connector)
         self._pending[relative] = _Pending(text, module, connector, kept_loads)
-        self.log.add_file(relative, module, connector, fingerprint(text.encode("utf-8")))
+        self.log.add_file(relative, module, connector, fingerprint(text.encode("utf-8")), copy.deepcopy(value))
         return differs_from_disk(target, text)
 
     def kept_texts(self) -> Dict[str, str]:
@@ -333,6 +333,6 @@ class Writer:
     def _write_log(self, log: WiringLog, issues: Issues) -> None:
         """Write the log whole, or report the error that stopped it."""
         try:
-            write_whole(self.wired_folder / WIRING_LOG_FILE_NAME, log_text(log))
+            write_whole(self.wired_folder / WIRING_LOG_PATH, log_text(log))
         except (OSError, ValueError) as error:
             issues.add(SOURCE_NAME, f"the log was not written: {type(error).__name__}: {error}")

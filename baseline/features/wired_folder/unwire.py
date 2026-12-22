@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Optional
 
-from baseline.file_names import LOCAL_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.location import wired_folders_in
 from baseline.features.wired_folder.log import WiringLog, read_log
@@ -50,16 +50,16 @@ def _remove_log(log_path: Path, issues: Issues, removed: List[str]) -> bool:
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def unwire_folder(log_path: Path, stop_root: Path, issues: Issues, removed: List[str]) -> None:
+def unwire_folder(wired_folder: Path, stop_root: Path, issues: Issues, removed: List[str]) -> None:
     """Unwire one wired folder from its log: the files, then the log and the empty folders."""
+    log_path = wired_folder / WIRING_LOG_PATH
     log = read_log(log_path)
     if log is None:
         issues.add(SOURCE_NAME, f"{log_path} cannot be read and is left alone")
         return
-    folder = log_path.parent
-    _remove_logged_files(log, folder, issues, removed)
+    _remove_logged_files(log, wired_folder, issues, removed)
     if _remove_log(log_path, issues, removed):
-        remove_empty_parents(folder.resolve(), Path(stop_root).resolve())
+        remove_empty_parents(log_path.parent.resolve(), Path(stop_root).resolve())
 
 
 def unwire_wired_folders(profile_folder: Path, brand: Optional[str], issues: Issues) -> List[str]:
@@ -72,5 +72,5 @@ def unwire_wired_folders(profile_folder: Path, brand: Optional[str], issues: Iss
         issues.add(SOURCE_NAME, f"the search for logs under {stop_root} failed: {error}")
         return removed
     for folder in folders:
-        unwire_folder(folder / WIRING_LOG_FILE_NAME, stop_root, issues, removed)
+        unwire_folder(folder, stop_root, issues, removed)
     return removed

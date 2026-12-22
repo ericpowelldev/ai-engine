@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from baseline.file_names import WIRING_LOG_FILE_NAME
+from baseline.file_names import WIRING_LOG_PATH
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -32,6 +32,6 @@ def resolve_target(root: Path, path: str) -> Path:
     name = joined.name
     inside = parent == root or root in parent.parents
     target = parent / name
-    if name in NOT_A_FILE_NAMES or not inside or target == root / WIRING_LOG_FILE_NAME:
+    if name in NOT_A_FILE_NAMES or not inside or target == root / WIRING_LOG_PATH:
         raise OutsideWiredFolderError(f"{path!r} is not a file inside the wired folder")
     return target

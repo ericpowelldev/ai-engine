@@ -13,15 +13,13 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
 from baseline.features.issues.issues import module_text
-from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
-from baseline.features.entry.script_session import ScriptSessionError, script_module_key
+from baseline.features.entry.script_session import ScriptSessionError, script_wired_module_folder
 
-from ..loads_file import loads_path, read_loads
+from ..loads_file import LOADS_FILE_NAME, read_loads
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -92,18 +90,14 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     """Print the loads of the wired folder, and give the exit code."""
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
-    wired_folder = environ.get(WIRED_FOLDER_VARIABLE, "")
-    if not wired_folder:
-        say(SCRIPT_NAME, f"no wired folder: run the script in a session, where {WIRED_FOLDER_VARIABLE} is set")
-        return USAGE_EXIT_CODE
     try:
-        module_key = script_module_key(environ)
+        path = script_wired_module_folder(environ) / LOADS_FILE_NAME
     except ScriptSessionError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
-    data = read_loads(Path(wired_folder), module_key)
+    data = read_loads(path)
     if data is None:
-        say(SCRIPT_NAME, f"no readable {loads_path(module_key)} in the wired folder {wired_folder}")
+        say(SCRIPT_NAME, f"no readable {path}")
         return USAGE_EXIT_CODE
     for line in report_lines(data):
         print(line)

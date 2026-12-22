@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.file_names import WIRING_LOG_FILE_NAME
+from baseline.file_names import WIRING_LOG_PATH
 from baseline.features.wired_folder.target import OutsideWiredFolderError, resolve_target
 
 # CORE - TARGET TESTS ---------------------------------------------------------------- #
@@ -25,7 +25,7 @@ class ResolveTargetTest(unittest.TestCase):
         self.assertEqual(resolve_target(self.root, "a/b.txt"), self.root / "a" / "b.txt")
 
     def test_a_path_that_leads_outside_or_names_no_file_is_refused(self) -> None:
-        for path in ("../x", "a/../../x", "..", ".", "", "a/..", WIRING_LOG_FILE_NAME):
+        for path in ("../x", "a/../../x", "..", ".", "", "a/..", WIRING_LOG_PATH):
             with self.assertRaises(OutsideWiredFolderError, msg=path):
                 resolve_target(self.root, path)
 

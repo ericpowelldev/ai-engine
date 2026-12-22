@@ -12,7 +12,7 @@ from typing import Dict, List
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_brand, wire_temporary_profile, wiring_file
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.modules.module_code import import_module_file
-from lib.names.names import path_key
+from lib.names.names import path_key, path_words
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -21,6 +21,7 @@ FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "budgets" / "wiri
 BRAND = stock_brand()
 # The key that the engine keys this module by: the one made from its folder's path.
 MODULE_KEY = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 SOURCE = module_source(MODULE_FOLDER)
 
 # Settings under which the fixture's greeting, the description and body of `close-till`, and the body of `open-till` are over their limits less the headroom, and `open-till` is exempt.
@@ -36,7 +37,7 @@ SETTINGS = {
 
 FIXTURE = import_module_file(FIXTURE_MODULE / "features" / "notes" / "wiring" / "shared" / "connectors.py")
 LOADS_FILE_FORM = import_module_file(MODULE_FOLDER / "features" / "budgets" / "loads_file.py")
-LOADS_FILE = LOADS_FILE_FORM.loads_path(MODULE_KEY)
+LOADS_FILE = f"{WIRED_MODULE}/{LOADS_FILE_FORM.LOADS_FILE_NAME}"
 LIMITS = wiring_file(MODULE_FOLDER, "budgets", "shared", "limits")
 
 # HELPERS ---------------------------------------------------------------- #
@@ -72,7 +73,7 @@ class BudgetsWiringTest(unittest.TestCase):
 
     def test_the_loads_over_their_limits_are_the_listed_issues_and_the_loads_file_lists_every_load(self) -> None:
         result = self.wire(SETTINGS)
-        data = LOADS_FILE_FORM.read_loads(result.wired_folder, MODULE_KEY)
+        data = LOADS_FILE_FORM.read_loads(result.wired_folder / LOADS_FILE)
         loads = data["loads"]
         greeting_path = path_of(loads, "notes", "always_on")
         close_description_path = path_of(loads, "skills", "description", FIXTURE.CLOSE_TILL["name"])
@@ -93,7 +94,7 @@ class BudgetsWiringTest(unittest.TestCase):
 
     def test_a_wiring_with_no_load_to_judge_over_its_limit_still_writes_the_loads_file_with_the_loads_it_measured(self) -> None:
         result = self.wire(SETTINGS, with_fixture=False)
-        data = LOADS_FILE_FORM.read_loads(result.wired_folder, MODULE_KEY)
+        data = LOADS_FILE_FORM.read_loads(result.wired_folder / LOADS_FILE)
         self.assertIsNotNone(data)
         self.assertEqual(data["loads"], [])
 

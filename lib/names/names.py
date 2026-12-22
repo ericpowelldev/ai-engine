@@ -1,4 +1,4 @@
-"""Checks of names: a name that builds a path, and the name of a launcher, `<brand>-<profile name>`; and the key made from a folder's path."""
+"""Checks of names: a name that builds a path, and the name of a launcher, `<brand>-<profile name>`; the key made from a folder's path, and the plain names of modules."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -9,8 +9,9 @@ import os
 import re
 import shutil
 import unicodedata
+from collections import Counter
 from pathlib import Path, PurePosixPath
-from typing import Iterable, Optional
+from typing import Dict, Iterable, Mapping, Optional
 
 try:
     import fcntl
@@ -119,17 +120,24 @@ def same_folder(first, second) -> bool:
     return real_path(first) == real_path(second)
 
 
-def module_file_path(module_key: str, file_name: str) -> str:
-    """Give the path, in a wired folder, of a module's own file: the folder named for the module's key, and the file's name."""
-    return f"{module_key}/{file_name}"
-
-
 def path_hash(path) -> str:
     """The first digits of the SHA-256 of the real path, in hexadecimal."""
     return hashlib.sha256(real_path(path).encode("utf-8", "surrogateescape")).hexdigest()[:PATH_HASH_DIGITS]
 
 
+def path_words(path) -> str:
+    """The folder's final name in lowercase with every run of other characters as one hyphen, which is empty when it has no letter or digit of ASCII."""
+    return re.sub(r"[^a-z0-9]+", "-", os.path.basename(real_path(path)).lower()).strip("-")
+
+
 def path_key(path) -> str:
-    """The folder's final name in lowercase with every run of other characters as one hyphen, then a hyphen and the path hash."""
-    words = re.sub(r"[^a-z0-9]+", "-", os.path.basename(real_path(path)).lower()).strip("-")
+    """The words of the folder's final name, then a hyphen and the path hash, or the hash alone."""
+    words = path_words(path)
     return f"{words}-{path_hash(path)}" if words else path_hash(path)
+
+
+def module_names(module_folders: Mapping[str, object]) -> Dict[str, str]:
+    """Give each module, by its key, the words of its folder's name, or its whole key when it has no words or shares them with another module."""
+    words = {key: path_words(folder) for key, folder in module_folders.items()}
+    counts = Counter(words.values())
+    return {key: name if name and counts[name] == 1 else key for key, name in words.items()}

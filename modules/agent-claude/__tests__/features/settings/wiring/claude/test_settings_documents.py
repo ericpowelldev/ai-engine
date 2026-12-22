@@ -20,7 +20,6 @@ from .....wiring_test_kit import BRAND, MODULE_FOLDER, brand_fixtures_folder
 FIXTURE_MODULE = brand_fixtures_folder("settings") / "bakery-tools"
 DOCUMENT_PATH = f"content/settings/{BRAND}.json"
 SETTINGS_FILE_NAME = "settings.json"
-COPY_FILE = Path("written-settings.json")
 
 # VARIABLES ---------------------------------------------------------------- #
 
@@ -100,13 +99,12 @@ class SettingsWiringTest(unittest.TestCase):
         """Read the written settings file."""
         return json.loads((result.wired_folder / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))
 
-    def test_the_documents_groups_are_in_the_written_settings_and_the_copy_equals_them(self) -> None:
+    def test_the_documents_groups_are_in_the_written_settings(self) -> None:
         result = self.wire()
         self.assertEqual(result.issues.as_dicts(), [])
         settings = self.read_settings(result)
         self.assertIn("Read(/recipes/**)", settings["permissions"]["allow"])
         self.assertEqual(settings["permissions"]["deny"], ["WebFetch"])
-        self.assertEqual(json.loads((result.wired_folder / COPY_FILE).read_text(encoding="utf-8")), settings)
 
     def test_a_set_model_is_written_as_the_model_key_and_an_absent_one_leaves_it_out(self) -> None:
         self.assertNotIn("model", self.read_settings(self.wire()))
@@ -119,7 +117,7 @@ class SettingsWiringTest(unittest.TestCase):
         self.assertEqual(len(result.issues.as_dicts()), 1)
         self.assertNotIn("model", self.read_settings(result))
 
-    def test_a_setting_changed_outside_is_one_issue_an_ignored_one_none_and_the_file_is_written_again(self) -> None:
+    def test_a_setting_changed_outside_is_one_issue_and_undone_and_an_ignored_one_is_none_and_stays(self) -> None:
         first = self.wire()
         changed = self.read_settings(first)
         changed["permissions"]["allow"].append("Bash(rm *)")
@@ -131,9 +129,11 @@ class SettingsWiringTest(unittest.TestCase):
         self.assertIn("permissions.allow", extra[0]["message"])
         self.assertIn("Bash(rm *)", extra[0]["message"])
         rewritten = self.read_settings(second)
-        self.assertEqual(rewritten, json.loads((second.wired_folder / COPY_FILE).read_text(encoding="utf-8")))
         self.assertNotIn("Bash(rm *)", rewritten["permissions"]["allow"])
-        self.assertNotIn("feedbackSurveyState", rewritten)
+        self.assertEqual(rewritten["feedbackSurveyState"], {"seen": 1})
+        third = self.wire()
+        self.assertEqual(third.issues.as_dicts(), [])
+        self.assertEqual(self.read_settings(third), rewritten)
 
     def test_an_unchanged_or_removed_settings_file_is_compared(self) -> None:
         first = self.wire()

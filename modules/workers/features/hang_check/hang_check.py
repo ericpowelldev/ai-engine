@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from baseline.features.wired_folder.places import find_module_file
 from lib.files.files import write_whole
 from lib.options.number_checks import is_number
 from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
@@ -306,7 +307,7 @@ def stop_beating(files: HangFiles, name: str) -> None:
 
 def watch_session(event: SessionEvent, wired_folder: Path, module_key: str, clock: Clock) -> Optional[str]:
     """Keep what the event tells, and watch the session unless a watcher already does, with the settings of the module in the wired folder. Give the wake message, or None."""
-    settings = read_watcher_settings(wired_folder, module_key, hang_settings.SETTINGS_FILE_NAME, hang_settings.OPTION_CHECKS)
+    settings = read_watcher_settings(find_module_file(wired_folder, module_key, hang_settings.SETTINGS_FILE_NAME), hang_settings.OPTION_CHECKS)
     files = check_files(settings[STATE_FOLDER_KEY], event.session_id) if settings else None
     if settings is None or files is None or not event.transcript:
         return None

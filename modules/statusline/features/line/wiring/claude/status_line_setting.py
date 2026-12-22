@@ -33,6 +33,6 @@ def status_line_settings(command: str) -> dict:
 def hand_status_line(context) -> None:
     """Hand the status line setting, built from the session's places, the run's wired folder, and the module's key and folder."""
     wired_folder = context.writer.wired_folder
-    parts_file = str(wired_folder / status_parts_file.parts_file_path(context.module_key))
+    parts_file = str(wired_folder / context.places.wired_module_file(context.module_key, status_parts_file.PARTS_FILE_NAME))
     command = status_line_command(context.places.engine_root, str(wired_folder), context.module_folder, parts_file)
     context.handoffs.hand(SETTINGS_HANDOFF, {"settings": status_line_settings(command)})

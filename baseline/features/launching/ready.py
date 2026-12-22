@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Sequence
 
 from baseline.features.wiring.wire_profile import wire_profile
-from baseline.file_names import LAUNCH_FACTS_FILE_NAME, WIRING_LOG_FILE_NAME, stock_profile_folder_of
+from baseline.file_names import LAUNCH_FACTS_PATH, WIRING_LOG_PATH, stock_profile_folder_of
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.launch_facts import LaunchFacts, read_launch_facts
 from baseline.features.launching.launcher_texts import CMD_SUFFIX
@@ -70,7 +70,7 @@ def _wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Mac
         return None
     ready.wired_brands.append(brand)
     if len(result.issues):
-        ready.lines.append(f"the wiring of the profile {ready.name!r} for the brand {brand!r} has {len(result.issues)} issues, in {result.wired_folder / WIRING_LOG_FILE_NAME}")
+        ready.lines.append(f"the wiring of the profile {ready.name!r} for the brand {brand!r} has {len(result.issues)} issues, in {result.wired_folder / WIRING_LOG_PATH}")
     return result.launch_facts
 
 
@@ -79,7 +79,7 @@ def _wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Mac
 
 def stored_launch_facts(profile_folder: str, brand: str) -> Optional[LaunchFacts]:
     """Read the launch facts that the last wiring of a profile's own wired folder for a brand left, or give None when there are none to use."""
-    file = wired_folder_of(Path(profile_folder), brand) / LAUNCH_FACTS_FILE_NAME
+    file = wired_folder_of(Path(profile_folder), brand) / LAUNCH_FACTS_PATH
     try:
         facts, _problem = read_launch_facts(read_json_object(file))
     except (OSError, ValueError):

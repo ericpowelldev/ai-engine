@@ -1,4 +1,4 @@
-"""The definitions file of a wired folder: its path under the folder named for the module's key, and reading it."""
+"""The definitions file of a wired folder: its path in the module's folder of the wired folder, and reading it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,8 +7,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import List, Optional
-
-from lib.names.names import module_file_path
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -26,15 +24,10 @@ def _is_definition(value: object) -> bool:
 # CORE - DEFINITIONS FILE ---------------------------------------------------------------- #
 
 
-def definitions_path(module_key: str) -> str:
-    """Give the path of the definitions file relative to the wired folder, under the folder named for the module's key."""
-    return module_file_path(module_key, DEFINITIONS_FILE_NAME)
-
-
-def read_definitions(wired_folder: Path, module_key: str) -> Optional[List[dict]]:
+def read_definitions(path: Path) -> Optional[List[dict]]:
     """Read the definitions of the module in a wired folder, or None when the file is missing or does not hold a list of definitions."""
     try:
-        data = json.loads((Path(wired_folder) / definitions_path(module_key)).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     definitions = data.get("definitions") if isinstance(data, dict) else None

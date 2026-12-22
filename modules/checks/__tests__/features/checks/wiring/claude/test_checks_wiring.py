@@ -43,7 +43,7 @@ def hooks_of(settings: dict, event: str) -> list:
 
 def declarations_of(wired: Path) -> dict:
     """Give the names of the checks of each declaration of a wired folder."""
-    return {path.name: [check["name"] for check in json.loads(path.read_text(encoding="utf-8"))["checks"]] for path in (wired / "checks").iterdir()}
+    return {path.name: [check["name"] for check in json.loads(path.read_text(encoding="utf-8"))["checks"]] for path in (wired / "engine" / "checks").iterdir()}
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -81,7 +81,7 @@ class ChecksWiringTest(unittest.TestCase):
         self.assertEqual(result.issues.as_dicts(), [])
         self.assertEqual(declarations_of(result.wired_folder), {"before_write.json": ["label-size", "label-slow", "label-year"], "prompt.json": ["tidy-desk"]})
         hook = self.write_hook(result)
-        declaration = str(result.wired_folder / "checks" / "before_write.json")
+        declaration = str(result.wired_folder / "engine" / "checks" / "before_write.json")
         self.assertEqual(hook["command"], CHECK_HOOKS.check_command(str(self.engine), str(result.wired_folder), str(MODULE_FOLDER), declaration))
         self.assertGreater(hook["timeout"], default_options()["timeout_seconds"])
         self.assertEqual([matcher for matcher, _hook in hooks_of(self.settings_of(result), "UserPromptSubmit")], [None])
@@ -136,7 +136,7 @@ class ChecksWiringTest(unittest.TestCase):
         result = self.wire({"timeout_seconds": 0})
         [issue] = result.issues.as_dicts()
         self.assertIn("so its default applies", issue["message"])
-        declaration = json.loads((result.wired_folder / "checks" / "before_write.json").read_text(encoding="utf-8"))
+        declaration = json.loads((result.wired_folder / "engine" / "checks" / "before_write.json").read_text(encoding="utf-8"))
         self.assertEqual(declaration["timeout_seconds"], default_options()["timeout_seconds"])
 
     def test_an_each_with_a_value_that_is_no_true_or_false_takes_its_default_with_one_issue(self) -> None:

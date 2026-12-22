@@ -29,10 +29,10 @@ Objects merge key by key and lists are joined, so a document adds to a list and 
 ## The groups
 
 - **`enforce`:** groups of settings that hold. Each has a `why`, which is never written into the settings, the `settings`, and an optional `replace`: the dotted paths of lists that the group sets whole, in place of joining them with earlier ones.
-- **`ignore`:** groups of settings that the agent changes by itself. Each has a `why` and `patterns`: dotted paths, where `*` stands for any text, dots included.
+- **`ignore`:** groups of settings that the agent changes by itself. Each has a `why` and `patterns`: dotted paths, where `*` stands for any text, dots included. Such a setting keeps the change over every module's settings.
 - **Envs:** a text of the settings may hold `{{ENV:<name>}}`. A secret env and one that is not set stay as written, with a wiring issue.
 - **Problems:** a group or a list that is out of this form is a wiring issue and is left out, and the rest holds. So is a document that cannot be read.
 
 ## Settings changed outside the wiring
 
-The wiring keeps a copy of the settings beside the settings file. The next wiring compares the file with that copy: objects key by key, lists as sets, and any other value by its JSON form. Each difference that no `ignore` pattern matches is a wiring issue that names the setting, and the file is written again from the modules' settings. To keep such a change, move it into a settings document.
+The wiring's log keeps the settings as the modules gave them. The next wiring compares the file with them: objects key by key, lists as sets, and any other value by its JSON form. Each difference that no `ignore` pattern matches is a wiring issue that names the setting, and the file is written again from the modules' settings. To keep such a change, move it into a settings document. A difference that an `ignore` pattern matches stays in the file, at every wiring, until the setting on disk is again what the modules gave.

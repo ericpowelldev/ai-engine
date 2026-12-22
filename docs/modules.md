@@ -137,6 +137,7 @@ python3 "<engine>/engine.py" run --wired <wired folder> <module path> <script> [
 | Function | What it gives |
 |---|---|
 | `script_module_folder`, `script_module_key` | The real folder of the script's module, and its module key (below) |
+| `script_wired_module_folder` | The module's folder in the session's wired folder (`wiring.md`) |
 | `script_engine_root` | The engine's root a script works on: the one given, else the session's, else the engine that runs the script |
 | `script_profile` | The profile that the script runs under: the engine's root, the home folder, the session's profile folder, and the module's folder |
 | `script_module_settings` | The script's own module with its resolved settings, from a `script_profile`. The profile must load the module, and a script reads the settings of no other |
@@ -145,7 +146,7 @@ python3 "<engine>/engine.py" run --wired <wired folder> <module path> <script> [
 | `session_places` | The places file of the session's wired folder (`wiring.md`) |
 | `session_state_folder` | The profile's `.local/state/` |
 
-**Its exit code** comes back as it is. When a script cannot be found or started, or its feature is off, the code is `START_FAILURE_EXIT_CODE` of `baseline/features/entry/script_output.py`. `USAGE_EXIT_CODE` of the same file always comes from the script itself, so a caller can read it as a deliberate answer, such as a block.
+**Its exit code** comes back as it is. When a script cannot be found or started, its feature is off, or the places file of the folder given with `--wired` does not list its module, the code is `START_FAILURE_EXIT_CODE` of `baseline/features/entry/script_output.py`. `USAGE_EXIT_CODE` of the same file always comes from the script itself, so a caller can read it as a deliberate answer, such as a block.
 
 ### A module's data
 

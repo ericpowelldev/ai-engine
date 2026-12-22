@@ -14,7 +14,7 @@ Each brand's wiring hands the agent a line that starts it, with the absolute pat
 
 ## The parts file
 
-The last connector of `features/line/wiring/shared/status_parts.py` writes the parts file, `<module key>/status-line.json` in the wired folder. Its form is set in `features/line/status_parts_file.py`:
+The last connector of `features/line/wiring/shared/status_parts.py` writes the parts file, `status-line.json` in the module's folder of the wired folder. Its form is set in `features/line/status_parts_file.py`:
 
 ```json
 {

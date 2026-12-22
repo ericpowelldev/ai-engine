@@ -15,7 +15,7 @@ import platform
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
-from baseline.file_names import ENGINE_ROOT, LAUNCH_FACTS_FILE_NAME
+from baseline.file_names import ENGINE_ROOT, LAUNCH_FACTS_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.desktop import DesktopRefusal, desktop_lines
 from baseline.features.launching.launch_facts import DesktopFacts, read_launch_facts
@@ -42,7 +42,7 @@ def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
 
 def read_desktop_facts(wired_folder: Path, brand: str) -> DesktopFacts:
     """Read the desktop facts from the launch facts in a wired folder, or refuse when there are none."""
-    file = wired_folder / LAUNCH_FACTS_FILE_NAME
+    file = wired_folder / LAUNCH_FACTS_PATH
     if not file.is_file():
         raise DesktopRefusal(f"{file} is missing: wire the profile for the brand {brand!r} first")
     try:

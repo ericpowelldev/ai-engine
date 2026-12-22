@@ -13,7 +13,7 @@ from baseline.features.wired_folder.mark import add_mark, has_mark, mark_text
 
 class MarkTest(unittest.TestCase):
     def test_hash_formats_get_a_hash_comment_on_the_first_line(self) -> None:
-        for name in ("a.py", "a.sh", "a.toml", "a.yaml", "a.yml", ".gitignore"):
+        for name in ("a.py", "a.sh", "a.toml", "a.yaml", "a.yml"):
             text = add_mark(name, "body\n", "m", "c")
             self.assertTrue(text.startswith("# "), name)
             self.assertTrue(text.endswith("body\n"), name)
@@ -36,7 +36,7 @@ class MarkTest(unittest.TestCase):
         self.assertIn("my_connector", text)
 
     def test_a_text_carries_the_mark_only_when_a_line_holds_it(self) -> None:
-        for name in ("a.py", "a.md", ".gitignore"):
+        for name in ("a.py", "a.md"):
             self.assertTrue(has_mark(add_mark(name, "body\n", "m", "c")), name)
         self.assertFalse(has_mark("body\n# my own comment\n"))
 

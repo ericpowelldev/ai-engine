@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from baseline.__tests__.engine_test_helpers import link_engine_parts, write_json, write_stock_profile, write_text
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENVS_FILE_NAME, LIB_FOLDER_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENVS_FILE_NAME, LIB_FOLDER_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME, WIRING_LOG_PATH
 from baseline.features.launching.variables import (
     BRAND_VARIABLE,
     LAUNCHED_WIRED_FOLDER_VARIABLE,
@@ -147,8 +147,8 @@ class RunScriptTest(unittest.TestCase):
         """Write a wired folder with a places file that loads the module under its key and a wiring's log that names the brand."""
         wired = os.path.join(self._output.name, name)
         places = places_of(Path(self.profile), Path(self.engine), {path_key(self.module): Path(self.module)}, Path(project) if project else None)
-        write_text(os.path.join(wired, PLACES_FILE_NAME), render_json_object(places.to_dict()))
-        write_json(os.path.join(wired, WIRING_LOG_FILE_NAME), {"brand": brand})
+        write_text(os.path.join(wired, PLACES_PATH), render_json_object(places.to_dict()))
+        write_json(os.path.join(wired, WIRING_LOG_PATH), {"brand": brand})
         return wired
 
     def test_a_python_script_starts_with_the_engine_python_the_engine_root_on_the_path_and_the_arguments(self) -> None:
@@ -197,6 +197,17 @@ class RunScriptTest(unittest.TestCase):
         for environ in (self.environ(**{PROFILE_FOLDER_VARIABLE: self.profile}), self.environ()):
             with self.subTest(environ=environ):
                 self.assertEqual(0, self.run_main([self.module, "echo", self.output], environ))
+
+    def test_a_wired_folder_given_refuses_a_module_that_its_places_do_not_list(self) -> None:
+        wired = self.wired_folder("wired")
+        places = places_of(Path(self.profile), Path(self.engine), {})
+        write_text(os.path.join(wired, PLACES_PATH), render_json_object(places.to_dict()))
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            code = main([WIRED_OPTION, wired, self.module, "echo", self.output], self.environ(), self.engine, None)
+        self.assertEqual(START_FAILURE_EXIT_CODE, code)
+        self.assertIn(self.module, errors.getvalue())
+        self.assertFalse(os.path.exists(self.output))
 
     def test_a_wired_folder_given_sets_the_session_with_no_session_variables(self) -> None:
         wired = self.wired_folder("wired", project="/shop")
@@ -294,6 +305,19 @@ class RunScriptTest(unittest.TestCase):
         folder = self.envs_profile({"envs": {"TOKEN": ""}})
         self.assertEqual(0, self.run_main(["--profile", folder, self.module, "echo", self.output], self.environ(TOKEN="from the environment")))
         self.assertEqual("from the environment", self.written()["environment"]["TOKEN"])
+
+    def test_a_second_wired_folder_in_either_spelling_starts_nothing(self) -> None:
+        wired = self.wired_folder("wired")
+        for repeat in ([WIRED_OPTION, wired], [f"{WIRED_OPTION}={wired}"]):
+            with self.subTest(repeat=repeat), self.assertRaises(SystemExit) as raised:
+                self.run_main([WIRED_OPTION, wired, *repeat, self.module, "echo", self.output], self.environ())
+            self.assertEqual(START_FAILURE_EXIT_CODE, raised.exception.code)
+        self.assertFalse(os.path.exists(self.output))
+
+    def test_an_option_of_the_script_named_as_the_wired_folder_one_reaches_the_script(self) -> None:
+        wired = self.wired_folder("wired")
+        self.assertEqual(0, self.run_main([WIRED_OPTION, wired, self.module, "echo", self.output, WIRED_OPTION, "x", f"{WIRED_OPTION}=y"], self.environ()))
+        self.assertEqual(self.written()["arguments"][-3:], [WIRED_OPTION, "x", f"{WIRED_OPTION}=y"])
 
     def test_unusable_arguments_give_the_start_failure_code(self) -> None:
         for argv in (["--profile"], [WIRED_OPTION, self.home, "--brand", "brandx", self.module, "echo"]):

@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from baseline.features.modules.module_code import import_module_file
+from baseline.features.wired_folder.places import places_of
 from lib.forms.transcript_reader import TRANSCRIPT_READER, build_transcript_reader
 from lib.options.number_checks import is_positive_number
 from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
@@ -74,7 +75,7 @@ def make_context(options: dict, handed: dict):
         handoffs=Handed(handed),
         brand=BRAND,
         module_key=MODULE_KEY,
-        places=SimpleNamespace(state_folder="/state"),
+        places=places_of("/profile", "/engine", {MODULE_KEY: f"/{MODULE_KEY}"}),
         issues=Issues(),
         writer=Writer(),
     )
@@ -177,9 +178,9 @@ class WatcherWiringTest(unittest.TestCase):
         reader = build_transcript_reader(BRAND, "/reader.py")
         context = make_context({"wait_seconds": 5}, {TRANSCRIPT_READER: [reader]})
         values = write_watcher_settings(context, CHECKS, SETTINGS_FILE_NAME, WHAT)
-        expected = {"wait_seconds": 5, STATE_FOLDER_KEY: "/state", TRANSCRIPT_READER_KEY: "/reader.py"}
+        expected = {"wait_seconds": 5, STATE_FOLDER_KEY: context.places.state_folder, TRANSCRIPT_READER_KEY: "/reader.py"}
         self.assertEqual(values, expected)
-        self.assertEqual(json.loads(context.writer.written[f"{MODULE_KEY}/{SETTINGS_FILE_NAME}"]), expected)
+        self.assertEqual(json.loads(context.writer.written[f"engine/modules/{MODULE_KEY}/{SETTINGS_FILE_NAME}"]), expected)
         self.assertEqual(context.issues.added, [])
 
     def test_a_bad_option_takes_its_default_with_one_issue_and_the_settings_are_written(self) -> None:
@@ -190,7 +191,7 @@ class WatcherWiringTest(unittest.TestCase):
         [(_source, message)] = context.issues.added
         self.assertIn("wait_seconds", message)
         self.assertIn("so its default applies", message)
-        self.assertIn(f"{MODULE_KEY}/{SETTINGS_FILE_NAME}", context.writer.written)
+        self.assertIn(f"engine/modules/{MODULE_KEY}/{SETTINGS_FILE_NAME}", context.writer.written)
 
     def test_a_missing_reader_is_reported_with_the_bad_options_and_nothing_is_written(self) -> None:
         context = make_context({"wait_seconds": "x"}, {})

@@ -25,6 +25,7 @@ from baseline.file_names import (
     LOCAL_FOLDER_NAME,
     MODULE_FILE_NAME,
     MODULES_FOLDER_NAME,
+    PLACES_PATH,
     PROFILE_FILE_NAME,
     PROFILES_FOLDER_NAME,
     STOCK_PROFILE_FOLDER_NAME,
@@ -32,6 +33,7 @@ from baseline.file_names import (
 from baseline.features.issues.issues import module_text
 from baseline.features.modules.declaration import FEATURES_FOLDER_NAME, FEATURES_KEY
 from baseline.features.modules.module_code import import_module_file
+from baseline.features.wired_folder.places import Places, places_of
 from lib.names.names import BRAND_MODULE_PREFIX, path_key
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 from lib.sessions.watching import Clock
@@ -131,6 +133,14 @@ def write_program(path: GivenPath, text: str) -> None:
     """Write an executable program, creating the folders above it."""
     write_text(path, text)
     Path(path).chmod(PROGRAM_MODE)
+
+
+def write_test_places(wired_folder: Path, module_keys: Sequence[str]) -> Places:
+    """Write the places file of a test's wired folder, with a module for each key whose folder has the key's name."""
+    root = wired_folder.parent
+    places = places_of(root / "profile", root / "engine", {key: root / key for key in module_keys})
+    write_json(wired_folder / PLACES_PATH, places.to_dict())
+    return places
 
 
 def files_under(folder: Path) -> List[str]:

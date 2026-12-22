@@ -1,8 +1,9 @@
-"""Last connector: merges the settings entries that the wiring for Claude of any module hands, writes Claude's settings file once with a copy of it beside it, and hands the written settings."""
+"""Last connector: merges the settings entries that the wiring for Claude of any module hands, writes Claude's settings file once, keeping the settings in the wiring's log, and hands the written settings."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
-from typing import List, Optional, Tuple
+import copy
+from typing import Any, Iterable, List, Optional, Tuple
 
 from lib.files.files import render_json_object
 
@@ -15,9 +16,12 @@ SETTINGS_HANDOFF = "claude_settings"
 # The handoff of the written settings, as one object.
 SETTINGS_WRITTEN_HANDOFF = "claude_settings_written"
 
+# The handoff of the changes made outside the wiring that the settings file keeps: a list of `{"keys": [<key from the top>, ...], "value": <value>}`, with no `value` for a setting that was removed.
+KEPT_CHANGES_HANDOFF = "claude_settings_kept_changes"
+KEYS_KEY = "keys"
+VALUE_KEY = "value"
+
 SETTINGS_FILE = "settings.json"
-# The copy of the settings the file was last written from, which the next wiring compares the file with.
-SETTINGS_COPY_FILE = "written-settings.json"
 SETTINGS_KEY = "settings"
 REPLACE_KEY = "replace"
 ENTRY_KEYS = (REPLACE_KEY, SETTINGS_KEY)
@@ -56,18 +60,34 @@ def settings_entries(context) -> List[SettingsEntry]:
     return entries
 
 
+def with_kept_changes(settings: dict, changes: Iterable[dict]) -> dict:
+    """Give a copy of the settings with each kept change made in it. A change under a key that is no object is left out."""
+    changed = copy.deepcopy(settings)
+    for change in changes:
+        *parents, last = change[KEYS_KEY]
+        target: Any = changed
+        for key in parents:
+            target = target.setdefault(key, {}) if isinstance(target, dict) else None
+        if not isinstance(target, dict):
+            continue
+        if VALUE_KEY in change:
+            target[last] = change[VALUE_KEY]
+        else:
+            target.pop(last, None)
+    return changed
+
+
 # CORE - SETTINGS FILE WRITING ---------------------------------------------------------------- #
 
 
 def write_settings_file(context) -> None:
-    """Merge the handed settings entries in order, report each problem of the merge, write the settings file and its copy with the same text, and hand the written settings. No entry writes neither file."""
+    """Merge the handed settings entries in order, report each problem of the merge, write the settings file with the kept changes made in the merged settings, and hand the written settings. The log keeps the merged settings without those changes, so that the next wiring finds the changes again. No entry writes no file."""
     entries = settings_entries(context)
     if not entries:
         return
     merged = merge_entries(entries)
     for source, message in merged.problems:
         context.issues.add(source, message)
-    text = render_json_object(merged.settings)
-    context.writer.write(SETTINGS_FILE, text)
-    context.writer.write(SETTINGS_COPY_FILE, text)
-    context.handoffs.hand(SETTINGS_WRITTEN_HANDOFF, merged.settings)
+    settings = with_kept_changes(merged.settings, [change for changes in context.handoffs.get(KEPT_CHANGES_HANDOFF) for change in changes])
+    context.writer.write(SETTINGS_FILE, render_json_object(settings), value=merged.settings)
+    context.handoffs.hand(SETTINGS_WRITTEN_HANDOFF, settings)

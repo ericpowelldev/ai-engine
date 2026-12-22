@@ -11,7 +11,7 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 
 ## Generated files
 
-The parts file, `<module key>/status-line.json` in the wired folder, in the form that `features/line/status_parts_file.py` sets.
+The parts file, `status-line.json` in the module's folder of the wired folder, in the form that `features/line/status_parts_file.py` sets.
 
 ## Forms that others rely on
 

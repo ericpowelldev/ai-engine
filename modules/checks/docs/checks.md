@@ -59,7 +59,7 @@ The values are the same for every brand, and the `README.md` of each `wiring/<br
 
 ## One run for the checks of an event
 
-A brand's wiring has the agent run one command for all the checks of one of its events and matcher of its tools. It writes their declaration into the wired folder at `checks/<values of when>.json`: the time limit of the option `timeout_seconds`, and each check's name, `when`, `on_finding`, script, and file patterns as regular expressions.
+A brand's wiring has the agent run one command for all the checks of one of its events and matcher of its tools. It writes their declaration into the wired folder at `engine/checks/<values of when>.json`: the time limit of the option `timeout_seconds`, and each check's name, `when`, `on_finding`, script, and file patterns as regular expressions.
 
 At the event, the checks that apply to the action run side by side, each script as a process of its own within the time limit, and the command gives one answer:
 

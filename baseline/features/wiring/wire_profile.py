@@ -44,7 +44,7 @@ from baseline.features.content.entry import Entry
 from baseline.features.content.gather import ContentType, gather_content
 from baseline.features.content.route import routed_entries
 from baseline.features.content.steps import ContentStep, StepRun, ordered_steps
-from baseline.file_names import BASELINE_FOLDER_NAME, IGNORE_FILE_NAME, LAUNCH_FACTS_FILE_NAME
+from baseline.file_names import BASELINE_FOLDER_NAME, LAUNCH_FACTS_PATH
 from baseline.features.issues.issues import Issues, module_texts
 from baseline.features.launching.launch_facts import LAUNCH_FACTS_HANDOFF, LaunchFacts, read_launch_facts
 from baseline.features.modules.engine_version import read_engine_version
@@ -77,10 +77,6 @@ class WireProfileResult:
 BASELINE_SOURCE = BASELINE_FOLDER_NAME
 PLACES_CONNECTOR = "places"
 LAUNCH_FACTS_CONNECTOR = "launch_facts"
-IGNORE_FILE_CONNECTOR = "ignore_file"
-
-# The text of the ignore file of a wired folder, after its mark: everything in the folder is ignored.
-IGNORE_ALL_TEXT = "*\n"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -164,11 +160,10 @@ def handed_launch_facts(handoffs: Handoffs, issues: Issues) -> Tuple[Optional[La
 
 
 def write_baseline_files(writer: Writer, places: Places, launch_value: Optional[dict]) -> None:
-    """Write the ignore file that keeps everything in the wired folder out of version control, the places file, and the launch facts file when the brand's wiring handed usable launch facts."""
-    writer.for_connector(BASELINE_SOURCE, IGNORE_FILE_CONNECTOR).write(IGNORE_FILE_NAME, IGNORE_ALL_TEXT)
+    """Write the places file and the launch facts file when the brand's wiring handed usable launch facts."""
     write_places(writer.for_connector(BASELINE_SOURCE, PLACES_CONNECTOR), places)
     if launch_value is not None:
-        writer.for_connector(BASELINE_SOURCE, LAUNCH_FACTS_CONNECTOR).write(LAUNCH_FACTS_FILE_NAME, render_json_object(launch_value))
+        writer.for_connector(BASELINE_SOURCE, LAUNCH_FACTS_CONNECTOR).write(LAUNCH_FACTS_PATH, render_json_object(launch_value))
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #

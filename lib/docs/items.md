@@ -17,10 +17,10 @@ The content steps then run on each shared document under the name `~shared--<doc
 
 ## The copies of background documents
 
-A wiring writes each background document, after the content steps, to `documents/<module key>/<content-type>/<item>/<document>.md` of the wired folder, and that of a skill inside an item to `skills/<skill>/<document>.md` below the item. A shared document goes to `documents/<module key>/<content-type>/~shared/<document>.md`, once, and only when a text of the session points to it, or another shared document that is written. `lib/documents/copies.py` does it for a content-type:
+A wiring writes each background document, after the content steps, to `engine/documents/<module name>/<content-type>/<item>/<document>.md` of the wired folder, and that of a skill inside an item to `skills/<skill>/<document>.md` below the item. A shared document goes to `engine/documents/<module name>/<content-type>/~shared/<document>.md`, once, and only when a text of the session points to it, or another shared document that is written. `lib/documents/copies.py` does it for a content-type:
 
 - `write_copies(context, content_type, load_of)`, in a write connector, writes the copies.
-- `point_to_copies(text, folder, entries, content_type, wired_folder)`, in a content step, turns each pointer to a document into the path of its copy.
+- `point_to_copies(text, folder, context, content_type)`, in a content step, turns each pointer to a document into the path of its copy.
 
 | In a text | Becomes the path of the copy |
 |---|---|

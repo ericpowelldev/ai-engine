@@ -176,11 +176,14 @@ The name of a text:
 | Text | Its name |
 |---|---|
 | A skill | `<skill>` |
+| An activity's skill | `activity-<activity>` |
 | A background document of an item | `<item>--<document>` |
 | A document that skills share | `~shared--<document>`, which names the document of that name in every module that has one |
 | A flow's `README.md`, its `start.md`, its `end.md`, or another document of it | `<flow>--README`, `<flow>--start`, `<flow>--end`, `<flow>--<document>` |
 | A flow's skill, and a background document of one | `<flow>--<skill>`, `<flow>--<skill>--<document>` |
 | A piece of the always-on text | Its content-type, such as `instructions` |
+
+These are the names that amendments target. `{{SKILL:<name>}}` takes the name of a skill as handed, and the stock modules hand a flow's skill as `<flow>-<skill>`.
 
 `content/amendments/<group>/<file>.md` amends the text named `<group>--<file>`, so the amendments of one flow sit in one folder.
 

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Dict
 
 from baseline.__tests__.features.launching.launching_test_case import LaunchingTestCase
-from baseline.file_names import LAUNCH_FACTS_FILE_NAME
+from baseline.file_names import LAUNCH_FACTS_PATH
 from baseline.features.entry.scripts import desktop as desktop_script
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.wired_folder.location import wired_folder_of
@@ -27,10 +27,10 @@ class TestDesktopScript(LaunchingTestCase):
         """Make a profile named in its file, with launch facts in its wired folder when some are given, and give the profile folder."""
         profile = self.base / "profiles" / profile_name
         folder = wired_folder_of(profile, "brandx")
-        folder.mkdir(parents=True)
+        (folder / LAUNCH_FACTS_PATH).parent.mkdir(parents=True)
         (profile / "profile.json").write_text(json.dumps({"name": profile_name}))
         if facts is not None:
-            (folder / LAUNCH_FACTS_FILE_NAME).write_text(json.dumps(facts))
+            (folder / LAUNCH_FACTS_PATH).write_text(json.dumps(facts))
         return profile
 
     @property

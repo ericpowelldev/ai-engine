@@ -7,6 +7,7 @@ from __future__ import annotations
 import unittest
 from types import SimpleNamespace
 
+from baseline.features.wired_folder.places import places_of
 from lib.documents.copies import copies_of, point_to_copies
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -14,14 +15,16 @@ from lib.documents.copies import copies_of, point_to_copies
 FOLDER = "/shop/content/flows/order"
 SKILL = {"documents": {"notes": "Notes of the skill."}}
 ENTRY = SimpleNamespace(name="order", module="shop-1", folder=FOLDER, fields={"documents": {"notes": "Notes.", "start": "Start."}, "skills": {"take": SKILL}})
-COPIES = "/wired/documents/shop-1/flows/order"
+PLACES = places_of("/profile", "/engine", {"shop-1": "/shop"})
+COPIES = "/wired/engine/documents/shop/flows/order"
 
 # HELPERS ---------------------------------------------------------------- #
 
 
 def pointed(text: str, folder) -> str:
     """Point a text of an item's folder to the copies."""
-    return point_to_copies(text, folder, [ENTRY], "flows", "/wired")
+    context = SimpleNamespace(content={"flows": (ENTRY,)}, places=PLACES, wired_folder="/wired")
+    return point_to_copies(text, folder, context, "flows")
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -30,11 +33,11 @@ def pointed(text: str, folder) -> str:
 class CopiesTest(unittest.TestCase):
     def test_each_document_of_an_item_and_of_its_skills_has_its_own_copy(self) -> None:
         self.assertEqual(
-            [(copy.source, copy.path, copy.text) for copy in copies_of(ENTRY, "flows")],
+            [(copy.source, copy.path, copy.text) for copy in copies_of(ENTRY, "flows", PLACES)],
             [
-                (f"{FOLDER}/notes.md", "documents/shop-1/flows/order/notes.md", "Notes."),
-                (f"{FOLDER}/start.md", "documents/shop-1/flows/order/start.md", "Start."),
-                (f"{FOLDER}/skills/take/notes.md", "documents/shop-1/flows/order/skills/take/notes.md", "Notes of the skill."),
+                (f"{FOLDER}/notes.md", "engine/documents/shop/flows/order/notes.md", "Notes."),
+                (f"{FOLDER}/start.md", "engine/documents/shop/flows/order/start.md", "Start."),
+                (f"{FOLDER}/skills/take/notes.md", "engine/documents/shop/flows/order/skills/take/notes.md", "Notes of the skill."),
             ],
         )
 

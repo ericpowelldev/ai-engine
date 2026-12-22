@@ -6,10 +6,12 @@ import json
 import os
 import tempfile
 import unittest
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, wire_temporary_profile, write_json, write_text
-from lib.runs.runs import double_quoted_run_line, run_line
+from baseline.file_names import LAUNCH_FACTS_PATH
+from lib.runs.runs import run_line, run_line_start
 
 from .....wiring_test_kit import BRAND, MODULE_FOLDER, brand_fixtures_folder
 
@@ -34,14 +36,10 @@ class WiredProfileTest(unittest.TestCase):
         """Read a file of the wired folder."""
         return (cls.wired / path).read_text(encoding="utf-8")
 
-    def start_lines(self, script: str) -> list:
-        """Give the two forms of the line that starts a script of the fixture module."""
-        return [build(self.wiring.engine, self.wired, BAKERY, script) for build in (run_line, double_quoted_run_line)]
-
     def test_each_file_of_a_session_is_written_without_an_issue(self) -> None:
         self.assertEqual(self.wiring.result.issues.as_dicts(), [])
         skills = [f"skills/{name}/SKILL.md" for name in ("count-till", "dough-facts", "open-shop", "weigh-flour")]
-        for path in ("CLAUDE.md", "launch-facts.json", "settings.json", "written-settings.json", *skills):
+        for path in ("CLAUDE.md", LAUNCH_FACTS_PATH, "settings.json", *skills):
             self.assertTrue((self.wired / path).is_file(), path)
         self.assertFalse((self.wired / "commands").exists())
         # No module hands the pointers, so no rule file points to a skill.
@@ -51,20 +49,15 @@ class WiredProfileTest(unittest.TestCase):
         self.assertIn("Start with /open-shop, then /count-till, the skill dough-facts, and the skill weigh-flour.", self.read("CLAUDE.md"))
 
     def test_the_script_of_a_skill_is_allowed_in_the_line_that_the_skill_states(self) -> None:
-        plain, quoted = self.start_lines("content/skills/count-till/scripts/count.py")
-        self.assertIn(f"Run {plain}.", self.read("skills/count-till/SKILL.md"))
-        for line in (plain, quoted):
-            self.assertIn(f"Bash({line})", self.allowed)
-            self.assertIn(f"Bash({line} *)", self.allowed)
+        line = run_line(self.wiring.engine, self.wired, BAKERY, "content/skills/count-till/scripts/count.py")
+        self.assertIn(f"Run {line}.", self.read("skills/count-till/SKILL.md"))
+        patterns = [rule[len("Bash(") : -1] for rule in self.allowed if rule.startswith("Bash(")]
+        for run in (line, f"{line} argument"):
+            self.assertTrue(any(fnmatchcase(run, pattern) for pattern in patterns), run)
 
-    def test_only_a_named_script_and_a_script_of_a_skill_or_of_a_feature_that_is_on_are_allowed(self) -> None:
-        scripts = ("bake", "content/skills/count-till/scripts/count.py", "features/day/scripts/report.py")
-        lines = [line for script in scripts for line in self.start_lines(script)]
-        started = [rule for rule in self.allowed if rule.startswith("Bash(") and str(BAKERY) in rule]
-        self.assertEqual(sorted(started), sorted({rule for line in lines for rule in (f"Bash({line})", f"Bash({line} *)")}))
-
-    def test_no_script_of_the_baseline_is_allowed(self) -> None:
-        self.assertFalse([rule for rule in self.allowed if rule.startswith("Bash(") and f"{self.wiring.engine / 'baseline'}" in rule])
+    def test_the_only_rule_for_a_script_of_the_engine_is_the_start_of_a_run_line_of_this_wired_folder(self) -> None:
+        started = [rule for rule in self.allowed if rule.startswith("Bash(") and str(self.wiring.engine) in rule]
+        self.assertEqual(started, [f"Bash({run_line_start(self.wiring.engine, self.wired)} *)"])
 
 
 class OnDemandEntryTest(unittest.TestCase):

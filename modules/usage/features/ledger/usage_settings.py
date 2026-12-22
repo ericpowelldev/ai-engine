@@ -12,13 +12,13 @@ from typing import Any, Dict, Mapping, Optional
 
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_session import ScriptSessionError, script_module_key
+from baseline.features.wired_folder.places import find_module_file
 from lib.forms.handed import is_text
-from lib.names.names import module_file_path
 from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY, read_settings, render_settings
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The settings file, by its name in the folder of the wired folder named for the module's key, and its keys.
+# The settings file, by its name in the module's folder of the wired folder, and its keys.
 SETTINGS_FILE_NAME = "usage.json"
 LEDGER_FOLDER_KEY = "ledger_folder"
 PROFILE_KEY = "profile"
@@ -30,11 +30,6 @@ PROJECT_KEY = "project"
 def ledger_folder_of(module_data_folder: str, module_key: str) -> Path:
     """Give the ledger's folder: the module's own folder in the profile's folder of module data."""
     return Path(module_data_folder) / module_key
-
-
-def settings_path(module_key: str) -> str:
-    """Give the path of the settings file in the wired folder, under the folder named for the module's key."""
-    return module_file_path(module_key, SETTINGS_FILE_NAME)
 
 
 def render_usage_settings(ledger_folder: Path, state_folder: str, transcript_reader: str, profile: str, project: str) -> str:
@@ -58,7 +53,8 @@ def read_usage_settings(wired_folder: Path, module_key: str) -> Optional[Dict[st
         PROFILE_KEY: is_text,
         PROJECT_KEY: lambda value: value == "" or is_text(value),
     }
-    return read_settings(Path(wired_folder) / settings_path(module_key), checks)
+    path = find_module_file(wired_folder, module_key, SETTINGS_FILE_NAME)
+    return read_settings(path, checks) if path is not None else None
 
 
 def script_usage_settings(wired_folder: Path, environ: Mapping[str, str]) -> Optional[Dict[str, Any]]:

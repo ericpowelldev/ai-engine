@@ -22,7 +22,7 @@ Each loaded module is a `LoadedModule`:
 
 | Field | What it is |
 |---|---|
-| `key` | The module key, `path_key` of its folder (`lib/names/names.py`). It names the module everywhere in a wiring: its data folder, its wired files, and the import package of its code |
+| `key` | The module key, `path_key` of its folder (`lib/names/names.py`). It names the module everywhere in a wiring: its data folder, the wiring's log, the places file, and the import package of its code. Its folder in the wired folder has the module's name there (the engine's `docs/wiring.md`) |
 | `folder` | Its folder, the resolved absolute path. Two folders are one module when their `real_path` is equal |
 | `label` | The `name` of its `module.json`, or None. It keys nothing |
 | `declaration` | Its `module.json` as read |

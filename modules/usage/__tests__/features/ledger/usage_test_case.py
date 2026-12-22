@@ -11,9 +11,12 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import write_json
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
-from lib.names.names import path_key
+from baseline.features.wired_folder.places import places_of
+from baseline.file_names import PLACES_PATH
+from lib.names.names import path_key, path_words
 from lib.sessions.flow import FLOW_VALUE_NAME
 from lib.sessions.values import set_value
 from lib.transcripts.readers import load_reader, token_weights
@@ -42,6 +45,7 @@ REPORT_LABELS = {"profile": "orchard", "project": None, "flow": "build"}
 LOCK_WAIT = 5.0
 # The key that names the module's files in the wired folder.
 MODULE_KEY = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 # The folder of the module that the scripts are started for, as `engine.py run` sets it.
 ENTRY = {MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER)}
 
@@ -112,7 +116,8 @@ def write_ledger(folder: Path) -> None:
 def write_wired_folder(root: Path, ledger: Path) -> Path:
     """Write a wired folder whose usage settings of the entry name the ledger and the fixture reader."""
     wired = root / "wired"
-    path = wired / usage_settings.settings_path(MODULE_KEY)
+    write_json(wired / PLACES_PATH, places_of(root / "profile", root / "engine", {MODULE_KEY: MODULE_FOLDER}).to_dict())
+    path = wired / f"{WIRED_MODULE}/{usage_settings.SETTINGS_FILE_NAME}"
     path.parent.mkdir(parents=True)
     path.write_text(usage_settings.render_usage_settings(ledger, str(root / "state"), str(READER_FILE), "orchard", ""), encoding="utf-8")
     return wired
@@ -127,13 +132,14 @@ class UsageSettingsTestCase(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.wired = self.root / "wired"
+        write_json(self.wired / PLACES_PATH, places_of(self.root / "profile", self.root / "engine", {MODULE_KEY: MODULE_FOLDER}).to_dict())
         self.state_folder = self.root / "state"
         set_value(self.state_folder, "sess1", FLOW_VALUE_NAME, "review")
 
     def settings(self, project: str = "harvest", reader: Path = READER_FILE) -> dict:
         """Write the settings file of the test's wired folder and give what a script reads of it."""
         text = usage_settings.render_usage_settings(self.root / "ledger", str(self.state_folder), str(reader), "orchard", project)
-        path = self.wired / usage_settings.settings_path(MODULE_KEY)
+        path = self.wired / f"{WIRED_MODULE}/{usage_settings.SETTINGS_FILE_NAME}"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         return usage_settings.read_usage_settings(self.wired, MODULE_KEY)

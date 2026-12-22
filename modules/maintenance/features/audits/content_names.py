@@ -1,4 +1,4 @@
-"""The names that the content of loaded modules defines: each entry of a content-type that a module handles, each skill of an entry that has skills of its own, each skill that a module hands, and each document that a module's skills share."""
+"""The names that the content of loaded modules defines: the text names of each entry of a content-type that a module handles and of each skill of an entry that has skills of its own, the names of the skills that a link may name, and each document that a module's skills share."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Dict, List, Sequence, Set, Tuple
 
 from baseline.features.amendments.validate import AMENDMENTS_TYPE
+from baseline.features.content.collect import read_skills
 from baseline.features.content.gather import gather_content
-from baseline.features.content.route import routed_entries
+from baseline.features.content.route import PLATFORMS, routed_entries
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.machine import machine_platform
 from baseline.features.modules.declaration import FEATURES_KEY
@@ -23,7 +24,7 @@ from baseline.features.wiring.session_context import SessionFacts, build_session
 from baseline.features.wiring.wire_profile import known_brands_of
 from baseline.features.wiring.wiring_load import PHASE_HAND, load_wiring, stated_amendments
 from lib.documents.item import SHARED_FOLDER, SKILLS_FIELD, part_name, read_shared
-from lib.forms.skill import SKILL
+from lib.forms.skill import DEFAULT_CONTENT_TYPE, SKILL
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -55,9 +56,9 @@ def with_every_feature(modules: Sequence[LoadedModule]) -> List[LoadedModule]:
     return [replace(module, settings={**module.settings, FEATURES_KEY: dict.fromkeys(module.declaration.features, True)}) for module in modules]
 
 
-def hand_phase_facts(resolved: ResolvedProfile, engine_root: Path, brand: str) -> SessionFacts:
-    """Run the hand phase of a wiring of a profile, which writes nothing, and give the wiring's facts with what the modules handed."""
-    issues, running = Issues(), machine_platform(platform.system())
+def hand_phase_facts(resolved: ResolvedProfile, engine_root: Path, brand: str, running: str) -> SessionFacts:
+    """Run the hand phase of a wiring of a profile for a brand on a platform, which writes nothing, and give the wiring's facts with what the modules handed."""
+    issues = Issues()
     folder = Path(resolved.profile.folder)
     places = places_of(folder, engine_root, {module.key: Path(module.folder) for module in resolved.modules})
     wirings = load_wiring(resolved.modules, brand, issues)
@@ -67,7 +68,18 @@ def hand_phase_facts(resolved: ResolvedProfile, engine_root: Path, brand: str) -
     return facts
 
 
-def skill_names(resolved: ResolvedProfile, facts: SessionFacts) -> Set[str]:
-    """Give each name that a link to a skill may name: the names that the content defines, what is off included, and those of the skills handed."""
-    defined = {name for _content_type, name in defining_modules(with_every_feature(resolved.modules))}
-    return defined | {value["name"] for value in facts.handoffs.get(SKILL) if isinstance(value, dict) and "name" in value}
+def skill_links(resolved: ResolvedProfile, engine_root: Path, brands: Sequence[str]) -> Tuple[SessionFacts, Dict[str, Set[str]]]:
+    """Give the facts of a hand phase of the first brand on this machine with every feature on, and each name that a link to a skill may name with the keys of the modules that bring it: the skills handed for any of the brands on any platform, and each entry whose name is its skill's, also one routed elsewhere."""
+    every = with_every_feature(resolved.modules)
+    everything, running = replace(resolved, modules=every), machine_platform(platform.system())
+    facts_by_route = {(brand, system): hand_phase_facts(everything, engine_root, brand, system) for brand in brands or ("",) for system in PLATFORMS}
+    facts = facts_by_route[(next(iter(brands), ""), running)]
+    found: Dict[str, Set[str]] = {}
+    for handed in facts_by_route.values():
+        for skill in read_skills(handed.handoffs.get_with_modules(SKILL), {module.key for module in every}, Issues()):
+            found.setdefault(skill.name, set()).add(skill.module)
+    for content_type in gather_content(every, known_brands_of(every), Issues()).values():
+        if content_type.name == DEFAULT_CONTENT_TYPE or content_type.on_demand:
+            for entry in (*content_type.entries.values(), *content_type.replaced):
+                found.setdefault(entry.name, set()).add(entry.module)
+    return facts, found

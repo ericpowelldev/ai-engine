@@ -1,4 +1,4 @@
-"""Read connector: checks the options of the limits and writes the settings file that the limit scripts read, in the folder of the wired folder named for the module's key, with the limits of each tier, the state folder, and the place of the transcript reader handed for the brand."""
+"""Read connector: checks the options of the limits and writes the settings file that the limit scripts read, in the module's folder of the wired folder, with the limits of each tier, the state folder, and the place of the transcript reader handed for the brand."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -20,4 +20,4 @@ def write_limits_settings(context) -> None:
         add_issue(context, f"{reader_problem}, so the soft token limit and the turn limit are not wired")
         return
     text = LIMIT_SETTINGS.render_limit_settings(options, context.places.state_folder, reader["path"])
-    context.writer.write(LIMIT_SETTINGS.settings_path(context.module_key), text)
+    context.writer.write(context.places.wired_module_file(context.module_key, LIMIT_SETTINGS.SETTINGS_FILE_NAME), text)

@@ -15,7 +15,7 @@ from unittest import mock
 from baseline.features.issues.issues import Issues
 from baseline.features.profiles.load_order import lay_over_list, read_load_order_file
 from baseline.file_names import MODULE_FILE_NAME
-from lib.names.names import PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_file_path, path_hash, path_key, real_path, same_folder, stays_inside
+from lib.names.names import PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_names, path_hash, path_key, real_path, same_folder, stays_inside
 
 # CORE - NAMES TESTS ---------------------------------------------------------------- #
 
@@ -235,8 +235,9 @@ class FolderRelationTest(unittest.TestCase):
 
 
 class ModuleFilePathTest(unittest.TestCase):
-    def test_the_path_is_the_file_in_a_folder_named_for_the_module_key(self) -> None:
-        self.assertEqual(module_file_path("a-module", "notes.json"), "a-module/notes.json")
+    def test_a_module_is_named_by_the_words_of_its_folder_and_by_its_key_on_a_clash_or_with_no_words(self) -> None:
+        folders = {"shop-1": "/a/Shop", "shop-2": "/b/shop", "oven-3": "/a/Oven Watch", "4": "/a/++"}
+        self.assertEqual(module_names(folders), {"shop-1": "shop-1", "shop-2": "shop-2", "oven-3": "oven-watch", "4": "4"})
 
 
 # EXECUTE ---------------------------------------------------------------- #

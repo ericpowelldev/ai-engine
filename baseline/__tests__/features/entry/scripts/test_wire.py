@@ -14,7 +14,7 @@ from typing import List
 
 from baseline.__tests__.engine_test_helpers import AGENT_FEATURE, write_agent_module, write_json, write_text
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, FIXTURE_MODULE, TemporaryEngineTestCase
-from baseline.file_names import LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.launching.machine import bin_folder_of
 from baseline.features.profiles.known import list_known_profiles
 from baseline.features.entry.scripts import wire
@@ -67,7 +67,7 @@ class WireScriptTest(TemporaryEngineTestCase):
         code, lines, stderr = self.wire("--profile", str(self.profile), "--brand", BRAND)
         wired = self.wired_folder(self.profile)
         self.assertEqual((code, stderr), (0, ""))
-        self.assertTrue((wired / WIRING_LOG_FILE_NAME).is_file())
+        self.assertTrue((wired / WIRING_LOG_PATH).is_file())
         self.assertIn(f"wired folder: {wired}", lines)
         self.assertTrue(any(line.startswith("create ") for line in lines))
         self.assertEqual(self.known(), [str(self.profile)])
@@ -88,7 +88,7 @@ class WireScriptTest(TemporaryEngineTestCase):
         project = self.make_profile(self.base / "projects" / "shop" / PROJECT_PROFILE_FOLDER_NAME, {"name": "shop"})
         code, lines, _stderr = self.wire("--profile", str(self.profile), "--brand", BRAND, "--project-profile", str(project))
         self.assertEqual(code, 0)
-        self.assertTrue((self.wired_folder(self.profile, project_profile=project) / WIRING_LOG_FILE_NAME).is_file())
+        self.assertTrue((self.wired_folder(self.profile, project_profile=project) / WIRING_LOG_PATH).is_file())
         self.assertFalse(self.wired_folder(self.profile).exists())
         self.assertEqual(sorted(os.listdir(project)), ["profile.json"])
         self.assertEqual(self.known(), [str(self.profile)])

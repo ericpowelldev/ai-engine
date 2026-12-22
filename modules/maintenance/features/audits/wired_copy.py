@@ -62,6 +62,11 @@ def session_brands(session: AuditSession) -> List[str]:
     return agent_brands(folder for _key, folder in session.module_folders) or [session.brand] * bool(session.brand)
 
 
+def first_brand(session: AuditSession) -> str:
+    """Give the first of the session's brands, or an empty text."""
+    return next(iter(session_brands(session)), "")
+
+
 def issue_lines(issues: Issues) -> List[str]:
     """Give each issue of a wiring as a line, `<source>: <message>`."""
     return [f"{issue.source}: {issue.message}" for issue in issues]

@@ -26,11 +26,11 @@ The context of a connector is a `SessionContext` of `baseline/features/wiring/se
 
 ## The launch facts
 
-The engine's `docs/brands.md` gives their form. `baseline/features/launching/launch_facts.py` reads them, handed under `LAUNCH_FACTS_HANDOFF`. A value of another key, or of the wrong form, is a wiring issue and is not used. The last usable value wins, and launch facts handed by more than one module are a warning. The usable value is written into the wired folder as `LAUNCH_FACTS_FILE_NAME` of `baseline/file_names.py`.
+The engine's `docs/brands.md` gives their form. `baseline/features/launching/launch_facts.py` reads them, handed under `LAUNCH_FACTS_HANDOFF`. A value of another key, or of the wrong form, is a wiring issue and is not used. The last usable value wins, and launch facts handed by more than one module are a warning. The usable value is written into the wired folder as `LAUNCH_FACTS_PATH` of `baseline/file_names.py`.
 
 ## The places file
 
-`baseline/features/wired_folder/places.py` writes and reads the places file (`PLACES_FILE_NAME` of `baseline/file_names.py`), whose keys the engine's `docs/wiring.md` gives. `read_places` raises `PlacesError` for a file that is missing or not in this form.
+`baseline/features/wired_folder/places.py` writes and reads the places file (`PLACES_PATH` of `baseline/file_names.py`), whose keys the engine's `docs/wiring.md` gives. `read_places` raises `PlacesError` for a file that is missing or not in this form.
 
 ## Wiring issues
 

@@ -21,7 +21,7 @@ def hand_skills(context) -> None:
 
 def point_to_skill_documents(text: str, facts, _issues) -> str:
     """Content step: write each pointer to a background document of a skill as the path of its copy."""
-    return point_to_copies(text, facts.folder, facts.context.content.get(CONTENT_TYPE, ()), CONTENT_TYPE, facts.context.wired_folder)
+    return point_to_copies(text, facts.folder, facts.context, CONTENT_TYPE)
 
 
 def write_skill_documents(context) -> None:

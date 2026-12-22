@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import List, Optional
 
-from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_PATH
 from lib.names.names import path_key, real_path
 
 # CORE - WIRED FOLDER LOCATION ---------------------------------------------------------------- #
@@ -34,6 +34,6 @@ def wired_folders_in(profile_folder: Path, brand: Optional[str] = None) -> List[
     """List each wired folder of a profile that holds a wiring's log: its own, then each project's, each group in path order, only those of one brand when it is named."""
     local = Path(profile_folder) / LOCAL_FOLDER_NAME
     brand_pattern = brand if brand is not None else "*"
-    own = sorted((local / WIRED_FOLDER_NAME).glob(f"{brand_pattern}/{WIRING_LOG_FILE_NAME}"))
-    projects = sorted((local / PROJECTS_FOLDER_NAME).glob(f"*/{WIRED_FOLDER_NAME}/{brand_pattern}/{WIRING_LOG_FILE_NAME}"))
-    return [log.parent for log in own + projects]
+    own = sorted((local / WIRED_FOLDER_NAME).glob(brand_pattern))
+    projects = sorted((local / PROJECTS_FOLDER_NAME).glob(f"*/{WIRED_FOLDER_NAME}/{brand_pattern}"))
+    return [folder for folder in own + projects if (folder / WIRING_LOG_PATH).exists()]

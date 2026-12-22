@@ -14,7 +14,7 @@ from typing import Dict, Sequence, Tuple
 
 from baseline.features.modules.module_code import import_module_file
 from baseline.__tests__.engine_test_helpers import write_json
-from baseline.file_names import PLACES_FILE_NAME
+from baseline.file_names import PLACES_PATH
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import places_of
 from lib.sessions.values import SESSION_ID_VARIABLE
@@ -49,7 +49,7 @@ class ValueTestCase(unittest.TestCase):
         root = Path(os.path.realpath(temporary.name))
         self.wired = root / "wired"
         places = places_of(root / "profile", root / "engine", {})
-        write_json(self.wired / PLACES_FILE_NAME, places.to_dict())
+        write_json(self.wired / PLACES_PATH, places.to_dict())
         self.state = Path(places.state_folder)
         self.environ = {WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION_ID}
 

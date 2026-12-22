@@ -14,7 +14,7 @@ from baseline.features.modules.module_code import import_module_file
 from baseline.features.wiring.wire_profile import WireProfileResult
 from lib.documents.documents import read_document
 from lib.forms.orientation_report_part import is_script_part
-from lib.names.names import path_key
+from lib.names.names import path_words
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -28,7 +28,7 @@ NOTES_MODULE = FIXTURES / "shared" / "order-notes"
 ORDER_FLOW = FLOWS_MODULE / "content" / "flows" / "order"
 NOTES_AMENDMENTS = NOTES_MODULE / "content" / "amendments" / ORDER_FLOW.name
 MODULE_JSON = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))
-DOCUMENTS = f"documents/{path_key(FLOWS_MODULE)}/flows/order"
+DOCUMENTS = f"engine/documents/{path_words(FLOWS_MODULE)}/flows/order"
 PARTS_FILE = "report-parts.json"
 
 # VARIABLES ---------------------------------------------------------------- #
@@ -67,13 +67,13 @@ class FlowsWiringTest(unittest.TestCase):
         for expected in (f"`{notes}`", f"]({notes}#bulk)", "`ledger.md`", f"`{copies}/start.md`", f"`{copies}/end.md`", self.keep_command(result, "order")):
             self.assertIn(expected, flow)
         self.assertTrue(flow.rstrip().endswith(FLOW_SKILLS.WINS_LINE))
-        take = wired_skill_text(result, "order--take")
+        take = wired_skill_text(result, "order-take")
         for expected in ("the customer's name", f"`{notes}`", f"has {notes} too", f"`{slip}`", self.keep_command(result, "order")):
             self.assertIn(expected, take)
         self.assertIn(f"see {notes}, then", (copies / "start.md").read_text(encoding="utf-8"))
         self.assertIn(f"`{notes}`", slip.read_text(encoding="utf-8"))
-        self.assertIn("allowed-tools", wired_skill_text(result, "order--bake"))
-        wired_skill_text(result, "order--pack")
+        self.assertIn("allowed-tools", wired_skill_text(result, "order-bake"))
+        wired_skill_text(result, "order-pack")
         self.assertFalse(any("sweep" in path or "catering" in path for path in files_under(result.wired_folder)))
 
     def test_no_wired_text_leads_to_the_source_of_a_document(self) -> None:
@@ -104,7 +104,7 @@ class FlowsWiringTest(unittest.TestCase):
 
     def settings_of(self, result: WireProfileResult) -> dict:
         """Read the settings file that this module's folder of the wired folder holds."""
-        return json.loads((result.wired_folder / path_key(MODULE_FOLDER) / "flows.json").read_text(encoding="utf-8"))
+        return json.loads((result.wired_folder / "engine" / "modules" / path_words(MODULE_FOLDER) / "flows.json").read_text(encoding="utf-8"))
 
     def test_a_default_flow_that_names_a_known_flow_is_kept_in_the_settings_file(self) -> None:
         result = self.wire([FLOWS_MODULE], {"default_flow": "order"})
@@ -127,7 +127,7 @@ class FlowsWiringTest(unittest.TestCase):
         for result in (plain, amended):
             texts[result.wired_folder] = {
                 "README": wired_skill_text(result, "flow-order"),
-                "take": wired_skill_text(result, "order--take"),
+                "take": wired_skill_text(result, "order-take"),
                 **{name: (result.wired_folder / DOCUMENTS / f"{name}.md").read_text(encoding="utf-8") for name in ("start", "end", "pricing-notes")},
             }
         for amendment in sorted(NOTES_AMENDMENTS.glob("*.md")):

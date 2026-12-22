@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from baseline.file_names import WIRING_LOG_FILE_NAME
+from baseline.file_names import WIRING_LOG_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.log import fingerprint, read_log
 from baseline.features.wired_folder.mark import mark_text
@@ -53,20 +53,20 @@ class WriterTest(unittest.TestCase):
     def test_writes_a_file_and_logs_it(self) -> None:
         self.run_once({"a/one.txt": "hello\n"})
         self.assertEqual((self.folder / "a" / "one.txt").read_text(), "hello\n")
-        log = read_log(self.folder / WIRING_LOG_FILE_NAME)
+        log = read_log(self.folder / WIRING_LOG_PATH)
         written = (self.folder / "a" / "one.txt").read_bytes()
         self.assertEqual(log.files, [{"path": "a/one.txt", "module": "mod", "connector": "conn", "sha256": fingerprint(written)}])
 
     def test_the_log_names_the_brand_the_profile_and_the_project_profile(self) -> None:
         self.run_once({"one.txt": "x"})
-        log = read_log(self.folder / WIRING_LOG_FILE_NAME)
+        log = read_log(self.folder / WIRING_LOG_PATH)
         self.assertEqual((log.brand, log.profile, log.project_profile), ("b", "p", "q"))
 
     def test_a_run_without_a_project_profile_logs_none_for_it(self) -> None:
         Writer(self.folder, brand="b", profile="p").finish()
-        log = read_log(self.folder / WIRING_LOG_FILE_NAME)
+        log = read_log(self.folder / WIRING_LOG_PATH)
         self.assertIsNone(log.project_profile)
-        self.assertIsNone(json.loads((self.folder / WIRING_LOG_FILE_NAME).read_text())["project_profile"])
+        self.assertIsNone(json.loads((self.folder / WIRING_LOG_PATH).read_text())["project_profile"])
 
     def test_an_unchanged_file_is_not_written_again(self) -> None:
         self.run_once({"one.txt": "x"})
@@ -83,12 +83,12 @@ class WriterTest(unittest.TestCase):
 
     def test_no_temporary_file_is_left(self) -> None:
         self.run_once({"d/one.txt": "x"})
-        names = sorted(p.name for p in self.folder.rglob("*") if p.is_file())
-        self.assertEqual(names, sorted([WIRING_LOG_FILE_NAME, "one.txt"]))
+        names = sorted(p.relative_to(self.folder).as_posix() for p in self.folder.rglob("*") if p.is_file())
+        self.assertEqual(names, sorted([WIRING_LOG_PATH, "d/one.txt"]))
 
     def test_a_path_outside_the_wired_folder_is_refused(self) -> None:
         writer = Writer(self.folder)
-        for path in ("../escape.txt", "/tmp/escape.txt", "a/../../escape.txt", ".", WIRING_LOG_FILE_NAME):
+        for path in ("../escape.txt", "/tmp/escape.txt", "a/../../escape.txt", ".", WIRING_LOG_PATH):
             with self.assertRaises(OutsideWiredFolderError):
                 writer.write(path, "x", "mod", "conn")
         self.assertFalse((self.folder.parent / "escape.txt").exists())
@@ -103,12 +103,12 @@ class WriterTest(unittest.TestCase):
     def test_dry_run_reports_and_writes_nothing(self) -> None:
         self.run_once({"keep.txt": "k"})
         before = sorted(str(p) for p in self.folder.rglob("*"))
-        log_before = (self.folder / WIRING_LOG_FILE_NAME).read_text()
+        log_before = (self.folder / WIRING_LOG_PATH).read_text()
         writer = self.run_once({"new.txt": "n", "keep.txt": "changed"}, dry_run=True)
         actions = sorted((c.action, c.path) for c in writer.changes)
         self.assertEqual(actions, [("create", "new.txt"), ("update", "keep.txt")])
         self.assertEqual(sorted(str(p) for p in self.folder.rglob("*")), before)
-        self.assertEqual((self.folder / WIRING_LOG_FILE_NAME).read_text(), log_before)
+        self.assertEqual((self.folder / WIRING_LOG_PATH).read_text(), log_before)
         self.assertEqual((self.folder / "keep.txt").read_text(), "k")
 
     def test_a_connector_writer_tells_its_wired_folder_and_whether_the_run_is_dry(self) -> None:
@@ -150,12 +150,12 @@ class WriterTest(unittest.TestCase):
         issues.add("src", "something")
         writer = Writer(self.folder)
         writer.finish(issues)
-        data = json.loads((self.folder / WIRING_LOG_FILE_NAME).read_text())
+        data = json.loads((self.folder / WIRING_LOG_PATH).read_text())
         self.assertEqual(data["issues"], [{"source": "src", "message": "something"}])
 
     def test_the_log_is_not_a_wired_file(self) -> None:
         self.run_once({"one.txt": "x"})
-        self.assertNotIn(WIRING_LOG_FILE_NAME, read_log(self.folder / WIRING_LOG_FILE_NAME).file_paths())
+        self.assertNotIn(WIRING_LOG_PATH, read_log(self.folder / WIRING_LOG_PATH).file_paths())
 
 
 class WriterKeepsAndLogsTest(unittest.TestCase):
@@ -175,7 +175,7 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         self.assertIn("second", (self.folder / "one.md").read_text())
         self.assertNotIn("first", (self.folder / "one.md").read_text())
         entry = {"path": "one.md", "module": "mod", "connector": "second", "sha256": fingerprint((self.folder / "one.md").read_bytes())}
-        self.assertEqual(read_log(self.folder / WIRING_LOG_FILE_NAME).files, [entry])
+        self.assertEqual(read_log(self.folder / WIRING_LOG_PATH).files, [entry])
 
     def test_a_path_written_by_two_connectors_is_a_wiring_issue_naming_both(self) -> None:
         writer = Writer(self.folder)
@@ -245,7 +245,7 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         with mock.patch("baseline.features.wired_folder.writer.write_whole", interrupt_after_the_log):
             with self.assertRaises(KeyboardInterrupt):
                 writer.finish()
-        self.assertEqual(sorted(read_log(self.folder / WIRING_LOG_FILE_NAME).file_paths()), ["new.txt", "old.txt"])
+        self.assertEqual(sorted(read_log(self.folder / WIRING_LOG_PATH).file_paths()), ["new.txt", "old.txt"])
         self.assertTrue((self.folder / "old.txt").exists())
 
     def test_an_os_error_is_a_wiring_issue_and_the_run_goes_on(self) -> None:
@@ -259,7 +259,7 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         changes = writer.finish(issues)
         self.assertEqual([c.path for c in changes], ["fine.txt"])
         self.assertEqual(len(issues), 1)
-        self.assertTrue((self.folder / WIRING_LOG_FILE_NAME).exists())
+        self.assertTrue((self.folder / WIRING_LOG_PATH).exists())
 
     def test_a_write_replaces_a_link_with_a_real_file_and_leaves_its_target(self) -> None:
         victim = self.root / "victim.txt"
@@ -311,7 +311,7 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         writer.for_connector("mod", "other").write("other.txt", "o")
         writer.carry_forward("mod", "kept")
         writer.finish()
-        log = read_log(self.folder / WIRING_LOG_FILE_NAME)
+        log = read_log(self.folder / WIRING_LOG_PATH)
         self.assertEqual(sorted(log.file_paths()), ["kept.txt", "other.txt"])
         self.assertTrue((self.folder / "kept.txt").exists())
 
@@ -322,7 +322,7 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         writer = Writer(self.folder)
         writer.carry_forward("mod")
         writer.finish()
-        self.assertEqual(read_log(self.folder / WIRING_LOG_FILE_NAME).file_paths(), ["kept.txt"])
+        self.assertEqual(read_log(self.folder / WIRING_LOG_PATH).file_paths(), ["kept.txt"])
         self.assertTrue((self.folder / "kept.txt").exists())
 
     def test_the_kept_texts_hold_a_file_that_equals_the_disk(self) -> None:
@@ -360,7 +360,7 @@ class WriterUsersFilesTest(unittest.TestCase):
         self.assertEqual([c.path for c in changes], ["other.md"])
         for name in ("NOTES.md", ".gitignore", "notes/own/NOTE.md"):
             self.assertEqual((self.folder / name).read_text(), "mine\n")
-        self.assertEqual(read_log(self.folder / WIRING_LOG_FILE_NAME).file_paths(), ["other.md"])
+        self.assertEqual(read_log(self.folder / WIRING_LOG_PATH).file_paths(), ["other.md"])
         messages = [issue.message for issue in issues]
         self.assertEqual(len(messages), 3)
         self.assertTrue(all("belongs to the architect" in message for message in messages))
@@ -368,7 +368,7 @@ class WriterUsersFilesTest(unittest.TestCase):
 
     def test_a_file_that_carries_the_mark_counts_as_the_engines_when_the_log_is_lost(self) -> None:
         self.wire({"one.md": "first\n"}, Issues())
-        (self.folder / WIRING_LOG_FILE_NAME).unlink()
+        (self.folder / WIRING_LOG_PATH).unlink()
         issues = Issues()
         self.assertEqual([(c.action, c.path) for c in self.wire({"one.md": "second\n"}, issues)], [("update", "one.md")])
         self.assertEqual(len(issues), 0)

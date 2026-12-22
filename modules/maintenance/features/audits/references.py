@@ -20,7 +20,7 @@ from lib.documents.item import SKILLS_FIELD
 
 from .audit_context import AuditContext
 from .content_links import FORM_ENV, FORM_SKILL, Placeholder, placeholders_of
-from .content_names import hand_phase_facts, skill_names
+from .content_names import skill_links
 from .declared import SCRIPTS_FIELD, declared_object
 from .target import AuditTarget
 from .wired_copy import copy_profile, every_feature_entry, resolve_copy, session_brands
@@ -73,8 +73,8 @@ def known_of(context: AuditContext) -> Known:
         resolved = resolve_copy(folder, session, context.engine_root, session.places.project_profile_folder)
         if target.key not in {module.key for module in resolved.modules}:
             return without_profile(target, context.engine_root, "the profile cannot load the module")
-        facts = hand_phase_facts(resolved, context.engine_root, next(iter(session_brands(session)), ""))
-        return Known(facts, frozenset(skill_names(resolved, facts)))
+        facts, names = skill_links(resolved, context.engine_root, session_brands(session))
+        return Known(facts, frozenset(names))
 
 
 def problems_of(placeholder: Placeholder, target: AuditTarget, known: Known) -> List[str]:

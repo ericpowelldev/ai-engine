@@ -158,8 +158,13 @@ def read_always_on_pieces(handed: Iterable[HandedValue], loaded: Collection[str]
     return _read_handed(ALWAYS_ON_TEXT, handed, always_on_text_problem, _always_on_piece_of, loaded, issues)
 
 
+def _text_name_of(skill: Skill) -> str:
+    """Give the name that the content steps know a skill's texts by."""
+    return skill.text_name or skill.name
+
+
 def collect_skills(skills: Iterable[Skill], load_order: Sequence[str], issues: Issues) -> Tuple[Dict[str, Skill], List[Skill]]:
-    """Give one skill per name, whatever its content-type, the one of the later module winning, and of one module the last handed, with the skills replaced. Two skills of one name from one module, or of two content-types, are an issue too, since neither is meant to replace the other."""
+    """Give one skill per name, whatever its content-type, the one of the later module winning, and of one module the last handed, with the skills replaced. Two skills of one name from one module, of two content-types, or with two text names are an issue too, since neither is meant to replace the other."""
     position = {module: index for index, module in enumerate(load_order)}
     kept: Dict[str, Skill] = {}
     replaced: List[Skill] = []
@@ -171,7 +176,7 @@ def collect_skills(skills: Iterable[Skill], load_order: Sequence[str], issues: I
         lost, won = (skill, earlier) if position[earlier.module] > position[skill.module] else (earlier, skill)
         kept[skill.name] = won
         replaced.append(lost)
-        if lost.module == won.module or lost.content_type != won.content_type:
+        if lost.module == won.module or lost.content_type != won.content_type or _text_name_of(lost) != _text_name_of(won):
             winner = entry_source(issues.module_source(won.module), won.content_type, won.name)
             issues.add(entry_source(issues.module_source(lost.module), lost.content_type, lost.name), f"has the name of the skill of {winner}, which is used in its place")
     return kept, replaced
@@ -188,7 +193,7 @@ def ordered_always_on(pieces: Iterable[AlwaysOnPiece]) -> List[AlwaysOnPiece]:
 
 def prepare_skill(skill: Skill, run: StepRun) -> Skill:
     """Give a skill with the content steps run on its description and its body, named by its text name when it states one, else by its name."""
-    facts = run.facts(skill.module, skill.content_type, skill.text_name or skill.name, skill.folder)
+    facts = run.facts(skill.module, skill.content_type, _text_name_of(skill), skill.folder)
     return replace(skill, description=run.on_text(skill.description, facts), body=run.on_text(skill.body, facts))
 
 

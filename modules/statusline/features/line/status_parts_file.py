@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from lib.forms.handed import text_of
-from lib.names.names import module_file_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -26,7 +25,7 @@ class StatusParts:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The parts file, under a folder named for this module's key in the wired folder.
+# The parts file, in this module's folder of the wired folder.
 PARTS_FILE_NAME = "status-line.json"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -38,11 +37,6 @@ def _is_group(value: Any) -> bool:
 
 
 # CORE - PARTS FILE ---------------------------------------------------------------- #
-
-
-def parts_file_path(module_key: str) -> str:
-    """Give the path of the parts file relative to the wired folder."""
-    return module_file_path(module_key, PARTS_FILE_NAME)
 
 
 def render_parts(status_parts: StatusParts) -> str:

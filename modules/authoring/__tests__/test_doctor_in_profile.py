@@ -24,7 +24,7 @@ from baseline.file_names import (
     LOCAL_FOLDER_NAME,
     MODULES_FOLDER_NAME,
     PROFILE_FILE_NAME,
-    WIRING_LOG_FILE_NAME,
+    WIRING_LOG_PATH,
 )
 from baseline.features.launching.launch_facts import LaunchFacts
 from baseline.features.launching.machine import MAC, Machine, bin_folder_of
@@ -182,7 +182,7 @@ class ProfileDoctorWiringTest(unittest.TestCase):
         self.assertEqual((code, failing_points(output)), (0, []), output)
         self.assertIn(doctor.repairing_line(own_wired_point), output.splitlines())
         self.assertIn(doctor_points.closing_line([]), output.splitlines())
-        self.assertTrue((wired / WIRING_LOG_FILE_NAME).is_file())
+        self.assertTrue((wired / WIRING_LOG_PATH).is_file())
         self.assertEqual(files_outside(self.root, local_folders), before)
 
         # Check Again //

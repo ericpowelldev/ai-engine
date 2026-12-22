@@ -11,8 +11,8 @@ from typing import Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, instruction_file_name, stock_brand, wire_temporary_profile
 from baseline.features.wiring.wire_profile import WireProfileResult
-from baseline.file_names import WIRING_LOG_FILE_NAME
-from lib.names.names import path_key
+from baseline.file_names import WIRING_LOG_PATH
+from lib.names.names import path_key, path_words
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,6 +20,7 @@ MODULE_FOLDER = Path(__file__).resolve().parents[1]
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "seed-bank"
 READER_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "activities" / "wiring" / "shared" / "form-reader"
 MODULE_KEY = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 BRAND = stock_brand()
 
 INSTRUCTION = "Lend seeds in spring."
@@ -44,11 +45,11 @@ class FeaturesTest(unittest.TestCase):
     def wired_text(self, result: WireProfileResult) -> str:
         """Join every wired file but the wiring's log."""
         wired = result.wired_folder
-        return "\n".join((wired / path).read_text(encoding="utf-8") for path in files_under(wired) if Path(path).name != WIRING_LOG_FILE_NAME)
+        return "\n".join((wired / path).read_text(encoding="utf-8") for path in files_under(wired) if path != WIRING_LOG_PATH)
 
     def own_files(self, result: WireProfileResult) -> set:
-        """Name the files that the module wrote under its own key."""
-        folder = result.wired_folder / MODULE_KEY
+        """Name the files that the module wrote in its own folder."""
+        folder = result.wired_folder / WIRED_MODULE
         return {path.name for path in folder.iterdir()} if folder.is_dir() else set()
 
     def own_hooks(self, result: WireProfileResult) -> str:
@@ -59,7 +60,7 @@ class FeaturesTest(unittest.TestCase):
 
     def content_types_found(self, result: WireProfileResult) -> set:
         """Name the content-types that the definitions file holds."""
-        data = json.loads((result.wired_folder / MODULE_KEY / "definitions.json").read_text(encoding="utf-8"))
+        data = json.loads((result.wired_folder / WIRED_MODULE / "definitions.json").read_text(encoding="utf-8"))
         return {item["content_type"] for item in data["definitions"]}
 
     def test_the_always_on_text_holds_the_instructions_then_the_handed_piece_then_the_activities(self) -> None:

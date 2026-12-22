@@ -4,7 +4,7 @@ What an agent reads: the content-types of a session and what is done with their 
 
 | Feature | What it does |
 |---|---|
-| `activities` | Rules and gotchas by activity: each on-demand activity is a skill, each always-on one part of the always-on text |
+| `activities` | Rules and gotchas by activity: each on-demand activity is the skill `activity-<activity>`, each always-on one part of the always-on text |
 | `glossary` | The architect's terms, for the orientation report and for workers |
 | `skills` | The skills of `content/skills/` |
 | `instructions` | The instructions that open every session |

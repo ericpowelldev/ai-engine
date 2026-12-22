@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import Dict, Optional, Sequence, Tuple
 
 from baseline.__tests__.engine_test_helpers import write_json
-from baseline.file_names import PLACES_FILE_NAME
+from baseline.file_names import PLACES_PATH
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
-from lib.names.names import path_key
+from lib.names.names import path_key, path_words
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -26,6 +26,7 @@ MODULE_FOLDER = Path(__file__).resolve().parents[4]
 SCRIPTS_FOLDER = MODULE_FOLDER / "features" / "flows" / "scripts"
 SESSION_ID = "session-1"
 MODULE_KEY = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 
 # VARIABLES ---------------------------------------------------------------- #
 
@@ -44,7 +45,7 @@ class FlowScriptCase(unittest.TestCase):
         root = Path(os.path.realpath(temporary.name))
         self.wired = root / "wired"
         places = places_of(root / "profile", root / "engine", {MODULE_KEY: MODULE_FOLDER})
-        write_json(self.wired / PLACES_FILE_NAME, places.to_dict())
+        write_json(self.wired / PLACES_PATH, places.to_dict())
         self.state = Path(places.state_folder)
         self.environ = {MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER), WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION_ID}
 

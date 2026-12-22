@@ -20,7 +20,7 @@ from baseline.features.profiles.resolve import REASON_NO_MODULE, REASON_OFF, REA
 from baseline.features.entry.scripts.load_order import AGENT_SETTINGS_TITLE, FLOW_TITLE, HIDDEN_TEXT, NONE_TEXT, SCRIPT_NAME, main, parse_arguments
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.wired_folder.places import places_of
-from baseline.file_names import PLACES_FILE_NAME
+from baseline.file_names import PLACES_PATH
 from lib.forms.settings_document import DOCUMENT_PATH
 from lib.sessions.flow import FLOW_VALUE_NAME, FLOWS_CONTENT_TYPE
 from lib.sessions.values import SESSION_ID_VARIABLE, set_value
@@ -147,7 +147,7 @@ class LoadOrderScriptTest(unittest.TestCase):
         write_json(os.path.join(profile, "load-order.json"), {"modules": entries})
         wired = os.path.join(self.root, "wired")
         places = places_of(Path(profile), Path(self.engine), {})
-        write_json(os.path.join(wired, PLACES_FILE_NAME), places.to_dict())
+        write_json(os.path.join(wired, PLACES_PATH), places.to_dict())
         set_value(Path(places.state_folder), "session-1", FLOW_VALUE_NAME, "plant-sale")
         session = {PROFILE_FOLDER_VARIABLE: profile, WIRED_FOLDER_VARIABLE: wired, SESSION_ID_VARIABLE: "session-1"}
         own = self.sections(self.printed([], session=session))[FLOW_TITLE]

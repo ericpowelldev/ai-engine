@@ -9,10 +9,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import write_json
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.modules.module_code import import_module_file
-from lib.names.names import path_key
+from baseline.features.wired_folder.places import places_of
+from baseline.file_names import PLACES_PATH
+from lib.names.names import path_key, path_words
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,6 +23,7 @@ MODULE_FOLDER = Path(__file__).resolve().parents[4]
 SCRIPT_FOLDER = MODULE_FOLDER / "features" / "budgets" / "scripts"
 # The folder of the module that the script is started for, as engine.py run sets it, and the key that names its files in the wired folder.
 MODULE_KEY = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 ENTRY = {MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER)}
 
 # VARIABLES ---------------------------------------------------------------- #
@@ -42,10 +46,11 @@ class PrintLoadsTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.wired = Path(temporary.name)
+        write_json(self.wired / PLACES_PATH, places_of(self.wired / "profile", self.wired / "engine", {MODULE_KEY: MODULE_FOLDER}).to_dict())
 
     def write_loads(self, loads: list, totals: list) -> None:
         """Write a loads file into the temporary wired folder."""
-        target = self.wired / print_loads.loads_path(MODULE_KEY)
+        target = self.wired / WIRED_MODULE / print_loads.LOADS_FILE_NAME
         target.parent.mkdir(parents=True)
         target.write_text(json.dumps({"headroom_percent": 0, "loads": loads, "always_on_totals": totals}), encoding="utf-8")
 

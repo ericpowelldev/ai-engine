@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.wired_folder.location import project_key, wired_folder_of, wired_folders_in
 from lib.names.names import path_key
 
@@ -57,8 +57,8 @@ class LocationTest(unittest.TestCase):
         own_x, own_y = wired_folder_of(self.profile, "brandx"), wired_folder_of(self.profile, "brandy")
         project_x = wired_folder_of(self.profile, "brandx", shop)
         for folder in (own_x, own_y, project_x):
-            folder.mkdir(parents=True)
-            (folder / WIRING_LOG_FILE_NAME).write_text("{}", encoding="utf-8")
+            (folder / WIRING_LOG_PATH).parent.mkdir(parents=True)
+            (folder / WIRING_LOG_PATH).write_text("{}", encoding="utf-8")
         wired_folder_of(self.profile, "brandz").mkdir(parents=True)
         self.assertEqual(wired_folders_in(self.profile), [own_x, own_y, project_x])
         self.assertEqual(wired_folders_in(self.profile, "brandx"), [own_x, project_x])

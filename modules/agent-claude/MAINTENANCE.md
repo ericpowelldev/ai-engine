@@ -17,4 +17,4 @@ The table of options in `README.md` is generated from `module.json`. In the wire
 
 ## The engine's maintenance
 
-The engine's rules for module code, tests, and texts apply as they stand. The order of the features matters: `settings` comes before `addons`, which reads the settings that `settings` has written. The module loads last, so that its allow rules leave out each script that the settings of another module start.
+The engine's rules for module code, tests, and texts apply as they stand. The order of the features matters: `settings` comes before `addons`, which reads the settings that `settings` has written. The settings are merged in the last phase, so a settings entry that a module loaded after this one hands in that phase is not in the merge. The stock order lists the module last.

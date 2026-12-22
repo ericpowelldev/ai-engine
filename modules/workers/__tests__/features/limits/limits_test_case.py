@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import write_test_places
 from baseline.features.modules.module_code import import_module_file
 from lib.forms.worker_tiers import WORKER_TIERS
 
@@ -23,6 +24,7 @@ SMALLEST, LARGEST = WORKER_TIERS[0], WORKER_TIERS[-1]
 SESSION_ID = "session-1"
 WORKER_ID = "w1"
 MODULE_KEY = "limits-entry"
+WIRED_MODULE = f"engine/modules/{MODULE_KEY}"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -53,12 +55,13 @@ class LimitsTestCase(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(os.path.realpath(temporary.name))
         self.wired = self.root / "wired"
+        write_test_places(self.wired, [MODULE_KEY])
         self.state = self.root / "state"
         self.transcript = self.root / "transcripts" / f"{SESSION_ID}.jsonl"
 
     def write_settings(self, **changes) -> None:
         """Write the settings file of the temporary wired folder from the default options with some changed."""
-        path = self.wired / SETTINGS.settings_path(MODULE_KEY)
+        path = self.wired / f"{WIRED_MODULE}/{SETTINGS.SETTINGS_FILE_NAME}"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(SETTINGS.render_limit_settings(options_with(**changes), str(self.state), str(FIXTURE_READER)), encoding="utf-8")
 

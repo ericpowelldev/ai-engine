@@ -10,17 +10,18 @@ import unittest
 from pathlib import Path
 from typing import List, Optional
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, LoadedModule, files_under, wire_temporary_profile, wiring_file, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, LoadedModule, files_under, wire_temporary_profile, wired_skill_text, wiring_file, write_text
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.content.entry import Entry
 from baseline.file_names import MODULES_FOLDER_NAME
 from lib.forms.orientation_report_part import script_part_words
-from lib.names.names import path_key
+from lib.names.names import path_key, path_words
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
 MODULE_NAME = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "activities" / "wiring" / "shared"
 CONTENT_MODULE = FIXTURES / "seed-catalogue"
 READER_MODULE = FIXTURES / "form-reader"
@@ -68,7 +69,7 @@ class ActivitiesWiringTest(unittest.TestCase):
         wired = result.wired_folder
         cataloguing = files_holding(wired, "## cataloguing-label-packets")
         self.assertEqual(len(cataloguing), 1)
-        skill_text = (wired / cataloguing[0]).read_text(encoding="utf-8")
+        skill_text = wired_skill_text(result, "activity-cataloguing")
         for expected in ("Load when cataloguing returned seeds.", "Why: An unlabelled packet cannot be lent again.", "- Do: Write the labels in pencil."):
             self.assertIn(expected, skill_text)
         self.assertEqual(len([path for path in files_holding(wired, "catalogue/**/*.csv") if path not in cataloguing]), 1)
@@ -76,8 +77,8 @@ class ActivitiesWiringTest(unittest.TestCase):
         always_on = files_holding(wired, "## global-keep-it-short")
         self.assertEqual(len(always_on), 1)
         self.assertEqual(files_holding(wired, "global-report-changes"), [])
-        patterns = json.loads((wired / MODULE_NAME / "activity-patterns.json").read_text(encoding="utf-8"))
-        self.assertEqual(patterns, {"patterns": {"cataloguing": ["catalogue/**/*.csv"]}})
+        patterns = json.loads((wired / WIRED_MODULE / "activity-patterns.json").read_text(encoding="utf-8"))
+        self.assertEqual(patterns, {"patterns": {"activity-cataloguing": ["catalogue/**/*.csv"]}})
 
     def test_the_forms_for_other_modules_are_handed_and_the_predicted_activities_run_through_the_entry_script(self) -> None:
         result = self.wire(with_reader=True)
@@ -95,7 +96,7 @@ class ActivitiesWiringTest(unittest.TestCase):
         words = script_part_words(self.engine, result.wired_folder, part)
         done = subprocess.run(words, cwd=folder, capture_output=True, text=True, env=environment, timeout=TIMEOUT_SECONDS)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
-        self.assertEqual(done.stdout.splitlines()[-1], "- cataloguing: matches catalogue/beans.csv and 1 more")
+        self.assertEqual(done.stdout.splitlines()[-1], "- activity-cataloguing: matches catalogue/beans.csv and 1 more")
 
     def test_an_option_place_that_is_no_whole_number_takes_its_default_with_an_issue(self) -> None:
         result = self.wire({"place": {"activities": "first", "instructions": 0}})
@@ -107,6 +108,13 @@ class ActivitiesWiringTest(unittest.TestCase):
 
 
 class ActivityFieldsTest(unittest.TestCase):
+    def test_an_activity_skill_is_named_for_its_activity_and_amended_by_the_activity_s_name(self) -> None:
+        handed = wiring_file(MODULE_FOLDER, "activities", "shared", "handed_activities")
+        rule = Entry("sow-deep", "beds", {"kind": "rule", "statement": "s", "activity": {"name": "sowing", "load_when": "Sowing.", "filetypes": [], "always_on": False}})
+        skill = handed.activity_skill("sowing", [rule], "/beds")
+        self.assertEqual(skill["name"], "activity-sowing")
+        self.assertNotIn("text_name", skill)
+
     def test_an_activity_takes_its_fields_and_its_module_from_the_last_module_that_states_them(self) -> None:
         entries_module = wiring_file(MODULE_FOLDER, "activities", "shared", "activity_entries")
 

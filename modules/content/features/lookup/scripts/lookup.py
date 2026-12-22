@@ -13,15 +13,13 @@ import argparse
 import json
 import os
 import sys
-from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
 from baseline.features.issues.issues import module_text
-from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
-from baseline.features.entry.script_session import ScriptSessionError, script_module_key
+from baseline.features.entry.script_session import ScriptSessionError, script_wired_module_folder
 
-from ..definitions_file import definitions_path, read_definitions
+from ..definitions_file import DEFINITIONS_FILE_NAME, read_definitions
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -66,18 +64,14 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     """Print the definitions of one name, and give the exit code."""
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
-    wired_folder = environ.get(WIRED_FOLDER_VARIABLE, "")
-    if not wired_folder:
-        say(SCRIPT_NAME, f"no wired folder: run the script in a session, where {WIRED_FOLDER_VARIABLE} is set")
-        return USAGE_EXIT_CODE
     try:
-        module_key = script_module_key(environ)
+        path = script_wired_module_folder(environ) / DEFINITIONS_FILE_NAME
     except ScriptSessionError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
-    definitions = read_definitions(Path(wired_folder), module_key)
+    definitions = read_definitions(path)
     if definitions is None:
-        say(SCRIPT_NAME, f"no readable {definitions_path(module_key)} in the wired folder {wired_folder}")
+        say(SCRIPT_NAME, f"no readable {path}")
         return USAGE_EXIT_CODE
     if arguments.content_type and not any(item["content_type"] == arguments.content_type for item in definitions):
         say(SCRIPT_NAME, f"{arguments.content_type!r} is not a content-type of the wired folder")

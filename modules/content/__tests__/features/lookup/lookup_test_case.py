@@ -15,7 +15,7 @@ from pathlib import Path
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, stock_brand, wire_temporary_profile
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
-from lib.names.names import path_key
+from lib.names.names import path_key, path_words
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -27,6 +27,7 @@ SCRIPT_FOLDER = MODULE_FOLDER / "features" / "lookup" / "scripts"
 BRAND = stock_brand()
 # The key that the engine keys this module by: the one made from its folder's path.
 MODULE_KEY = path_key(MODULE_FOLDER)
+WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 
 # VARIABLES ---------------------------------------------------------------- #
 

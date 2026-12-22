@@ -11,9 +11,9 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
+from baseline.features.wired_folder.places import find_module_file
 from lib.forms.handed import is_text
 from lib.forms.worker_tiers import WORKER_TIERS, worker_tier_problem
-from lib.names.names import module_file_path
 from lib.options.headroom import HEADROOM_PERCENT_TEXT, is_headroom_percent
 from lib.options.number_checks import is_count
 from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY, OptionCheck, read_settings, render_settings
@@ -44,7 +44,7 @@ OPTION_CHECKS: Dict[str, OptionCheck] = {
     TIER_LIMITS_OPTION: OptionCheck(lambda value: is_tier_limits_option(value), "an object"),
 }
 
-# The settings file, by its name in the folder of the wired folder named for the module's key.
+# The settings file, by its name in the module's folder of the wired folder.
 SETTINGS_FILE_NAME = "limits.json"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -89,11 +89,6 @@ def has_turn_limit(options: Mapping[str, Any]) -> bool:
 # CORE - SETTINGS FILE ---------------------------------------------------------------- #
 
 
-def settings_path(module_key: str) -> str:
-    """Give the path of the settings file in the wired folder, under the folder named for the module's key."""
-    return module_file_path(module_key, SETTINGS_FILE_NAME)
-
-
 def render_limit_settings(options: Mapping[str, Any], state_folder: str, transcript_reader: str) -> str:
     """Render the settings file's text: the limits of each tier, the headroom, the state folder, and the path of the transcript reader."""
     return render_settings(
@@ -109,4 +104,5 @@ def render_limit_settings(options: Mapping[str, Any], state_folder: str, transcr
 def read_limit_settings(wired_folder: Path, module_key: str) -> Optional[Dict[str, Any]]:
     """Read the settings file of the module in a wired folder, or give None when it is missing or not of the form that `render_limit_settings` writes."""
     checks = {TIER_LIMITS_OPTION: is_tier_limits, HEADROOM_PERCENT_OPTION: is_headroom_percent, STATE_FOLDER_KEY: is_text, TRANSCRIPT_READER_KEY: is_text}
-    return read_settings(Path(wired_folder) / settings_path(module_key), checks)
+    path = find_module_file(wired_folder, module_key, SETTINGS_FILE_NAME)
+    return read_settings(path, checks) if path is not None else None

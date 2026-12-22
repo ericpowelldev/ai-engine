@@ -11,7 +11,7 @@ from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, build_scr
 from lib.options.number_checks import is_count
 from lib.options.settings_file import OptionCheck, add_issue, read_options
 
-from ...parts_file import ReportParts, parts_file_path, render_parts
+from ...parts_file import PARTS_FILE_NAME, ReportParts, render_parts
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -74,4 +74,4 @@ def write_report_parts(context) -> None:
     """Write the parts file: the handed parts in order, then the part of the entry documents, with the chosen parts and the size limit."""
     entry_documents = build_script_part(ENTRY_DOCUMENTS_PART_NAME, context.module_folder, ENTRY_DOCUMENTS_SCRIPT, instruction_file_names(context) + [README_NAME])
     report_parts = ReportParts(handed_parts(context) + [entry_documents], shown_parts_option(context), part_chars_option(context))
-    context.writer.write(parts_file_path(context.module_key), render_parts(report_parts))
+    context.writer.write(context.places.wired_module_file(context.module_key, PARTS_FILE_NAME), render_parts(report_parts))

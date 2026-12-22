@@ -22,7 +22,7 @@ import sys
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.features.wiring.wire_profile import WireProfileResult, wire_profile
-from baseline.file_names import ENGINE_ROOT, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_FILE_NAME, stock_profile_folder_of
+from baseline.file_names import ENGINE_ROOT, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH, stock_profile_folder_of
 from baseline.features.launching.machine import WINDOWS, Machine, this_machine
 from baseline.features.launching.variables import LAUNCHED_WIRED_FOLDER_VARIABLE, session_environment, session_variables
 from baseline.features.profiles.known import is_known_folder, list_known_profiles
@@ -89,7 +89,7 @@ def issue_lines(result: WireProfileResult) -> List[str]:
     issues = list(result.issues)
     lines = [f"{issue.source}: {issue.message}" for issue in issues[:SHOWN_ISSUES]]
     if len(issues) > SHOWN_ISSUES:
-        lines.append(f"and {len(issues) - SHOWN_ISSUES} more, in {result.wired_folder / WIRING_LOG_FILE_NAME}")
+        lines.append(f"and {len(issues) - SHOWN_ISSUES} more, in {result.wired_folder / WIRING_LOG_PATH}")
     return lines
 
 

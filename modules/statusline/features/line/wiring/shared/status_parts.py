@@ -55,4 +55,4 @@ def write_status_parts(context) -> None:
     commands = {group["name"]: group["command"] for group in handed}
     groups = [{"name": name, **({"command": commands[name]} if name in commands else {})} for name in chosen_names(context, [*BUILTIN_GROUPS, *commands])]
     status_parts = status_parts_file.StatusParts(groups, str(context.writer.wired_folder), context.brand)
-    context.writer.write(status_parts_file.parts_file_path(context.module_key), status_parts_file.render_parts(status_parts))
+    context.writer.write(context.places.wired_module_file(context.module_key, status_parts_file.PARTS_FILE_NAME), status_parts_file.render_parts(status_parts))

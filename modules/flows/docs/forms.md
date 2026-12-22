@@ -30,19 +30,19 @@ Everything is handed as brought by the module of the flow, so a later module win
 | Part of the flow | What it becomes |
 |---|---|
 | The README | The skill `flow-<flow>`. After the README's text come the line that says when to start it, the command that keeps the flow, the lines that name the copies of `start.md` and `end.md` when they hold text, and last the line that the flow wins over every other piece of content where they differ |
-| A skill | The skill `<flow>--<skill>`, ending with the command that keeps the flow, when it goes to the main session, the brand, and the platform |
+| A skill | The skill `<flow>-<skill>`, ending with the command that keeps the flow, when it goes to the main session, the brand, and the platform |
 | `start.md`, `end.md`, a background document, a document of a skill | A copy in the wired folder, to which every pointer leads (`lib/docs/items.md`, section *The copies of background documents*). The first two are each measured as a load of the flow |
 
 While at least one flow is routed, the module hands two parts of the orientation report, `flows` with one line per flow and `flow` with the line of the script `current`, and the part `flow` of the status line, which runs `current --name`.
 
 ## Amending a flow
 
-Each text of a flow is amended on its own, by a file in `content/amendments/<flow>/` of another module.
+Each text of a flow is amended on its own, by a file in `content/amendments/<flow>/` of another module. A text of a skill of a flow is named `<flow>--<skill>`, while the skill itself is `<flow>-<skill>`.
 
 | File | What it changes |
 |---|---|
 | `README.md` | The description and the body of the skill `flow-<flow>` |
-| `<skill>.md` | The skill `<flow>--<skill>` |
+| `<skill>.md` | The skill `<flow>-<skill>` |
 | `start.md`, `end.md`, `<document>.md` | The copy of that document |
 
 A skill and a document of one flow must not share a name, since an amendment of that name would change both.

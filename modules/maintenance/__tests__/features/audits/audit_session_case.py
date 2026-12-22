@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
@@ -13,7 +14,7 @@ from typing import Dict, List, Sequence
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, write_agent_module, write_json, write_stock_profile, write_text
 from baseline.features.creating.module import TEMPLATE_PARTS
-from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PLACES_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENVS_FILE_NAME, LOAD_ORDER_FILE_NAME, LOCAL_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME
 from baseline.features.launching.variables import BRAND_VARIABLE, ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import places_of
 from lib.audits.file_name_literals import NAMES_FILE_LABEL
@@ -49,11 +50,23 @@ TEST_TIMEOUT_SECONDS = 2
 ENVS = {"OVEN_HEAT": "high", "SECRET_KEY": "kept"}
 SECRET_ENVS = ["SECRET_KEY"]
 
+# HELPERS ---------------------------------------------------------------- #
+
+
+def switch_feature_off(load_order: Path, module: Path, feature: str) -> None:
+    """Turn one feature of a listed module off in a load order."""
+    order = json.loads(load_order.read_text(encoding="utf-8"))
+    for entry in order["modules"]:
+        if entry["path"] == str(module):
+            entry["options"] = {"features": {feature: False}}
+    load_order.write_text(json.dumps(order), encoding="utf-8")
+
+
 # CORE - SESSION ---------------------------------------------------------------- #
 
 
-def make_audit_session(loaded: Sequence[str], disabled: Sequence[str] = ()) -> AuditSession:
-    """Make the temporary session whose profile lists the named fixture modules, in order and turned off when named in `disabled`, then the agent module of the brand, and then this module."""
+def make_audit_session(loaded: Sequence[str], disabled: Sequence[str] = (), others: Sequence[Path] = ()) -> AuditSession:
+    """Make the temporary session whose profile lists the named fixture modules, in order and turned off when named in `disabled`, then the modules of the folders in `others`, then the agent module of the brand, and then this module."""
     temporary = tempfile.TemporaryDirectory()
     root = Path(os.path.realpath(temporary.name))
     home = root / "home"
@@ -68,6 +81,7 @@ def make_audit_session(loaded: Sequence[str], disabled: Sequence[str] = ()) -> A
     for name, folder in modules.items():
         shutil.copytree(FIXTURES / name, folder, ignore=shutil.ignore_patterns("__pycache__"))
     folders: Dict[str, Path] = {path_key(modules[name]): modules[name] for name in loaded}
+    folders.update({path_key(folder): folder for folder in others})
     agent = write_agent_module(root / "modules", BRAND)
     folders[path_key(agent)] = agent
     folders[path_key(MODULE_FOLDER)] = MODULE_FOLDER
@@ -79,7 +93,7 @@ def make_audit_session(loaded: Sequence[str], disabled: Sequence[str] = ()) -> A
     write_json(profile / LOAD_ORDER_FILE_NAME, {"modules": entries})
     write_json(profile / LOCAL_FOLDER_NAME / ENVS_FILE_NAME, {"envs": ENVS, "secret_envs": SECRET_ENVS})
     wired = root / "wired"
-    write_text(wired / PLACES_FILE_NAME, render_json_object(places_of(profile, engine, folders).to_dict()))
+    write_text(wired / PLACES_PATH, render_json_object(places_of(profile, engine, folders).to_dict()))
     environ = {
         BRAND_VARIABLE: BRAND,
         ENGINE_ROOT_VARIABLE: str(engine),

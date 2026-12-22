@@ -12,24 +12,30 @@ from lib.forms.always_on_text import ALWAYS_ON_TEXT, build_always_on_text
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, build_script_part
 from lib.forms.skill import SKILL, build_skill
 from lib.forms.worker_part import WORKER_PART, build_worker_part
-from lib.names.names import module_file_path
 from lib.patterns.pattern_files import render_patterns
 
 from ....options import place_of
 from . import activity_entries, render
 from .activity_entries import CONTENT_TYPE
 
-
 # CONSTANTS ---------------------------------------------------------------- #
+
+# The name of the skill of an activity.
+SKILL_NAME = "activity-{activity}"
 
 # The part for the orientation report, and the script of this module that gives its text.
 PREDICTED_PART_NAME = "predicted activities"
 PREDICT_SCRIPT = "predict"
 
-# The file of the wired folder, under a folder named for this module's key, that holds the file patterns of each activity for the script `predict`.
+# The file in this module's folder of the wired folder that holds the file patterns of each activity for the script `predict`.
 PATTERNS_FILE_NAME = "activity-patterns.json"
 
 # HELPERS ---------------------------------------------------------------- #
+
+
+def activity_skill_name(activity: str) -> str:
+    """Give the name of the skill of an activity."""
+    return SKILL_NAME.format(activity=activity)
 
 
 def main_groups(entries: Sequence[Entry], always_on: bool) -> Dict[str, List[Entry]]:
@@ -41,7 +47,7 @@ def main_groups(entries: Sequence[Entry], always_on: bool) -> Dict[str, List[Ent
 def activity_skill(name: str, group: Sequence[Entry], module_folder: str) -> dict:
     """Build the skill of one activity: its entries in name order, its `load_when` as the description, its file patterns, and the module that brings it."""
     return build_skill(
-        name,
+        activity_skill_name(name),
         activity_entries.load_when(group),
         render.render_entries(activity_entries.in_name_order(group)),
         filetypes=activity_entries.filetypes(group),
@@ -51,14 +57,9 @@ def activity_skill(name: str, group: Sequence[Entry], module_folder: str) -> dic
 
 
 def patterns_by_activity(groups: Dict[str, List[Entry]]) -> Dict[str, List[str]]:
-    """Give the file patterns of each activity that has any, in name order."""
-    found = {name: activity_entries.filetypes(group) for name, group in groups.items()}
+    """Give the file patterns of each activity that has any, in name order, by the name of its skill."""
+    found = {activity_skill_name(name): activity_entries.filetypes(group) for name, group in groups.items()}
     return {name: patterns for name, patterns in found.items() if patterns}
-
-
-def patterns_path(module: str) -> str:
-    """Give the path of the patterns file in the wired folder, under a folder named for this module's key."""
-    return module_file_path(module, PATTERNS_FILE_NAME)
 
 
 # CORE - HANDED FORMS ---------------------------------------------------------------- #
@@ -93,7 +94,7 @@ def hand_predictions(context, entries: Sequence[Entry]) -> None:
     patterns = patterns_by_activity(main_groups(entries, always_on=False))
     if not patterns:
         return
-    path = patterns_path(context.module_key)
+    path = context.places.wired_module_file(context.module_key, PATTERNS_FILE_NAME)
     context.writer.write(path, render_patterns(patterns))
     arguments = [str(context.writer.wired_folder / path)]
     context.handoffs.hand(ORIENTATION_REPORT_PART, build_script_part(PREDICTED_PART_NAME, context.module_folder, PREDICT_SCRIPT, arguments))

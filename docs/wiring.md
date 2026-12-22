@@ -41,7 +41,7 @@ Every connector receives one context:
 | `modules` | Each loaded module in load order: its key, folder, label, features with whether each is on, and the scripts that its `module.json` names |
 | `brand`, `platform` | The wired brand, and the machine's platform |
 | `envs` | The envs without the secret ones, in `values`, with `is_secret(name)` |
-| `places` | The places of the wiring (`places.json`, below) |
+| `places` | The places of the wiring (`places.json`, below). `wired_module_folder(<module key>)` and `wired_documents_folder(<module key>)` give a loaded module's folders in the wired folder, and `wired_module_file(<module key>, <file name>)` a file in the first, as paths from the wired folder |
 | `content` | The routed content before the content steps, read-only: the entries of each content-type in load order, each with its `name`, its `module` (a module key), its `fields`, and the lists of its routing |
 | `handoffs`, `amender`, `writer`, `issues` | Handing, amending, writing, and reporting (below) |
 | `texts` | The texts of the session, in the write phase only, else None |
@@ -55,7 +55,7 @@ A connector reads the settings of its own module only.
 
 What an agent reads is always-on text or a skill:
 
-- **A skill** is loaded by its name (`content.md`). A connector hands one in the form `skill`, and each entry of a content-type declared `on_demand` is one (`modules.md`, *Content-types*). One name is one skill, whatever its content-type: the later module's wins, and of one module the last handed, a handed skill over an entry on demand. Two skills of one name from one module, or of two content-types, are a wiring issue too.
+- **A skill** is loaded by its name (`content.md`). A connector hands one in the form `skill`, and each entry of a content-type declared `on_demand` is one (`modules.md`, *Content-types*). One name is one skill, whatever its content-type: the later module's wins, and of one module the last handed, a handed skill over an entry on demand. Two skills of one name from one module, of two content-types, or with two names for their texts (*Content steps*) are a wiring issue too.
 - **The always-on text** is what every session has. A connector hands a piece in the form `always_on_text`, with a place that orders it among the others, the lowest first.
 
 A module may hand either for another loaded module by giving that module's folder in `module_folder`. The item then counts as that module's: for which of two skills wins, for its settings in the content steps, and for its measured loads.
@@ -131,14 +131,28 @@ Beside amending a text, a module can amend a value that another module's connect
 
 ## The wired folder
 
-A wired folder is everything that a wiring writes for one profile and one brand. `profiles.md` and `project-profiles.md` say where it is. A connector writes only through `context.writer`:
+A wired folder is everything that a wiring writes for one profile and one brand. `profiles.md` and `project-profiles.md` say where it is. A brand's wiring writes the agent's files outside `engine/`, in that agent's form, and the engine's shared files are in `engine/`, the same for every brand:
+
+```
+<wired folder>/
+├── <the agent's files>
+└── engine/
+    ├── wiring-log.json, places.json, launch-facts.json
+    ├── checks/<values of when>.json
+    ├── documents/<module name>/<content-type>/...
+    └── modules/<module name>/<file>
+```
+
+A module's name there is the word part of its module key: its folder's name in lowercase with hyphens. The whole key is the name when two loaded modules have the same words, or a folder name has none.
+
+A connector writes only through `context.writer`:
 
 | Member | What it is |
 |---|---|
-| `write(path, content, loads=None)` | Writes a file at the end of the wiring, by its path relative to the wired folder, and gives True when its content differs from the disk |
+| `write(path, content, loads=None, *, value=None)` | Writes a file at the end of the wiring, by its path relative to the wired folder, and gives True when its content differs from the disk. A `value` of plain JSON data is kept with the file in the wiring's log |
 | `wired_folder` | The wired folder, as an absolute path |
 | `dry_run` | Whether the wiring only lists its changes |
-| `previous_log` | A copy of the log of the wiring before this one, or None |
+| `previous_log` | A copy of the log of the wiring before this one, or None. Its `value_of(<path>)` gives the value kept with a file, or None |
 
 - **Rules that protect:** a path that leads outside the wired folder raises an error. A file that the wiring did not write is never written over: the write is dropped and reported. When two writers write one path, the later write is kept and both are reported.
 - **The mark:** each written file whose format allows a comment has one line that names the module and the connector that wrote it.
@@ -168,10 +182,9 @@ The baseline's option `outside_changes` has two settings: `compare`, whether the
 
 | File | What it is |
 |---|---|
-| `wiring-log.json` | The wiring's log: the brand, the profile and any project's profile, each wired file with the module and connector that wrote it and a fingerprint of its text, every wiring issue, and the amendments that changed no text |
-| `places.json` | The places file, with absolute paths: `profile_folder`, `state_folder`, `module_data_folder`, `project_profile_folder` or `null`, `engine_root`, and `module_folders`, each loaded module's folder by its module key. A module's script finds its session's places through it (`modules.md`, *What a script gets*) |
-| `launch-facts.json` | What launching needs of the brand, as its wiring handed it |
-| `.gitignore` | Leaves everything in the wired folder out of version control |
+| `engine/wiring-log.json` | The wiring's log: the brand, the profile and any project's profile, each wired file with the module and connector that wrote it, a fingerprint of its text, and any value kept with it, every wiring issue, and the amendments that changed no text |
+| `engine/places.json` | The places file, with absolute paths: `profile_folder`, `state_folder`, `module_data_folder`, `project_profile_folder` or `null`, `engine_root`, `module_folders`, each loaded module's folder by its module key, and `module_names`, each one's name in the wired folder by its key. A module's script finds its session's places through it (`modules.md`, *What a script gets*) |
+| `engine/launch-facts.json` | What launching needs of the brand, as its wiring handed it |
 
 ## Wiring issues
 

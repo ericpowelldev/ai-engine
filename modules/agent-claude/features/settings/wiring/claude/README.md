@@ -14,10 +14,10 @@ The last phase merges the entries in the order handed: by phase, then by load or
 
 A wiring issue reports a value that is no settings entry, a `replace` path that names no list of its entry, a hook that a later entry removes, and `disableAllHooks` while an entry brings a hook.
 
-The result is written to `settings.json` and, as the copy that the next wiring compares it with, to `written-settings.json`. It is handed on as `claude_settings_written`, for a connector of the last phase that runs later.
+The result, with the changes made in it that the `ignore` groups keep, is written to `settings.json`. The wiring's log keeps the result without those changes, which the next wiring compares the file with. The written settings are handed on as `claude_settings_written`, for a connector of the last phase that runs later.
 
 ## What runs without a prompt
 
-- **Scripts:** each script that a `module.json` names, each Python file in the `scripts/` folder of a skill, and each one in the `scripts/` folder of a feature that is on. A rule holds one script's start line, alone or with arguments, as `{{SCRIPT:<name>}}` writes it or with its paths in double quotes.
-- **No rule:** a feature's script that a hook or another setting starts, since Claude Code starts it, and the baseline's scripts, which the words of `engine.py` start.
+- **Scripts:** one rule for the start of a run line, up to `--wired` and the wired folder. It covers each script that `engine.py` starts for this wired folder, with any arguments, as `{{SCRIPT:<name>}}` writes its line.
 - **Places:** reading the engine, the wired folder, the profiles, the state folder, the modules' data folder, and the modules, and writing only in the modules' data folder.
+- **Covered places:** a place gets no rule of its own when a rule of the same tool covers its folder or a parent folder: the rule of another of these places, or an allow rule `<tool>(//<path>/**)` of a loaded settings document.

@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME, PLACES_FILE_NAME, STATE_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME, PLACES_PATH, STATE_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.wired_folder.places import Places, PlacesError, places_of, read_places, write_places
 from baseline.features.wired_folder.writer import Writer
 
@@ -54,29 +54,29 @@ class PlacesTest(unittest.TestCase):
 
     def test_the_file_is_a_logged_file_written_through_the_writer(self) -> None:
         writer = self.wire(places_of(self.profile, self.engine, {}))
-        self.assertEqual([item["path"] for item in json.loads((self.folder / WIRING_LOG_FILE_NAME).read_text())["files"]], [PLACES_FILE_NAME])
-        self.assertEqual(list(writer.kept_texts()), [PLACES_FILE_NAME])
+        self.assertEqual([item["path"] for item in json.loads((self.folder / WIRING_LOG_PATH).read_text())["files"]], [PLACES_PATH])
+        self.assertEqual(list(writer.kept_texts()), [PLACES_PATH])
 
     def test_writing_it_again_unchanged_writes_nothing_and_changed_updates_it(self) -> None:
         places = places_of(self.profile, self.engine, {"a": self.root / "a"})
         self.wire(places)
         self.assertEqual(self.wire(places).changes, [])
         changed = places_of(self.profile, self.engine, {"a": self.root / "elsewhere"})
-        self.assertEqual([(c.action, c.path) for c in self.wire(changed).changes], [("update", PLACES_FILE_NAME)])
+        self.assertEqual([(c.action, c.path) for c in self.wire(changed).changes], [("update", PLACES_PATH)])
         self.assertEqual(read_places(self.folder), changed)
 
     def test_a_file_of_the_user_at_the_places_name_is_left_alone(self) -> None:
-        self.folder.mkdir()
-        (self.folder / PLACES_FILE_NAME).write_text("mine")
+        (self.folder / PLACES_PATH).parent.mkdir(parents=True)
+        (self.folder / PLACES_PATH).write_text("mine")
         self.assertFalse(write_places(Writer(self.folder).for_connector("baseline", "places"), places_of(self.profile, self.engine, {})))
-        self.assertEqual((self.folder / PLACES_FILE_NAME).read_text(), "mine")
+        self.assertEqual((self.folder / PLACES_PATH).read_text(), "mine")
 
     def test_a_missing_or_unusable_file_raises_a_places_error(self) -> None:
         with self.assertRaises(PlacesError):
             read_places(self.folder)
-        self.folder.mkdir()
-        target = self.folder / PLACES_FILE_NAME
-        for text in ("not json", "[]", "{}", json.dumps({**places_of(self.profile, self.engine, {}).to_dict(), "module_folders": {"a": 1}}), json.dumps({**places_of(self.profile, self.engine, {}).to_dict(), "engine_root": 3})):
+        (self.folder / PLACES_PATH).parent.mkdir(parents=True)
+        target = self.folder / PLACES_PATH
+        for text in ("not json", "[]", "{}", json.dumps({**places_of(self.profile, self.engine, {}).to_dict(), "module_folders": {"a": 1}}), json.dumps({**places_of(self.profile, self.engine, {}).to_dict(), "engine_root": 3}), json.dumps({**places_of(self.profile, self.engine, {"a": self.root / "a"}).to_dict(), "module_names": {"a": "../out"}})):
             target.write_text(text)
             with self.assertRaises(PlacesError, msg=text):
                 read_places(self.folder)

@@ -27,7 +27,7 @@ The brand-free parts of a module reach a brand's code by a script path that hold
 A module `agent-<brand>` has what every session of its brand needs from the engine. In a wiring for its brand, it:
 
 - **hands the launch facts** (below).
-- **writes the texts of the session in that agent's form** in the write phase, and states their loads (`wiring.md`).
+- **writes the texts of the session in that agent's form** in the write phase, and states their loads (`wiring.md`). The agent's files are written outside the folder `engine/` of the wired folder, whose files are the same for every brand.
 - **writes the name of a skill** in each text, where it says `{{SKILL:<name>}}`, with a content step.
 - **states its own handoffs:** the values handed only among the wiring code of that brand, such as an entry of the agent's settings, each under a name of that brand. A `README.md` in its `wiring/<brand>/` folders names them.
 - **may hand a transcript reader,** in the form `transcript_reader`: the file that reads that brand's transcripts into the neutral model of `lib/transcripts/`, for the scripts that read a session's transcript.

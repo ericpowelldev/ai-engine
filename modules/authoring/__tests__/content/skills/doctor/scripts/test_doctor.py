@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import write_json
-from baseline.file_names import PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.launching.machine import bin_folder_of
 from baseline.features.launching.variables import PROFILE_FOLDER_VARIABLE
@@ -62,7 +62,7 @@ class DoctorTest(test_case.DoctorTestCase):
         mended = [doctor_points.KNOWN_POINT, doctor_points.LAUNCHERS_POINT, own_wired_point]
         self.assertEqual(lines[: len(mended)], [doctor.repairing_line(name) for name in mended])
         self.assertTrue(doctor_points.known_point(str(self.engine), str(self.profile)).holds)
-        self.assertTrue((wired_folder_of(self.profile, BRAND) / WIRING_LOG_FILE_NAME).is_file())
+        self.assertTrue((wired_folder_of(self.profile, BRAND) / WIRING_LOG_PATH).is_file())
         self.assertEqual([line.split(": ")[1] for line in lines if line.startswith("fail: ")], [doctor_points.LAUNCHERS_POINT])
         self.assertEqual(code, FAILURE_EXIT_CODE)
 

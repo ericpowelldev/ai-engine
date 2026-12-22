@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional
 
-from baseline.file_names import WIRING_LOG_FILE_NAME
+from baseline.file_names import WIRING_LOG_PATH
 from baseline.features.launching.variables import BRAND_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_session import ScriptSessionError, script_module_key
 from baseline.features.wired_folder.log import WiringLog, read_log
@@ -19,7 +19,7 @@ from baseline.features.wired_folder.places import Places, PlacesError, read_plac
 from lib.forms.orientation_report_part import is_script_part, script_part_words
 from lib.sessions.values import SESSION_ID_VARIABLE, is_valid_session_id
 
-from .parts_file import PartsFileError, parts_file_path, read_parts
+from .parts_file import PARTS_FILE_NAME, PartsFileError, read_parts
 from .report_text import PART_NAME_ISSUES, issues_part_text, render_report
 
 # TYPES ---------------------------------------------------------------- #
@@ -84,9 +84,9 @@ def script_environment(environ: Mapping[str, str], wired_folder: Path, brand: st
 
 def wiring_log_of(wired_folder: Path) -> WiringLog:
     """Read the wiring's log of the wired folder, raising ReportError when it has none that names a brand."""
-    log = read_log(wired_folder / WIRING_LOG_FILE_NAME)
+    log = read_log(wired_folder / WIRING_LOG_PATH)
     if log is None or not log.brand:
-        raise ReportError(f"{wired_folder} has no usable {WIRING_LOG_FILE_NAME}, so it was never wired")
+        raise ReportError(f"{wired_folder} has no usable {WIRING_LOG_PATH}, so it was never wired")
     return log
 
 
@@ -142,9 +142,9 @@ def start_report(start: SessionStart, environ: Mapping[str, str]) -> str:
     log = wiring_log_of(start.wired_folder)
     places = _places_of(start.wired_folder)
     try:
-        report_parts = read_parts(start.wired_folder / parts_file_path(script_module_key(environ)))
-    except (PartsFileError, ScriptSessionError) as error:
+        report_parts = read_parts(start.wired_folder / places.wired_module_file(script_module_key(environ), PARTS_FILE_NAME))
+    except (PartsFileError, PlacesError, ScriptSessionError) as error:
         raise ReportError(str(error)) from error
     environment = script_environment(environ, start.wired_folder, log.brand, start.session_id)
     parts = [{"name": PART_NAME_ISSUES, "text": issues_part_text(_logged_issues(log.issues))}] + part_texts(report_parts.parts, places, start, environment)
-    return render_report(parts, report_parts.shown_parts, report_parts.part_chars, WIRING_LOG_FILE_NAME, start.start_folder)
+    return render_report(parts, report_parts.shown_parts, report_parts.part_chars, WIRING_LOG_PATH, start.start_folder)

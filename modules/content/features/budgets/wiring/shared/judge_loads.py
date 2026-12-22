@@ -9,7 +9,7 @@ from typing import Any, Dict, Sequence
 from lib.files.files import render_json_object
 from lib.options.settings_file import add_issue, read_options
 
-from ...loads_file import loads_path
+from ...loads_file import LOADS_FILE_NAME
 from . import limits
 
 # HELPERS ---------------------------------------------------------------- #
@@ -42,4 +42,4 @@ def judge_loads(context) -> None:
     for total in totals:
         if total["over"]:
             add_issue(context, limits.total_over_text(total, headroom))
-    context.writer.write(loads_path(context.module_key), render_json_object(loads_file_data(judged, totals, headroom)))
+    context.writer.write(context.places.wired_module_file(context.module_key, LOADS_FILE_NAME), render_json_object(loads_file_data(judged, totals, headroom)))

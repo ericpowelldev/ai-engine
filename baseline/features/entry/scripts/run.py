@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Mapping, NoReturn, Optional, Sequence, Tuple
 
-from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, WIRING_LOG_FILE_NAME
+from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, WIRING_LOG_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.machine import home_folder_of, machine_platform
 from baseline.features.launching.variables import BRAND_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, env_variables, session_variables
@@ -41,10 +41,11 @@ class ScriptRunError(Exception):
 
 @dataclass(frozen=True)
 class WiredSession:
-    """The session that a wired folder given with `--wired` sets for a script: the brand and the session's variables."""
+    """The session that a wired folder given with `--wired` sets for a script: the brand, the session's variables, and the keys of the modules that its places file lists."""
 
     brand: str
     variables: Dict[str, str]
+    module_keys: Tuple[str, ...]
 
 
 class RunArgumentParser(argparse.ArgumentParser):
@@ -54,6 +55,16 @@ class RunArgumentParser(argparse.ArgumentParser):
         """Print the usage and the problem, then exit with the start failure code."""
         self.print_usage(sys.stderr)
         self.exit(START_FAILURE_EXIT_CODE, f"{self.prog}: error: {message}\n")
+
+
+class StoreOnce(argparse.Action):
+    """Store an option's value, refusing the option when it is given more than once."""
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: object, option_string: Optional[str] = None) -> None:
+        """Store the value, or report the repeated option."""
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"{option_string} is given more than once")
+        setattr(namespace, self.dest, values)
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -82,7 +93,7 @@ def _places_of(wired_folder: str) -> Places:
 
 def wired_brand(wired_folder: str) -> str:
     """Give the brand that the wiring's log of a wired folder names, raising ScriptRunError when it names none."""
-    log = read_log(Path(wired_folder) / WIRING_LOG_FILE_NAME)
+    log = read_log(Path(wired_folder) / WIRING_LOG_PATH)
     if log is None or not log.brand:
         raise ScriptRunError(f"the wired folder {wired_folder} has no wiring's log that names a brand")
     return log.brand
@@ -122,7 +133,7 @@ def wired_session(wired_folder: str, engine_root: str) -> WiredSession:
     places = _places_of(folder)
     brand = wired_brand(folder)
     variables = session_variables(places.profile_folder, places.project_profile_folder, folder, engine_root, brand)
-    return WiredSession(brand, variables)
+    return WiredSession(brand, variables, tuple(places.module_folders))
 
 
 def wired_environment(environ: Mapping[str, str], variables: Mapping[str, str]) -> Dict[str, str]:
@@ -131,6 +142,12 @@ def wired_environment(environ: Mapping[str, str], variables: Mapping[str, str]) 
     environment.pop(PROJECT_PROFILE_FOLDER_VARIABLE, None)
     environment.update(variables)
     return environment
+
+
+def refuse_unlisted_module(module_folder: str, wired_folder: str, session: WiredSession) -> None:
+    """Raise ScriptRunError when the places file of the wired folder does not list the module."""
+    if path_key(module_folder) not in session.module_keys:
+        raise ScriptRunError(f"the wired folder {wired_folder} was wired without the module at {module_folder}: give a module that its profile loads, or wire it again")
 
 
 def script_path_of(module_folder: str, script_name: str, engine_root: str, brand: Optional[str] = None) -> str:
@@ -214,10 +231,10 @@ def script_environment(environ: Mapping[str, str], engine_root: str, module_fold
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the arguments: the options come before the module path, and everything after the script's name passes on as it is."""
     parser = RunArgumentParser(prog=f"engine.py {SCRIPT_NAME}", description="Start a script that a module names.", allow_abbrev=False)
-    parser.add_argument(WIRED_OPTION, help="the wired folder that sets the script's session, in place of the session's variables")
-    parser.add_argument(PROFILE_OPTION, help="the profile's folder, in place of the session's")
-    parser.add_argument(PROJECT_PROFILE_OPTION, help="a project's profile folder to lay over the profile given")
-    parser.add_argument(BRAND_OPTION, help="the brand that fills a script path, in place of the session's")
+    parser.add_argument(WIRED_OPTION, action=StoreOnce, help="the wired folder that sets the script's session, in place of the session's variables")
+    parser.add_argument(PROFILE_OPTION, action=StoreOnce, help="the profile's folder, in place of the session's")
+    parser.add_argument(PROJECT_PROFILE_OPTION, action=StoreOnce, help="a project's profile folder to lay over the profile given")
+    parser.add_argument(BRAND_OPTION, action=StoreOnce, help="the brand that fills a script path, in place of the session's")
     parser.add_argument("module_path", help="the module's folder: relative from the current folder, absolute, from the home folder with ~/, or from the engine's folder with engine:")
     parser.add_argument("script_name", metavar="script", help="the name of a script in the module's module.json, or the path in the module of a Python file in a scripts/ folder")
     parser.add_argument("arguments", nargs=argparse.REMAINDER, help="the arguments of the script")
@@ -230,6 +247,7 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
 def wired_script(arguments: argparse.Namespace, module_folder: str, environ: Mapping[str, str], engine_root: str) -> Tuple[str, dict]:
     """Give the path of the script and its environment, set by the wired folder given."""
     session = wired_session(arguments.wired, engine_root)
+    refuse_unlisted_module(module_folder, arguments.wired, session)
     script_path = script_path_of(module_folder, arguments.script_name, engine_root, session.brand)
     environment = script_environment(wired_environment(environ, session.variables), engine_root, module_folder)
     return script_path, environment
