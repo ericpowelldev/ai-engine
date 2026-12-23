@@ -78,7 +78,7 @@ MODEL_NAME = "Model Test"
 CONTEXT_WINDOW = {"used_percentage": 42, "context_window_size": 200000, "total_input_tokens": 84000}
 
 # The modules whose actions the settings file starts at the agent's events, a watcher counted to the module that brings it.
-EVENT_MODULES = {"agent-claude", "content", "session", "statusline", "usage", "workers"}
+EVENT_MODULES = {"agent-claude", "content", "request-reminders", "session", "statusline", "usage", "workers"}
 CONTENT_MODULE = "content"
 FLOWS_MODULE = "flows"
 ATLAS_MODULE = "atlas"

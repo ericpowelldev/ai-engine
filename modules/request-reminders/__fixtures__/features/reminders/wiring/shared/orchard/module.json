@@ -1,0 +1,9 @@
+{
+  "name": "orchard",
+  "engine_version": "1.0.0",
+  "features": {
+    "reading": true
+  },
+  "options": {},
+  "scripts": {}
+}

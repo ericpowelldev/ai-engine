@@ -100,6 +100,7 @@ The caps on content and the limits of workers are options of several modules. Th
 | The soft caps on what a session loads | `engine-content` | `budgets` |
 | The soft caps on a rule, a gotcha, a term, a skill, and an instructions document | `engine-content` | `limits` |
 | The soft caps on an amendment, and on a flow | `engine-baseline`, `engine-flows` | `limits` |
+| The soft caps on a request reminder, and on how many a session has | `engine-request-reminders` | `limits` |
 | The tokens and turns of a worker, by tier | `engine-workers` | `limits` |
 | The most characters of a part of the orientation report | `engine-session` | `orientation.part_chars` |
 

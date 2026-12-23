@@ -18,13 +18,13 @@ Skills, flows, and checks have this form:
 - **Its name** is its folder's. No item and no background document has `--` in its name, which joins an item's name with a part's (*Amendments*, below), and no item's name starts with `~`.
 - **Background documents** sit directly beside `README.md`. A text of the item points to one by its name in backticks or as a link, and the agent gets the path of the finished copy in the wired folder. A text of another item points to it only by `{{FILE:<path>}}`, and must not when that item may be routed elsewhere or replaced, since it then has no copy.
 
-The items of the other stock types are one file each: a JSON object for an activity, a glossary, and settings, and a markdown document for instructions and amendments.
+The items of the other stock types are one file each: a JSON object for an activity, a glossary, request reminders, and settings, and a markdown document for instructions and amendments.
 
 **An item's feature:** an item that belongs to a feature of its own module states `feature: <name>`, in its frontmatter or at the top of its JSON object, and is left out while that feature is off.
 
 ## Metadata
 
-A rule, a gotcha, a glossary term, a skill, a flow, and a check may each have `metadata`, which says when and why the item exists. It is for whoever judges or changes the item, and the agent never receives it. It is an object in JSON, and a group in the frontmatter of a `README.md`:
+A rule, a gotcha, a glossary term, a request reminder, a skill, a flow, and a check may each have `metadata`, which says when and why the item exists. It is for whoever judges or changes the item, and the agent never receives it. It is an object in JSON, and a group in the frontmatter of a `README.md`:
 
 | Field | Required | What it is |
 |---|---|---|

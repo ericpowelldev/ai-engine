@@ -32,6 +32,7 @@ Terms the engine's documents use in one sense each.
 - **phase**: one of hand, read, write, last, and measure, the five steps in which connectors run.
 - **process folder**: the recommended single folder of an architect's own `profiles/` and `modules/`.
 - **project's profile**: a `.profile/` in a project's folder, laid over the launched profile.
+- **request reminder**: a short line of the architect's that the agent gets again after each of their requests.
 - **script**: a Python file of a module that `engine.py run` starts.
 - **secret**: an env whose value only scripts get, because a `.local/env.json` names it under `secrets` or a loaded module declares it so.
 - **skill**: a text that an agent loads by its name.

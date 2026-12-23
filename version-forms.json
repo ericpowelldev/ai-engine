@@ -117,6 +117,15 @@
           }
         }
       },
+      "request-reminders": {
+        "limits": {
+          "request-reminders": {
+            "text_chars": "int",
+            "total_reminders": "int"
+          }
+        },
+        "place": "int"
+      },
       "session": {
         "idle_wrap": {
           "give_up_seconds": "int",
@@ -206,6 +215,11 @@
         "flows": {
           "feature": "str"
         }
+      },
+      "request-reminders": {
+        "request-reminders": {
+          "feature": "str"
+        }
       }
     },
     "features": {
@@ -263,6 +277,9 @@
         "audits": "bool",
         "engine_audit": "bool",
         "module_audit": "bool"
+      },
+      "request-reminders": {
+        "reminders": "bool"
       },
       "session": {
         "idle_wrap": "bool",

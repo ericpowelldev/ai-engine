@@ -1,0 +1,6 @@
+{
+  "reminders": [
+    { "name": "water", "text": "Water the trees at dusk." },
+    { "name": "prune", "text": "Prune after the frost." }
+  ]
+}

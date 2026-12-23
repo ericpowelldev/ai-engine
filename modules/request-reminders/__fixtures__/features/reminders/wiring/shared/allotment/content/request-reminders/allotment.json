@@ -1,0 +1,7 @@
+{
+  "reminders": [
+    { "name": "water", "text": "Water the beds early." },
+    { "name": "weed", "text": "Weed before you sow." },
+    { "name": "gloves", "text": "Hand out gloves to helpers.", "wiring": { "agent_roles": ["workers"] } }
+  ]
+}

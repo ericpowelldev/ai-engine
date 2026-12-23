@@ -104,7 +104,7 @@ content/<content-type>/<item>/
 
 ### The metadata of an entry
 
-A rule, a gotcha, a glossary term, a skill, a flow, and a check each take a `metadata` object, which the agent that follows it never receives. Every rule and every gotcha has one, and the others may:
+A rule, a gotcha, a glossary term, a request reminder, a skill, a flow, and a check each take a `metadata` object, which the agent that follows it never receives. Every rule and every gotcha has one, and the others may:
 
 - `date_created`: the day the entry is added, as `YYYY-MM-DD`. It never changes.
 - `date_modified`: equal to `date_created` when the entry is added, and set to today on every change of the entry.

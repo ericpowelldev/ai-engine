@@ -10,6 +10,7 @@
     "engine-content": "engine:modules/content",
     "engine-flows": "engine:modules/flows",
     "engine-maintenance": "engine:modules/maintenance",
+    "engine-request-reminders": "engine:modules/request-reminders",
     "engine-session": "engine:modules/session",
     "engine-statusline": "engine:modules/statusline",
     "engine-usage": "engine:modules/usage",
@@ -23,6 +24,7 @@
     "engine-content",
     "engine-flows",
     "engine-maintenance",
+    "engine-request-reminders",
     "engine-session",
     "engine-statusline",
     "engine-usage",
@@ -53,6 +55,13 @@
     "engine-flows": {
       "options": {
         "limits": { "flows": {} }
+      }
+    },
+    "engine-request-reminders": {
+      "options": {
+        "limits": {
+          "request-reminders": { "text_chars": 128, "total_reminders": 4 }
+        }
       }
     },
     "engine-session": {

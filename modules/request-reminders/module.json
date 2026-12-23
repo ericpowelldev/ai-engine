@@ -1,0 +1,20 @@
+{
+  "name": "engine-request-reminders",
+  "description": "Request reminders: a few short standing reminders of the architect's, which the agent gets again after each request, before it reasons.",
+  "engine_version": "1.0.0",
+  "features": {
+    "reminders": true
+  },
+  "options": {
+    "limits": {
+      "request-reminders": { "text_chars": 128, "total_reminders": 4 }
+    },
+    "place": 30
+  },
+  "content_types": {
+    "request-reminders": { "feature": "reminders" }
+  },
+  "scripts": {
+    "remind": "features/reminders/wiring/{brand}/remind.py"
+  }
+}
