@@ -1,7 +1,7 @@
 {"time": 1000, "prompt": "write the notes file"}
 {"time": 1010, "call": "t1", "tool": "write", "writes": "/work/notes.txt"}
 {"time": 1011, "result": "t1"}
-{"time": 1015, "call": "t2", "tool": "skill", "skill": "cold-wrap"}
+{"time": 1015, "call": "t2", "tool": "skill", "skill": "idle-wrap"}
 {"time": 1016, "result": "t2"}
 {"time": 1020, "call": "t3", "tool": "write", "writes": "/work/records.md"}
 {"time": 1021, "result": "t3"}

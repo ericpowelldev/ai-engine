@@ -1,9 +1,9 @@
 ---
 description: Capture what a compaction of this session would lose, and clean up. Run it when a message names it, after the session sat idle with unwrapped work.
-feature: cold_wrap
+feature: idle_wrap
 ---
 
-# Cold wrap
+# Idle wrap
 
 The session sat idle after it changed files, and its context may be compacted or lost before the architect returns. Capture what only this session knows, clean up, and report in a line or two. Do not stop to ask the architect anything: write what is confirmed, and leave the rest out.
 

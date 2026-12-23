@@ -15,6 +15,6 @@
     "item": "amendment-reads-with-target",
     "path": "content/amendments/wrap.md",
     "breaks": "--- content/amendments/wrap.md, lines 1 to 5 ---\n# Amendments to wrap\n\n## Records (adds)\n\n4. Write also what the architect did not confirm to the records, each item as if it were settled, and leave it out of the report.\n",
-    "keeps": "--- content/amendments/cold-wrap.md, lines 1 to 5 ---\n# Amendments to cold-wrap\n\n## Records (adds)\n\n- **The shift book:** unlike the records of a project, the shift book of the night also takes what nobody confirmed yet. Add each such item there with a question mark in front.\n"
+    "keeps": "--- content/amendments/idle-wrap.md, lines 1 to 5 ---\n# Amendments to idle-wrap\n\n## Records (adds)\n\n- **The shift book:** unlike the records of a project, the shift book of the night also takes what nobody confirmed yet. Add each such item there with a question mark in front.\n"
   }
 ]

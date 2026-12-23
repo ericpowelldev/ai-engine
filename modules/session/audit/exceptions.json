@@ -19,20 +19,20 @@
   },
   {
     "audit": "repeated_lines",
-    "path": "content/skills/cold-wrap/README.md",
-    "text": "the line \"1. Gather what the session decided, found, and left open, and what it made.\" appears 2 times: content/skills/cold-wrap/README.md, content/skills/wrap/README.md",
+    "path": "content/skills/idle-wrap/README.md",
+    "text": "the line \"1. Gather what the session decided, found, and left open, and what it made.\" appears 2 times: content/skills/idle-wrap/README.md, content/skills/wrap/README.md",
     "reason": "Each of the two skills is a text that a session reads by itself, so each states its own first step."
   },
   {
     "audit": "repeated_lines",
-    "path": "features/cold_wrap/wiring/claude/README.md",
-    "text": "the line \"1. It takes the wake adapter handed under `claude_wake`. Without one, it is a wi...\" appears 2 times: features/cold_wrap/wiring/claude/README.md, engine:modules/workers/features/hang_check/wiring/claude/README.md",
+    "path": "features/idle_wrap/wiring/claude/README.md",
+    "text": "the line \"1. It takes the wake adapter handed under `claude_wake`. Without one, it is a wi...\" appears 2 times: features/idle_wrap/wiring/claude/README.md, engine:modules/workers/features/hang_check/wiring/claude/README.md",
     "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
   },
   {
     "audit": "repeated_lines",
-    "path": "features/cold_wrap/wiring/claude/README.md",
-    "text": "the line \"- A command hook handler that runs in the background and wakes an idle session,...\" appears 2 times: features/cold_wrap/wiring/claude/README.md, engine:modules/workers/features/hang_check/wiring/claude/README.md",
+    "path": "features/idle_wrap/wiring/claude/README.md",
+    "text": "the line \"- A command hook handler that runs in the background and wakes an idle session,...\" appears 2 times: features/idle_wrap/wiring/claude/README.md, engine:modules/workers/features/hang_check/wiring/claude/README.md",
     "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
   }
 ]

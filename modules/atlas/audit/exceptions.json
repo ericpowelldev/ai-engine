@@ -7,8 +7,8 @@
   },
   {
     "audit": "repeated_lines",
-    "path": "content/amendments/cold-wrap.md",
-    "text": "the line \"When the session worked in an atlas, write each item to the place that the atlas...\" appears 2 times: content/amendments/cold-wrap.md, content/amendments/wrap.md",
+    "path": "content/amendments/idle-wrap.md",
+    "text": "the line \"When the session worked in an atlas, write each item to the place that the atlas...\" appears 2 times: content/amendments/idle-wrap.md, content/amendments/wrap.md",
     "reason": "Each of the two amendments changes its own skill, and a session reads each with that skill alone, so each states the step in full."
   }
 ]

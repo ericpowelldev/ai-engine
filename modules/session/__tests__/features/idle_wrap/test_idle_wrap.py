@@ -1,4 +1,4 @@
-"""Tests of the cold wrap's neutral watcher, run through `watch_session` with a fake clock over fixture transcripts that a fixture reader reads."""
+"""Tests of the idle wrap's neutral watcher, run through `watch_session` with a fake clock over fixture transcripts that a fixture reader reads."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -13,14 +13,14 @@ from lib.options.settings_file import render_settings
 from lib.sessions import watching
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
-COLD_WRAP_FOLDER = MODULE_FOLDER / "features" / "cold_wrap"
+IDLE_WRAP_FOLDER = MODULE_FOLDER / "features" / "idle_wrap"
 
-cold_wrap = import_module_file(COLD_WRAP_FOLDER / "cold_wrap.py")
-cold_wrap_settings = import_module_file(COLD_WRAP_FOLDER / "cold_wrap_settings.py")
+idle_wrap = import_module_file(IDLE_WRAP_FOLDER / "idle_wrap.py")
+idle_wrap_settings = import_module_file(IDLE_WRAP_FOLDER / "idle_wrap_settings.py")
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "cold_wrap"
+FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "idle_wrap"
 READER = FIXTURES / "reader.py"
 MODULE_KEY = "wrap-entry"
 WIRED_MODULE = f"engine/modules/{MODULE_KEY}"
@@ -35,7 +35,7 @@ GIVE_UP = 3000
 # CORE - WATCHER TESTS ---------------------------------------------------------------- #
 
 
-class ColdWrapWatcherTest(unittest.TestCase):
+class IdleWrapWatcherTest(unittest.TestCase):
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -52,7 +52,7 @@ class ColdWrapWatcherTest(unittest.TestCase):
     def write_settings(self, idle: float = IDLE) -> None:
         """Write the settings file that the wiring would write, pointing to the fixture reader."""
         values = {"give_up_seconds": GIVE_UP, "idle_seconds": idle, "state_folder": str(self.state), "transcript_reader": str(READER)}
-        path = self.wired / f"{WIRED_MODULE}/{cold_wrap_settings.SETTINGS_FILE_NAME}"
+        path = self.wired / f"{WIRED_MODULE}/{idle_wrap_settings.SETTINGS_FILE_NAME}"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_settings(values), encoding="utf-8")
 
@@ -71,19 +71,19 @@ class ColdWrapWatcherTest(unittest.TestCase):
         """Run the watcher on a prompt of the session with the fake clock."""
         self.clock = clock or self.clock
         given = str(self.transcript) if transcript is None else transcript
-        return cold_wrap.watch_session(session, given, self.wired, MODULE_KEY, self.clock.clock())
+        return idle_wrap.watch_session(session, given, self.wired, MODULE_KEY, self.clock.clock())
 
     def files(self) -> tuple:
         """Give the newest-runner file and the progress file of the session."""
-        return cold_wrap.state_files(str(self.state), SESSION)
+        return idle_wrap.state_files(str(self.state), SESSION)
 
     def test_a_session_that_wrote_a_file_is_woken_once_it_has_been_idle_for_the_idle_time_from_the_start(self) -> None:
         self.use_transcript("wrote-a-file.jsonl")
         message = self.watch()
-        self.assertIn(f"`{cold_wrap.COLD_WRAP_SKILL}`", message)
+        self.assertIn(f"`{idle_wrap.IDLE_WRAP_SKILL}`", message)
         waited = self.clock.now() - START
         self.assertGreaterEqual(waited, IDLE)
-        self.assertLess(waited, IDLE + watching.step_seconds(IDLE, cold_wrap.STEP_SECONDS) + 1)
+        self.assertLess(waited, IDLE + watching.step_seconds(IDLE, idle_wrap.STEP_SECONDS) + 1)
 
     def test_a_session_that_wrote_nothing_is_never_woken_and_the_watcher_ends_at_the_give_up_time(self) -> None:
         self.use_transcript("wrote-nothing.jsonl")
@@ -98,10 +98,10 @@ class ColdWrapWatcherTest(unittest.TestCase):
     def test_a_file_written_in_a_later_prompt_makes_the_session_due_again_and_the_read_goes_on_from_the_saved_place(self) -> None:
         self.use_transcript("wrote-a-file.jsonl")
         self.assertIsNotNone(self.watch())
-        self.assertEqual(cold_wrap.read_progress(self.files()[1]).cursor.offset, self.transcript.stat().st_size)
+        self.assertEqual(idle_wrap.read_progress(self.files()[1]).cursor.offset, self.transcript.stat().st_size)
         self.append_transcript("later-prompt-writes.jsonl")
         self.assertIsNotNone(self.watch(FakeClock(LATER_START)))
-        progress = cold_wrap.read_progress(self.files()[1])
+        progress = idle_wrap.read_progress(self.files()[1])
         self.assertEqual((progress.cursor.offset, progress.cursor.prompts), (self.transcript.stat().st_size, 2))
 
     def test_work_that_a_wrap_covers_is_not_named_and_files_written_in_the_wrap_belong_to_it(self) -> None:
@@ -129,7 +129,7 @@ class ColdWrapWatcherTest(unittest.TestCase):
         self.use_transcript("wrote-a-file.jsonl")
         self.write_settings(idle=0)
         self.assertIsNone(self.watch())
-        (self.wired / f"{WIRED_MODULE}/{cold_wrap_settings.SETTINGS_FILE_NAME}").unlink()
+        (self.wired / f"{WIRED_MODULE}/{idle_wrap_settings.SETTINGS_FILE_NAME}").unlink()
         self.assertIsNone(self.watch())
         self.write_settings()
         self.assertIsNone(self.watch(session="../escape"))
@@ -137,8 +137,8 @@ class ColdWrapWatcherTest(unittest.TestCase):
         self.assertEqual(self.clock.now(), START)
 
     def test_a_namespaced_name_of_a_wrap_skill_counts_as_a_wrap(self) -> None:
-        self.assertTrue(all(cold_wrap.is_wrap_name(prefix + name) for name in cold_wrap.WRAP_SKILLS for prefix in ("", "engine:")))
-        self.assertFalse(cold_wrap.is_wrap_name("wrapper"))
+        self.assertTrue(all(idle_wrap.is_wrap_name(prefix + name) for name in idle_wrap.WRAP_SKILLS for prefix in ("", "engine:")))
+        self.assertFalse(idle_wrap.is_wrap_name("wrapper"))
 
 
 if __name__ == "__main__":

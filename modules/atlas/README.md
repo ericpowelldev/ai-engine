@@ -6,7 +6,7 @@ Atlases: an atlas is a project folder where the records of a project are tracked
 
 | Feature | What it does |
 |---|---|
-| `atlas` | The atlas script and its template, the skills that create an atlas and work in one, their amendments of `wrap` and `cold-wrap`, and the part `atlas` of the orientation report, which shows an atlas's status at the start of a session in it |
+| `atlas` | The atlas script and its template, the skills that create an atlas and work in one, their amendments of `wrap` and `idle-wrap`, and the part `atlas` of the orientation report, which shows an atlas's status at the start of a session in it |
 
 ## Options
 
@@ -47,4 +47,4 @@ Atlases: an atlas is a project folder where the records of a project are tracked
 | `atlas-log` | Writes to the log |
 | `atlas-map` | Reads and changes the map of records |
 
-The last three include the same section of `docs/working-in-an-atlas.md`. The amendments of `wrap` and `cold-wrap` add the same step to the part `Records`: each type of record goes to the place that the atlas's map gives it, tasks and the log go through the atlas script, and a type stored outside goes through its `tooling`.
+The last three include the same section of `docs/working-in-an-atlas.md`. The amendments of `wrap` and `idle-wrap` add the same step to the part `Records`: each type of record goes to the place that the atlas's map gives it, tasks and the log go through the atlas script, and a type stored outside goes through its `tooling`.

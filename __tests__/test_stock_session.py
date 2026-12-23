@@ -310,7 +310,7 @@ class StockSessionTest(unittest.TestCase):
         cls.settings = json.loads((cls.wired_folder / FILES["settings_file"].SETTINGS_FILE).read_text(encoding="utf-8"))
         cls.resolved = resolve_profile_folder(str(cls.profile), str(cls.project_profile), str(cls.engine), str(cls.home), Issues(), environ={})
         cls.wrap_text = cls.wired_documents[SKILL_FILES.SKILL_PATH.format(name="wrap")]
-        cls.cold_wrap_text = cls.wired_documents[SKILL_FILES.SKILL_PATH.format(name="cold-wrap")]
+        cls.idle_wrap_text = cls.wired_documents[SKILL_FILES.SKILL_PATH.format(name="idle-wrap")]
         content_folder = cls.places.wired_module_folder(CONTENT_KEY)
         cls.loads = LOADS_FILE.read_loads(cls.wired_folder / content_folder / LOADS_FILE.LOADS_FILE_NAME)["loads"]
         cls.pieces = PATTERN_FILE.read_patterns(cls.wired_folder / content_folder / FILES["loading_files"].GUARD_FILE_NAME)
@@ -427,10 +427,10 @@ class StockSessionTest(unittest.TestCase):
         for addition in added:
             self.assertIn(addition, records)
 
-    def test_the_wired_cold_wrap_holds_the_additions_of_the_flows_module_and_the_atlas_module(self) -> None:
-        added = [re.split(r"^## .*$", (STOCK_MODULES_FOLDER / module / "content" / "amendments" / "cold-wrap.md").read_text(encoding="utf-8"), flags=re.M)[1].strip() for module in (FLOWS_MODULE, ATLAS_MODULE)]
+    def test_the_wired_idle_wrap_holds_the_additions_of_the_flows_module_and_the_atlas_module(self) -> None:
+        added = [re.split(r"^## .*$", (STOCK_MODULES_FOLDER / module / "content" / "amendments" / "idle-wrap.md").read_text(encoding="utf-8"), flags=re.M)[1].strip() for module in (FLOWS_MODULE, ATLAS_MODULE)]
         for addition in added:
-            self.assertIn(addition, self.cold_wrap_text)
+            self.assertIn(addition, self.idle_wrap_text)
 
     def test_the_wired_entry_holds_the_addition_of_the_content_module(self) -> None:
         addition = re.split(r"^## .*$", (STOCK_MODULES_FOLDER / CONTENT_MODULE / "content" / "amendments" / "entry.md").read_text(encoding="utf-8"), flags=re.M)[1].strip()

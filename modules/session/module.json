@@ -1,15 +1,15 @@
 {
   "name": "engine-session",
-  "description": "The life of one session: its values, the orientation report at its start, its wrap, and the cold wrap of an idle one.",
+  "description": "The life of one session: its values, the orientation report at its start, its wrap, and its idle wrap.",
   "engine_version": "1.0.0",
   "features": {
     "values": true,
     "orientation": true,
     "wrap": true,
-    "cold_wrap": true
+    "idle_wrap": true
   },
   "options": {
-    "cold_wrap": {
+    "idle_wrap": {
       "give_up_seconds": 21600,
       "idle_seconds": 3300
     },

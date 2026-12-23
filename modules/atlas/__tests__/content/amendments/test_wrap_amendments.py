@@ -1,4 +1,4 @@
-"""Tests of the amendments of the skills `wrap` and `cold-wrap` that the module atlas brings, wired in a temporary profile with a fixture module that brings the amended skill."""
+"""Tests of the amendments of the skills `wrap` and `idle-wrap` that the module atlas brings, wired in a temporary profile with a fixture module that brings the amended skill."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -29,7 +29,7 @@ class WrapAmendmentsTest(unittest.TestCase):
         return wire_with_skill(Path(os.path.realpath(temporary.name)), stock_brand(), MODULE_FOLDER, target, PART, brings_skill=brings_skill)
 
     def test_each_amended_skill_holds_the_text_of_its_amendment_after_its_own_text(self) -> None:
-        self.assertEqual([path.stem for path in AMENDMENTS], ["cold-wrap", "wrap"])
+        self.assertEqual([path.stem for path in AMENDMENTS], ["idle-wrap", "wrap"])
         for path in AMENDMENTS:
             with self.subTest(amendment=path.stem):
                 result = self.wire(path.stem, brings_skill=True)

@@ -1,4 +1,4 @@
-"""Tests of the wired text of the skill `cold-wrap`: it names no skill that the agent cannot start, with the feature `wrap` on and off."""
+"""Tests of the wired text of the skill `idle-wrap`: it names no skill that the agent cannot start, with the feature `wrap` on and off."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -17,14 +17,14 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_fo
 MODULE_FOLDER = Path(__file__).resolve().parents[4]
 SKILL_HANDLER = MODULE_FOLDER / "__fixtures__" / "content" / "skill-handler"
 SKILLS_FOLDER = MODULE_FOLDER / "content" / "skills"
-SKILL = "cold-wrap"
+SKILL = "idle-wrap"
 # The names of the module's skills that only the architect starts.
 ARCHITECT_SKILLS = [path.parent.name for path in SKILLS_FOLDER.glob("*/README.md") if re.search(r"^triggered_by: architect$", path.read_text(encoding="utf-8"), re.MULTILINE)]
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
 
-class ColdWrapSkillTest(unittest.TestCase):
+class IdleWrapSkillTest(unittest.TestCase):
     def test_the_wired_text_names_no_skill_that_the_agent_cannot_start(self) -> None:
         self.assertTrue(ARCHITECT_SKILLS)
         for wrap in (True, False):

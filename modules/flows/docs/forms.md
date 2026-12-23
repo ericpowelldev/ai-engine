@@ -47,6 +47,6 @@ Each text of a flow is amended on its own, by a file in `content/amendments/<flo
 
 A skill and a document of one flow must not share a name, since an amendment of that name would change both.
 
-## The amendments of `wrap` and `cold-wrap`
+## The amendments of `wrap` and `idle-wrap`
 
-The module adds one step to the part `Records` of the skills `wrap` and `cold-wrap`: a session that follows a flow does what the flow's end document says.
+The module adds one step to the part `Records` of the skills `wrap` and `idle-wrap`: a session that follows a flow does what the flow's end document says.

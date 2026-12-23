@@ -1,4 +1,4 @@
-"""The settings file of the cold wrap's watcher: its name and the options that it carries, each with its check.
+"""The settings file of the idle wrap's watcher: its name and the options that it carries, each with its check.
 
 The wiring writes the file into this module's folder of the wired folder, and the watcher reads only it, so the watcher needs no other source for its waits, the state folder, and the transcript reader.
 """
@@ -14,12 +14,12 @@ from lib.sessions.watchers import GIVE_UP_SECONDS
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-SETTINGS_FILE_NAME = "cold-wrap.json"
+SETTINGS_FILE_NAME = "idle-wrap.json"
 
 IDLE_SECONDS = "idle_seconds"
 
-# The group of the module's options that holds those of the cold wrap.
-OPTION_GROUP = "cold_wrap"
+# The group of the module's options that holds those of the idle wrap.
+OPTION_GROUP = "idle_wrap"
 
 # The options of the module that the settings file carries, each with its check.
 OPTION_CHECKS: Dict[str, Callable[[Any], bool]] = {

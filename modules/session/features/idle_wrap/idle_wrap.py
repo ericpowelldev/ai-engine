@@ -1,7 +1,7 @@
-"""The cold wrap's watcher, which wakes an idle session that wrote a file since its last wrap, so that it captures what a compaction would lose.
+"""The idle wrap's watcher, which wakes an idle session that wrote a file since its last wrap, so that it captures what a compaction would lose.
 
 A brand's watcher file calls `watch_session` on each prompt of a session, with the session's identifier, the path of its transcript, and the wired folder. Each call becomes the session's newest watcher, so a new prompt ends the wait of the watcher before it.
-The watcher reads the settings file of `cold_wrap_settings.py`, keeps its state in the folder `cold-wrap/` of the session's folder in the state folder, and reads the session's transcript in increments from a saved place, through the transcript reader that the settings name.
+The watcher reads the settings file of `idle_wrap_settings.py`, keeps its state in the folder `idle-wrap/` of the session's folder in the state folder, and reads the session's transcript in increments from a saved place, through the transcript reader that the settings name.
 It wakes the session once the session has been idle for the idle time (no entry for that long, and no tool call waiting for its result) and wrote a file in a prompt after the prompt of its last wrap. Work that it has already named is never named again. It ends quietly at the give-up time.
 A prompt counts as a wrap when it uses a skill named in `WRAP_SKILLS`, and the writes of that same prompt belong to the wrap.
 """
@@ -26,8 +26,8 @@ from lib.sessions.watching import Clock
 from lib.transcripts.model import Cursor
 from lib.transcripts.readers import load_reader
 
-from . import cold_wrap_settings
-from .cold_wrap_settings import IDLE_SECONDS
+from . import idle_wrap_settings
+from .idle_wrap_settings import IDLE_SECONDS
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -49,15 +49,15 @@ class Progress:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-STATE_SUBFOLDER = "cold-wrap"
+STATE_SUBFOLDER = "idle-wrap"
 NEWEST_FILE_NAME = "newest"
 PROGRESS_FILE_NAME = "progress.json"
-COLD_WRAP_SKILL = "cold-wrap"
+IDLE_WRAP_SKILL = "idle-wrap"
 # The skills of this module that wrap a session.
-WRAP_SKILLS = (COLD_WRAP_SKILL, "wrap")
+WRAP_SKILLS = (IDLE_WRAP_SKILL, "wrap")
 # The longest sleep between two looks.
 STEP_SECONDS = 60
-LABEL_START = "Cold wrap:"
+LABEL_START = "Idle wrap:"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -142,7 +142,7 @@ def wake_message(idle: float) -> str:
     """Give the message that wakes the session to wrap its work."""
     return (
         f"{LABEL_START} this session has been idle for {watching.minutes(idle)} and wrote files since its last wrap. "
-        f"Run the skill `{COLD_WRAP_SKILL}` now to capture what a compaction would lose and to clean up, "
+        f"Run the skill `{IDLE_WRAP_SKILL}` now to capture what a compaction would lose and to clean up, "
         "then tell the architect in one or two lines what you captured."
     )
 
@@ -174,7 +174,7 @@ def watch_until_idle(settings: Dict[str, Any], reader, transcript: Path, files: 
 
 def watch_session(session_id: str, transcript: str, wired_folder: Path, module_key: str, clock: Clock) -> Optional[str]:
     """Become the session's newest watcher and watch the session, with the settings of the module in the wired folder. Give the wake message, or None when the settings, the session, the transcript, or the reader cannot be used."""
-    settings = read_watcher_settings(find_module_file(wired_folder, module_key, cold_wrap_settings.SETTINGS_FILE_NAME), cold_wrap_settings.OPTION_CHECKS)
+    settings = read_watcher_settings(find_module_file(wired_folder, module_key, idle_wrap_settings.SETTINGS_FILE_NAME), idle_wrap_settings.OPTION_CHECKS)
     files = state_files(settings[STATE_FOLDER_KEY], session_id) if settings else None
     if settings is None or files is None or not transcript:
         return None

@@ -20,7 +20,7 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 - **Handed:** `skill`, `orientation_report_part`, and `status_line_part` (`docs/forms.md`).
 - **Names of texts:** `<flow>--README`, `<flow>--<skill>`, and `<flow>--<document>`, which amendments of other modules target. The skill `flow-<flow>` gets the first as its `text_name`.
 - **The session's value `flow`:** read and written through the library's `lib/sessions/flow.py`.
-- **Amended here:** the part `Records` of the skills `wrap` and `cold-wrap`, which must stay marked as amendable.
+- **Amended here:** the part `Records` of the skills `wrap` and `idle-wrap`, which must stay marked as amendable.
 
 ## The engine's maintenance
 

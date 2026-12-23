@@ -1,4 +1,4 @@
-"""Tests of the wrap's wiring for Claude: a wiring run of a temporary profile that loads this module and the brand's agent module, on a temporary engine root and a temporary home; the watcher of the cold wrap run through the wake adapter as Claude runs the hook; and the module's scripts run through the entry script."""
+"""Tests of the wrap's wiring for Claude: a wiring run of a temporary profile that loads this module and the brand's agent module, on a temporary engine root and a temporary home; the watcher of the idle wrap run through the wake adapter as Claude runs the hook; and the module's scripts run through the entry script."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -26,27 +26,27 @@ from lib.sessions.values import SESSION_ID_VARIABLE
 from lib.sessions.watchers import read_watcher_settings
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
-WIRING_FOLDER = MODULE_FOLDER / "features" / "cold_wrap" / "wiring" / "claude"
-COLD_WRAP_FOLDER = MODULE_FOLDER / "features" / "cold_wrap"
+WIRING_FOLDER = MODULE_FOLDER / "features" / "idle_wrap" / "wiring" / "claude"
+IDLE_WRAP_FOLDER = MODULE_FOLDER / "features" / "idle_wrap"
 
-cold_wrap = import_module_file(COLD_WRAP_FOLDER / "cold_wrap.py")
-cold_wrap_settings = import_module_file(COLD_WRAP_FOLDER / "cold_wrap_settings.py")
+idle_wrap = import_module_file(IDLE_WRAP_FOLDER / "idle_wrap.py")
+idle_wrap_settings = import_module_file(IDLE_WRAP_FOLDER / "idle_wrap_settings.py")
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_NAME = path_key(MODULE_FOLDER)
 BRAND = WIRING_FOLDER.name
 SKILL_HANDLER = MODULE_FOLDER / "__fixtures__" / "content" / "skill-handler"
-FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "cold_wrap" / "wiring" / "claude"
-WATCHER_FILE = WIRING_FOLDER / "cold_wrap_watcher.py"
-DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]["cold_wrap"]
+FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "idle_wrap" / "wiring" / "claude"
+WATCHER_FILE = WIRING_FOLDER / "idle_wrap_watcher.py"
+DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]["idle_wrap"]
 SETTINGS_FILE_NAME = "settings.json"
 INSTRUCTION_FILE = "CLAUDE.md"
 PROMPT_EVENT = "UserPromptSubmit"
 SESSION_ID = "session-1"
 TIMEOUT_SECONDS = 30
 # Waits short enough that a watcher run as Claude runs it wakes the session within a second.
-QUICK_WAITS = {"cold_wrap": {"give_up_seconds": 5, "idle_seconds": 0.3}}
+QUICK_WAITS = {"idle_wrap": {"give_up_seconds": 5, "idle_seconds": 0.3}}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -101,12 +101,12 @@ class SessionWrapWiringTest(unittest.TestCase):
         self.assertIs(handler["asyncRewake"], True)
         self.assertEqual(shlex.split(handler["command"])[-3:], [str(WATCHER_FILE), str(wired), MODULE_NAME])
         self.assertGreater(handler["timeout"], DEFAULTS["give_up_seconds"])
-        values = read_watcher_settings(find_module_file(wired, MODULE_NAME, cold_wrap_settings.SETTINGS_FILE_NAME), cold_wrap_settings.OPTION_CHECKS)
-        self.assertEqual({key: values[key] for key in cold_wrap_settings.OPTION_CHECKS}, {key: DEFAULTS[key] for key in cold_wrap_settings.OPTION_CHECKS})
+        values = read_watcher_settings(find_module_file(wired, MODULE_NAME, idle_wrap_settings.SETTINGS_FILE_NAME), idle_wrap_settings.OPTION_CHECKS)
+        self.assertEqual({key: values[key] for key in idle_wrap_settings.OPTION_CHECKS}, {key: DEFAULTS[key] for key in idle_wrap_settings.OPTION_CHECKS})
         self.assertEqual(values["state_folder"], str(self.state))
         self.assertTrue(Path(values["transcript_reader"]).is_file())
         written = files_under(wired)
-        for skill in cold_wrap.WRAP_SKILLS:
+        for skill in idle_wrap.WRAP_SKILLS:
             self.assertTrue(any(f"/{skill}" in f"/{path}" for path in written), skill)
 
     def test_the_always_on_text_names_the_folder_for_temporary_files_of_the_profile(self) -> None:
@@ -114,20 +114,20 @@ class SessionWrapWiringTest(unittest.TestCase):
         text = (wired / INSTRUCTION_FILE).read_text(encoding="utf-8")
         self.assertIn(f"`{(self.state.parent / '~tmp').as_posix()}`", text)
 
-    def test_an_option_of_the_wrong_form_takes_its_default_with_one_issue_and_the_cold_wrap_is_wired(self) -> None:
-        result = self.wire({"cold_wrap": {"idle_seconds": 0}})
+    def test_an_option_of_the_wrong_form_takes_its_default_with_one_issue_and_the_idle_wrap_is_wired(self) -> None:
+        result = self.wire({"idle_wrap": {"idle_seconds": 0}})
         messages = [issue["message"] for issue in result.issues.as_dicts()]
         self.assertEqual(len(messages), 1)
-        self.assertIn("cold_wrap.idle_seconds", messages[0])
+        self.assertIn("idle_wrap.idle_seconds", messages[0])
         self.assertIn("so its default applies", messages[0])
         self.assertTrue((result.wired_folder / SETTINGS_FILE_NAME).exists())
-        self.assertIsNotNone(read_watcher_settings(find_module_file(result.wired_folder, MODULE_NAME, cold_wrap_settings.SETTINGS_FILE_NAME), cold_wrap_settings.OPTION_CHECKS))
+        self.assertIsNotNone(read_watcher_settings(find_module_file(result.wired_folder, MODULE_NAME, idle_wrap_settings.SETTINGS_FILE_NAME), idle_wrap_settings.OPTION_CHECKS))
 
     def test_a_feature_that_is_off_leaves_out_its_skill_and_its_hook(self) -> None:
-        result = self.wire({"features": {"cold_wrap": False}})
+        result = self.wire({"features": {"idle_wrap": False}})
         self.assertEqual(result.issues.as_dicts(), [])
         written = files_under(result.wired_folder)
-        self.assertFalse(any(f"/{cold_wrap.COLD_WRAP_SKILL}/" in f"/{path}" for path in written))
+        self.assertFalse(any(f"/{idle_wrap.IDLE_WRAP_SKILL}/" in f"/{path}" for path in written))
         self.assertEqual(watcher_handlers(json.loads((result.wired_folder / SETTINGS_FILE_NAME).read_text(encoding="utf-8"))), [])
 
     # The Watcher As Claude Runs It //
@@ -143,7 +143,7 @@ class SessionWrapWiringTest(unittest.TestCase):
         event = {"hook_event_name": PROMPT_EVENT, "session_id": SESSION_ID, "transcript_path": str(transcript), "prompt": "go on"}
         done = self.run_command(handler["command"], wired, json.dumps(event))
         self.assertEqual(done.returncode, 2, done.stderr)
-        self.assertIn(f"`{cold_wrap.COLD_WRAP_SKILL}`", done.stderr)
+        self.assertIn(f"`{idle_wrap.IDLE_WRAP_SKILL}`", done.stderr)
         self.assertEqual(done.stdout, "")
 
     # The Scripts Through The Entry Script //
@@ -151,7 +151,7 @@ class SessionWrapWiringTest(unittest.TestCase):
     def test_the_notes_and_the_state_of_the_session_run_through_the_entry_script(self) -> None:
         wired = self.wire().wired_folder
         (self.state / SESSION_ID).mkdir(parents=True)
-        appended = self.run_command(run_line(str(self.engine), wired, MODULE_FOLDER, "content/skills/cold-wrap/scripts/notes.py", ["append", "decided the layout"]), wired)
+        appended = self.run_command(run_line(str(self.engine), wired, MODULE_FOLDER, "content/skills/idle-wrap/scripts/notes.py", ["append", "decided the layout"]), wired)
         self.assertEqual(appended.returncode, 0, appended.stderr)
         self.assertIn("decided the layout", (self.state / SESSION_ID / "notes.md").read_text(encoding="utf-8"))
         state = self.run_command(run_line(str(self.engine), wired, MODULE_FOLDER, "content/skills/wrap/scripts/wrap_state.py"), wired)

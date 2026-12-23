@@ -47,7 +47,7 @@ class NamesOfTestsTest(unittest.TestCase):
             ("test_coin_counting.py", "from features.till import count"),
             ("test_known_ovens.py", "print(shop.KnownOven)"),
             ("test_known_ovens.py", "print(KNOWN_OVEN)"),
-            ("test_cold_wrap_skill.py", 'run("content/skills/cold-wrap")'),
+            ("test_idle_wrap_skill.py", 'run("content/skills/idle-wrap")'),
         ):
             with self.subTest(name=name, code=code):
                 self.assertEqual(names_found(name, code), [])

@@ -1,4 +1,4 @@
-"""Read connector: writes the cold wrap watcher's settings file and hands to Claude's settings file the hook at each prompt that runs the watcher through the wake adapter handed under `claude_wake`."""
+"""Read connector: writes the idle wrap watcher's settings file and hands to Claude's settings file the hook at each prompt that runs the watcher through the wake adapter handed under `claude_wake`."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from lib.sessions.watchers import watcher_handler_for
 
-from ... import cold_wrap_settings
+from ... import idle_wrap_settings
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -17,14 +17,14 @@ SETTINGS_HANDOFF = "claude_settings"
 WAKE_HANDOFF = "claude_wake"
 
 PROMPT_EVENT = "UserPromptSubmit"
-WATCHER_FILE = Path(__file__).resolve().with_name("cold_wrap_watcher.py")
-WHAT = "cold wrap"
+WATCHER_FILE = Path(__file__).resolve().with_name("idle_wrap_watcher.py")
+WHAT = "idle wrap"
 
 # CORE - SETTINGS HANDOFF ---------------------------------------------------------------- #
 
 
-def hand_cold_wrap_hook(context) -> None:
+def hand_idle_wrap_hook(context) -> None:
     """Write the watcher's settings file and hand the hook at each prompt, when the options, the transcript reader, and the wake adapter allow it."""
-    handler = watcher_handler_for(context, WAKE_HANDOFF, WATCHER_FILE, cold_wrap_settings.OPTION_CHECKS, cold_wrap_settings.SETTINGS_FILE_NAME, WHAT, cold_wrap_settings.OPTION_GROUP)
+    handler = watcher_handler_for(context, WAKE_HANDOFF, WATCHER_FILE, idle_wrap_settings.OPTION_CHECKS, idle_wrap_settings.SETTINGS_FILE_NAME, WHAT, idle_wrap_settings.OPTION_GROUP)
     if handler is not None:
         context.handoffs.hand(SETTINGS_HANDOFF, {"settings": {"hooks": {PROMPT_EVENT: [{"hooks": [handler]}]}}})

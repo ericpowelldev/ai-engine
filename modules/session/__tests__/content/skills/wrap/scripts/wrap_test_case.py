@@ -21,7 +21,7 @@ from lib.sessions.values import SESSION_ID_VARIABLE
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
 SKILLS_FOLDER = MODULE_FOLDER / "content" / "skills"
 
-notes = import_module_file(SKILLS_FOLDER / "cold-wrap" / "scripts" / "notes.py")
+notes = import_module_file(SKILLS_FOLDER / "idle-wrap" / "scripts" / "notes.py")
 wrap_state = import_module_file(SKILLS_FOLDER / "wrap" / "scripts" / "wrap_state.py")
 
 # CONSTANTS ---------------------------------------------------------------- #

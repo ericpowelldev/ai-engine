@@ -118,7 +118,7 @@
         }
       },
       "session": {
-        "cold_wrap": {
+        "idle_wrap": {
           "give_up_seconds": "int",
           "idle_seconds": "int"
         },
@@ -265,7 +265,7 @@
         "module_audit": "bool"
       },
       "session": {
-        "cold_wrap": "bool",
+        "idle_wrap": "bool",
         "orientation": "bool",
         "values": "bool",
         "wrap": "bool"
