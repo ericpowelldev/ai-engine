@@ -37,7 +37,7 @@ def run_watcher(path: Path, event_text: str, wired_folder: Path, module_key: str
             return None
         watch = getattr(load_file(Path(path)), WATCH_FUNCTION_NAME)
         message = watch(event, Path(wired_folder), module_key, clock or Clock())
-    except Exception:  # noqa: BLE001
+    except Exception:  # a watcher is a module's code, and a broken one never disturbs a session
         return None
     return message if isinstance(message, str) and message else None
 

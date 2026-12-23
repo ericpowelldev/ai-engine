@@ -16,8 +16,8 @@ from typing import Mapping, Optional, Sequence
 
 from baseline.features.entry.script_output import USAGE_EXIT_CODE, say
 from baseline.features.entry.script_session import ScriptSessionError, session_places
-from lib.audits.run_folder import make_run_folder
 
+from ..rules.run_folder import make_run_folder
 from ..session import own_data_folder
 
 

@@ -100,7 +100,7 @@ class TestReadDeclaration(DeclarationTestCase):
         self.assertIsNotNone(self.read({"engine_version": f"{ENGINE.breaking}.0.0"}))
         self.assertEqual(len(self.issues), 0)
 
-    def test_fields_of_the_old_form_are_ignored(self) -> None:
+    def test_a_field_that_the_engine_does_not_know_is_ignored(self) -> None:
         declaration = self.read({"name": "x", "version": "1.0.0", "enabled": False, "dependencies": ["a"], "library": True})
         self.assertIsNotNone(declaration)
         self.assertFalse(hasattr(declaration, "enabled"))

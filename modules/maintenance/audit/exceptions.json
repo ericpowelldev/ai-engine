@@ -1,0 +1,8 @@
+[
+  {
+    "audit": "file_name_literals",
+    "path": "features/audits/rules/outside_places.py",
+    "text": "the name '.profile' is typed in place of its constant in baseline/file_names.py, in the text '(?<![\\\\w.])\\\\.{}(?!\\\\w)|(?:~|\\\\$HOME|\\\\$\\\\{HOME\\\\})/\\\\.profile(?![\\\\w/-])|(?<![\\\\w.])\\\\.{}(...'",
+    "reason": "The startup file of a shell in the home folder, which only shares its name with the profile folder of a project."
+  }
+]

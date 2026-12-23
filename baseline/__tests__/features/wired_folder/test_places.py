@@ -53,9 +53,8 @@ class PlacesTest(unittest.TestCase):
         self.assertIsNone(read_places(self.folder).project_profile_folder)
 
     def test_the_file_is_a_logged_file_written_through_the_writer(self) -> None:
-        writer = self.wire(places_of(self.profile, self.engine, {}))
+        self.wire(places_of(self.profile, self.engine, {}))
         self.assertEqual([item["path"] for item in json.loads((self.folder / WIRING_LOG_PATH).read_text())["files"]], [PLACES_PATH])
-        self.assertEqual(list(writer.kept_texts()), [PLACES_PATH])
 
     def test_writing_it_again_unchanged_writes_nothing_and_changed_updates_it(self) -> None:
         places = places_of(self.profile, self.engine, {"a": self.root / "a"})

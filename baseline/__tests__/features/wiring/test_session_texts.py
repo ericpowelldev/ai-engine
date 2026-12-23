@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from baseline.__tests__.engine_test_helpers import profile_parts, write_json, write_stock_profile
 from baseline.features.content.entry import Entry
 from baseline.features.content.gather import ContentType
-from baseline.features.content.steps import ContentStep
+from baseline.features.content.steps import STAGE_FILL, ContentStep
 from baseline.features.wiring.session_context import Handoffs
 from baseline.features.wiring.wire_profile import WireProfileResult, report_late_handed, session_texts, wire_profile
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, PROFILE_FILE_NAME
@@ -93,7 +93,7 @@ class OnDemandTest(unittest.TestCase):
         """Collect the texts of a session of two modules whose content-type `guides` is loaded on demand and whose `notes` is not, with a step that marks each text."""
         types = {name: ContentType(name, "one", Path("/one"), f"content/{name}", "validate.py", on_demand=name == "guides") for name in ("guides", "notes")}
         facts = SimpleNamespace(issues=issues, modules=[SimpleNamespace(key="one"), SimpleNamespace(key="two")])
-        step = ContentStep("one", "mark", lambda text, _facts, _issues: text + ONCE)
+        step = ContentStep("one", "mark", lambda text, _facts, _issues: text + ONCE, STAGE_FILL)
         return session_texts({SKILL: handed, ALWAYS_ON_TEXT: []}, types, content, [step], facts, {})
 
     def test_only_the_entries_of_a_type_loaded_on_demand_are_skills_through_the_steps_once(self) -> None:

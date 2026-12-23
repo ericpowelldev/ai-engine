@@ -107,7 +107,8 @@
       },
       "maintenance": {
         "audits": {
-          "area_chars": "int",
+          "kept_runs": "int",
+          "pack_chars": "int",
           "scripted_audits": {},
           "test_timeout_seconds": "int",
           "tiers": {
@@ -239,6 +240,7 @@
         "doctor": "bool",
         "engine_words": "bool",
         "entry": "bool",
+        "mentions": "bool",
         "study": "bool",
         "update": "bool"
       },

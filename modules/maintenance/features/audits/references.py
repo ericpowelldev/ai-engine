@@ -1,4 +1,4 @@
-"""The audit `references`: each placeholder of a module's content that names nothing. Every text of `content/` is read, whatever the profile loads, and each placeholder is judged by the baseline's own step that fills it."""
+"""The audit `references`: each placeholder of a module's content that names nothing, or an env that its module does not list. Every text of `content/` is read, whatever the profile loads, and each placeholder is judged by the baseline's own step that fills it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -14,14 +14,15 @@ from baseline.features.content.steps import TextFacts
 from baseline.features.issues.issues import Issues
 from baseline.features.placeholders.placeholders import ENV_PATTERN, SKILL_PATTERN, fill_placeholders
 from baseline.features.wiring.session_context import ModuleFacts, SessionEnvs
-from lib.audits.findings import Finding
-from lib.audits.inventory import DOCUMENT_SUFFIXES
+from baseline.file_names import ENVS_KEY, MODULE_FILE_NAME
 from lib.documents.item import SKILLS_FIELD
 
 from .audit_context import AuditContext
 from .content_links import FORM_ENV, FORM_SKILL, Placeholder, placeholders_of
 from .content_names import skill_links
 from .declared import SCRIPTS_FIELD, declared_object
+from .rules.findings import Finding
+from .rules.files import DOCUMENT_SUFFIXES
 from .target import AuditTarget
 from .wired_copy import copy_profile, every_feature_configuration, resolve_copy, session_brands
 
@@ -30,7 +31,7 @@ from .wired_copy import copy_profile, every_feature_configuration, resolve_copy,
 
 @dataclass(frozen=True)
 class Known:
-    """What the placeholders are judged by: the facts of a wiring as the baseline's step reads them, the names of the skills, and why the skills and the envs are not judged, or an empty text."""
+    """What the placeholders are judged by: the facts of a wiring as the baseline's step reads them, the names of the skills, and why the skills and the values of the envs are not judged, or an empty text."""
 
     facts: Any
     skills: FrozenSet[str]
@@ -77,12 +78,30 @@ def known_of(context: AuditContext) -> Known:
         return Known(facts, frozenset(names))
 
 
+def listed_envs(target: AuditTarget) -> FrozenSet[str]:
+    """Give the names that `envs` of the module's own `module.json` lists."""
+    envs = declared_object(target.folder).get(ENVS_KEY)
+    return frozenset(envs) if isinstance(envs, dict) else frozenset()
+
+
 def problems_of(placeholder: Placeholder, target: AuditTarget, known: Known) -> List[str]:
-    """Give what keeps a placeholder, or one inside the section that it includes, from being filled."""
+    """Give what keeps a placeholder, or one inside the section that it includes, from being filled, and each env of them that the module does not list."""
     issues = Issues()
-    facts = TextFacts("", target.key, "", "", item_folder(target, placeholder.path), dict.fromkeys(known.skills), known.facts)
+    listed, named = listed_envs(target), []  # type: FrozenSet[str], List[str]
+    envs = known.facts.envs
+
+    def is_secret(name: str) -> bool:
+        """Note each env that the filling asks about, and tell whether it is a secret."""
+        named.append(name)
+        return envs.is_secret(name)
+
+    # The listing is judged here, against the module's own list, so the filling takes each env as listed.
+    judged = SimpleNamespace(is_secret=is_secret, is_listed=lambda _name: True, text_of=envs.text_of)
+    context = SimpleNamespace(modules=known.facts.modules, envs=judged, places=known.facts.places, wired_folder=known.facts.wired_folder)
+    facts = TextFacts("", target.key, "", "", item_folder(target, placeholder.path), dict.fromkeys(known.skills), context)
     fill_placeholders(placeholder.match.group(0), facts, issues)
-    return [issue.message for issue in issues]
+    unlisted = [f"the env {name} is not listed in {ENVS_KEY} of the module's {MODULE_FILE_NAME}" for name in dict.fromkeys(named) if name not in listed]
+    return unlisted + [issue.message for issue in issues]
 
 
 def is_judged_here(placeholder: Placeholder) -> bool:
@@ -94,12 +113,12 @@ def is_judged_here(placeholder: Placeholder) -> bool:
 
 
 def find_references(context: AuditContext) -> List[Finding]:
-    """Report each placeholder of the module's content that names nothing, and say once when the skills and the envs could not be judged."""
+    """Report each placeholder of the module's content that names nothing, and say once when the skills and the values of the envs could not be judged."""
     placeholders = [placeholder for placeholder in placeholders_of(context.target.folder) if is_judged_here(placeholder)]
     if not placeholders:
         return []
     known = known_of(context)
     found = [Finding(REFERENCES, placeholder.path, placeholder.line, problem) for placeholder in placeholders for problem in problems_of(placeholder, context.target, known)]
     if known.unchecked and any(placeholder.form in FORMS_OF_THE_PROFILE for placeholder in placeholders):
-        found.append(Finding(REFERENCES, "", 0, f"the skills and the envs were not checked: {known.unchecked}"))
+        found.append(Finding(REFERENCES, "", 0, f"the skills and the values of the envs were not checked: {known.unchecked}"))
     return found

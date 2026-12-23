@@ -1,31 +1,35 @@
-"""The audit `layout`: what breaks the shape of a module, the baseline's included: its files and folders, its features, its items, its scripts, the place of its tests and fixtures, its maintenance document, and its audit items."""
+"""The audit `layout`: what breaks the shape of a module, the baseline's included: its files and folders, its engine version, its features, its items, its scripts, its documents, and the entries of its `audit/` folder."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-import os
 import re
-from pathlib import Path
-from typing import Iterator, List, Optional, Tuple
+from pathlib import Path, PurePosixPath
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from baseline.features.amendments.validate import AMENDMENTS_TYPE
 from baseline.features.content.item_feature import stated_fields
 from baseline.features.creating.module import TEMPLATE_PARTS
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.declaration import BRAND_PLACEHOLDER, FEATURE_KEY, FEATURES_FOLDER_NAME, FEATURES_KEY, MODULE_FIELDS, read_declaration
-from baseline.features.modules.engine_version import read_engine_version
-from baseline.file_names import BASELINE_FOLDER_NAME, MODULE_FILE_NAME
-from lib.audits.file_name_literals import NAMES_FILE_LABEL
-from lib.audits.findings import Finding
-from lib.audits.inventory import CODE_SUFFIXES, FIXTURES_FOLDER, TESTS_FOLDER, list_text_files, read_lines, relative_name
-from lib.audits.missing_tests import is_script, tests_of
-from lib.audits.neutral_parts import SETTINGS_PLACE, WIRING_FOLDER
-from lib.documents.item import README_FILE, SCRIPTS_FOLDER, SHARED_FOLDER, SKILLS_FIELD, visible_items
+from baseline.features.modules.engine_version import parse_version, read_engine_version, same_breaking
+from baseline.file_names import BASELINE_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME
+from lib.documents.fences import fenced_line_indexes
+from lib.documents.item import MARKDOWN_SUFFIX, README_FILE, SCRIPTS_FOLDER, SHARED_FOLDER, SKILLS_FIELD, visible_items
+from lib.forms.audit_exceptions import AUDIT_EXCEPTIONS_FILE, read_exceptions
 from lib.forms.audit_items import AUDIT_ITEMS_FILE, read_audit_items
+from lib.forms.audit_planted import AUDIT_PLANTED_FILE, read_planted
+from lib.names.names import same_folder
 
 from .audit_context import AuditContext
-from .declared import declared_object
+from .declared import CONTENT_FOLDER, CONTENT_TYPES_FIELD, SCRIPTS_FIELD, declared_object
+from .rules.findings import Finding
+from .rules.files import CODE_SUFFIXES, DOCS_FOLDER, FIXTURES_FOLDER, MAINTENANCE_FILE, TESTS_FOLDER, list_text_files, read_lines, relative_name
+from .rules.missing_tests import is_script, tests_of
+from .rules.names_file import NAMES_FILE_LABEL
+from .rules.neutral_parts import SETTINGS_PLACE, WIRING_FOLDER
+from .rules.python_code import PYTHON_SUFFIX
 from .target import AuditTarget
 
 # TYPES ---------------------------------------------------------------- #
@@ -36,17 +40,20 @@ Problem = Tuple[str, str]
 # CONSTANTS ---------------------------------------------------------------- #
 
 LAYOUT = "layout"
-CONTENT_FOLDER = "content"
-MAINTENANCE_FILE = "MAINTENANCE.md"
 REQUIRED_FILES = (MODULE_FILE_NAME, README_FILE, MAINTENANCE_FILE)
-DOCS_FOLDER = "docs"
 ROOT_FOLDERS = (AUDIT_ITEMS_FILE.parts[0], CONTENT_FOLDER, DOCS_FOLDER, FEATURES_FOLDER_NAME, FIXTURES_FOLDER, TESTS_FOLDER)
+
+# The files of the `audit/` folder, each with the function that reads its entries and what is wrong with them.
+AUDIT_FILES = ((AUDIT_ITEMS_FILE, read_audit_items), (AUDIT_EXCEPTIONS_FILE, read_exceptions), (AUDIT_PLANTED_FILE, read_planted))
 
 # The file of the baseline alone that sits at its root: the names of the engine's files.
 BASELINE_NAMES_FILE = Path(NAMES_FILE_LABEL).name
 
 # The folders of `content/` whose folders are no items: they group amendments by what these amend, and hold settings documents.
 FOLDERS_WITHOUT_ITEMS = (AMENDMENTS_TYPE, SETTINGS_PLACE[-1])
+
+# The field of a content-type in `module.json` that names the file of its validator.
+VALIDATOR_FIELD = "validator"
 
 SECTION_MARK = "## "
 
@@ -85,7 +92,7 @@ def declaration_problems(folder: Path) -> Iterator[Problem]:
     declared = declared_object(folder)
     for field in sorted(set(declared) - set(MODULE_FIELDS)):
         yield MODULE_FILE_NAME, f"a module has no field {field}"
-    scripts = declared.get("scripts")
+    scripts = declared.get(SCRIPTS_FIELD)
     for name, path in (scripts.items() if isinstance(scripts, dict) else ()):
         if isinstance(path, str) and not any(folder.glob(path.replace(BRAND_PLACEHOLDER, "*"))):
             yield MODULE_FILE_NAME, f"the script {name} names no file of the module"
@@ -103,13 +110,40 @@ def reading_problems(folder: Path, engine_root: Path) -> Iterator[Problem]:
     yield from ((MODULE_FILE_NAME, issue.message) for issue in issues)
 
 
-def item_features(folder: Path) -> List[object]:
-    """List the features that the items of `content/` state, an amendment sitting one folder deeper than other items."""
+def version_problems(folder: Path, engine_root: Path) -> Iterator[Problem]:
+    """Find a module of the engine's own `modules/` that does not state the engine's exact version. What `reading_problems` reports is left to it."""
+    if not (folder / MODULE_FILE_NAME).is_file() or not same_folder(folder.parent, engine_root / MODULES_FOLDER_NAME):
+        return
+    declared = declared_object(folder).get("engine_version")
+    try:
+        current = read_engine_version(str(engine_root))
+        stated = None if declared is None else parse_version(declared)
+    except ValueError:
+        return
+    if stated is None or (stated != current and same_breaking(stated, current)):
+        yield MODULE_FILE_NAME, f"a module of the engine states the engine's version {current}, and this one states {stated or 'none'}"
+
+
+def item_features(folder: Path) -> Dict[Path, object]:
+    """Give the feature that each item of `content/` states, or None, an amendment sitting one folder deeper than other items."""
     items: List[Path] = []
     for content_type in _folders(folder / CONTENT_FOLDER):
         for entry in _entries(content_type):
             items.extend(_entries(entry) if content_type.name == AMENDMENTS_TYPE and entry.is_dir() else [entry])
-    return [(stated_fields(item) or {}).get(FEATURE_KEY) for item in items]
+    return {item: (stated_fields(item) or {}).get(FEATURE_KEY) for item in items}
+
+
+def can_state_feature(folder: Path, item: Path) -> bool:
+    """Tell whether an entry of `content/` is an item with a place for its feature: no settings document, no folder without its `README.md`, and no JSON file that holds no object."""
+    if item.relative_to(folder / CONTENT_FOLDER).parts[0] == SETTINGS_PLACE[-1]:
+        return False
+    return (item / README_FILE).is_file() if item.is_dir() else item.suffix == MARKDOWN_SUFFIX or stated_fields(item) is not None
+
+
+def content_type_entries(folder: Path) -> Dict[str, dict]:
+    """Give what `module.json` declares of each content-type that the module handles."""
+    declared = declared_object(folder).get(CONTENT_TYPES_FIELD)
+    return {name: entry for name, entry in declared.items() if isinstance(entry, dict)} if isinstance(declared, dict) else {}
 
 
 def feature_problems(folder: Path) -> Iterator[Problem]:
@@ -117,13 +151,13 @@ def feature_problems(folder: Path) -> Iterator[Problem]:
     features = folder / FEATURES_FOLDER_NAME
     listed = declared_object(folder).get(FEATURES_KEY)
     listed = listed if isinstance(listed, dict) else {}
-    stated = item_features(folder)
+    stated = list(item_features(folder).values())
     for name in listed:
         if name not in stated and not any(_entries(features / name)):
             yield f"{FEATURES_FOLDER_NAME}/{name}", f"the feature is listed in {MODULE_FILE_NAME} and has no item, script, or code"
     shared = [entry for entry in _entries(features) if entry.is_file()]
     for file in shared:
-        if file.suffix != ".py" or len(shared) > 1:
+        if file.suffix != PYTHON_SUFFIX or len(shared) > 1:
             yield relative_name(folder, file), f"{FEATURES_FOLDER_NAME}/ holds the folders of the features, and at most one Python file that they share"
     for feature in _folders(features):
         if feature.name not in listed:
@@ -131,6 +165,32 @@ def feature_problems(folder: Path) -> Iterator[Problem]:
         for entry in _entries(feature / WIRING_FOLDER):
             if entry.is_file():
                 yield relative_name(folder, entry), f"{WIRING_FOLDER}/ holds only folders, the shared one and one for each brand"
+
+
+def unstated_problems(folder: Path, engine_root: Path) -> Iterator[Problem]:
+    """Find each item and each content-type that states no feature where its siblings state theirs. The siblings of an item are the others of its folder, and in the engine's own `modules/`, every item and every content-type of those modules."""
+    if not declared_object(folder).get(FEATURES_KEY):
+        return
+    is_stock = same_folder(folder.parent, engine_root / MODULES_FOLDER_NAME)
+    modules = _folders(folder.parent) if is_stock else [folder]
+    items = {item: feature for module in modules for item, feature in item_features(module).items()}
+    for item in items:
+        siblings = (feature for other, feature in items.items() if other != item and (is_stock or other.parent == item.parent))
+        if folder in item.parents and not items[item] and can_state_feature(folder, item) and any(siblings):
+            yield relative_name(folder, item), f"the item states no {FEATURE_KEY}, and its siblings state theirs"
+    states_one = any(entry.get(FEATURE_KEY) for module in modules for entry in content_type_entries(module).values())
+    for name, entry in content_type_entries(folder).items():
+        if states_one and not entry.get(FEATURE_KEY):
+            yield MODULE_FILE_NAME, f"the content-type {name} states no {FEATURE_KEY}, and others state theirs"
+
+
+def validator_problems(folder: Path) -> Iterator[Problem]:
+    """Find each content-type whose validator is in the folder of another feature than the one that the content-type states."""
+    for name, entry in content_type_entries(folder).items():
+        validator, feature = entry.get(VALIDATOR_FIELD), entry.get(FEATURE_KEY)
+        parts = PurePosixPath(validator).parts if isinstance(validator, str) else ()
+        if feature and len(parts) > 2 and parts[0] == FEATURES_FOLDER_NAME and parts[1] != feature:
+            yield MODULE_FILE_NAME, f"the content-type {name} states the feature {feature}, and its validator is in the folder of the feature {parts[1]}"
 
 
 def untested_problems(folder: Path) -> Iterator[Problem]:
@@ -159,14 +219,10 @@ def script_problems(target: AuditTarget) -> Iterator[Problem]:
             yield place, f"a script sits in a {SCRIPTS_FOLDER}/ folder"
 
 
-def misplaced_problems(folder: Path) -> Iterator[Problem]:
-    """Find each `__tests__/` or `__fixtures__/` folder deeper than the module's root, looking inside no fixtures."""
-    for current, names, _files in os.walk(folder):
-        here = Path(current)
-        for name in sorted(names):
-            if name in (TESTS_FOLDER, FIXTURES_FOLDER) and here != folder:
-                yield relative_name(folder, here / name), f"{name} belongs at the module's root, mirroring the module's folders"
-        names[:] = [name for name in sorted(names) if name != FIXTURES_FOLDER and not name.startswith(".")]
+def audit_file_problems(folder: Path) -> Iterator[Problem]:
+    """Find each audit item, exception, and planted pair of the module that is not in its form."""
+    for file, read in AUDIT_FILES:
+        yield from ((file.as_posix(), problem) for problem in read(folder)[1])
 
 
 # CORE - DOCUMENTS ---------------------------------------------------------------- #
@@ -180,8 +236,23 @@ def _template_text(engine_root: Path, name: str) -> Optional[str]:
         return None
 
 
+def _sections(lines: List[str]) -> List[str]:
+    """Give the section headings of a document in its order, those inside code fences left out."""
+    fenced = fenced_line_indexes(lines)
+    return [line.strip() for index, line in enumerate(lines) if index not in fenced and line.startswith(SECTION_MARK)]
+
+
+def order_problems(readme: Path, template: str) -> Iterator[Problem]:
+    """Find a `README.md` whose sections that the template knows are not in the template's order, or follow a section it does not know."""
+    order = _sections(template.splitlines())
+    written = _sections(read_lines(readme))
+    ranked = [order.index(heading) if heading in order else len(order) for heading in written]
+    if order and ranked != sorted(ranked):
+        yield README_FILE, f"the sections are {', '.join(written)}; the template's come in the order {', '.join(order)}, before any other"
+
+
 def document_problems(folder: Path, engine_root: Path) -> Iterator[Problem]:
-    """Find each heading of the module template's `MAINTENANCE.md` that the module's lacks, and a `README.md` without the line about `docs/` that the template's gives, when the module has that folder."""
+    """Find each heading of the module template's `MAINTENANCE.md` that the module's lacks, sections of its `README.md` out of the template's order, and a `README.md` without the line about `docs/` that the template's gives, when the module has that folder."""
     maintenance, readme = _template_text(engine_root, MAINTENANCE_FILE), _template_text(engine_root, README_FILE)
     if maintenance is None or readme is None:
         yield "", f"the module template cannot be read from {engine_root.joinpath(*TEMPLATE_PARTS)}"
@@ -191,6 +262,7 @@ def document_problems(folder: Path, engine_root: Path) -> Iterator[Problem]:
         for heading in (line.strip() for line in maintenance.splitlines() if line.startswith(SECTION_MARK)):
             if heading not in written:
                 yield MAINTENANCE_FILE, f"the document lacks the heading {heading}"
+    yield from order_problems(folder / README_FILE, readme)
     docs_line = DOCS_LINE.search(readme)
     if docs_line and (folder / DOCS_FOLDER).is_dir() and (folder / README_FILE).is_file():
         if docs_line.group(1) not in "\n".join(read_lines(folder / README_FILE)):
@@ -207,12 +279,14 @@ def find_layout(context: AuditContext) -> List[Finding]:
         *root_problems(folder),
         *declaration_problems(folder),
         *reading_problems(folder, context.engine_root),
+        *version_problems(folder, context.engine_root),
         *feature_problems(folder),
+        *unstated_problems(folder, context.engine_root),
+        *validator_problems(folder),
         *untested_problems(folder),
         *item_problems(folder),
         *script_problems(context.target),
-        *misplaced_problems(folder),
         *document_problems(folder, context.engine_root),
-        *((AUDIT_ITEMS_FILE.as_posix(), problem) for problem in read_audit_items(folder)[1]),
+        *audit_file_problems(folder),
     ]
     return [Finding(LAYOUT, place, 0, message) for place, message in problems]

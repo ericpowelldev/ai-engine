@@ -10,9 +10,11 @@ from pathlib import Path
 from typing import Iterator, List, Sequence, Tuple
 
 from baseline.features.placeholders.placeholders import ENV_PATTERN, FILE_PATTERN, INCLUDE_PATTERN, SCRIPT_PATTERN, SKILL_PATTERN
-from lib.audits.inventory import list_text_files, read_lines, relative_name
 from lib.documents.fences import fenced_line_indexes
 from lib.documents.item import SHARED_FOLDER, part_name
+
+from .declared import CONTENT_FOLDER
+from .rules.files import list_text_files, read_lines, relative_name
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -44,7 +46,6 @@ class Placeholder:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-CONTENT_FOLDER = "content"
 SCANNED_SUFFIXES = (".json", ".md")
 
 FORM_ENV = "env"

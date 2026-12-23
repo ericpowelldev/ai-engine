@@ -14,12 +14,17 @@ from typing import Dict, List, Sequence
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, profile_parts, write_agent_module, write_json, write_stock_profile, write_text
 from baseline.features.creating.module import TEMPLATE_PARTS
+from baseline.features.modules.module_code import import_module_file
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, ENV_FILE_NAME, ENVS_KEY, LOCAL_FOLDER_NAME, PLACES_PATH, PROFILE_CONFIGURATION_KEY, PROFILE_FILE_NAME, PROFILE_MODULES_KEY, SECRETS_KEY
 from baseline.features.launching.variables import BRAND_VARIABLE, ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import places_of
-from lib.audits.file_name_literals import NAMES_FILE_LABEL
 from lib.files.files import render_json_object
 from lib.names.names import path_key
+
+RULES_FOLDER = Path(__file__).resolve().parents[3] / "features" / "audits" / "rules"
+
+file_name_literals = import_module_file(RULES_FOLDER / "file_name_literals.py")
+names_file = import_module_file(RULES_FOLDER / "names_file.py")
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -34,7 +39,6 @@ class AuditSession:
     environ: Dict[str, str]
     wired: Path
 
-
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
@@ -43,7 +47,7 @@ FIXTURE_NAMES = ("clean-module", "faulty-module", "notes-handler", "off-module")
 BRAND = "brandx"
 
 # The files of the engine that an audit reads: its version, its names of files, and the documents of its module template.
-COPIED_ENGINE_FILES = (Path(ENGINE_VERSION_FILE_NAME), Path(NAMES_FILE_LABEL), Path(*TEMPLATE_PARTS, "MAINTENANCE.md"), Path(*TEMPLATE_PARTS, "README.md"))
+COPIED_ENGINE_FILES = (Path(ENGINE_VERSION_FILE_NAME), Path(names_file.NAMES_FILE_LABEL), Path(*TEMPLATE_PARTS, "MAINTENANCE.md"), Path(*TEMPLATE_PARTS, "README.md"))
 PROFILE_NAME = "bakery"
 # The time limit of one test file in the session, short enough that the fixture test that hangs goes over it at once.
 TEST_TIMEOUT_SECONDS = 2

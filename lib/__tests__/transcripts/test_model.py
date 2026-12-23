@@ -11,13 +11,10 @@ from lib.transcripts.model import (
     Call,
     Cursor,
     PendingUse,
-    Session,
     Thread,
     Tokens,
     TokenWeights,
-    WorkerLaunch,
     add_up,
-    parent_prompt,
     peak_context,
 )
 
@@ -79,13 +76,6 @@ class TokenCountsTest(unittest.TestCase):
 
 
 class ThreadTest(unittest.TestCase):
-    def test_a_worker_s_parent_prompt_is_the_prompt_of_its_launch(self) -> None:
-        main = Thread("main", launches=[WorkerLaunch("t1", 2), WorkerLaunch("t2", 4)])
-        worker = Thread("w", launch_id="t2")
-        session = Session(main, [worker])
-        self.assertEqual(parent_prompt(session, worker), 4)
-        self.assertEqual(parent_prompt(session, Thread("other", launch_id="t9")), 0)
-
     def test_a_thread_s_model_is_its_first_call_s(self) -> None:
         self.assertEqual(Thread("t", calls=[make_call(1)]).model, "model-a")
         self.assertEqual(Thread("t").model, "")

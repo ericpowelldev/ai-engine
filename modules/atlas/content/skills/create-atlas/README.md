@@ -13,9 +13,9 @@ Create one atlas in a folder that the architect confirms: its profile, a README,
 
 Take the values from the input, and ask only for what is missing. Create nothing until the architect has confirmed the folder, the name, and the project.
 
-- **The folder:** the atlas's own folder. It is new, or an existing empty folder, and its parent exists. Suggest the folder the session started in, or another place the work points to, and create nothing until the architect confirms it or names another.
-- **The name:** the atlas's name, a label that its profile shows. Any text is a name, and another atlas or profile may have the same one. Suggest the folder's final name, and create nothing until the architect confirms it or gives another.
-- **The project:** the project that the atlas tracks. Suggest the project that the work points to, and create nothing until the architect confirms it or names another.
+- **The folder:** the atlas's own folder. It is new, or an existing empty folder, and its parent exists. Suggest the folder the session started in, or another place the work points to.
+- **The name:** the atlas's name, a label that its profile shows. Any text is a name, and another atlas or profile may have the same one. Suggest the folder's final name.
+- **The project:** the project that the atlas tracks. Suggest the project that the work points to.
 - **A module of its own:** only when the architect wants the atlas to bring content of its own, such as rules or skills for this project. An atlas works without one.
 
 ## 2. Create

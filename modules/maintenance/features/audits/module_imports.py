@@ -11,10 +11,11 @@ from typing import List, Sequence
 
 from baseline.features.modules.module_code import PACKAGES_ROOT
 from baseline.file_names import BASELINE_FOLDER_NAME, MODULES_FOLDER_NAME
-from lib.audits.findings import Finding
-from lib.audits.inventory import relative_name
 
 from .audit_context import AuditContext
+from .rules.findings import Finding
+from .rules.files import relative_name
+from .rules.python_code import PYTHON_SUFFIXES
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -81,4 +82,4 @@ def find_module_imports(context: AuditContext) -> List[Finding]:
     """Report each line of the module's Python files, tests included, that loads code of another module."""
     folder = context.target.folder
     others = [module.name for module in context.known_modules if module != folder and module.name != BASELINE_FOLDER_NAME]
-    return [finding for path in context.target.files((".py",)) for finding in file_findings(path, folder, others)]
+    return [finding for path in context.target.files(PYTHON_SUFFIXES) for finding in file_findings(path, folder, others)]

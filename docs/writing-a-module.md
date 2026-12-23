@@ -93,7 +93,7 @@ A script of the module then finds that file in the folder that `script_wired_mod
 
 - **`README.md` and `MAINTENANCE.md`:** fill in each section of the template. `MAINTENANCE.md` at the engine's root states the parts.
 - **`docs/`:** one document per concept, named in lowercase with hyphens, each starting with `# <Concept>`: how a part works, its scripts, the forms it hands and reads that `MAINTENANCE.md` does not state, and how an architect uses it.
-- **`audit/items.json`:** what an audit of the module checks, in the form of `lib/forms/forms.md`. The stock module `engine-maintenance` reads it. A module with no items has an empty list or no file.
+- **`audit/items.json`:** what an audit of the module checks beyond what every module is judged for, in the form of `lib/forms/forms.md`. The stock module `engine-maintenance` reads it, and its `docs/register.md` says how to add an item, its planted pieces, and an exception. A module with no items has an empty list or no file.
 
 ## 6. Add wiring for one brand
 

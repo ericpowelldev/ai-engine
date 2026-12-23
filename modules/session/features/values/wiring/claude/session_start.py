@@ -29,6 +29,8 @@ from .session_start_hook import ORIENTATION_FEATURE, VALUES_FEATURE
 ENV_FILE_VARIABLE = "CLAUDE_ENV_FILE"
 # The most characters that Claude takes from the output of one hook.
 OUTPUT_LIMIT = 10000
+# Stated here and not with the report's code, so that a text is marked as cut even when that code cannot be imported.
+CUT_NOTICE = "\n[Cut here: this is longer than Claude takes from one hook's output, so the end of the orientation report is missing.]"
 
 CWD_KEY = "cwd"
 SESSION_ID_KEY = "session_id"
@@ -69,6 +71,13 @@ def failure_line(reason: str) -> str:
     return f"The orientation report could not be made: {reason}. The session starts without it."
 
 
+def within_output_limit(text: str) -> str:
+    """Give the text, one over the hook's output limit cut to end with the notice, inside the limit."""
+    if len(text) <= OUTPUT_LIMIT:
+        return text
+    return text[: OUTPUT_LIMIT - len(CUT_NOTICE)] + CUT_NOTICE
+
+
 # CORE - SESSION VALUES ---------------------------------------------------------------- #
 
 
@@ -96,13 +105,13 @@ def report_for(event: Mapping[str, Any], environ: Mapping[str, str]) -> str:
     if not start_folder:
         return failure_line("the event gives no cwd")
     # Imported here, so that a fault in the report's code gives its failure line and leaves the rest of this action.
-    from ....orientation import start_report as report
+    from ....orientation import start_report
 
     session_id = text_of(event, SESSION_ID_KEY) or None
-    start = report.SessionStart(Path(environ[WIRED_FOLDER_VARIABLE]), start_folder, session_id)
+    start = start_report.SessionStart(Path(environ[WIRED_FOLDER_VARIABLE]), start_folder, session_id)
     try:
-        return report.start_report(start, environ)
-    except report.ReportError as error:
+        return start_report.start_report(start, environ)
+    except start_report.ReportError as error:
         return failure_line(str(error))
 
 
@@ -112,7 +121,7 @@ def print_report(event: Mapping[str, Any], environ: Mapping[str, str]) -> None:
         text = report_for(event, environ)
     except Exception as error:  # the session must start whatever the report's code does
         text = failure_line(f"{type(error).__name__}: {error}")
-    print(text[:OUTPUT_LIMIT])
+    print(within_output_limit(text))
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #

@@ -1,0 +1,8 @@
+[
+  {
+    "audit": "repeated_lines",
+    "path": "features/on_demand/wiring/claude/README.md",
+    "text": "the line \"- `permissionDecision` and `permissionDecisionReason` of a `PreToolUse` hook's J...\" appears 2 times: features/on_demand/wiring/claude/README.md, engine:modules/workers/features/limits/wiring/claude/README.md",
+    "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
+  }
+]

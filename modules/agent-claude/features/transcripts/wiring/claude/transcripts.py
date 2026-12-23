@@ -188,7 +188,7 @@ def worker_transcript(path: Path, worker_id: str) -> Path:
 
 
 def add_prompt(reading: Reading, entry: dict, text: str, seconds: float) -> None:
-    """Record a user prompt and make it the current one. A command the user typed is a start of a skill."""
+    """Record a user prompt and make it the current one. A command the architect typed is a start of a skill."""
     reading.prompts += 1
     time = entry["timestamp"] if isinstance(entry.get("timestamp"), str) else ""
     reading.thread.prompts.append(Prompt(number=reading.prompts, text=text, time=time))

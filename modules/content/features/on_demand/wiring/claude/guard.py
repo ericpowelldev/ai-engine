@@ -16,11 +16,11 @@ from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from lib.patterns.file_patterns import relative_path
-from lib.patterns.pattern_files import read_patterns
 from lib.sessions.values import session_folder
 
 from ...guard_patterns import blocked_message, missing_skills
 from ...loaded_log import read_loaded
+from ...pattern_files import read_patterns
 from . import event_input
 
 # CONSTANTS ---------------------------------------------------------------- #

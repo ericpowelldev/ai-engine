@@ -155,7 +155,7 @@ def script_path_of(module_folder: str, script_name: str, engine_root: str, brand
     issues = Issues()
     declaration = read_declaration(Path(module_folder), engine_version_of(engine_root), issues)
     if declaration is None:
-        raise ScriptRunError(f"the module.json of {module_folder} cannot be used: " + "; ".join(issue.message for issue in issues))
+        raise ScriptRunError(f"the {MODULE_FILE_NAME} of {module_folder} cannot be used: " + "; ".join(issue.message for issue in issues))
     if script_name in declaration.scripts:
         path = os.path.join(module_folder, fill_brand(declaration.scripts[script_name], script_name, brand))
     elif is_startable_path(module_folder, script_name):
@@ -237,7 +237,7 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument(PROJECT_PROFILE_OPTION, action=StoreOnce, help="a project's profile folder to lay over the profile given")
     parser.add_argument(BRAND_OPTION, action=StoreOnce, help="the brand that fills a script path, in place of the session's")
     parser.add_argument("module_path", help="the module's folder: relative from the current folder, absolute, from the home folder with ~/, or from the engine's folder with engine:")
-    parser.add_argument("script_name", metavar="script", help="the name of a script in the module's module.json, or the path in the module of a Python file in a scripts/ folder")
+    parser.add_argument("script_name", metavar="script", help=f"the name of a script in the module's {MODULE_FILE_NAME}, or the path in the module of a Python file in a scripts/ folder")
     parser.add_argument("arguments", nargs=argparse.REMAINDER, help="the arguments of the script")
     arguments = parser.parse_args(list(argv))
     if arguments.wired and (arguments.profile or arguments.project_profile or arguments.brand):

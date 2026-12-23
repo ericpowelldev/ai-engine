@@ -35,6 +35,7 @@ ARGUMENTS = {
     "doctor.py": ["--repair"],
     "entry_context.py": ["skills", "entry"],
     "examples.py": ["--module", "{folder}/made-module"],
+    "find-mentions": ["entry"],
     "load-order": ["--profile", "{folder}/made-profile"],
     "register": ["{folder}/project"],
     "study_places.py": [],

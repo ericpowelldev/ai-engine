@@ -12,7 +12,7 @@ This wiring sets Claude's status line to this module's script, which reads Claud
 
 | Fact | From Claude's input |
 |---|---|
-| The folder the session started in, its working folder | `workspace.current_dir`, else `cwd` |
+| The folder the session works in, its working folder | `workspace.current_dir`, else `cwd` |
 | The model's name | `model.display_name` |
 | The effort level | `effort.level` |
 | The session's identifier | `session_id` |

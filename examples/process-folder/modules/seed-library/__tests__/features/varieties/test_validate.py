@@ -67,6 +67,12 @@ class ValidateTest(unittest.TestCase):
         entries, problems = self.run_on_text(text, {"description_chars": 500})
         self.assertEqual((len(entries), problems), (1, []))
 
+    def test_a_cap_that_is_no_whole_number_keeps_the_entry_with_one_warning(self) -> None:
+        text = "---\ndescription: Saving tomato seed.\n---\n\nFerment the seed.\n"
+        for wrong in ("5", 5.5, True):
+            entries, problems = self.run_on_text(text, {"description_chars": wrong})
+            self.assertEqual((len(entries), len(problems)), (1, 1), wrong)
+
     def test_a_document_with_no_body_and_a_description_over_the_cap_reports_both(self) -> None:
         entries, problems = self.run_on_text("---\ndescription: Saving tomato seed.\n---\n", {"description_chars": 5})
         self.assertEqual((entries, len(problems)), ([], 2))

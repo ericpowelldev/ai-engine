@@ -26,9 +26,10 @@ from lib.runs.bash_check import FILE_VARIABLE, FINDING_CODE
 FEATURE_FOLDER = Path(__file__).resolve().parents[4] / "features" / "audits"
 content_links = import_module_file(FEATURE_FOLDER / "content_links.py")
 content_names = import_module_file(FEATURE_FOLDER / "content_names.py")
-wired_copy = import_module_file(FEATURE_FOLDER / "wired_copy.py")
+files = import_module_file(FEATURE_FOLDER / "rules" / "files.py")
 session_reading = import_module_file(FEATURE_FOLDER / "session.py")
 target = import_module_file(FEATURE_FOLDER / "target.py")
+wired_copy = import_module_file(FEATURE_FOLDER / "wired_copy.py")
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -84,7 +85,7 @@ def main(environ: Optional[Mapping[str, str]] = None) -> int:
     if not written or session is None:
         return 0
     file = Path(written).resolve()
-    module = target.module_folder_of(file)
+    module = files.module_of(file)
     if module is None or file.relative_to(module).parts[0] != content_links.CONTENT_FOLDER:
         return 0
     audited, _problem = target.resolve_target(str(module))

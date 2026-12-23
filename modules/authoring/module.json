@@ -8,10 +8,12 @@
     "doctor": true,
     "creation": true,
     "update": true,
-    "engine_words": true
+    "engine_words": true,
+    "mentions": true
   },
   "scripts": {
     "engine-word": "features/engine_words/scripts/engine_word.py",
+    "find-mentions": "features/mentions/scripts/find_mentions.py",
     "pull": "features/update/scripts/pull.py"
   }
 }

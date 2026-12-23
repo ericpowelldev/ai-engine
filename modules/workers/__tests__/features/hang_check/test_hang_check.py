@@ -46,15 +46,13 @@ class HangCheckTest(unittest.TestCase):
         self.transcript.parent.mkdir(parents=True)
         shutil.copy(FIXTURES / "session.jsonl", self.transcript)
         write_test_places(self.wired, [MODULE_KEY])
-        write_test_places(self.wired, [MODULE_KEY])
-        write_test_places(self.wired, [MODULE_KEY])
         self.write_settings()
         self.clock = FakeClock(START)
         self.files = hang_check.check_files(str(self.state), SESSION)
 
-    def write_settings(self, give_up: float = GIVE_UP) -> None:
+    def write_settings(self, give_up: float = GIVE_UP, repeat: float = REPEAT) -> None:
         """Write the settings file that the wiring would write, pointing to the fixture reader."""
-        values = {"give_up_seconds": give_up, "hang_seconds": HANG, "repeat_seconds": REPEAT, "state_folder": str(self.state), "transcript_reader": str(READER_FILE)}
+        values = {"give_up_seconds": give_up, "hang_seconds": HANG, "repeat_seconds": repeat, "state_folder": str(self.state), "transcript_reader": str(READER_FILE)}
         path = self.wired / f"{WIRED_MODULE}/{hang_settings.SETTINGS_FILE_NAME}"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_settings(values), encoding="utf-8")
@@ -104,9 +102,15 @@ class HangCheckTest(unittest.TestCase):
 
     def test_a_worker_that_waits_for_the_worker_it_started_is_not_hung(self) -> None:
         self.add_worker_transcript("a1", "worker-starting-a-worker.jsonl")
-        self.write_settings(give_up=3000)
         self.assertIsNone(self.watch(self.event(worker_started="a1")))
-        self.assertGreaterEqual(self.clock.now(), START + 3000)
+
+    def test_the_watcher_ends_at_the_give_up_time_that_is_set(self) -> None:
+        self.add_worker_transcript("a1", "worker-starting-a-worker.jsonl")
+        give_up = GIVE_UP / 2
+        self.write_settings(give_up=give_up)
+        self.assertIsNone(self.watch(self.event(worker_started="a1")))
+        self.assertGreaterEqual(self.clock.now() - START, give_up)
+        self.assertLess(self.clock.now() - START, give_up + HANG)
 
     def test_a_worker_whose_started_worker_answered_hangs_in_its_next_call(self) -> None:
         self.add_worker_transcript("a1", "worker-launch-answered.jsonl")
@@ -136,12 +140,16 @@ class HangCheckTest(unittest.TestCase):
         self.note(self.event(running_tasks=["t1"]))
         self.assertIsNone(self.watch(self.event(running_tasks=[])))
 
-    def test_a_hang_is_named_once_and_again_only_after_the_repeat_time(self) -> None:
-        event = self.event(running_tasks=["t1"])
-        self.assertIsNotNone(self.watch(event))
-        first = self.clock.now()
-        self.assertIsNotNone(self.watch(event))
-        self.assertGreaterEqual(self.clock.now() - first, REPEAT)
+    def test_a_hang_is_named_once_and_again_only_after_the_repeat_time_that_is_set(self) -> None:
+        for number, repeat in enumerate((REPEAT, REPEAT * 2)):
+            with self.subTest(repeat=repeat):
+                self.write_settings(repeat=repeat)
+                event = self.event(running_tasks=[f"t{number}"])
+                self.assertIsNotNone(self.watch(event))
+                first = self.clock.now()
+                self.assertIsNotNone(self.watch(event))
+                self.assertGreaterEqual(self.clock.now() - first, repeat)
+                self.assertLess(self.clock.now() - first, repeat + HANG)
 
     # One Watcher Per Session //
 

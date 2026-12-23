@@ -14,7 +14,7 @@ from baseline.file_names import WIRING_LOG_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.log import WiringLog, fingerprint, log_text, read_log
 from baseline.features.wired_folder.mark import add_mark, has_mark
-from baseline.features.wired_folder.target import OutsideWiredFolderError, resolve_target
+from baseline.features.wired_folder.target import resolve_target
 from lib.files.files import differs_from_disk, remove_empty_parents, write_whole
 
 # TYPES ---------------------------------------------------------------- #
@@ -218,10 +218,6 @@ class Writer:
         self.log.add_file(relative, module, connector, fingerprint(text.encode("utf-8")), copy.deepcopy(value))
         return differs_from_disk(target, text)
 
-    def kept_texts(self) -> Dict[str, str]:
-        """Give every text this writer keeps for its wired folder by path, whether or not the text differs from the disk."""
-        return {relative: pending.text for relative, pending in self._pending.items()}
-
     def measured_loads(self) -> List[MeasuredLoad]:
         """List one entry per load of the kept writes, in path order and then in the order each write states them, each counted to the module that brought it."""
         return [
@@ -311,8 +307,6 @@ class Writer:
                 continue
             try:
                 target = self.resolve(relative)
-            except OutsideWiredFolderError:
-                continue
             except (OSError, ValueError) as error:
                 issues.add(SOURCE_NAME, f"{relative!r} is left alone: {type(error).__name__}: {error}")
                 continue

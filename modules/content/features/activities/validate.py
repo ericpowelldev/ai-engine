@@ -21,6 +21,9 @@ KIND_GOTCHA = "gotcha"
 # The always-on activity that goes to every brand. Any other always-on activity is named for the one brand it goes to.
 EVERY_BRAND_ACTIVITY = "global"
 
+# The groups of the content-type's limits, each an object of caps: the activity's own, and one per kind of entry.
+LIMIT_GROUPS = ("activity", KIND_RULE, KIND_GOTCHA)
+
 
 # Per kind: the list in the document, the required text fields, and the optional fields.
 KINDS = {

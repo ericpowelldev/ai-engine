@@ -47,4 +47,4 @@ Each rule of `docs/principles.md`, *Where rules protect*, stays, and a change ke
 
 ## Agent-agnostic
 
-The baseline names no brand of agent and no stock module, and uses no word of one brand's product. What a brand needs reaches the baseline only in a form that names no brand, such as the launch facts. The engine's sweep, `__tests__/test_engine_is_neutral.py`, scans `baseline/` whole.
+The baseline names no brand of agent and no stock module, and uses no word of one brand's product. What a brand needs reaches the baseline only in a form that names no brand, such as the launch facts. The audit `brand_words` judges `baseline/` whole, in `__tests__/test_principles.py` (the engine's `MAINTENANCE.md`, section *Auditing*).

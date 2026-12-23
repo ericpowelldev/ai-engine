@@ -71,12 +71,11 @@ class ReadSessionTest(unittest.TestCase):
         self.assertEqual(self.main.last_timestamp, self.main.calls[-1].timestamp)
         self.assertGreater(self.main.calls[2].timestamp, self.main.calls[1].timestamp)
 
-    def test_a_worker_has_its_type_launch_and_parent_prompt(self) -> None:
+    def test_a_worker_has_its_type_and_its_launch(self) -> None:
         self.assertEqual(len(self.session.workers), 1)
         worker = self.session.workers[0]
         self.assertEqual(worker.agent_type, "worker-small")
         self.assertEqual(worker.launch_id, self.main.launches[0].tool_use_id)
-        self.assertEqual(model.parent_prompt(self.session, worker), self.main.launches[0].prompt)
         self.assertEqual(worker.model, "model-small")
 
     def test_a_session_with_no_model_call_is_refused(self) -> None:

@@ -12,7 +12,8 @@ from lib.forms.on_demand_pointers import ON_DEMAND_POINTERS, build_on_demand_poi
 from lib.forms.skill import TRIGGERED_BY_AGENT, TRIGGERED_BY_ANY
 from lib.options.number_checks import is_count
 from lib.options.settings_file import OptionCheck, add_issue, read_options
-from lib.patterns.pattern_files import render_patterns
+
+from ...pattern_files import render_patterns
 
 # CONSTANTS ---------------------------------------------------------------- #
 

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from lib.files.lock_folder import LOCK_OWNER_FILE, LOCK_POLL_SECONDS, acquire_lock, release_lock
 
@@ -52,6 +53,21 @@ class LockFolderTest(unittest.TestCase):
         self.assertFalse(acquire_lock(self.lock, WAIT_SECONDS, STALE_SECONDS, lambda: modified + moments["elapsed"], sleep))
         self.assertAlmostEqual(moments["elapsed"], WAIT_SECONDS, delta=LOCK_POLL_SECONDS)
         self.assertTrue(self.lock.is_dir())
+
+    def test_a_lock_let_go_while_another_process_tries_for_it_is_waited_for(self) -> None:
+        self.hold(os.getpid())
+        rename = os.rename
+
+        def rename_as_the_holder_lets_go(source: Path, target: Path) -> None:
+            """Move the folder, with the lock let go right after a move that failed."""
+            try:
+                rename(source, target)
+            except OSError:
+                release_lock(self.lock)
+                raise
+
+        with mock.patch("lib.files.lock_folder.os.rename", rename_as_the_holder_lets_go):
+            self.assertTrue(acquire_lock(self.lock, WAIT_SECONDS, STALE_SECONDS, sleep=lambda seconds: None))
 
     def test_a_lock_whose_owner_is_gone_is_broken_and_taken_at_once(self) -> None:
         gone = subprocess.Popen([sys.executable, "-c", "pass"])

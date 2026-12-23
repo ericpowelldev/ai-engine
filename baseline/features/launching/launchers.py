@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -18,6 +17,7 @@ from baseline.features.launching.shell_lines import export_line, powershell_lite
 from baseline.features.profiles.brands import brands_of_profile
 from baseline.features.profiles.known import is_known_folder, list_known_profiles
 from baseline.features.profiles.resolve import read_named_profile
+from baseline.features.wired_folder.log import fingerprint
 from lib.files.files import read_json_object, render_json_object, write_whole
 from lib.names.names import launcher_name, launcher_name_issue, real_path
 
@@ -41,11 +41,6 @@ POSIX_PATH_INTRO = "Add this line once on this machine to the startup file of yo
 WINDOWS_PATH_INTRO = "Run this line once on this machine in PowerShell, then open a new terminal, so that the launchers start in any folder:"
 
 # HELPERS ---------------------------------------------------------------- #
-
-
-def _text_hash(content: bytes) -> str:
-    """Hash the bytes of a launcher file."""
-    return hashlib.sha256(content).hexdigest()
 
 
 def _recorded_launchers(record: Dict[str, Any]) -> Dict[str, Dict[str, str]]:
@@ -132,7 +127,7 @@ def _write_wanted(record: Dict[str, Any], wanted: WantedFiles, bin_folder: Path,
                     except OSError:
                         pass
                 continue
-        entries[file_name] = {PROFILE_KEY: profile_folder, BRAND_KEY: brand, HASH_KEY: _text_hash(content)}
+        entries[file_name] = {PROFILE_KEY: profile_folder, BRAND_KEY: brand, HASH_KEY: fingerprint(content)}
     return lines
 
 
@@ -148,7 +143,7 @@ def _remove_recorded(record: Dict[str, Any], bin_folder: Path, chosen: Callable[
             if not file.is_file():
                 del entries[file_name]
                 continue
-            if _text_hash(file.read_bytes()) == entry.get(HASH_KEY):
+            if fingerprint(file.read_bytes()) == entry.get(HASH_KEY):
                 file.unlink()
                 removed.append(file_name)
             else:

@@ -182,7 +182,7 @@ A module may name another module, such as to amend its skill, without depending 
 `wiring.md` says what a wiring issue is. These concern a module:
 
 - A `module.json` that cannot be read or holds no object, a `name` that is no text, an `engine_version` that is not three numbers, or `options` that is no object or that lists `features`. The module does not load.
-- A module written for another breaking version of the engine. It still loads.
+- A module written for another breaking version of the engine (`upkeep.md`). It still loads.
 - A `description` that is no text, and an entry of `envs` of the wrong form. The part is left out.
 - A text that names an env which no loaded module lists in `envs`.
 - A feature whose name or switch is of the wrong form, and a folder of `features/` that `module.json` does not list. Neither loads.

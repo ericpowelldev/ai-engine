@@ -154,7 +154,7 @@ def tooling_module(atlas: Atlas, tooling: object) -> Tuple[str, str]:
     profile = project_profile_folder_of(atlas.folder)
     folder = real_path(resolve_path(module_path.strip(), str(profile), atlas.places.home_folder, atlas.places.engine_root))
     if not (Path(folder) / MODULE_FILE_NAME).is_file():
-        raise Refusal(f"the tooling {tooling_text(tooling)} names {folder}, which holds no module.json")
+        raise Refusal(f"the tooling {tooling_text(tooling)} names {folder}, which holds no {MODULE_FILE_NAME}")
     return folder, script_name.strip()
 
 

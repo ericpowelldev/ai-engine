@@ -4,7 +4,7 @@ What the engine is for, and the aims of its design.
 
 ## What the engine is for
 
-The engine is the most versatile and modular it can be, and as simple as it can be: it does nothing it does not need to do, leaves every responsibility it can to its architects, and gives its basic features out of the box.
+**Versatile, modular, and simple.** The engine is the most versatile and modular it can be, and as simple as it can be: it does nothing it does not need to do, leaves every responsibility it can to its architects, and gives its basic features out of the box.
 
 - **A module is one thing with one form.** There are no types of module: the baseline, a stock module, and an architect's own module have one shape (`modules.md`).
 - **A module is identified only by its path.** Nothing in the engine finds, loads, keys, orders, or builds a folder or file name from a module's `name`, which is a label for reading only. A profile's short name for a module is a label of the profile's own text.
@@ -34,17 +34,17 @@ The engine is the most versatile and modular it can be, and as simple as it can 
 
 ## Where rules protect
 
-Everything is allowed by default. A mistake that shows itself is left to show itself, and a rule exists only where its absence would harm an architect's files, a secret, or a live session:
+**Everything is allowed by default.** A mistake that shows itself is left to show itself, and a rule exists only where its absence would harm an architect's files, a secret, or a live session:
 
-- The wiring writes only inside the wired folder, and never over a file that the wiring did not write.
-- The values of secret envs are withheld from everything the wiring writes.
-- A module's script is started only from inside that module's folder.
-- The names that build file names (a profile's name in its launcher, a brand) are lowercase letters and digits joined by single hyphens.
-- A launcher is not written when its name would shadow a program of the machine.
-- A project's profile is used only once the architect has added it to the known profiles.
-- Pulling a later engine version refuses a folder with uncommitted changes, and other states it cannot pull into safely.
-- Stock modules guard a live session where a session could harm itself, such as a guard that stops a file write until the content that governs the file is loaded, and a guard that stops a worker from starting a worker of its own.
+- **The wiring writes only its own files.** The wiring writes only inside the wired folder, and never over a file that the wiring did not write.
+- **Secret values are withheld.** The values of secret envs are withheld from everything the wiring writes.
+- **Scripts start from inside their module.** A module's script is started only from inside that module's folder.
+- **Names that build file names have one form.** The names that build file names (a profile's name in its launcher, a brand) are lowercase letters and digits joined by single hyphens.
+- **A launcher shadows no program.** A launcher is not written when its name would shadow a program of the machine.
+- **A project's profile waits for the architect.** A project's profile is used only once the architect has added it to the known profiles.
+- **A pull refuses an unsafe folder.** Pulling a later engine version refuses a folder with uncommitted changes, and other states it cannot pull into safely.
+- **Stock modules guard a live session.** Stock modules guard a live session where a session could harm itself, such as a guard that stops a file write until the content that governs the file is loaded, and a guard that stops a worker from starting a worker of its own.
 
 ## Code
 
-The engine's code is Python with the standard library only, at the minimum version that `baseline/features/entry/python_version.py` states. `MAINTENANCE.md` says where tests sit.
+**Python with the standard library only.** The engine's code is Python with the standard library only, at the minimum version that `baseline/features/entry/python_version.py` states. `MAINTENANCE.md` says where tests sit.

@@ -1,37 +1,9 @@
 [
-  {
-    "name": "flow-readme-explains-the-flow",
-    "question": "Does the README of each flow explain every document and skill in the flow and say when the agent reads each one?",
-    "evidence": "The README body, quoted, with the list of the documents and skills in the flow folder"
-  },
-  {
-    "name": "flow-description-offers-a-choice",
-    "question": "Does the description of each flow tell the architect what the flow is for, in terms that tell it apart from the other flows?",
-    "evidence": "The description of each flow README, quoted"
-  },
-  {
-    "name": "flow-skills-fit-their-use",
-    "question": "Does each skill of a flow have a description and a triggered_by that fit its use?",
-    "evidence": "The frontmatter of each skill of the flow, quoted"
-  },
-  {
-    "name": "flow-start-says-first-steps",
-    "question": "Does start.md say which records the agent reads, what it asks the architect, and which skill usually comes first?",
-    "evidence": "The body of start.md, quoted"
-  },
-  {
-    "name": "flow-end-says-closing-state",
-    "question": "Does end.md say what must be true before a session closes: the records brought up to date, the closing report, and what happens with version control?",
-    "evidence": "The body of end.md, quoted"
-  },
-  {
-    "name": "flow-pointers-resolve",
-    "question": "Does each pointer from a flow document to another document or skill of the flow name one that exists?",
-    "evidence": "Each pointer, quoted, with the path it resolves to"
-  },
-  {
-    "name": "flow-is-freeform-inside",
-    "question": "Does the flow keep to the structure that the engine needs and leave the way of working to its own skills?",
-    "evidence": "The folder listing of each flow and the README body, quoted"
-  }
+  {"name": "flow-readme-explains-the-flow", "question": "Does the README.md of this flow leave out a part of the flow, or when it is used? Breaks: the list of files has a background document or a skill that the README.md does not name, or one that it names without saying when the agent reads or starts it. Holds: each is named with its time, in whatever words. The files start.md and end.md need no mention, since the wiring names them.", "evidence": "The name in the list of files, with what the README.md says of it, if anything"},
+  {"name": "flow-description-offers-a-choice", "question": "Does the description of this flow not tell the architect when to choose it? Breaks: it would fit any flow, or names no work. Holds: it names the kind of work that the flow is for, so that the architect can tell it from another flow.", "evidence": "The description of the README.md of the flow"},
+  {"name": "flow-skills-fit-their-use", "question": "Does a skill of this flow have a description or a triggered_by that does not fit what the skill does? Breaks: the description tells of other work than the steps, or triggered_by lets nobody start it who should, or somebody who should not. Holds: the description names what the steps do, and triggered_by, or the default any without it, names who starts it, or the flow has no skill.", "evidence": "The frontmatter of the skill, with the step or the words that it does not fit"},
+  {"name": "flow-start-says-first-steps", "question": "Does start.md leave out how the work begins? Breaks: it does not say which records to read, what to ask the architect, or which skill comes first, though the flow has such records, questions, or skills. Holds: it says each, however short, or the flow has no start.md.", "evidence": "The body of start.md, with the first step that it lacks"},
+  {"name": "flow-end-says-closing-state", "question": "Does end.md leave out what must be true before a session closes? Breaks: it does not say which records are brought up to date, what the closing report tells, or what happens with version control. Holds: it says all three, however short, or the flow has no end.md.", "evidence": "The body of end.md, with what it lacks"},
+  {"name": "flow-pointers-resolve", "question": "Does a text of this flow lead to a document or a skill of the flow that does not exist? The audits references and named_paths already find most of them. Breaks: a link, or a name in plain words, is that of no document and no skill in the list of files. Holds: each one that is named is in the list, or is a skill or a document of something else than the flow. The skill <skill> of the flow <flow> has the name <flow>-<skill>.", "evidence": "The words that name it, with the list of files"},
+  {"name": "flow-is-freeform-inside", "question": "Does this flow set down a way of working outside its skills? Breaks: README.md, start.md, or end.md gives the steps, the methods, or the rules by which the work itself is done, which belong in a skill of the flow. Holds: these documents say what the flow is for, what to read and to ask, which skill does what and when, and how a session starts and closes.", "evidence": "The passage that sets down how the work is done, with its document"}
 ]

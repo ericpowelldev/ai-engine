@@ -21,6 +21,7 @@ from baseline.features.wiring.wire_profile import WireProfileResult, wire_profil
 from baseline.file_names import (
     BASELINE_FOLDER_NAME,
     INHERITED_MODULES_MARK,
+    MODULE_FILE_NAME,
     PROFILE_CONFIGURATION_KEY,
     PROFILE_EXTENDS_KEY,
     PROFILE_FILE_NAME,
@@ -29,13 +30,13 @@ from baseline.file_names import (
     PROFILE_NAME_KEY,
     stock_profile_folder_of,
 )
-from lib.audits.findings import Finding
 from lib.files.files import render_json_object, write_whole
 from lib.names.names import real_path
 
 from .audit_context import AuditContext
 from .content_names import defining_modules
 from .declared import declared_object
+from .rules.findings import Finding
 from .session import AuditSession
 from .target import AuditTarget
 
@@ -46,7 +47,7 @@ VALIDITY = "validity"
 COPY_PROFILE_NAME = "module-audit"
 # The start of the short name that a copy gives the module.
 COPY_MODULE_NAME = "audited-module"
-NOT_LOADED = "the profile does not load the module, a project's load order leaving it out or its module.json being unusable, so it was not judged"
+NOT_LOADED = f"the profile does not load the module, a project's load order leaving it out or its {MODULE_FILE_NAME} being unusable, so it was not judged"
 ONLY_WITH_EVERY_FEATURE = "(only with every feature of the module on)"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -74,11 +75,6 @@ def profile_settings_configuration(modules: Sequence[LoadedModule], target: Audi
 def session_brands(session: AuditSession) -> List[str]:
     """Give the brands of the agent modules that the session loads, else the session's own, or none."""
     return agent_brands(folder for _key, folder in session.module_folders) or [session.brand] * bool(session.brand)
-
-
-def first_brand(session: AuditSession) -> str:
-    """Give the first of the session's brands, or an empty text."""
-    return next(iter(session_brands(session)), "")
 
 
 def issue_lines(issues: Issues) -> List[str]:

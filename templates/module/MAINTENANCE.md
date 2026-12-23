@@ -14,4 +14,6 @@ List each form that this module hands or reads and that other modules rely on, w
 
 ## The engine's maintenance
 
-Write which parts of the engine's maintenance apply to this module, such as its audit items in `audit/items.json`, its content validators, and its `engine_version`, and what a change to the module needs beyond them.
+Start with this line: The engine's rules for module code, tests, and texts apply as they stand.
+
+Then write which parts of the engine's maintenance apply to this module, such as its audit items in `audit/items.json` (with `audit/planted.json` and `audit/exceptions.json` beside it where it has them), its content validators, and its `engine_version`, and what a change to the module needs beyond them.

@@ -7,14 +7,17 @@ from __future__ import annotations
 from typing import Dict, List, Sequence
 
 from baseline.features.content.entry import Entry, for_role
+from baseline.features.content.gather import LIMITS_OPTION
 from baseline.features.content.route import MAIN_ROLE, WORKERS_ROLE
 from lib.forms.always_on_text import ALWAYS_ON_TEXT, build_always_on_text
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, build_script_part
 from lib.forms.skill import SKILL, build_skill
 from lib.forms.worker_part import WORKER_PART, build_worker_part
-from lib.patterns.pattern_files import render_patterns
+from lib.options.settings_file import add_issue
 
+from ....on_demand.pattern_files import render_patterns
 from ....options import place_of
+from ...validate import LIMIT_GROUPS
 from . import activity_entries, render
 from .activity_entries import CONTENT_TYPE
 
@@ -62,6 +65,19 @@ def patterns_by_activity(groups: Dict[str, List[Entry]]) -> Dict[str, List[str]]
     return {name: patterns for name, patterns in found.items() if patterns}
 
 
+# CORE - LIMITS ---------------------------------------------------------------- #
+
+
+def report_unusable_limits(context) -> None:
+    """Report the limits of the activities, or each group of them, that is set and is no object, so that no cap in it holds."""
+    by_type = context.options.get(LIMITS_OPTION)
+    limits = by_type.get(CONTENT_TYPE, {}) if isinstance(by_type, dict) else {}
+    name = f"{LIMITS_OPTION}.{CONTENT_TYPE}"
+    found = [name] if not isinstance(limits, dict) else [f"{name}.{group}" for group in LIMIT_GROUPS if not isinstance(limits.get(group, {}), dict)]
+    for option in found:
+        add_issue(context, f"the option {option} is not an object, so none of its caps holds")
+
+
 # CORE - HANDED FORMS ---------------------------------------------------------------- #
 
 
@@ -104,7 +120,8 @@ def hand_predictions(context, entries: Sequence[Entry]) -> None:
 
 
 def hand_activities(context) -> None:
-    """Hand what the routed activities give before the content steps: their skills, their always-on text, and their predictions."""
+    """Report the limits that hold no cap for their form, and hand what the routed activities give before the content steps: their skills, their always-on text, and their predictions."""
+    report_unusable_limits(context)
     entries = context.content.get(CONTENT_TYPE, ())
     if not entries:
         return

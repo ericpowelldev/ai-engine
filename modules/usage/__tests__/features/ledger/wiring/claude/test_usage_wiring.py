@@ -39,7 +39,8 @@ TIMEOUT_SECONDS = 30
 # VARIABLES ---------------------------------------------------------------- #
 
 USAGE_HOOKS = wiring_file(MODULE_FOLDER, FEATURE, BRAND, "usage_hooks")
-USAGE_HOOKS_SETTINGS_PATH = f"engine/modules/{path_words(MODULE_FOLDER)}/{import_module_file(MODULE_FOLDER / FEATURES_FOLDER_NAME / FEATURE / "usage_settings.py").SETTINGS_FILE_NAME}"
+USAGE_SETTINGS = import_module_file(MODULE_FOLDER / FEATURES_FOLDER_NAME / FEATURE / "usage_settings.py")
+USAGE_HOOKS_SETTINGS_PATH = f"engine/modules/{path_words(MODULE_FOLDER)}/{USAGE_SETTINGS.SETTINGS_FILE_NAME}"
 
 # HELPERS ---------------------------------------------------------------- #
 

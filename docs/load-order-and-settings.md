@@ -211,7 +211,7 @@ It prints what is in effect for a profile, each part with the file or the module
 
 ## Wiring issues
 
-The part that is wrong is skipped or ignored, the wiring goes on, and the agent still starts.
+The part that is wrong is skipped or ignored, the wiring goes on, and the agent still starts. `modules.md` lists the issues that concern a module.
 
 - A part of `profile.json` of the wrong form, such as a `load_order` that is not a list, an `enabled` that is not `true` or `false`, or `options` that is not an object.
 - A name of the wrong form, a path to a folder with no `module.json`, two names for one folder in one file, or an inherited name that is given another folder.
@@ -221,5 +221,3 @@ The part that is wrong is skipped or ignored, the wiring goes on, and the agent 
 - In `configuration`: an unknown name, an unknown field, or anything but `options` for `engine-baseline`.
 - A setting that is not an option of the module, also inside a feature's group, or a switch of a feature that it does not have, most often a typing mistake.
 - A use of an env that is not set, a secret named in a profile, or a value of the real environment that cannot be converted.
-- A text that names an env which no loaded module lists in `envs`.
-- A module written for another breaking version of the engine (`upkeep.md`). It still loads.

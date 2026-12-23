@@ -15,6 +15,11 @@ class SessionError(Exception):
     """The session that a script names cannot be used, with the reason as its message."""
 
 
+# CONSTANTS ---------------------------------------------------------------- #
+
+# The exit code of a wrap's script when the session cannot be used.
+NO_SESSION_EXIT_CODE = 2
+
 # CORE - WRAP SESSION ---------------------------------------------------------------- #
 
 

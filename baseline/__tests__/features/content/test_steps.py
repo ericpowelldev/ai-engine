@@ -18,7 +18,7 @@ from lib.documents.item import DOCUMENTS_FIELD, SHARED_FIELD, SHARED_FOLDER, SKI
 
 def step(function, module: str = "one") -> ContentStep:
     """Build a step of a module."""
-    return ContentStep(module, "a-step", function)
+    return ContentStep(module, "a-step", function, STAGE_FILL)
 
 
 def appending(mark: str) -> ContentStep:

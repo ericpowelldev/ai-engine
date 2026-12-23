@@ -4,13 +4,10 @@ from __future__ import annotations
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import json
-import tempfile
 import unittest
 from pathlib import Path
 
 from baseline.features.modules.module_code import import_module_file
-from lib.patterns.pattern_files import read_patterns, render_patterns
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -28,14 +25,6 @@ class GuardCheckTest(unittest.TestCase):
         self.assertEqual(guard_patterns.missing_skills(found, ["pricing"], "catalogue/old/prices.csv", False), ["cataloguing"])
         self.assertEqual(guard_patterns.missing_skills(found, [], "catalogue/a.md", False), [])
         self.assertEqual(guard_patterns.missing_skills(found, [], "CATALOGUE/a.csv", True), ["cataloguing"])
-
-    def test_a_pattern_file_reads_back_what_it_renders_and_a_bad_file_reads_as_none(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "guarded.json"
-            path.write_text(render_patterns({"cataloguing": ("a/*.csv",)}), encoding="utf-8")
-            self.assertEqual(read_patterns(path), {"cataloguing": ["a/*.csv"]})
-            path.write_text(json.dumps({"patterns": ["a"]}), encoding="utf-8")
-            self.assertEqual(read_patterns(path), {})
 
 
 if __name__ == "__main__":

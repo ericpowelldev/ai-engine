@@ -22,7 +22,7 @@ For `values`, when the identifier is valid, it:
 
 An event without a valid identifier, a missing `CLAUDE_ENV_FILE`, or a file or folder that cannot be written is passed over.
 
-For `orientation`, it then prints the report on standard output, which Claude adds to the session's context, cut to `OUTPUT_LIMIT`, the most that Claude takes from one hook's output. A hook without a wired folder, an event without `cwd`, or a report that cannot be made prints one line in place of the report, and the session starts. The action wires nothing.
+For `orientation`, it then prints the report on standard output, which Claude adds to the session's context, cut to `OUTPUT_LIMIT`, the most that Claude takes from one hook's output, with a notice at the end of a cut text (`docs/report.md`). A hook without a wired folder, an event without `cwd`, or a report that cannot be made prints one line in place of the report, and the session starts. The action wires nothing.
 
 ## Claude's features it uses
 

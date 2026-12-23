@@ -15,7 +15,7 @@ from baseline.features.profiles.configuration import lay_over_configuration
 from baseline.features.profiles.env_file import EnvFile, env_file_path
 from baseline.features.profiles.env_filling import EnvFiller, env_names_in
 from baseline.features.profiles.envs import ResolvedEnvs, resolve_envs
-from baseline.features.profiles.layers import ProfileLayers, launched_and_project, read_layers
+from baseline.features.profiles.layers import LaidProfiles, ProfileLayers, launched_and_project, read_layers
 from baseline.features.profiles.load_order import FIELD_ENABLED, LoadOrder, LoadOrderEntry, add_named_folders, lay_over_order, report_unlisted_names
 from baseline.features.profiles.loaded_modules import REASON_NO_MODULE, REASON_NOT_LISTED, REASON_OFF, LoadedModule, SkippedEntry, load_modules
 from baseline.features.profiles.module_names import ModuleNames, lay_over_names
@@ -41,7 +41,7 @@ class ProfileFolderError(Exception):
 
 
 @dataclass
-class ResolvedProfile:
+class ResolvedProfile(LaidProfiles):
     """One launched profile resolved: its chain (base first), a project's profile laid over it, the load order, the loaded modules in order, the skipped entries, the envs, and the env files that were read."""
 
     profile: ProfileFile
@@ -52,11 +52,6 @@ class ResolvedProfile:
     skipped: List[SkippedEntry] = field(default_factory=list)
     envs: ResolvedEnvs = field(default_factory=ResolvedEnvs)
     env_files: List[EnvFile] = field(default_factory=list)
-
-    @property
-    def profiles(self) -> List[ProfileFile]:
-        """List the profiles from the engine's own to the project's, each laid over the ones before it."""
-        return [*self.chain, *([self.project_profile] if self.project_profile is not None else [])]
 
 
 # HELPERS ---------------------------------------------------------------- #

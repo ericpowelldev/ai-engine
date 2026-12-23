@@ -91,6 +91,16 @@ class NamesTest(ProfileTestCase):
         self.assertEqual((self.order(resolved), resolved.entries[-1].enabled), (["alpha", "beta", "gamma", "till"], False))
         self.assert_issues("till and drawer are both names")
 
+    def test_a_folder_named_in_another_spelling_is_the_same_module(self) -> None:
+        till = self.module("modules/till")
+        other = os.path.join(self.root, "modules", "TILL")
+        if not os.path.exists(other):
+            self.skipTest("the disk tells cases apart")
+        project = self.profile("cakes/.profile", modules={"drawer": other}, configuration={"drawer": {"enabled": False}})
+        self.launch(modules={"till": till}, load_order=["...", "till"])
+        resolved = self.resolve(project)
+        self.assertEqual([entry.enabled for entry in resolved.entries if os.path.basename(entry.path).lower() == "till"], [False])
+
     def test_a_name_that_is_no_short_name_is_skipped(self) -> None:
         self.launch(modules={"Not A Name": "../../modules/till"})
         self.resolve()

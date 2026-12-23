@@ -57,6 +57,7 @@ class StockProfileTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         home = tempfile.TemporaryDirectory()
         cls.addClassCleanup(home.cleanup)
+        cls.home_folder = home.name
         cls.issues = Issues()
         cls.resolved = resolve_profile(STOCK_PROFILE_FOLDER, None, STOCK_PROFILE_FOLDER, home.name, str(ENGINE_ROOT), read_engine_version(ENGINE_ROOT), cls.issues, environ={})
         cls.stock = [module for module in cls.resolved.modules if not module.entry.is_baseline]
@@ -80,7 +81,7 @@ class StockProfileTest(unittest.TestCase):
         profile = self.resolved.profile
         self.assertEqual(STOCK_PROFILE_FOLDER_NAME, profile.name)
         self.assertTrue(profile.description)
-        self.assertEqual([], brands_of_profile(STOCK_PROFILE_FOLDER, os.path.expanduser("~"), ENGINE_ROOT))
+        self.assertEqual([], brands_of_profile(STOCK_PROFILE_FOLDER, self.home_folder, ENGINE_ROOT))
         self.assertIsNone(profile.extends)
         self.assertEqual([STOCK_PROFILE_FOLDER], [link.folder for link in self.resolved.chain])
 

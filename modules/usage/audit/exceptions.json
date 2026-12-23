@@ -1,0 +1,8 @@
+[
+  {
+    "audit": "repeated_lines",
+    "path": "MAINTENANCE.md",
+    "text": "the line \"- The settings entry that each brand's wiring hands to that brand's settings fil...\" appears 2 times: MAINTENANCE.md, engine:modules/statusline/MAINTENANCE.md",
+    "reason": "Each of the two modules states the forms that others rely on for itself, since neither depends on the other."
+  }
+]

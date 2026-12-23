@@ -39,11 +39,14 @@ from baseline.features.launching.machine import machine_platform
 from baseline.features.modules.engine_version import read_engine_version
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.entry.script_session import ScriptProfile
-from lib.audits.inventory import TESTS_FOLDER
-from lib.audits.neutral_parts import SHARED_WIRING_FOLDER, WIRING_FOLDER, brands_of
 from lib.documents.item import README_FILE
 from lib.files.python_file import load_python_file
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
+
+RULES_FOLDER = Path(ENGINE_SOURCE_ROOT) / MODULES_FOLDER_NAME / "maintenance" / "features" / "audits" / "rules"
+
+files = import_module_file(RULES_FOLDER / "files.py")
+neutral_parts = import_module_file(RULES_FOLDER / "neutral_parts.py")
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -66,8 +69,8 @@ CONTENT_FOLDER = Path("content")
 SKILLS_FOLDER = CONTENT_FOLDER / "skills"
 SKILL_FILE = SKILLS_FOLDER / "seed-intake" / README_FILE
 INSTRUCTIONS_FILE = CONTENT_FOLDER / "instructions" / "seed-library.md"
-CONNECTORS_FILE = Path("features") / "reminder" / WIRING_FOLDER / SHARED_WIRING_FOLDER / "connectors.py"
-SCRIPT_TEST_FILE = Path(TESTS_FOLDER) / SKILLS_FOLDER / "seed-intake" / "scripts" / "test_list_catalogue.py"
+CONNECTORS_FILE = Path("features") / "reminder" / neutral_parts.WIRING_FOLDER / neutral_parts.SHARED_WIRING_FOLDER / "connectors.py"
+SCRIPT_TEST_FILE = Path(files.TESTS_FOLDER) / SKILLS_FOLDER / "seed-intake" / "scripts" / "test_list_catalogue.py"
 ATLAS_SKILL_FILE = SKILLS_FOLDER / "atlas-log" / README_FILE
 ATLAS_INSTRUCTIONS_FILE = CONTENT_FOLDER / "instructions" / "spring-swap-atlas.md"
 PROJECT_GLOSSARY_FILE = CONTENT_FOLDER / "glossary" / "spring-swap-plan.json"
@@ -177,7 +180,7 @@ class ExamplesTest(unittest.TestCase):
         cls.stock_profile = cls.engine / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME
         cls.atlas_folder = cls.examples / ATLAS_FOLDER
         cls.atlas_profile = cls.atlas_folder / PROJECT_PROFILE_FOLDER_NAME
-        cls.brands = brands_of((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME).iterdir())
+        cls.brands = neutral_parts.brands_of((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME).iterdir())
         cls.write_env_file()
         cls.wirings = {brand: cls.wire_examples(brand) for brand in cls.brands}
 

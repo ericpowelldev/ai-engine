@@ -42,9 +42,9 @@ class WriterTest(unittest.TestCase):
         writer = Writer(self.folder, module_texts={"kitchen": "/k/kitchen (Kitchen)", "shop": "/s/shop"})
         writer.for_connector("kitchen", "first").write("notes.md", "one\n")
         writer.for_connector("shop", "second").write("notes.md", "two\n")
-        self.assertTrue(writer.kept_texts()["notes.md"].startswith(mark_text("notes.md", "/s/shop", "second")))
         issues = Issues()
         writer.finish(issues)
+        self.assertTrue((self.folder / "notes.md").read_text().startswith(mark_text("notes.md", "/s/shop", "second")))
         messages = [issue.message for issue in issues]
         self.assertEqual(len(messages), 1)
         self.assertIn("/k/kitchen (Kitchen)", messages[0])
@@ -287,6 +287,22 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         self.assertFalse((self.folder / "link.txt").is_symlink())
         self.assertEqual(victim.read_text(), "keep")
 
+    def test_a_stale_path_that_now_leads_outside_is_left_alone_with_an_issue(self) -> None:
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "one.txt").write_text("keep")
+        first = Writer(self.folder)
+        first.for_connector("mod", "conn").write("sub/one.txt", "x")
+        first.finish()
+        (self.folder / "sub" / "one.txt").unlink()
+        (self.folder / "sub").rmdir()
+        (self.folder / "sub").symlink_to(outside)
+        issues = Issues()
+        Writer(self.folder).finish(issues)
+        self.assertEqual((outside / "one.txt").read_text(), "keep")
+        self.assertEqual(len(issues), 1)
+        self.assertIn("sub/one.txt", next(iter(issues)).message)
+
     def test_a_name_that_is_a_parent_marker_is_refused(self) -> None:
         for path in ("a/..", "..", ""):
             with self.assertRaises(OutsideWiredFolderError):
@@ -324,16 +340,6 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         writer.finish()
         self.assertEqual(read_log(self.folder / WIRING_LOG_PATH).file_paths(), ["kept.txt"])
         self.assertTrue((self.folder / "kept.txt").exists())
-
-    def test_the_kept_texts_hold_a_file_that_equals_the_disk(self) -> None:
-        first = Writer(self.folder)
-        first.for_connector("mod", "conn").write("one.txt", "x")
-        first.finish()
-        writer = Writer(self.folder)
-        writer.for_connector("mod", "conn").write("one.txt", "x")
-        self.assertEqual(writer.finish(), [])
-        self.assertEqual(list(writer.kept_texts()), ["one.txt"])
-        self.assertEqual(writer.kept_texts()["one.txt"], (self.folder / "one.txt").read_text())
 
 
 class WriterUsersFilesTest(unittest.TestCase):
@@ -402,7 +408,8 @@ class WriterLoadsTest(unittest.TestCase):
         writer.for_connector("mod", "conn").write("one.md", "hello\n", Load("notes", PART_BODY))
         (load,) = writer.measured_loads()
         self.assertEqual((load.path, load.module, load.content_type, load.part), ("one.md", "mod", "notes", PART_BODY))
-        self.assertEqual(load.size, len(writer.kept_texts()["one.md"]))
+        writer.finish()
+        self.assertEqual(load.size, len((self.folder / "one.md").read_text()))
         self.assertGreater(load.size, len("hello\n"))
 
     def test_a_write_without_a_load_is_not_measured(self) -> None:
@@ -437,7 +444,7 @@ class WriterLoadsTest(unittest.TestCase):
         writer = Writer(self.folder)
         with self.assertRaises(ValueError):
             writer.for_connector("mod", "conn").write("one.txt", "x", Load("notes", "other"))
-        self.assertEqual(writer.kept_texts(), {})
+        self.assertEqual(writer.log.file_paths(), [])
 
 
 class MeasuredPartsTest(unittest.TestCase):
@@ -473,8 +480,8 @@ class MeasuredPartsTest(unittest.TestCase):
     def test_a_single_load_without_text_or_size_measures_the_whole_written_text(self) -> None:
         self.bound.write("a.md", "hello\n", Load("notes", PART_BODY, "shop"))
         self.bound.write("b.md", "hello\n", [Load("notes", PART_BODY)])
-        texts = self.writer.kept_texts()
-        self.assertEqual([load.size for load in self.writer.measured_loads()], [len(texts["a.md"]), len(texts["b.md"])])
+        self.writer.finish()
+        self.assertEqual([load.size for load in self.writer.measured_loads()], [len((self.folder / name).read_text()) for name in ("a.md", "b.md")])
         self.assertEqual(self.writer.measured_loads()[0].module, "shop")
 
     def test_the_entries_follow_the_path_order_then_the_stated_order(self) -> None:
@@ -505,7 +512,7 @@ class MeasuredPartsTest(unittest.TestCase):
             with self.subTest(label):
                 with self.assertRaises(ValueError):
                     self.bound.write("a.md", "x", loads)
-                self.assertEqual(self.writer.kept_texts(), {})
+                self.assertEqual(self.writer.log.file_paths(), [])
 
 
 if __name__ == "__main__":

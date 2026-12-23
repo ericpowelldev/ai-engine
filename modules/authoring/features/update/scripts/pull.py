@@ -2,7 +2,9 @@
 
 It reads the tags of the remote `origin`, fetches and checks out the newest stable tag `v<breaking>.<added>.<fixed>` when it is newer than the engine's version file, and prints the old and the new version. It refuses, with nothing changed and exit 2, a folder that is not the top of a git repository, a folder with uncommitted changes to tracked files, an unusable version file, a remote that cannot be fetched, and a remote with no stable tag.
 
-Usage: engine.py run <module path> pull
+The folder is the one that the argument names, else the engine that runs the script.
+
+Usage: engine.py run <module path> pull [<engine folder>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -52,6 +54,13 @@ TAG_REF_PREFIX = "refs/tags/"
 GIT_TIMEOUT_SECONDS = 60
 
 # HELPERS ---------------------------------------------------------------- #
+
+
+def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
+    """Read the command line of `pull`."""
+    parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Pull the newest stable version of the engine into its own folder.")
+    parser.add_argument("engine_folder", nargs="?", default="", help="the engine's folder, else the engine that runs this script")
+    return parser.parse_args(list(argv))
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -152,10 +161,10 @@ def pull_engine(folder: Path) -> PullResult:
 
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
-    """Pull the engine's own folder and print what happened, or print why it was refused and give 2."""
-    argparse.ArgumentParser(prog=SCRIPT_NAME, description="Pull the newest stable version of the engine into its own folder.").parse_args(list(sys.argv[1:] if argv is None else argv))
+    """Pull the engine's folder and print what happened, or print why it was refused and give 2."""
+    arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
     environ = os.environ if environ is None else environ
-    engine_root = script_engine_root(environ)
+    engine_root = arguments.engine_folder or script_engine_root(environ)
     try:
         result = pull_engine(Path(engine_root))
     except PullRefused as error:

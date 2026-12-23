@@ -18,12 +18,11 @@ from pathlib import Path
 from typing import List, Mapping, Optional, TextIO
 
 from .....features.session_target import TargetError, session_target
-from .....features.wrap.session_folder import SessionError, existing_session_folder
+from .....features.wrap.session_folder import NO_SESSION_EXIT_CODE, SessionError, existing_session_folder
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 NOTES_FILE_NAME = "notes.md"
-NO_SESSION_EXIT_CODE = 2
 EMPTY_TEXT_EXIT_CODE = 1
 
 # HELPERS ---------------------------------------------------------------- #

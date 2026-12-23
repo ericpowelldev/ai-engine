@@ -15,7 +15,7 @@ import sys
 from typing import Mapping, Optional, Sequence
 
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
-from lib.sessions.values import set_value
+from lib.sessions.values import DamagedValuesError, set_value
 
 from ...session_target import TargetError, session_target
 from ..target import require_value_name
@@ -51,7 +51,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
         return USAGE_EXIT_CODE
     try:
         set_value(state_folder, session_id, arguments.name, arguments.value)
-    except OSError as error:
+    except (OSError, DamagedValuesError) as error:
         say(SCRIPT_NAME, f"the value could not be kept: {error}")
         return FAILURE_EXIT_CODE
     print(f"{arguments.name}: {arguments.value}")

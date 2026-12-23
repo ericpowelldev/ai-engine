@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import tempfile
@@ -12,11 +11,6 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from baseline.features.issues.issues import Issues
-from baseline.features.profiles.envs import ResolvedEnvs
-from baseline.features.profiles.profile_file import read_profile_file
-from baseline.features.profiles.resolve import resolve_load_order
-from baseline.file_names import MODULE_FILE_NAME, PROFILE_FILE_NAME
 from lib.names.names import PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_names, path_hash, path_key, real_path, same_folder, stays_inside
 
 # CORE - NAMES TESTS ---------------------------------------------------------------- #
@@ -163,19 +157,6 @@ class OtherSpellingTest(unittest.TestCase):
         self.folder.chmod(0)
         self.addCleanup(self.folder.chmod, 0o700)
         self.assertEqual(real_path(self.folder), os.path.normcase(str(self.folder)))
-
-    def test_a_load_order_entry_in_another_spelling_turns_the_module_off(self) -> None:
-        if not self.ignores_case:
-            self.skipTest("the disk tells cases apart")
-        (self.folder / MODULE_FILE_NAME).write_text("{}", encoding="utf-8")
-        issues = Issues()
-        profiles = []
-        for name, parts in (("first", {"modules": {"first": str(self.folder)}, "load_order": ["first"]}), ("second", {"modules": {"second": str(self.other)}, "configuration": {"second": {"enabled": False}}})):
-            (self.root / name).mkdir()
-            (self.root / name / PROFILE_FILE_NAME).write_text(json.dumps(parts), encoding="utf-8")
-            profiles.append(read_profile_file(str(self.root / name), issues))
-        entries, _skipped = resolve_load_order(profiles, ResolvedEnvs(), str(self.root), str(self.root), issues)
-        self.assertEqual([entry.enabled for entry in entries if not entry.is_baseline], [False])
 
 
 class StaysInsideTest(unittest.TestCase):

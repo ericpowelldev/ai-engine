@@ -17,7 +17,7 @@ from baseline.features.content.collect import (
     read_always_on_pieces,
     read_skills,
 )
-from baseline.features.content.steps import ContentStep, StepRun
+from baseline.features.content.steps import STAGE_FILL, ContentStep, StepRun
 from baseline.features.issues.issues import Issues
 from lib.forms.always_on_text import build_always_on_text
 from lib.forms.skill import TRIGGERED_BY_VALUES, build_skill
@@ -105,7 +105,7 @@ class AlwaysOnTest(unittest.TestCase):
 
 class PrepareTest(unittest.TestCase):
     def test_the_steps_know_each_text_by_its_module_its_type_its_name_and_its_folder(self) -> None:
-        naming = ContentStep("one", "naming", lambda text, facts, issues: f"{facts.module} {facts.text_type} {facts.name} {facts.folder}")
+        naming = ContentStep("one", "naming", lambda text, facts, issues: f"{facts.module} {facts.text_type} {facts.name} {facts.folder}", STAGE_FILL)
         run = StepRun([naming], Issues())
         flow = prepare_skill(Skill("flow-day", "one", "D", "B", content_type="flows", text_name="day--README", folder="/m/day"), run)
         self.assertEqual((flow.description, flow.body), ("one flows day--README /m/day",) * 2)

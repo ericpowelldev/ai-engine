@@ -18,7 +18,7 @@ The code and the words of one brand live only in a folder `features/<feature>/wi
 - the name of a brand's module, `agent-<brand>`, which may appear anywhere.
 - the file name of an agent settings document, `content/settings/<brand>.json`, whose content is in the words of that brand.
 
-A brand's words are its name, the prefix of its configuration variables, the name of its instruction file, and the words of its product, which its module lists in `product-words.json` (`lib/forms/forms.md`). The engine's sweep, `__tests__/test_engine_is_neutral.py`, scans the engine for them.
+A brand's words are its name, the prefix of its configuration variables, the name of its instruction file, and the words and the names of its product, such as the names of its tools and events, which its module lists in `product-words.json` (`lib/forms/forms.md`). The audit `brand_words` finds them (`modules/maintenance/docs/audits.md`), and `__tests__/test_principles.py` runs it on the engine and on every module. `__tests__/test_engine_is_neutral.py` covers the fixtures folders below the engine's root, which the audit's search for product words leaves out.
 
 The brand-free parts of a module reach a brand's code by a script path that holds `{brand}` (`modules.md`), an item's group of keys per brand (`content.md`), and the handed forms, which the wiring of every brand reads the same way (`wiring.md`).
 

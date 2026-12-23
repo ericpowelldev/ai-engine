@@ -1,32 +1,8 @@
 [
-  {
-    "name": "check-answers-one-question",
-    "question": "Does each check answer one yes-or-no question, as its README states, and does its script answer only that question?",
-    "evidence": "The question in the README of each check and the decision lines of its script, quoted"
-  },
-  {
-    "name": "check-when-fits-question",
-    "question": "Is the `when` of each check the earliest time at which its question can be answered, and does on_finding match how serious a finding is?",
-    "evidence": "The when and on_finding of each README.md frontmatter, quoted, with the question it answers"
-  },
-  {
-    "name": "check-filetypes-narrow",
-    "question": "Do the filetypes of each check match only the files its question concerns?",
-    "evidence": "The filetypes of each README.md frontmatter, quoted, with the files its question concerns"
-  },
-  {
-    "name": "check-rule-label-fits",
-    "question": "When a check has a rule, does that label name what the check enforces?",
-    "evidence": "The rule field of the README.md frontmatter, quoted, with the question the check answers"
-  },
-  {
-    "name": "check-script-reads-the-fixed-facts",
-    "question": "Does the script of each check read only the fixed set of facts of an action, and does it finish inside its time limit with no side effects beyond its answer?",
-    "evidence": "The lines of the script that read the environment and write output, quoted"
-  },
-  {
-    "name": "check-has-tests-and-fixtures",
-    "question": "Does each check have tests that cover a finding and a pass, and fixtures made up for them?",
-    "evidence": "The names of the tests and of the fixtures of each check"
-  }
+  {"name": "check-answers-one-question", "question": "Does this check answer more or something else than the one question that its README.md states? Breaks: the README.md states two questions or none that a yes or a no answers, or the script also reports what the question does not ask. Holds: every finding of the script answers that one question, also where several lines lead to it.", "evidence": "The question of the README.md, with the line of the script that decides something else"},
+  {"name": "check-when-fits-question", "question": "Does the check run at another time than its question calls for, or act too hard or too softly on a finding? Breaks: an earlier value of when already knows the answer, what the check reads does not exist yet at its value of when, or on_finding blocks for a matter of taste or only warns of a loss that cannot be undone. Holds: when is the earliest time at which the question can be answered, blocks stops a loss, and warns leaves a flaw to be mended.", "evidence": "The when and the on_finding, with the question"},
+  {"name": "check-filetypes-narrow", "question": "Do the filetypes of this check match other files than its question is about? Breaks: a pattern takes in files that the question does not concern, or leaves out some that it does. Holds: the patterns match just the files of the question, the question is about every file and there are none, or the check runs at an event that has no file.", "evidence": "The filetypes, with the files that the question is about"},
+  {"name": "check-rule-label-fits", "question": "Does the field rule of this check name something else than the check enforces? Breaks: the name of the rule is about another matter than the question. Holds: the two are about one matter, in whatever words, or the check states no rule.", "evidence": "The rule, with the question of the check"},
+  {"name": "check-script-reads-the-fixed-facts", "question": "Does the script of this check depend on more than the action at hand, or leave something behind? Breaks: it reads what is no fact of the action, such as a clock, the network, or a file that the question does not name, writes a file, or can run without an end. Holds: it reads the variables of a check, the file or the command that these name, and what the question compares it with, and only prints its answer.", "evidence": "The line that reads or writes something else"},
+  {"name": "check-has-tests-and-fixtures", "question": "Do the tests of this check leave a finding or a pass unproven? The audit missing_tests already finds a script that no test names. Breaks: the list of files has no test of the check, or its fixtures and tests show only a case that passes, or only one that is found. Holds: there are cases of both, by the names of the fixtures or in the test itself, which you open where it is on the disk.", "evidence": "The names of the tests and the fixtures, with the case that is missing", "opens": ["item_tests"]}
 ]

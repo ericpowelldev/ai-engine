@@ -29,7 +29,7 @@ The fixes are handled in the file's order, each on its own, so a later fix sees 
 1. **Checked.** The fix is refused, with nothing changed, when its file is not a file inside the engine folder, its proof is not in the form above, its file is not UTF-8 text, its old text is empty or the same as its new text, or its old text does not occur exactly once in the file.
 2. **Applied.** The one occurrence of the old text is replaced by the new text.
 3. **Proven.** The test file runs alone, as `<python> -m unittest <proof_test>` from the engine folder, with the Python that runs the script and the time limit of `proof_seconds`. The proof is always one test file, never a suite.
-4. **Kept or put back.** A proof that passes keeps the fix. A proof that fails, runs past its time limit, or cannot start puts the file back byte for byte.
+4. **Kept or put back.** A proof that passes keeps the fix. A proof that fails, runs no test, runs past its time limit, or cannot start puts the file back byte for byte, and so does the script when it is interrupted or told to end during the proof.
 
 ## What it prints
 

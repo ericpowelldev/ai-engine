@@ -12,8 +12,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from baseline.features.modules.module_code import import_module_file
-from baseline.features.wired_folder.places import places_of
+from lib.files.python_file import load_python_file
 from lib.forms.transcript_reader import TRANSCRIPT_READER, build_transcript_reader
 from lib.options.number_checks import is_positive_number
 from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
@@ -75,7 +74,7 @@ def make_context(options: dict, handed: dict):
         handoffs=Handed(handed),
         brand=BRAND,
         module_key=MODULE_KEY,
-        places=places_of("/profile", "/engine", {MODULE_KEY: f"/{MODULE_KEY}"}),
+        places=SimpleNamespace(state_folder="/profile/state", wired_module_file=lambda module_key, file_name: f"engine/modules/{module_key}/{file_name}"),
         issues=Issues(),
         writer=Writer(),
     )
@@ -109,7 +108,6 @@ class RunWatcherTest(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder, True)
-        (self.folder / "module.json").write_text("{}", encoding="utf-8")
         self.wired = self.folder / "wired"
         self.clock = Clock(now=lambda: 42.0, sleep=lambda seconds: None)
 
@@ -121,7 +119,7 @@ class RunWatcherTest(unittest.TestCase):
 
     def run_on(self, path: Path, event_text: str):
         """Run a watcher file on an event for the module key, with the fixed clock."""
-        return run_watcher(path, event_text, self.wired, MODULE_KEY, import_module_file, self.clock)
+        return run_watcher(path, event_text, self.wired, MODULE_KEY, load_python_file, self.clock)
 
     def test_a_message_is_given_from_the_event_the_wired_folder_the_module_key_and_the_clock(self) -> None:
         message = self.run_on(self.watcher("speaks", SPEAKS), json.dumps({"name": "stop"}))
@@ -135,11 +133,6 @@ class RunWatcherTest(unittest.TestCase):
         for name, text in (("crashes", CRASHES), ("no_watch", NO_WATCH), ("bad_syntax", BAD_SYNTAX)):
             self.assertIsNone(self.run_on(self.watcher(name, text), "{}"), name)
         self.assertIsNone(self.run_on(self.folder / "missing.py", "{}"))
-
-    def test_a_watcher_reaches_another_file_of_its_module_by_a_relative_import(self) -> None:
-        self.watcher("words", 'GREETING = "hello"\n')
-        text = "from .words import GREETING\n\ndef watch(event, wired_folder, module_key, clock):\n    return GREETING\n"
-        self.assertEqual(self.run_on(self.watcher("greets", text), "{}"), "hello")
 
     def test_an_event_that_is_not_a_json_object_gives_none(self) -> None:
         speaks = self.watcher("speaks", SPEAKS)

@@ -17,7 +17,8 @@ The values are in `values.json` in the session's folder, one JSON object of name
 ```
 
 - A name is lower case letters, digits, hyphens, and underscores. A value is any text.
-- When the file is read, an entry whose name or value is no text is passed over, and a file that is missing or cannot be read gives no values.
+- When the file is read, an entry whose name or value is no text is passed over, and a missing file gives no values.
+- A file that is there and cannot be read as one JSON object is damaged. It is never written over: a read and a `set` fail with a message that names it, and the file stays as it is.
 - Each `set` reads the file, sets the one value, and writes the file whole, in name order, under the lock folder `values.lock` beside it, so that a session and its workers writing at once lose no value. A write that cannot take the lock within the library's wait fails, and a lock older than the library's stale time is broken. The wait and the stale time are the constants `VALUES_LOCK_WAIT_SECONDS` and `VALUES_STALE_LOCK_SECONDS` of `lib/sessions/values.py`.
 
 ## How a script finds the session

@@ -14,8 +14,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence, Tuple
 
-from lib.patterns.pattern_files import read_patterns
-
+from ...on_demand.pattern_files import read_patterns
 from ..activity_patterns import folder_files, matching_files
 
 # CONSTANTS ---------------------------------------------------------------- #

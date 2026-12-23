@@ -22,7 +22,7 @@ Read around each place the trace reaches, and change nothing:
 
 {{INCLUDE:docs/place-study.md#Around one place}}
 
-The variables `ENGINE_PROFILE_FOLDER` and `ENGINE_PROJECT_PROFILE_FOLDER` name the session's profile and the project's profile laid over it. Their load orders name the loaded modules by path.
+The variables `ENGINE_PROFILE_FOLDER` and `ENGINE_PROJECT_PROFILE_FOLDER` name the session's profile and the project's profile laid over it. `{{SCRIPT:engine-word}} load-order` prints the loaded modules of both, each with its path.
 
 ## 3. Find what covers it
 

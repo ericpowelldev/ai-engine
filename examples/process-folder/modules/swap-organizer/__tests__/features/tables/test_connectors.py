@@ -16,7 +16,7 @@ from lib.forms.status_line_part import STATUS_LINE_PART, status_line_part_proble
 
 
 class RecordingHandoffs:
-    """The hand-off store of a test context: it keeps each value handed, with the form's name."""
+    """The handoff store of a test context: it keeps each value handed, with the form's name."""
 
     def __init__(self) -> None:
         self.handed: List[Tuple[str, Any]] = []

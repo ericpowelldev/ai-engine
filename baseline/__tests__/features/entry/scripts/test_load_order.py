@@ -23,7 +23,7 @@ from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
 from lib.forms.settings_document import DOCUMENT_PATH
 from lib.sessions.flow import FLOW_VALUE_NAME, FLOWS_CONTENT_TYPE
-from lib.sessions.values import SESSION_ID_VARIABLE, set_value
+from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME, set_value
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -155,6 +155,11 @@ class LoadOrderScriptTest(unittest.TestCase):
         self.assertEqual(1, len(given))
         self.assertTrue(given[0].startswith("swap-day "))
         self.assertIn(swap, given[0])
+        write_json(os.path.join(places.state_folder, "session-1", VALUES_FILE_NAME), ["damaged"])
+        errors = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            self.assertEqual(main([], {"HOME": self.home, **session}, self.engine), 0)
+        self.assertIn(VALUES_FILE_NAME, errors.getvalue())
 
     def test_the_agent_settings_of_the_session_brand_show_with_their_module_and_a_left_out_group_shows_no_line(self) -> None:
         mixer = os.path.join(self.root, "modules", "mixer")

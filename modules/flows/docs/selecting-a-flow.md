@@ -9,4 +9,4 @@ A session works in one flow at a time, or in no flow. The flow is selected befor
 
 ## Scripts
 
-`select <flow>` and `current [--name]` start in a session as `engine.py run <module path> <script> [arguments]`. `current` exits with `USAGE_EXIT_CODE` of `baseline/features/entry/script_output.py` when the places file of the session's wired folder cannot be used.
+`select <flow>` and `current [--name]` start in a session as `engine.py run <module path> <script> [arguments]`. `current` exits with `USAGE_EXIT_CODE` of `baseline/features/entry/script_output.py` when the places file of the session's wired folder cannot be used or the session's values file is damaged. `select` then keeps nothing and leaves the file as it is.

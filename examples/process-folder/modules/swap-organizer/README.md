@@ -4,7 +4,7 @@ The seed library's spring swap day: the term of the swap host, the flow that pre
 
 - `module.json` declares the module, its features, and its script.
 - `content/` holds the module's content of the content-types `glossary`, `flows`, and `amendments`.
-- `features/` holds the module's code: `reminder/` hands the reminder, and `tables/` holds the script `tables` and the connectors that hand the status line part and write the tables file.
+- `features/` holds the module's code, one folder per feature.
 - `MAINTENANCE.md` says how the module is maintained.
 - `__tests__/` holds the module's tests, in the module's own folder structure.
 

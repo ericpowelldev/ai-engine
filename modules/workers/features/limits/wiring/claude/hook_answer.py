@@ -48,6 +48,7 @@ def run_hook(check: Callable[[WorkerCall], Optional[Verdict]], stdin: TextIO, st
         event = json_object_of(stdin.read())
         verdict = check(worker_call_of(event)) if event else None
     except Exception:  # noqa: BLE001
+        # A broken script never disturbs a session, so the call of the tool goes on unjudged.
         return
     if verdict is not None:
         print(denial_output(verdict.text) if verdict.block else note_output(event, verdict.text), file=stdout)

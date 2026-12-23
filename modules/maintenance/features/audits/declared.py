@@ -5,14 +5,16 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Set, Tuple
 
-from baseline.features.modules.declaration import FEATURES_KEY
+from baseline.features.modules.declaration import BRAND_PLACEHOLDER, FEATURES_KEY
 from baseline.file_names import MODULE_FILE_NAME
 from lib.files.files import read_json_object
 
 # CONSTANTS ---------------------------------------------------------------- #
 
+CONTENT_FOLDER = "content"
+CONTENT_TYPES_FIELD = "content_types"
 OPTIONS_FIELD = "options"
 SCRIPTS_FIELD = "scripts"
 
@@ -25,6 +27,19 @@ def declared_object(folder: Path) -> dict:
         return read_json_object(Path(folder) / MODULE_FILE_NAME)
     except (OSError, ValueError):
         return {}
+
+
+def script_files(folder: Path) -> List[Path]:
+    """List the files that a module names as its scripts, those of a script for each brand included."""
+    scripts = declared_object(folder).get(SCRIPTS_FIELD)
+    paths = scripts.values() if isinstance(scripts, dict) else ()
+    return [file for path in paths if isinstance(path, str) for file in sorted(Path(folder).glob(path.replace(BRAND_PLACEHOLDER, "*")))]
+
+
+def content_types_of(folder: Path) -> Set[str]:
+    """Give the names of the content-types that a module declares."""
+    declared = declared_object(folder).get(CONTENT_TYPES_FIELD)
+    return set(declared) if isinstance(declared, dict) else set()
 
 
 def option_names(declared: dict) -> List[Tuple[str, str]]:

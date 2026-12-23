@@ -17,18 +17,25 @@ from baseline.file_names import PROJECT_PROFILE_FOLDER_NAME
 # TYPES ---------------------------------------------------------------- #
 
 
-@dataclass
-class ProfileLayers:
-    """What the files of a launched profile state before anything is resolved: its chain (base first), a project's profile laid over it, and their env files in the same order."""
+class LaidProfiles:
+    """What holds a chain (base first) and a project's profile laid over it."""
 
     chain: List[ProfileFile]
-    project_profile: Optional[ProfileFile] = None
-    env_files: List[EnvFile] = field(default_factory=list)
+    project_profile: Optional[ProfileFile]
 
     @property
     def profiles(self) -> List[ProfileFile]:
         """List the profiles from the engine's own to the project's, each laid over the ones before it."""
         return [*self.chain, *([self.project_profile] if self.project_profile is not None else [])]
+
+
+@dataclass
+class ProfileLayers(LaidProfiles):
+    """What the files of a launched profile state before anything is resolved: its chain (base first), a project's profile laid over it, and their env files in the same order."""
+
+    chain: List[ProfileFile]
+    project_profile: Optional[ProfileFile] = None
+    env_files: List[EnvFile] = field(default_factory=list)
 
 
 # CORE - PROFILE LAYERS ---------------------------------------------------------------- #

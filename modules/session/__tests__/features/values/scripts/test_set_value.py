@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
-from baseline.features.entry.script_output import USAGE_EXIT_CODE
+from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from lib.files.python_file import load_python_file
-from lib.sessions.values import SESSION_ID_VARIABLE, read_values
+from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME, read_values
 
 kit = load_python_file(Path(__file__).resolve().parent / "value_test_case.py", once=True)
 
@@ -33,6 +33,16 @@ class SetValueTest(kit.ValueTestCase):
         self.run_script(SET_VALUE, ["flow", "other", "--session", OTHER_SESSION_ID])
         self.assertEqual(read_values(self.state, OTHER_SESSION_ID), {"flow": "other"})
         self.assertEqual(read_values(self.state, SESSION_ID), {})
+
+    def test_a_damaged_values_file_fails_a_set_and_a_get_with_a_message_and_is_kept(self) -> None:
+        path = self.state / SESSION_ID / VALUES_FILE_NAME
+        path.parent.mkdir(parents=True)
+        path.write_text("{broken", encoding="utf-8")
+        for script, argv in ((SET_VALUE, ["flow", "value"]), (GET_VALUE, [])):
+            code, output, messages = self.run_script(script, argv)
+            self.assertEqual((code, output), (FAILURE_EXIT_CODE, ""))
+            self.assertIn(VALUES_FILE_NAME, messages)
+        self.assertEqual(path.read_text(encoding="utf-8"), "{broken")
 
     def test_each_unusable_name_session_or_wired_folder_is_refused_and_keeps_nothing(self) -> None:
         without_session = {WIRED_FOLDER_VARIABLE: str(self.wired)}

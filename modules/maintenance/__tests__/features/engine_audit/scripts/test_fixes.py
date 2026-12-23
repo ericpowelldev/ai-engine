@@ -7,6 +7,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import tempfile
 import unittest
 from pathlib import Path
@@ -127,6 +128,15 @@ class FixesTest(unittest.TestCase):
             self.assertTrue(outcome.startswith("restored, the proof failed"), outcome)
             self.assertIn(wording, outcome)
             self.assertEqual(self.read("greeting.py"), before)
+
+    def test_a_fix_is_put_back_when_the_script_is_told_to_end_during_the_proof(self) -> None:
+        self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
+        before = self.read("greeting.py")
+        ending = "import os\nimport signal\nimport time\n\nos.kill(os.getppid(), signal.SIGTERM)\ntime.sleep(30)\n"
+        (self.engine / "__tests__" / "test_ending.py").write_text(ending, encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            self.run_fixes([make_fix("greeting.py", '"hello"', '"hi"', proof_test="__tests__/test_ending.py")])
+        self.assertEqual(self.read("greeting.py"), before)
 
     def test_an_unreadable_fixes_file_or_engine_folder_exits_2(self) -> None:
         bad = self.work / "bad.json"

@@ -35,10 +35,10 @@ class SkillLinksTest(unittest.TestCase):
         profile_file = session.root / "profiles" / audit_session_case.PROFILE_NAME / audit_session_case.PROFILE_FILE_NAME
         audit_session_case.switch_feature_off(profile_file, session.modules["notes-handler"], "notes")
 
-        findings, problem = runner.find_findings(clean, ("references",), session.environ)
+        run, problem = runner.run_audits(clean, ("references",), session.environ)
 
-        self.assertIsNotNone(findings, problem)
-        messages = [finding.message for finding in findings]
+        self.assertIsNotNone(run, problem)
+        messages = [finding.message for finding in run.findings]
         self.assertEqual(len(messages), 1, messages)
         self.assertIn("swap--set", messages[0])
 
@@ -55,10 +55,10 @@ class SkillLinksTest(unittest.TestCase):
         with (clean / "content" / "skills" / "bake" / "README.md").open("a", encoding="utf-8") as file:
             file.write("\nThen {{SKILL:swap-set}}.\n")
 
-        findings, problem = runner.find_findings(clean, ("references",), session.environ)
+        run, problem = runner.run_audits(clean, ("references",), session.environ)
 
-        self.assertEqual([finding.message for finding in findings or ()], [], problem)
-        self.assertIsNotNone(findings, problem)
+        self.assertEqual([finding.message for finding in (run.findings if run is not None else ())], [], problem)
+        self.assertIsNotNone(run, problem)
 
 
 if __name__ == "__main__":

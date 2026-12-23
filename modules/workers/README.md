@@ -67,7 +67,7 @@ Of the feature `hang_check`:
 
 - `hang_check.hang_seconds`: the seconds that a worker stays quiet, or a background task stays listed as running, before it counts as hung.
 - `hang_check.repeat_seconds`: the seconds after a hang is named before it may be named again.
-- `hang_check.give_up_seconds`: the seconds that a watcher lives.
+- `hang_check.give_up_seconds`: the seconds that a watcher lives, and the age from which it no longer looks at a worker.
 
 ## Scripts
 

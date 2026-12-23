@@ -75,7 +75,7 @@ def time_text(moment: datetime) -> str:
 
 
 def flow_of(state_folder: str, session: str) -> Optional[str]:
-    """Give the flow that the session keeps in its values, or None when it keeps none."""
+    """Give the flow that the session keeps in its values, or None when it keeps none or its values file is damaged."""
     try:
         flow = session_flow(Path(state_folder), session)
     except ValueError:

@@ -2,6 +2,8 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -9,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Dict, Tuple
+from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, link_engine_parts, wire_temporary_profile, wiring_file, write_json, write_stock_profile
 from baseline.file_names import (
@@ -124,6 +127,16 @@ class SessionStartTest(unittest.TestCase):
         environ = {SESSION_START.ENV_FILE_VARIABLE: str(self.root / "missing" / "env.sh")}
         self.assertEqual(self.run_main(json.dumps({SESSION_START.SESSION_ID_KEY: SESSION_ID}), environ), 0)
         self.assertTrue((self.state / SESSION_ID).is_dir())
+
+    def test_a_text_over_the_output_limit_ends_with_a_notice_inside_it_even_when_the_report_cannot_be_imported(self) -> None:
+        output = io.StringIO()
+        long_fault = ImportError("x" * SESSION_START.OUTPUT_LIMIT)
+        with mock.patch.object(SESSION_START, "report_for", side_effect=long_fault), contextlib.redirect_stdout(output):
+            SESSION_START.print_report({}, {})
+        printed = output.getvalue().removesuffix("\n")
+        self.assertTrue(printed.endswith(SESSION_START.CUT_NOTICE))
+        self.assertEqual(len(printed), SESSION_START.OUTPUT_LIMIT)
+        self.assertEqual(SESSION_START.within_output_limit("short"), "short")
 
     # The Wiring Run //
 

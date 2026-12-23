@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 from typing import Any, List, Optional, Sequence, Tuple
 
+from lib.documents.value_text import BOOLEAN_TEXTS
+
 # TYPES ---------------------------------------------------------------- #
 
 Line = Tuple[int, str]
@@ -16,7 +18,6 @@ Line = Tuple[int, str]
 FENCE = "---"
 INDENT_WIDTH = 2
 LIST_ITEM_MARK = "-"
-BOOLEANS = {"false": False, "true": True}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -42,7 +43,7 @@ def _value_of(text: str) -> Tuple[Any, Optional[str]]:
         except ValueError:
             return None, "a list must be in brackets in JSON's form"
         return (value, None) if isinstance(value, list) else (None, "a list must be in brackets in JSON's form")
-    return BOOLEANS.get(text, text), None
+    return BOOLEAN_TEXTS.get(text, text), None
 
 
 def _is_list_item(raw: str) -> bool:

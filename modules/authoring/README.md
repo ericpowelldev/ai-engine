@@ -12,6 +12,7 @@ What an architect uses to write and care for profiles, modules, and content.
 | `creation` | The skills `create-module` and `create-profile` |
 | `update` | The script `pull`, which moves the engine to its newest stable version |
 | `engine_words` | The script `engine-word`, which runs the engine's words for a skill. The skills `entry`, `create-module`, and `create-profile` need it |
+| `mentions` | The script `find-mentions`, which prints each mention of a name. The skills `study`, `entry`, and `retro` need it |
 
 ## Options
 
@@ -25,6 +26,7 @@ What an architect uses to write and care for profiles, modules, and content.
 | `features.creation` | `true` |
 | `features.update` | `true` |
 | `features.engine_words` | `true` |
+| `features.mentions` | `true` |
 
 <!-- /generated -->
 

@@ -1,0 +1,14 @@
+[
+  {
+    "audit": "module_names",
+    "path": "features/atlas/atlas_creation.py",
+    "text": "types engine-atlas, the label of a module, which identifies nothing",
+    "reason": "A text of the profile that the script writes: the short name by which an atlas's profile names this module."
+  },
+  {
+    "audit": "repeated_lines",
+    "path": "content/amendments/cold-wrap.md",
+    "text": "the line \"When the session worked in an atlas, write each item to the place that the atlas...\" appears 2 times: content/amendments/cold-wrap.md, content/amendments/wrap.md",
+    "reason": "Each of the two amendments changes its own skill, and a session reads each with that skill alone, so each states the step in full."
+  }
+]

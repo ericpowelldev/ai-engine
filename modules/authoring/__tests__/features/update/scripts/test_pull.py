@@ -106,6 +106,11 @@ class PullEngineTest(unittest.TestCase):
         self.assertIn("0.8.0", output)
         self.assertNotIn(PULL.CHANGELOG_FILE_NAME, output)
 
+    def test_the_folder_that_the_argument_names_wins_over_the_engine_that_runs(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as messages:
+            code = PULL.main([str(self.engine)], {ENGINE_ROOT_VARIABLE: str(self.engine / "absent")})
+        self.assertEqual((code, messages.getvalue()), (0, ""))
+
     def test_versions_compare_by_number_and_not_by_text(self) -> None:
         self.release("0.9.0", "v0.9.0")
         self.release("0.10.0", "v0.10.0")

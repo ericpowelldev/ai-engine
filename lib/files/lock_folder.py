@@ -4,7 +4,9 @@
 
 from __future__ import annotations
 
+import errno
 import os
+import threading
 import time
 from pathlib import Path
 from typing import Callable, Optional
@@ -14,6 +16,8 @@ from typing import Callable, Optional
 LOCK_OWNER_FILE = "owner"
 LOCK_STAGING_SUFFIX = ".staging"
 LOCK_POLL_SECONDS = 0.1
+# The errors of moving a folder to a place that a held lock takes.
+HELD_LOCK_ERRORS = frozenset({errno.EEXIST, errno.ENOTEMPTY})
 WINDOWS_QUERY_LIMITED_INFORMATION = 0x1000
 WINDOWS_INVALID_PARAMETER = 87
 WINDOWS_STILL_ACTIVE = 259
@@ -80,18 +84,18 @@ def remove_lock_folder(lock: Path) -> None:
 
 
 def place_lock(lock: Path) -> None:
-    """Move a folder that already holds the owner's id into the lock's place in one step, so that no lock is ever seen without its owner. Raises `FileExistsError` when the lock is held."""
-    staging = lock.with_name(f"{lock.name}.{os.getpid()}{LOCK_STAGING_SUFFIX}")
+    """Move a folder that already holds the owner's id into the lock's place in one step, so that no lock is ever seen without its owner. Raises `FileExistsError` when the lock is held, also when its holder let it go right after."""
+    staging = lock.with_name(f"{lock.name}.{os.getpid()}-{threading.get_ident()}{LOCK_STAGING_SUFFIX}")
     try:
         staging.mkdir(exist_ok=True)
         (staging / LOCK_OWNER_FILE).write_text(str(os.getpid()), encoding="ascii")
         os.rename(staging, lock)
-    except OSError:
+    except OSError as error:
         try:
             remove_lock_folder(staging)
         except OSError:
             pass
-        if lock.exists():
+        if lock.exists() or error.errno in HELD_LOCK_ERRORS:
             raise FileExistsError(lock)
         raise
 

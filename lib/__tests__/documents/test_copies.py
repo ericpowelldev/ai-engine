@@ -4,14 +4,9 @@
 
 from __future__ import annotations
 
-import os
-import tempfile
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 
-from baseline.features.wired_folder.places import places_of
-from baseline.features.wired_folder.writer import PART_BODY, Load, Writer
 from lib.documents.copies import copies_of, point_to_copies, write_copies
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -19,7 +14,7 @@ from lib.documents.copies import copies_of, point_to_copies, write_copies
 FOLDER = "/shop/content/flows/order"
 SKILL = {"documents": {"notes": "Notes of the skill."}}
 ENTRY = SimpleNamespace(name="order", module="shop-1", folder=FOLDER, fields={"documents": {"notes": "Notes.", "start": "Start."}, "skills": {"take": SKILL}})
-PLACES = places_of("/profile", "/engine", {"shop-1": "/shop"})
+PLACES = SimpleNamespace(wired_documents_folder=lambda module_key: f"engine/documents/{module_key.removesuffix('-1')}")
 COPIES = "/wired/engine/documents/shop/flows/order"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -57,19 +52,22 @@ class CopiesTest(unittest.TestCase):
 
 class WriteCopiesTest(unittest.TestCase):
     def test_each_written_copy_is_one_load_and_a_shared_document_in_use_is_written_once(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        writer = Writer(Path(temporary.name))
+        written = []
         entries = [
             SimpleNamespace(name=name, module="shop-1", folder=f"/shop/content/flows/{name}", fields={"documents": {"notes": f"Notes of {name}."}, "shared_documents": {"till": "Till.", "unused": "Unused."}})
             for name in ("order", "refund")
         ]
-        till = os.path.join(str(writer.wired_folder), "engine/documents/shop/flows/~shared/till.md")
+        till = "/wired/engine/documents/shop/flows/~shared/till.md"
         texts = SimpleNamespace(always_on=f"Read {till}.", skills={}, content={"flows": entries})
-        context = SimpleNamespace(texts=texts, places=PLACES, writer=writer.for_connector("shop-1", "copies"))
-        write_copies(context, "flows", lambda entry, copy: Load("flows", PART_BODY, entry.module, text=copy.text))
-        measured = [(load.path.rsplit("flows/", 1)[1], load.size) for load in writer.measured_loads()]
-        self.assertEqual(sorted(measured), [("order/notes.md", len("Notes of order.")), ("refund/notes.md", len("Notes of refund.")), ("~shared/till.md", len("Till."))])
+        context = SimpleNamespace(texts=texts, places=PLACES, writer=SimpleNamespace(wired_folder="/wired", write=lambda *stated: written.append(stated)))
+        write_copies(context, "flows", lambda entry, copy: (entry.module, copy.text))
+        folder = "engine/documents/shop/flows"
+        expected = [
+            (f"{folder}/order/notes.md", "Notes of order.\n", ("shop-1", "Notes of order.")),
+            (f"{folder}/refund/notes.md", "Notes of refund.\n", ("shop-1", "Notes of refund.")),
+            (f"{folder}/~shared/till.md", "Till.\n", ("shop-1", "Till.")),
+        ]
+        self.assertEqual(sorted(written), expected)
 
 
 if __name__ == "__main__":

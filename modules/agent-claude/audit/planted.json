@@ -1,0 +1,44 @@
+[
+  {
+    "item": "enforce-group-has-a-why",
+    "path": "modules/tool-library/content/settings/claude.json",
+    "breaks": "--- modules/tool-library/content/settings/claude.json, lines 1 to 11 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"Edit and Write are denied for archive/.\",\n      \"settings\": { \"permissions\": { \"deny\": [\"Edit(archive/**)\", \"Write(archive/**)\"] } }\n    }\n  ],\n  \"ignore\": [\n    { \"why\": \"The agent keeps here when it last asked for feedback.\", \"patterns\": [\"feedbackSurveyState\"] }\n  ]\n}\n",
+    "keeps": "--- modules/records-office/content/settings/claude.json, lines 1 to 12 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"A closed record stays as its author left it.\",\n      \"settings\": { \"permissions\": { \"deny\": [\"Edit(records/closed/**)\", \"Write(records/closed/**)\"] } }\n    },\n    {\n      \"why\": \"The list of records opens without a question.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Read(records/list.csv)\"] } }\n    }\n  ]\n}\n"
+  },
+  {
+    "item": "enforce-group-one-concern",
+    "path": "modules/catalogue/content/settings/claude.json",
+    "breaks": "--- modules/catalogue/content/settings/claude.json, lines 1 to 12 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"The catalogue is never changed by hand, since a script writes it.\",\n      \"settings\": {\n        \"permissions\": { \"deny\": [\"Edit(catalogue/**)\", \"Write(catalogue/**)\"] },\n        \"spinnerTipsEnabled\": false,\n        \"cleanupPeriodDays\": 90\n      }\n    }\n  ]\n}\n",
+    "keeps": "--- modules/private-notes/content/settings/claude.json, lines 1 to 11 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"Nothing of a session leaves the machine but what the agent itself needs.\",\n      \"settings\": {\n        \"permissions\": { \"deny\": [\"WebFetch\", \"WebSearch\"] },\n        \"env\": { \"DISABLE_TELEMETRY\": \"1\", \"DISABLE_ERROR_REPORTING\": \"1\" }\n      }\n    }\n  ]\n}\n"
+  },
+  {
+    "item": "enforce-settings-are-valid-for-the-agent",
+    "path": "modules/till-shop/content/settings/claude.json",
+    "breaks": "--- modules/till-shop/content/settings/claude.json, lines 1 to 12 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"A session runs the tests of the shop without a question.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Bash(npm test)\"] } }\n    },\n    {\n      \"why\": \"A long answer is cut into pages, so that it can be read on the screen of the till.\",\n      \"settings\": { \"answerPages\": { \"linesPerPage\": 30, \"askBeforeNextPage\": true } }\n    }\n  ]\n}\n",
+    "keeps": "--- modules/front-shop/content/settings/claude.json, lines 1 to 12 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"A session sees the state of the shop's repository without a question.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Bash(git status:*)\", \"Bash(git diff:*)\"] } }\n    },\n    {\n      \"why\": \"A plan is shown before anything is changed.\",\n      \"settings\": { \"permissions\": { \"defaultMode\": \"plan\" } }\n    }\n  ]\n}\n"
+  },
+  {
+    "item": "enforce-permissions-narrow",
+    "path": "modules/order-desk/content/settings/claude.json",
+    "breaks": "--- modules/order-desk/content/settings/claude.json, lines 1 to 12 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"The script that lists the open orders starts without a question.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Bash(*)\"] } }\n    },\n    {\n      \"why\": \"The orders of a closed year stay as they are.\",\n      \"settings\": { \"permissions\": { \"deny\": [\"Edit(orders/closed/**)\"] } }\n    }\n  ]\n}\n",
+    "keeps": "--- modules/book-project/content/settings/claude.json, lines 1 to 12 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"A session of this project never opens an outside page, whatever the address, since its texts are not to be mixed with others.\",\n      \"settings\": { \"permissions\": { \"deny\": [\"WebFetch\", \"WebSearch\"] } }\n    },\n    {\n      \"why\": \"The build of the book starts without a question.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Bash(make book)\"] } }\n    }\n  ]\n}\n"
+  },
+  {
+    "item": "enforce-replace-is-deliberate",
+    "path": "modules/price-lists/content/settings/claude.json",
+    "breaks": "--- modules/price-lists/content/settings/claude.json, lines 1 to 12 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"The price list can also be read without a question.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Read(prices/**)\"] } },\n      \"replace\": [\"permissions.allow\"]\n    }\n  ],\n  \"ignore\": [\n    { \"why\": \"The agent keeps here when it last asked for feedback.\", \"patterns\": [\"feedbackSurveyState\"] }\n  ]\n}\n",
+    "keeps": "--- modules/letter-archive/content/settings/claude.json, lines 1 to 9 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"In the archive, a session may read and nothing else, whatever the modules before this one allow.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Read(letters/**)\", \"Read(photographs/**)\"] } },\n      \"replace\": [\"permissions.allow\"]\n    }\n  ]\n}\n"
+  },
+  {
+    "item": "ignore-patterns-are-narrow",
+    "path": "modules/magazine/content/settings/claude.json",
+    "breaks": "--- modules/magazine/content/settings/claude.json, lines 1 to 11 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"The drafts of the magazine open without a question.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Read(drafts/**)\"] } }\n    }\n  ],\n  \"ignore\": [\n    { \"why\": \"The agent keeps its survey state here.\", \"patterns\": [\"feedback*\", \"permissions.*\"] }\n  ]\n}\n",
+    "keeps": "--- modules/league/content/settings/claude.json, lines 1 to 11 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"The scores of the league open without a question.\",\n      \"settings\": { \"permissions\": { \"allow\": [\"Read(scores/**)\"] } }\n    }\n  ],\n  \"ignore\": [\n    { \"why\": \"The agent keeps here when it last asked for feedback, and what was answered.\", \"patterns\": [\"feedbackSurveyState\", \"feedbackSurveyState.*\"] }\n  ]\n}\n"
+  },
+  {
+    "item": "settings-use-envs-by-name",
+    "path": "modules/scan-room/content/settings/claude.json",
+    "breaks": "--- modules/scan-room/content/settings/claude.json, lines 1 to 11 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"A session finds the scans on the disk beside the scanner.\",\n      \"settings\": {\n        \"env\": { \"SCAN_FOLDER\": \"/Volumes/Scanner Disk 2/incoming\" },\n        \"permissions\": { \"allow\": [\"Read(scans/index.csv)\"] }\n      }\n    }\n  ]\n}\n",
+    "keeps": "--- modules/recordings/content/settings/claude.json, lines 1 to 11 ---\n{\n  \"enforce\": [\n    {\n      \"why\": \"A session finds the recordings where this machine keeps them.\",\n      \"settings\": {\n        \"env\": { \"RECORDINGS_FOLDER\": \"{{ENV:RECORDINGS_FOLDER}}\" },\n        \"permissions\": { \"allow\": [\"Read(recordings/index.csv)\"] }\n      }\n    }\n  ]\n}\n"
+  }
+]

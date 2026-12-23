@@ -11,11 +11,11 @@ from typing import List
 from baseline.features.creating.module import create_module
 from baseline.features.modules.module_code import import_module_file
 from baseline.file_names import ENGINE_ROOT
-from lib.audits.inventory import read_lines
 
 AUDIT_FOLDER = Path(__file__).resolve().parents[3] / "features" / "audits"
 
 audit_context = import_module_file(AUDIT_FOLDER / "audit_context.py")
+files = import_module_file(AUDIT_FOLDER / "rules" / "files.py")
 layout = import_module_file(AUDIT_FOLDER / "layout.py")
 target = import_module_file(AUDIT_FOLDER / "target.py")
 
@@ -30,7 +30,7 @@ DOCS_SENTENCE = layout.DOCS_LINE.search(README_TEMPLATE.read_text(encoding="utf-
 SHAPE = {
     "module.json": json.dumps({"name": "shop", "description": "A shop.", "envs": {"TILL": {"description": "The till."}}, "features": {"till": True}, "scripts": {"count": "features/till/scripts/count.py", "ring": "features/till/wiring/{brand}/ring.py"}}),
     "README.md": f"# shop\n\n{DOCS_SENTENCE}\n",
-    "MAINTENANCE.md": "\n".join(read_lines(MAINTENANCE_TEMPLATE)) + "\n",
+    "MAINTENANCE.md": "\n".join(files.read_lines(MAINTENANCE_TEMPLATE)) + "\n",
     "docs/till.md": "# Till\n",
     "features/shared.py": '"""A helper that the features share."""\n',
     "features/till/drawer.py": '"""A helper."""\n',
@@ -115,10 +115,65 @@ class LayoutTest(unittest.TestCase):
         write(self.module, "content/amendments/skills/wrap.md", "---\nfeature: amending\n---\n# Adds\n")
         self.assertEqual(self.found(), ["features/unused"])
 
+    def test_an_item_that_states_no_feature_is_found_where_another_item_of_its_folder_states_one(self) -> None:
+        write(self.module, "content/skills/bake/README.md", "---\ndescription: Bake.\nfeature: till\n---\n")
+        write(self.module, "content/skills/~shared/voice.md", "# Voice\n")
+        self.assertEqual(self.found(), ["content/skills/sell"])
+        write(self.module, "content/skills/sell/README.md", "---\ndescription: Sell.\nfeature:\n---\n")
+        self.assertEqual(self.found(), ["content/skills/sell"])
+        write(self.module, "content/skills/sell/README.md", "---\ndescription: Sell.\nfeature: till\n---\n")
+        self.assertEqual(self.found(), [])
+
+    def test_in_the_engines_own_modules_every_item_that_can_states_its_feature(self) -> None:
+        engine = self.module.parent / "engine"
+        own = engine / "modules" / "shop"
+        self.fill(own)
+        self.assertEqual(list(layout.unstated_problems(own, engine)), [])
+        write(engine, "modules/bakery/content/skills/bake/README.md", "---\ndescription: Bake.\nfeature: oven\n---\n")
+        found = [place for place, _message in layout.unstated_problems(own, engine)]
+        self.assertEqual(found, ["content/amendments/skills/wrap.md", "content/flows/day", "content/skills/sell"])
+        self.assertEqual(list(layout.unstated_problems(self.module, engine)), [])
+
+    def test_a_content_type_states_its_feature_as_others_do_and_its_validator_is_in_that_features_folder(self) -> None:
+        declared = json.loads(SHAPE["module.json"])
+        checker = "features/till/drawer.py"
+        for content_types, unstated, misplaced in (
+            ({"coins": {"feature": "till"}, "notes": {"feature": "till", "validator": f"./{checker}"}}, 0, 0),
+            ({"coins": {"feature": "till"}, "notes": {"validator": checker}}, 1, 0),
+            ({"notes": {"validator": checker}}, 0, 0),
+            ({"notes": {"feature": "oven", "validator": checker}}, 0, 1),
+        ):
+            write(self.module, "module.json", json.dumps({**declared, "content_types": content_types}))
+            found = (len(list(layout.unstated_problems(self.module, Path(ENGINE_ROOT)))), len(list(layout.validator_problems(self.module))))
+            self.assertEqual(found, (unstated, misplaced), content_types)
+
     def test_a_problem_that_the_engine_finds_in_the_declaration_is_found(self) -> None:
         declared = json.loads(SHAPE["module.json"])
         write(self.module, "module.json", json.dumps({**declared, "engine_version": "new"}))
         self.assertEqual(self.found(), ["module.json"])
+
+    def test_only_a_module_of_the_engines_own_modules_states_its_exact_version(self) -> None:
+        engine = self.module.parent / "engine"
+        write(engine, "version.json", json.dumps({"version": "3.2.1"}))
+        own, outside = engine / "modules" / "shop", self.module
+        for stated, expected in (("3.2.1", 0), ("3.1.0", 1), (None, 1), ("4.0.0", 1), ("new", 1)):
+            declared = {"name": "shop", "description": "A shop.", **({} if stated is None else {"engine_version": stated})}
+            for folder in (own, outside):
+                write(folder, "module.json", json.dumps(declared))
+            self.assertEqual(len([*layout.reading_problems(own, engine), *layout.version_problems(own, engine)]), expected, stated)
+            self.assertEqual(list(layout.version_problems(outside, engine)), [], stated)
+
+    def test_sections_that_the_template_knows_come_in_its_order_before_any_other(self) -> None:
+        template = "# Name\n\n## First\n\n## Second\n\n## Third\n"
+        for text, expected in (
+            ("## First\n## Third\n## Own\n", 0),
+            ("## Second\n", 0),
+            ("## First\n```\n## Second\n```\n## Second\n", 0),
+            ("## Second\n## First\n", 1),
+            ("## First\n## Own\n## Second\n", 1),
+        ):
+            write(self.module, "README.md", text)
+            self.assertEqual(len(list(layout.order_problems(self.module / "README.md", template))), expected, text)
 
     def test_a_content_type_loaded_on_demand_is_in_the_shape(self) -> None:
         declared = json.loads(SHAPE["module.json"])
@@ -153,18 +208,18 @@ class LayoutTest(unittest.TestCase):
         write(self.module, "content/flows/day/skills/close/notes.md")
         self.assertEqual(self.found(), ["content/flows/day/skills/close", "content/skills/bare"])
 
-    def test_a_script_outside_scripts_and_wiring_and_test_folders_below_the_root_are_found(self) -> None:
+    def test_a_script_outside_scripts_and_wiring_is_found(self) -> None:
         write(self.module, "features/till/loose.py", SCRIPT)
         write(self.module, "content/skills/sell/loose.sh", "echo 1\n")
-        write(self.module, "features/till/__tests__/test_loose.py", SCRIPT)
-        write(self.module, "__tests__/features/__fixtures__/planted.txt")
-        self.assertEqual(self.found(), ["content/skills/sell/loose.sh", "features/till/loose.py", "__tests__/features/__fixtures__", "features/till/__tests__"])
+        self.assertEqual(self.found(), ["content/skills/sell/loose.sh", "features/till/loose.py"])
 
-    def test_each_heading_that_the_maintenance_document_lacks_and_a_bad_audit_item_are_found(self) -> None:
-        headings = [line for line in read_lines(MAINTENANCE_TEMPLATE) if line.startswith("## ")]
+    def test_each_heading_that_the_maintenance_document_lacks_and_each_bad_entry_of_the_audit_folder_are_found(self) -> None:
+        headings = [line for line in files.read_lines(MAINTENANCE_TEMPLATE) if line.startswith("## ")]
         write(self.module, "MAINTENANCE.md", f"# Maintaining\n\n{headings[0]}\n")
         write(self.module, "audit/items.json", '[{"name": "no-question"}]')
-        self.assertEqual(self.found(), ["MAINTENANCE.md"] * (len(headings) - 1) + ["audit/items.json"])
+        write(self.module, "audit/exceptions.json", '[{"audit": "layout"}]')
+        write(self.module, "audit/planted.json", "{}")
+        self.assertEqual(self.found(), ["MAINTENANCE.md"] * (len(headings) - 1) + ["audit/items.json", "audit/exceptions.json", "audit/planted.json"])
 
 
 if __name__ == "__main__":

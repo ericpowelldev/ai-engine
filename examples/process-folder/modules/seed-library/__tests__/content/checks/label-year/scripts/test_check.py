@@ -13,7 +13,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[5] / "content" / "checks" / "label-year" / "scripts" / "check.py"
 FILE_VARIABLE = "ENGINE_CHECK_FILE"
 
-# CORE ---------------------------------------------------------------- #
+# CORE - LABEL YEAR CHECK ---------------------------------------------------------------- #
 
 
 class LabelYearCheckTest(unittest.TestCase):

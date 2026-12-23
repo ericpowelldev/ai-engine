@@ -1,0 +1,38 @@
+[
+  {
+    "audit": "content_cuts",
+    "path": "features/orientation/report_text.py",
+    "text": "cuts content to a size, and a cap on content only warns, in the line \"return text[: max(0, limit - len(CUT_NOTICE))] + CUT_NOTICE\"",
+    "reason": "The limit is for a part of a printed report, which code puts together, and not for a content that someone wrote. The cut ends with a notice, the part `issues` is cut by whole issues, and zero cuts nothing."
+  },
+  {
+    "audit": "content_cuts",
+    "path": "features/values/wiring/claude/session_start.py",
+    "text": "cuts content to a size, and a cap on content only warns, in the line \"return text[: OUTPUT_LIMIT - len(CUT_NOTICE)] + CUT_NOTICE\"",
+    "reason": "The agent takes no more than OUTPUT_LIMIT characters from one hook's output, so what is over it cannot reach the session, and the notice at the end says that something is missing."
+  },
+  {
+    "audit": "typed_caps",
+    "path": "features/values/wiring/claude/session_start.py",
+    "text": "holds a size of content to the typed number 10000, and a soft cap is an option",
+    "reason": "The number is the most that the agent takes from one hook's output, a limit of the agent and no soft cap that the architect could set."
+  },
+  {
+    "audit": "repeated_lines",
+    "path": "content/skills/cold-wrap/README.md",
+    "text": "the line \"1. Gather what the session decided, found, and left open, and what it made.\" appears 2 times: content/skills/cold-wrap/README.md, content/skills/wrap/README.md",
+    "reason": "Each of the two skills is a text that a session reads by itself, so each states its own first step."
+  },
+  {
+    "audit": "repeated_lines",
+    "path": "features/cold_wrap/wiring/claude/README.md",
+    "text": "the line \"1. It takes the wake adapter handed under `claude_wake`. Without one, it is a wi...\" appears 2 times: features/cold_wrap/wiring/claude/README.md, engine:modules/workers/features/hang_check/wiring/claude/README.md",
+    "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
+  },
+  {
+    "audit": "repeated_lines",
+    "path": "features/cold_wrap/wiring/claude/README.md",
+    "text": "the line \"- A command hook handler that runs in the background and wakes an idle session,...\" appears 2 times: features/cold_wrap/wiring/claude/README.md, engine:modules/workers/features/hang_check/wiring/claude/README.md",
+    "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
+  }
+]

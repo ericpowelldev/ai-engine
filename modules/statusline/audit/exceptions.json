@@ -1,0 +1,14 @@
+[
+  {
+    "audit": "outside_places",
+    "path": "features/line/status_line.py",
+    "text": "the code expands ~ to the home folder, in the line \"is_home = os.path.realpath(facts.folder) == os.path.realpath(os.path.expanduser(...\"",
+    "reason": "The line shows the home folder as such, so the script has to know which folder that is; it only compares the path and reads and writes nothing there."
+  },
+  {
+    "audit": "repeated_lines",
+    "path": "MAINTENANCE.md",
+    "text": "the line \"- The settings entry that each brand's wiring hands to that brand's settings fil...\" appears 2 times: MAINTENANCE.md, engine:modules/usage/MAINTENANCE.md",
+    "reason": "Each of the two modules states the forms that others rely on for itself, since neither depends on the other."
+  }
+]

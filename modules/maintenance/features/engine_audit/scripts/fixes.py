@@ -2,7 +2,7 @@
 
 The fixes file is JSON: `{"fixes": [{"file": <path of the file, relative to the engine folder>, "old": <text to replace>, "new": <replacement text>, "proof_test": <one test file, relative to the engine folder>, "proof_seconds": <whole number of seconds>}]}`. A fix with any other field is refused.
 The proof is the test file run by the Python that runs this script, as `-m unittest <file>`, from the engine folder and within the seconds given, which lie between the bounds this script sets: one test file and a time limit, never a suite.
-The fixes are handled in order, each on its own. A fix is applied only when its old text occurs exactly once in its file. It is then proven, and when the proof fails, runs past its time limit, or cannot start, the file is put back byte for byte. A fix with a file outside the engine folder, a missing file, an empty old text, the same old and new text, or a proof of another form is refused and changes nothing.
+The fixes are handled in order, each on its own. A fix is applied only when its old text occurs exactly once in its file. It is then proven, and unless the proof passes, the file is put back byte for byte, also when the script is interrupted or told to end. A fix with a file outside the engine folder, a missing file, an empty old text, the same old and new text, or a proof of another form is refused and changes nothing.
 The engine is the folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script. It prints one line for each fix as `fix <number> <file>: applied`, `refused, <reason>`, or `restored, the proof failed: <last line of its output>`, then a line with the counts. Exit 0 when every fix is applied, 1 when any is refused or restored, and 2 for a fixes file or an engine folder it cannot read.
 
 Usage: engine.py run <module path> fixes <fixes file> [--root <engine folder>]
@@ -15,15 +15,18 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import FrameType
 from typing import List, Mapping, Optional, Sequence
 
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
 from baseline.features.entry.script_session import script_engine_root
-from lib.runs.test_file_run import run_test_file
+
+from ...audits.test_file_run import run_test_file
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -110,6 +113,11 @@ def occurrence_problem(text: str, fix: Fix) -> str:
     return ""
 
 
+def exit_on_signal(number: int, _frame: Optional[FrameType]) -> None:
+    """Turn a signal into an exit that unwinds the script."""
+    raise SystemExit(128 + number)
+
+
 def run_proof(root: Path, fix: Fix) -> str:
     """Run the proof from the engine folder in a temporary home, giving an empty text when it passes or what went wrong: the last line of its output, a timeout, or a failure to start."""
     try:
@@ -138,12 +146,15 @@ def apply_fix(root: Path, fix: Fix) -> str:
     problem = occurrence_problem(text, fix)
     if problem:
         return f"refused, {problem}"
-    place.write_bytes(text.replace(fix.old, fix.new).encode("utf-8"))
-    failure = run_proof(root, fix)
-    if failure:
-        place.write_bytes(original)
-        return f"restored, the proof failed: {failure}"
-    return APPLIED
+    passed = False
+    try:
+        place.write_bytes(text.replace(fix.old, fix.new).encode("utf-8"))
+        failure = run_proof(root, fix)
+        passed = not failure
+    finally:
+        if not passed:
+            place.write_bytes(original)
+    return APPLIED if passed else f"restored, the proof failed: {failure}"
 
 
 def counts_line(outcomes: List[str]) -> str:
@@ -169,6 +180,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     except ValueError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
+    signal.signal(signal.SIGTERM, exit_on_signal)
     outcomes = []
     for number, fix in enumerate(fixes, start=1):
         outcomes.append(apply_fix(root, fix))

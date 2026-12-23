@@ -20,14 +20,13 @@ from typing import Iterator, List, Mapping, Optional, Tuple
 
 from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.entry.script_session import ScriptSessionError, session_state_folder
-from lib.sessions.values import given_session_id, read_values
+from lib.sessions.values import DamagedValuesError, given_session_id, read_values
 
-from .....features.wrap.session_folder import SessionError, existing_session_folder
+from .....features.wrap.session_folder import NO_SESSION_EXIT_CODE, SessionError, existing_session_folder
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MAX_LISTED_LINES = 100
-NO_SESSION_EXIT_CODE = 2
 # How far back the scan looks when no session is known.
 DEFAULT_HOURS = 12
 SECONDS_PER_HOUR = 3600
@@ -117,8 +116,12 @@ def print_session(arguments: argparse.Namespace, environ: Mapping[str, str]) -> 
     since = session_start(existing_session_folder(state_folder, session_id))
     print(f"Session: {session_id}")
     print(f"Began: {stamp(since)}")
-    values = read_values(state_folder, session_id)
-    print_section("Kept values", [f"{name}: {value}" for name, value in sorted(values.items())])
+    try:
+        values = read_values(state_folder, session_id)
+        lines = [f"{name}: {value}" for name, value in sorted(values.items())]
+    except DamagedValuesError as error:
+        lines = [str(error)]
+    print_section("Kept values", lines)
     return since, state_folder.resolve()
 
 

@@ -26,10 +26,12 @@ from baseline.features.wiring.wiring_load import PHASE_HAND, load_wiring, stated
 from lib.documents.item import SHARED_FOLDER, SKILLS_FIELD, part_name, read_shared
 from lib.forms.skill import DEFAULT_CONTENT_TYPE, SKILL
 
+from .declared import CONTENT_FOLDER
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 # The folder of a module that holds the documents that its skills share.
-SHARED_SKILL_DOCUMENTS = Path("content", SKILLS_FIELD, SHARED_FOLDER)
+SHARED_SKILL_DOCUMENTS = Path(CONTENT_FOLDER, SKILLS_FIELD, SHARED_FOLDER)
 
 # CORE - CONTENT NAMES ---------------------------------------------------------------- #
 

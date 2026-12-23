@@ -3,10 +3,10 @@
 The script `pull` is the engine's one use of git. It moves the engine's folder to the newest stable version of its remote `origin`:
 
 ```
-engine.py run engine:modules/authoring pull
+engine.py run engine:modules/authoring pull [<engine folder>]
 ```
 
-It works on the engine's root only, which is the folder that the variable `ENGINE_ROOT_VARIABLE` of `baseline/features/launching/variables.py` names, else the engine that the script runs in.
+It works on the folder that the argument names, else on the engine's root, which is the folder that the variable `ENGINE_ROOT_VARIABLE` of `baseline/features/launching/variables.py` names, else the engine that the script runs in.
 
 ## Versions and tags
 

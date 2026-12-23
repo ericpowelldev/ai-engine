@@ -9,3 +9,5 @@ This module has no options.
 <!-- /generated -->
 
 `docs/` holds one document per concept.
+
+The loaves are baked in `features/weights/bake.py`.

@@ -14,23 +14,47 @@ import sys
 from pathlib import Path
 from typing import List, Mapping, Optional
 
+from baseline.features.entry.script_session import script_engine_root
 from baseline.features.modules.module_code import import_module_file
-from lib.audits.findings import Finding, render_finding
 from lib.runs.bash_check import FILE_VARIABLE, FINDING_CODE
 
 # A check's script starts outside its module's package, so it imports the module's code by path.
 FEATURE_FOLDER = Path(__file__).resolve().parents[4] / "features" / "audits"
+files = import_module_file(FEATURE_FOLDER / "rules" / "files.py")
+findings_form = import_module_file(FEATURE_FOLDER / "rules" / "findings.py")
 runner = import_module_file(FEATURE_FOLDER / "runner.py")
 target = import_module_file(FEATURE_FOLDER / "target.py")
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-FAST_AUDITS = ("brand_words", "layout", "references", "repeated_lines", "work_markers")
+FAST_AUDITS = (
+    "brand_words",
+    "engine_words",
+    "import_layers",
+    "layout",
+    "loads_by_path",
+    "module_names",
+    "references",
+    "repeated_lines",
+    "restated_defaults",
+    "session_exits",
+    "swallowed_errors",
+    "weak_tests",
+    "work_markers",
+)
+# The quick audits that run only on a module inside the engine.
+ENGINE_AUDITS_ONLY = ("engine_words",)
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def findings_about(findings: List[Finding], relative: str) -> List[Finding]:
+def quick_audits(module: Path, environ: Mapping[str, str]) -> List[str]:
+    """Give the quick audits that judge a module."""
+    is_inside = target.is_in_engine(module, Path(script_engine_root(environ, None)))
+    return [name for name in FAST_AUDITS if is_inside or name not in ENGINE_AUDITS_ONLY]
+
+
+def findings_about(findings: List[findings_form.Finding], relative: str) -> List[findings_form.Finding]:
     """Keep the findings whose place is the given file."""
     return [finding for finding in findings if finding.path == relative]
 
@@ -45,15 +69,15 @@ def main(environ: Optional[Mapping[str, str]] = None) -> int:
     if not written:
         return 0
     file = Path(written).resolve()
-    module = target.module_folder_of(file)
+    module = files.module_of(file)
     if module is None:
         return 0
-    findings, _problem = runner.find_findings(str(module), FAST_AUDITS, environ)
-    found = findings_about(findings or [], file.relative_to(module).as_posix())
+    run, _problem = runner.run_audits(str(module), quick_audits(module, environ), environ)
+    found = findings_about(run.findings if run is not None else [], file.relative_to(module).as_posix())
     if not found:
         return 0
     print(f"The quick audits found problems in {file.name}. Fix them before going on:", file=sys.stderr)
-    print("\n".join(render_finding(finding) for finding in found), file=sys.stderr)
+    print("\n".join(findings_form.render_finding(finding) for finding in found), file=sys.stderr)
     return FINDING_CODE
 
 

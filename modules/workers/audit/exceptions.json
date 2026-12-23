@@ -1,0 +1,20 @@
+[
+  {
+    "audit": "repeated_lines",
+    "path": "features/hang_check/wiring/claude/README.md",
+    "text": "the line \"1. It takes the wake adapter handed under `claude_wake`. Without one, it is a wi...\" appears 2 times: features/hang_check/wiring/claude/README.md, engine:modules/session/features/cold_wrap/wiring/claude/README.md",
+    "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
+  },
+  {
+    "audit": "repeated_lines",
+    "path": "features/hang_check/wiring/claude/README.md",
+    "text": "the line \"- A command hook handler that runs in the background and wakes an idle session,...\" appears 2 times: features/hang_check/wiring/claude/README.md, engine:modules/session/features/cold_wrap/wiring/claude/README.md",
+    "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
+  },
+  {
+    "audit": "repeated_lines",
+    "path": "features/limits/wiring/claude/README.md",
+    "text": "the line \"- `permissionDecision` and `permissionDecisionReason` of a `PreToolUse` hook's J...\" appears 2 times: features/limits/wiring/claude/README.md, engine:modules/content/features/on_demand/wiring/claude/README.md",
+    "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
+  }
+]

@@ -43,11 +43,19 @@ The feature `engine_audit` of `modules/maintenance` has the scripts that write t
 
 ## Auditing
 
-An audit reads a module, or the engine, in full and judges it, in two parts: scripted audits find candidate problems mechanically, and readers answer a list of questions with quoted evidence, with a second reader who checks their findings and a gate that refuses the report until the reading is proven. An audit changes nothing: each fix is decided after its report.
+An audit judges a module, or the engine, in two parts: scripted audits find candidate problems mechanically, and readers answer questions about pieces of it with quoted evidence, with a second reader who checks their findings and a gate that refuses the report until the reading is proven. An audit changes nothing: each fix is decided after its report. `modules/maintenance/docs/register.md` says what checks each principle, and how to add a check.
 
-- **Audit items.** A module's questions are in its `audit/items.json`, in the form that `lib/forms/forms.md` gives. A module without the file has none. `__tests__/test_audit_items.py` checks every module's items against the form.
+`__tests__/test_principles.py` runs the scripted audits, all but `tests`, `validity`, and `name_clashes`, on the engine, the baseline, each module of `modules/`, and each module of an example, one test for each. A test fails on a new finding until it is fixed, or listed with its reason in an `audit/exceptions.json` (`modules/maintenance/docs/audits.md`, *Exceptions*). A finding listed as open does not fail it. Run one target at a time:
+
+```
+python3 -m unittest __tests__.test_principles.PrinciplesTest.test_engine
+```
+
+The other tests are `test_baseline`, `test_module_<name>`, and `test_example_<example>_<name>`, with each hyphen of a name written as `_`.
+
+- **Audit items.** A module's items are in its `audit/items.json`, in the form that `lib/forms/forms.md` gives. A module without the file has none. `__tests__/test_audit_items.py` checks the items of every module and the baseline against the form, and that each judged one has a planted pair.
 - **A module.** The skill `audit-module` of `modules/maintenance` audits one module, whichever it is. Only the architect starts it, with the module to audit. After the report, and as separate work, the skill drafts a cut for each piece of the module that is over a cap, and writes only those that the architect approves. The module's documents say which audit items judge a module.
-- **The engine.** The skill `audit-engine` of the same module audits the engine as a whole. Its feature `engine_audit` is off by default, and a profile turns it on in its `configuration`:
+- **The engine.** The skill `audit-engine` of the same module audits the engine as a whole. A profile turns on its feature `engine_audit` in its `configuration`:
 
 ```json
 { "configuration": { "engine-maintenance": { "features": { "engine_audit": true } } } }

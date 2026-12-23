@@ -281,17 +281,6 @@ def _cursor_from_dict(data: object) -> Cursor:
     )
 
 
-# CORE - PARENT PROMPT ---------------------------------------------------------------- #
-
-
-def parent_prompt(session: Session, thread: Thread) -> int:
-    """Give the prompt on which the main thread launched a worker's thread, or 0 when there is none."""
-    for launch in session.main.launches:
-        if launch.tool_use_id == thread.launch_id:
-            return launch.prompt
-    return 0
-
-
 # CORE - TOKEN COUNTS ---------------------------------------------------------------- #
 
 

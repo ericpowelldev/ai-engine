@@ -1,5 +1,5 @@
 ---
-description: Audit the engine itself, outside its modules, with scripted audits, readers who read each area of it in full, a second reader who checks their findings, and a gate that holds the report back until the reading is proven.
+description: Audit the engine itself, without its modules, with scripted audits, readers who each judge one pack of evidence, a second reader who checks the breaks they state, and a gate that holds the report back until the reading is proven.
 triggered_by: architect
 input: nothing, or the folder of the engine to audit
 feature: engine_audit
@@ -7,9 +7,9 @@ feature: engine_audit
 
 # Audit engine
 
-Audit the engine outside its `modules/`. Each module is audited by itself, with the skill `audit-module`. In what follows, the target is the engine's folder, which holds a `version.json`: the input, or else the engine of this session, whose root `$ENGINE_ROOT` names.
+Audit the engine without its modules, and with the files beside them in `modules/`. Each module is audited by itself, with the skill `audit-module`. In what follows, the target is the engine's folder, which holds a `version.json`: the input, or else the engine of this session, whose root `$ENGINE_ROOT` names.
 
-The standards that the readers read first are the `README.md` of the engine's folder, of its `baseline/`, and of its `lib/`, and `{{FILE:content/skills/engine-standards/README.md}}`. A reader's finding quotes, in its summary, the passage of the engine standards that the problem goes against.
+The audit `tests` does not run on the engine by itself, and a note says so. Offer it to the architect as a run of its own, `{{SCRIPT:audits}} <engine folder> --audit tests`, which takes long.
 
 {{INCLUDE:docs/audit-run.md#The run}}
 

@@ -32,7 +32,7 @@ from lib.forms.handed import is_text
 from lib.forms.settings_document import DOCUMENT_PATH, ENFORCE_KEY, IGNORE_KEY, PATTERNS_KEY, SETTINGS_KEY, read_settings_document
 from lib.options.setting_lines import setting_lines
 from lib.sessions.flow import DEFAULT_FLOW_OPTION, FLOW_VALUE_NAME, FLOWS_CONTENT_TYPE, session_flow
-from lib.sessions.values import session_id_of
+from lib.sessions.values import DamagedValuesError, session_id_of
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -98,12 +98,15 @@ def _ignore_line(pattern: str, source: str) -> str:
 
 
 def _session_flow_of(given_profile: Optional[str], environ: Mapping[str, str]) -> str:
-    """Give the session value `flow` when the report is of the session's own profile, empty when a profile is given, no session is known, or the session has no flow."""
+    """Give the session value `flow` when the report is of the session's own profile, empty when a profile is given, no session is known, or the session has no flow, and say on standard error that a damaged values file is left unread."""
     session_id = session_id_of(environ)
     if given_profile or session_id is None:
         return ""
     try:
         return session_flow(session_state_folder(environ), session_id)
+    except DamagedValuesError as error:
+        say(SCRIPT_NAME, str(error))
+        return ""
     except (ScriptSessionError, ValueError):
         return ""
 

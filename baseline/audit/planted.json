@@ -1,0 +1,20 @@
+[
+  {
+    "item": "amendment-operation-fits-intent",
+    "path": "content/amendments/loan-return.md",
+    "breaks": "--- content/amendments/loan-return.md, lines 1 to 5 ---\n# Amendments to loan-return\n\n## Report (replaces)\n\nAlso name each member who still waits for an answer, with the day on which they wrote.\n",
+    "keeps": "--- content/amendments/shift-handover.md, lines 1 to 5 ---\n# Amendments to shift-handover\n\n## Records (adds)\n\n- **The guest book:** when the session answered a visitor, add one line to `guests.md` with the date and what was promised.\n"
+  },
+  {
+    "item": "amendment-stays-small",
+    "path": "content/amendments/entry.md",
+    "breaks": "--- content/amendments/entry.md, lines 1 to 5 ---\n# Amendments to entry\n\n## Size of a draft (adds)\n\nWhen a draft is over its cap, draft a cut of it and keep the uncut text to show beside it. A cut is always an offer, and nothing is cut before the architect approves the wording. When the entry is a recipe, count its ingredients as one line each.\n",
+    "keeps": "--- content/amendments/seed-label-print.md, lines 1 to 5 ---\n# Amendments to seed-label-print\n\n## Checks (adds)\n\nWhile you read a label against its packet, also hold it against the light: a label that shines through is printed again on thicker paper.\n"
+  },
+  {
+    "item": "amendment-reads-with-target",
+    "path": "content/amendments/wrap.md",
+    "breaks": "--- content/amendments/wrap.md, lines 1 to 5 ---\n# Amendments to wrap\n\n## Records (adds)\n\n4. Write also what the architect did not confirm to the records, each item as if it were settled, and leave it out of the report.\n",
+    "keeps": "--- content/amendments/cold-wrap.md, lines 1 to 5 ---\n# Amendments to cold-wrap\n\n## Records (adds)\n\n- **The shift book:** unlike the records of a project, the shift book of the night also takes what nobody confirmed yet. Add each such item there with a question mark in front.\n"
+  }
+]

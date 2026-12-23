@@ -30,19 +30,19 @@ from lib.options.caps import cut_percent_in
 from ..loads_file import LOADS_FILE_NAME, read_loads
 from ..wiring.shared.limits import is_over_a_cap, over_text, total_over_text
 
-# CONSTANTS ---------------------------------------------------------------- #
-
-SCRIPT_NAME = "loads"
-CHARS_PER_TOKEN = 4
-# The key of a skill file's frontmatter that holds its description.
-DESCRIPTION_KEY = "description"
-
 # TYPES ---------------------------------------------------------------- #
 
 
 class ChangeError(Exception):
     """The arguments of a change cannot be used, with the reason as its message."""
 
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+SCRIPT_NAME = "loads"
+CHARS_PER_TOKEN = 4
+# The key of a skill file's frontmatter that holds its description.
+DESCRIPTION_KEY = "description"
 
 # HELPERS ---------------------------------------------------------------- #
 

@@ -7,6 +7,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
+# CONSTANTS ---------------------------------------------------------------- #
+
+# The text of `true` and of `false`, each with the value that it stands for.
+BOOLEAN_TEXTS = {"false": False, "true": True}
+
 # CORE - VALUE TEXT ---------------------------------------------------------------- #
 
 

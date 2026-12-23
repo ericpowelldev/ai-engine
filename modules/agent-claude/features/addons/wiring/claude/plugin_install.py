@@ -40,11 +40,6 @@ def today() -> datetime.date:
     return datetime.date.today()
 
 
-def _monotonic() -> float:
-    """Give a clock in seconds that never goes back, for the install budget."""
-    return time.monotonic()
-
-
 def _read_object(path: Path) -> dict:
     """Read a JSON object from a file, giving an empty one when the file is missing or holds none."""
     try:
@@ -123,7 +118,7 @@ def _install_each(context, missing: List[str], declared: dict, budget: float, fa
     wired_folder = context.writer.wired_folder
     source = f"{context.issues.module_source(context.module_key)}, connector {context.connector}"
     day = today().isoformat()
-    deadline = _monotonic() + budget
+    deadline = time.monotonic() + budget
     added: Dict[str, str] = {}
     unreached: List[str] = []
     for plugin in missing:
@@ -131,16 +126,16 @@ def _install_each(context, missing: List[str], declared: dict, budget: float, fa
             context.issues.add(source, f"the plugin {plugin} was not installed today, because an attempt failed or was skipped earlier today. {NEXT_DAY_NOTE}")
             continue
         marketplace = plugin.rpartition("@")[2]
-        if deadline - _monotonic() <= 0:
+        if deadline - time.monotonic() <= 0:
             unreached.append(plugin)
             continue
         if marketplace in declared and marketplace not in added:
-            added[marketplace] = _add_marketplace(declared[marketplace], wired_folder, deadline - _monotonic())
+            added[marketplace] = _add_marketplace(declared[marketplace], wired_folder, deadline - time.monotonic())
         failure = added.get(marketplace, "")
-        if not failure and deadline - _monotonic() <= 0:
+        if not failure and deadline - time.monotonic() <= 0:
             unreached.append(plugin)
             continue
-        failure = failure or _run(["plugin", "install", plugin], wired_folder, deadline - _monotonic())
+        failure = failure or _run(["plugin", "install", plugin], wired_folder, deadline - time.monotonic())
         if failure:
             failures[plugin] = day
             context.issues.add(source, f"the plugin {plugin} was not installed: {failure}. {RETRY_NOTE} {NEXT_DAY_NOTE}")

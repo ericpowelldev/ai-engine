@@ -1,0 +1,56 @@
+[
+  {
+    "audit": "dead_code",
+    "path": "baseline/features/wiring/session_context.py",
+    "text": "only tests name the function amend",
+    "reason": "A part of the context that a connector receives, as `docs/wiring.md` documents it: the module of an architect calls it, so that a later module can amend its part."
+  },
+  {
+    "audit": "dead_code",
+    "path": "baseline/features/wiring/session_context.py",
+    "text": "only tests name the function declare",
+    "reason": "A part of the context that a connector receives, as `docs/wiring.md` documents it: the module of an architect calls it to give a part that it lets others amend a check."
+  },
+  {
+    "audit": "file_name_literals",
+    "path": "engine.py",
+    "text": "the name 'baseline' is typed in place of its constant in baseline/file_names.py, in the text 'baseline'",
+    "reason": "The entry script has to parse and run on any Python, so that an old one reaches the check of its version. It imports nothing of the engine before that check, so it cannot take the name from `baseline/file_names.py`."
+  },
+  {
+    "audit": "module_names",
+    "path": "lib/forms/skill.py",
+    "text": "names the content-type skills, which belongs to the module that handles it",
+    "reason": "A handed skill that states no content-type counts to `skills`, the one default of this form. A required field would change the form for each module of an architect that hands a skill."
+  },
+  {
+    "audit": "module_names",
+    "path": "lib/sessions/flow.py",
+    "text": "names the content-type flows, which belongs to the module that handles it",
+    "reason": "The word `load-order` of the entry script shows the flow that a session starts in, so the library reads that one content-type. It only reads that flow and prints it."
+  },
+  {
+    "audit": "named_paths",
+    "path": "docs/wiring.md",
+    "text": "the path ledger.py does not exist relative to the document, its module, or the engine's root, in the line \"...from ...ledger import f` the feature's `ledger.py`, and `from ....<other feature...\"",
+    "reason": "An invented file name, which shows how a relative import reaches a file of the feature."
+  },
+  {
+    "audit": "outside_places",
+    "path": "baseline/features/launching/machine.py",
+    "text": "the code names the variable HOME of the home folder, in the line \"HOME_VARIABLE = \"HOME\"\"",
+    "reason": "The one place where the engine asks for the home folder: every other part takes it from here or as an argument. The file reads the folder's path and writes nothing."
+  },
+  {
+    "audit": "outside_places",
+    "path": "baseline/features/launching/machine.py",
+    "text": "the code names the variable USERPROFILE of the home folder, in the line \"WINDOWS_HOME_VARIABLE = \"USERPROFILE\"\"",
+    "reason": "The one place where the engine asks for the home folder: every other part takes it from here or as an argument. The file reads the folder's path and writes nothing."
+  },
+  {
+    "audit": "outside_places",
+    "path": "baseline/features/launching/machine.py",
+    "text": "the code expands ~ to the home folder, in the line \"found = os.path.expanduser(\"~\")\"",
+    "reason": "The one place where the engine asks for the home folder: every other part takes it from here or as an argument. The file reads the folder's path and writes nothing."
+  }
+]

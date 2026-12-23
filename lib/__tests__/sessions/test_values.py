@@ -17,6 +17,7 @@ from lib.sessions.values import (
     VALUES_FILE_NAME,
     VALUES_LOCK_NAME,
     VALUES_STALE_LOCK_SECONDS,
+    DamagedValuesError,
     given_session_id,
     is_valid_session_id,
     is_valid_value_name,
@@ -86,17 +87,28 @@ class ValuesTest(unittest.TestCase):
         set_value(self.state, "s1", "flow", "a")
         self.assertEqual(read_values(self.state, "s2"), {})
 
-    def test_a_missing_unreadable_or_non_object_file_reads_as_no_values(self) -> None:
+    def test_a_missing_file_reads_as_no_values(self) -> None:
         self.assertEqual(read_values(self.state, "s1"), {})
-        (self.state / "s1").mkdir()
-        for text in ("{broken", "[1]"):
-            (self.state / "s1" / VALUES_FILE_NAME).write_text(text, encoding="utf-8")
-            self.assertEqual(read_values(self.state, "s1"), {}, text)
 
-    def test_entries_that_are_not_text_are_dropped(self) -> None:
+    def test_a_damaged_file_is_refused_by_a_read_and_a_write_and_kept(self) -> None:
         (self.state / "s1").mkdir()
-        (self.state / "s1" / VALUES_FILE_NAME).write_text('{"flow": "a", "count": 3}', encoding="utf-8")
+        path = self.state / "s1" / VALUES_FILE_NAME
+        for text in ("{broken", "[1]"):
+            path.write_text(text, encoding="utf-8")
+            with self.assertRaises(DamagedValuesError):
+                read_values(self.state, "s1")
+            with self.assertRaises(DamagedValuesError):
+                set_value(self.state, "s1", "flow", "a")
+            self.assertEqual(path.read_text(encoding="utf-8"), text)
+            self.assertFalse((self.state / "s1" / VALUES_LOCK_NAME).exists())
+
+    def test_entries_that_are_not_text_are_passed_over_by_a_read_and_kept_by_a_write(self) -> None:
+        (self.state / "s1").mkdir()
+        path = self.state / "s1" / VALUES_FILE_NAME
+        path.write_text('{"flow": "a", "count": 3}', encoding="utf-8")
         self.assertEqual(read_values(self.state, "s1"), {"flow": "a"})
+        set_value(self.state, "s1", "flow", "b")
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"count": 3, "flow": "b"})
 
     def test_an_invalid_identifier_or_name_is_refused_and_nothing_is_written(self) -> None:
         with self.assertRaises(ValueError):

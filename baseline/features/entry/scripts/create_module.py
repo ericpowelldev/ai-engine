@@ -17,6 +17,7 @@ from typing import Mapping, Optional, Sequence
 from baseline.features.creating.module import create_module
 from baseline.features.launching.machine import home_folder_of, machine_platform
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, say
+from baseline.file_names import MODULE_FILE_NAME, PROFILE_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -29,8 +30,8 @@ def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     """Read the command line of `create-module`."""
     parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}", description="Create a module from the template.", allow_abbrev=False)
     parser.add_argument("--folder", required=True, help="the folder to create the module in (its parent must exist)")
-    parser.add_argument("--name", required=True, help="the module's label, written as name in its module.json")
-    parser.add_argument("--profile", help="a profile folder whose profile.json names the module, last in its load order")
+    parser.add_argument("--name", required=True, help=f"the module's label, written as name in its {MODULE_FILE_NAME}")
+    parser.add_argument("--profile", help=f"a profile folder whose {PROFILE_FILE_NAME} names the module, last in its load order")
     return parser.parse_args(argv)
 
 

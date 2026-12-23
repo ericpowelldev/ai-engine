@@ -64,6 +64,10 @@ class MaintenanceWiringTest(unittest.TestCase):
         self.assertTrue(named)
         self.assertLessEqual(named, set(scripts))
 
+    def test_a_brief_that_a_reader_opens_as_a_file_holds_no_placeholder(self) -> None:
+        text = (MODULE_FOLDER / "docs" / "audit-run.md").read_text(encoding="utf-8")
+        self.assertNotIn("{{", text[text.index("## The reader's brief") :])
+
     def test_an_audit_runs_through_the_entry_script_in_the_session(self) -> None:
         command = run_line(str(self.wiring.engine), str(self.wiring.wired_folder), MODULE_FOLDER, "audits", [str(FIXTURES / "faulty-module"), "--audit", "work_markers"])
         environment = {"HOME": str(self.wiring.home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1", WIRED_FOLDER_VARIABLE: str(self.wiring.wired_folder)}

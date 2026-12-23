@@ -11,7 +11,7 @@ from baseline.__tests__.engine_test_helpers import write_json
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from lib.files.python_file import load_python_file
-from lib.sessions.values import SESSION_ID_VARIABLE
+from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -72,6 +72,17 @@ class CurrentFlowTest(helpers.FlowScriptCase):
         for environ in ({MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER), WIRED_FOLDER_VARIABLE: str(self.wired)}, {SESSION_ID_VARIABLE: SESSION_ID}):
             with self.subTest(environ=environ):
                 self.assertEqual(self.run_script(CURRENT_FLOW, [], environ), nothing)
+
+    def test_a_damaged_values_file_is_refused_by_both_scripts_and_kept(self) -> None:
+        path = self.state / SESSION_ID / VALUES_FILE_NAME
+        path.parent.mkdir(parents=True)
+        path.write_text("{broken", encoding="utf-8")
+        for script, argv in ((CURRENT_FLOW, []), (SELECT_FLOW, ["order"])):
+            code, output, messages = self.run_script(script, argv)
+            self.assertNotEqual(code, 0)
+            self.assertEqual(output, "")
+            self.assertIn(VALUES_FILE_NAME, messages)
+        self.assertEqual(path.read_text(encoding="utf-8"), "{broken")
 
     def test_a_places_file_that_cannot_be_used_is_refused(self) -> None:
         environ = {WIRED_FOLDER_VARIABLE: str(self.wired.parent / "missing"), SESSION_ID_VARIABLE: SESSION_ID}

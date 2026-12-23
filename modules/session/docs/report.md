@@ -38,14 +38,14 @@ The part's text is the script's output. All the script parts together have the t
 
 The report opens with its header: the title, the line that names the working folder, and the fixed line that says what it is (the constants `REPORT_TITLE`, `WORKING_FOLDER_LINE`, and `WORKING_FOLDER_NOTE` of `features/orientation/report_text.py`). Each part follows under the heading `## <part name>`, in the order of the parts. A part shows when `shown_parts` is empty or names it. A part whose text is empty or only blank lines is left out.
 
-Each part is cut to `part_chars`:
+Each part is cut to `part_chars`, and zero cuts nothing:
 
 - A part over the limit is cut and ends with a notice that it was cut, the notice within the limit.
 - The part `issues` is cut by whole issues: it keeps as many issues as fit with a notice that counts the issues left out and names the wiring's log of the wired folder, which lists all of them. When not even its opening line with that notice fits, it is cut as any part.
 
 ## Starting the report
 
-At the start of a session, the brand's action reads the folder and the session's identifier from the event's input, then builds and prints the report.
+At the start of a session, the brand's action reads the folder and the session's identifier from the event's input, then builds and prints the report. The action prints no more than the brand takes from the output of that action: a longer report, or a longer line in its place, is cut and ends with a notice that it was cut, the notice within the limit.
 
 | Start | The issues | When the report cannot be made |
 |---|---|---|

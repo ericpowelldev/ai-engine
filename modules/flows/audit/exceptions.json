@@ -1,0 +1,8 @@
+[
+  {
+    "audit": "repeated_lines",
+    "path": "content/amendments/cold-wrap.md",
+    "text": "the line \"When the session follows a flow, read the end document that the flow's skill nam...\" appears 2 times: content/amendments/cold-wrap.md, content/amendments/wrap.md",
+    "reason": "Each of the two amendments changes its own skill, and a session reads each with that skill alone, so each states the step in full."
+  }
+]

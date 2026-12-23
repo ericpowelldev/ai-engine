@@ -47,6 +47,9 @@ SETTINGS_FILE_NAME = "settings.json"
 TIMEOUT_SECONDS = 30
 NOTES_TEXT = "Pack the tent poles last."
 TERMS_TEXT = "- fly: the outer sheet of a tent."
+# The piece of the always-on text that the fixture module hands, and its place.
+WEATHER_TEXT = "Check the weather before you pack."
+WEATHER_PLACE = 50
 SMALLEST, LARGEST = WORKER_TIERS[0], WORKER_TIERS[-1]
 MIDDLE = WORKER_TIERS[len(WORKER_TIERS) // 2]
 
@@ -252,6 +255,12 @@ class WorkersWiringTest(unittest.TestCase):
         self.assertIn(TIER_GUIDANCE.GUIDANCE_HEADING, text)
         for tier in WORKER_TIERS:
             self.assertIn(f"- `{tier}`: {TIER_GUIDANCE.TIER_PURPOSES[tier]}.", text)
+
+    def test_the_guidance_stands_at_the_place_that_is_set(self) -> None:
+        for place, comes_first in ((WEATHER_PLACE - 1, True), (WEATHER_PLACE + 1, False)):
+            with self.subTest(place=place):
+                text = (self.wire({"place": place}).wired_folder / INSTRUCTION_FILE).read_text(encoding="utf-8")
+                self.assertEqual(text.index(TIER_GUIDANCE.GUIDANCE_HEADING) < text.index(WEATHER_TEXT), comes_first)
 
     def test_a_place_that_is_no_whole_number_takes_its_default_with_an_issue(self) -> None:
         result = self.wire({"place": "first"})

@@ -21,7 +21,7 @@ FLOWS_CONTENT_TYPE = "flows"
 
 
 def session_flow(state_folder: Path, session_id: str) -> str:
-    """Give the session's flow, empty when it keeps none. Raises ValueError for an identifier that is not safe as a folder name."""
+    """Give the session's flow, empty when it keeps none. Raises ValueError for an identifier that is not safe as a folder name or a damaged values file."""
     return read_values(state_folder, session_id).get(FLOW_VALUE_NAME, "")
 
 

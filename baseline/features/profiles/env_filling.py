@@ -12,15 +12,12 @@ from baseline.features.issues.issues import Issues
 from baseline.features.placeholders.placeholders import ENV_PATTERN
 from baseline.features.profiles.env_file import EnvValue
 from baseline.features.profiles.envs import ResolvedEnvs
-from lib.documents.value_text import value_text
+from lib.documents.value_text import BOOLEAN_TEXTS, value_text
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 # What filling gives for a value that is left out.
 LEFT_OUT = object()
-
-# The two flags as the real environment writes them, in any case.
-FLAG_TEXTS = {"false": False, "true": True}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -119,7 +116,7 @@ class EnvFiller:
         wanted = _wanted_type(replaced)
         if value is LEFT_OUT or not wanted or not self.envs.is_from_environment(name):
             return value
-        converted = FLAG_TEXTS.get(value.strip().lower()) if isinstance(replaced, bool) else _number_of(value)
+        converted = BOOLEAN_TEXTS.get(value.strip().lower()) if isinstance(replaced, bool) else _number_of(value)
         if converted is None:
             self.issues.add(self.file, f"{place}: the env {name} of the environment is not {wanted}, so the value is left out")
             return LEFT_OUT

@@ -125,7 +125,7 @@ In a `README.md`, `metadata` is a group in the frontmatter. Write `date_created`
 1. Write each approved text in its place, unchanged, and nothing that the architect has not approved.
 2. Run `{{SCRIPT:engine-word}} wire --dry-run`, which wires the session's own profile and brand. It lists the changes it would make and each wiring issue, and writes nothing. Fix each wiring issue that the entry causes, other than a warning about a cap, and run it again until none of them remains. A fix that changes the approved text goes back to step 8 before it is written.
 3. A warning of that run about a cap that the entry counts toward goes back to step 7, with the size to cut to that the warning names. When the architect has chosen to leave the text over that cap, the warning stays.
-4. When the entry changes or removes a name, search the loaded modules for each document that names it, show the architect each one that is now wrong with its corrected text, and write each correction once the architect approves it.
+4. When the entry changes or removes a name, run `{{SCRIPT:find-mentions}} <name>...` with the name as the documents still write it, quoted when it has spaces, read around each mention that it prints, show the architect each one that is now wrong with its corrected text, and write each correction once the architect approves it.
 
 ## 10. Report
 

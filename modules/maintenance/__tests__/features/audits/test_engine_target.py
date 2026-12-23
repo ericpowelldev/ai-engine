@@ -1,4 +1,4 @@
-"""Tests of the audits of the engine as a whole: the shared audits run on a clean and a faulty fixture engine, and read no module."""
+"""Tests of the audits of the engine as a whole: they run on a clean and a faulty fixture engine, read no module, and run its tests only when asked."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Sequence, Tuple
 from unittest import mock
 
 from baseline.features.modules.module_code import import_module_file
@@ -41,17 +41,37 @@ PLANTED_DOCUMENTS = {
 
 # The file and the line of each finding in the faulty engine, by audit. `code_form` has more, which a test of its own counts.
 EXPECTED = {
-    "brand_words": [("README.md", 3), ("docs/agent.md", 3)],
-    "dead_code": [("lib/places.py", 10), ("lib/twin_a.py", 6), ("lib/twin_b.py", 6), ("lib/typed_names.py", 6), ("lib/untidy.py", 16)],
-    "file_name_literals": [("lib/typed_names.py", 8)],
+    "brand_words": [("README.md", 3), ("docs/agent.md", 3), ("docs/tools.md", 3), ("docs/tools.md", 3)],
+    "content_cuts": [("baseline/shelf.py", 14)],
+    "dead_code": [("baseline/typed_names.py", 6), ("lib/places.py", 10), ("lib/twin_a.py", 6), ("lib/twin_b.py", 6), ("lib/untidy.py", 16)],
+    "engine_words": [("docs/words.md", 3)],
+    "exceptions": [("audit/exceptions.json", 0)],
+    "file_name_literals": [("baseline/typed_names.py", 8)],
+    "fixed_engine_root": [("baseline/shelf.py", 30)],
+    "import_layers": [("lib/upward.py", 5)],
+    "library_users": [*((f"lib/{name}.py", 0) for name in ("places", "twin_a", "twin_b", "untidy", "upward")), ("lib/untidy.py", 22)],
     "machine_paths": [("docs/paths.md", 1), ("docs/paths.md", 1), ("docs/paths.md", 2)],
     "markdown_fences": [("docs/fences.md", 7)],
+    "module_names": [("baseline/oven.py", 13), ("baseline/oven.py", 16)],
+    "named_parts": [("docs/parts.md", 3), ("docs/unread.md", 0)],
     "named_paths": [("docs/missing.md", 3)],
+    "names_of_tests": [("lib/__tests__/test_kettle.py", 0), ("lib/__tests__/test_twins.py", 0)],
+    "newer_python": [("baseline/oven.py", 22)],
+    "older_forms": [("baseline/oven.py", 16)],
     "outside_places": [("lib/places.py", 12)],
+    "passing_functions": [("baseline/shelf.py", 22)],
     "personal_data": [("docs/personal.md", line) for line in (1, 2, 3, 4)],
+    "places_of_tests": [(name, 0) for name in ("__fixtures__", "__tests__", "baseline/__tests__", "docs/__fixtures__")],
     "python_commands": [("docs/commands.md", 3)],
+    "readme_levels": [("README.md", 5)],
+    "real_places": [("lib/__tests__/test_kettle.py", 13)],
     "repeated_functions": [("lib/twin_a.py", 6), ("lib/twin_b.py", 6)],
     "repeated_lines": [("docs/first.md", 3)],
+    "restated_defaults": [("baseline/oven.py", 18), ("docs/words.md", 5)],
+    "session_exits": [("baseline/oven.py", 17), ("lib/untidy.py", 23)],
+    "swallowed_errors": [("baseline/oven.py", 14)],
+    "typed_caps": [("baseline/shelf.py", 19)],
+    "weak_tests": [("lib/__tests__/test_twins.py", 10)],
     "work_markers": [("docs/markers.md", 1)],
     "writing": [("docs/__fixtures__/dashes.md", 1), ("docs/dashes.md", 1)],
 }
@@ -59,12 +79,12 @@ EXPECTED = {
 # HELPERS ---------------------------------------------------------------- #
 
 
-def findings_of(engine: Path) -> list:
-    """Run every audit of an engine, in no session and on the made-up machine."""
+def run_of(engine: Path, named: Sequence[str] = (), limits: Sequence[Path] = ()):
+    """Run the audits of an engine, every one when none is named, in no session and on the made-up machine."""
     with mock.patch("socket.gethostname", return_value=HOST):
-        findings, problem = runner.find_findings(engine, (), {})
-    assert findings is not None, problem
-    return findings
+        run, problem = runner.run_audits(engine, named, {}, limits=[str(limit) for limit in limits])
+    assert run is not None, problem
+    return run
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -75,20 +95,31 @@ class EngineTargetTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
-        engine = Path(os.path.realpath(temporary.name)) / "faulty-engine"
-        shutil.copytree(FIXTURES / "faulty-engine", engine)
+        engine = cls.engine = Path(os.path.realpath(temporary.name)) / "faulty-engine"
+        shutil.copytree(FIXTURES / "faulty-engine", engine, ignore=shutil.ignore_patterns("__pycache__"))
         for relative, lines in PLANTED_DOCUMENTS.items():
             (engine / relative).parent.mkdir(parents=True, exist_ok=True)
             (engine / relative).write_text("\n".join(lines) + "\n", encoding="utf-8")
-        cls.findings = findings_of(engine)
+        cls.findings = run_of(engine).findings
 
-    def test_the_clean_engine_has_no_finding(self) -> None:
-        self.assertEqual(findings_of(FIXTURES / "clean-engine"), [])
+    def test_the_clean_engine_has_no_finding_and_a_note_that_its_tests_did_not_run(self) -> None:
+        run = run_of(FIXTURES / "clean-engine")
+        self.assertEqual(run.findings, [])
+        self.assertEqual(len(run.notes), 1)
+        self.assertIn("the audit tests did not run", run.notes[0])
+
+    def test_the_tests_of_the_engine_run_by_name_or_for_a_path(self) -> None:
+        failing = self.engine / "lib" / "__tests__" / "test_twins.py"
+        for named, limits, expected in ((("tests",), (), 1), ((), (failing,), 1), ((), (self.engine / "docs",), 0)):
+            with self.subTest(named=named, limits=limits):
+                run = run_of(self.engine, named, limits)
+                self.assertEqual(([finding.path for finding in run.findings if finding.audit == "tests"], run.notes), (["lib/__tests__/test_twins.py"] * expected, []))
 
     def test_each_audit_finds_its_planted_faults_and_no_more(self) -> None:
         places: Dict[str, List[Tuple[str, int]]] = {}
         for finding in self.findings:
             places.setdefault(finding.audit, []).append((finding.path, finding.line))
+        self.assertEqual(set(places), set(runner.audits_of(runner.AuditTarget(self.engine, "engine", is_engine=True))) - {"tests"} | {"exceptions"})
         places.pop("code_form")
         self.assertEqual({audit: sorted(found) for audit, found in places.items()}, {audit: sorted(found) for audit, found in EXPECTED.items()})
 
@@ -108,6 +139,15 @@ class EngineTargetTest(unittest.TestCase):
 
     def test_no_audit_reads_a_module(self) -> None:
         self.assertEqual([finding for finding in self.findings if finding.path.startswith("modules/")], [])
+
+    def test_a_file_beside_the_modules_belongs_to_the_engine(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            engine = Path(temporary)
+            for relative in ("modules/README.md", "modules/tidy-module/README.md", "modules/tidy-module/module.json"):
+                (engine / relative).parent.mkdir(parents=True, exist_ok=True)
+                (engine / relative).write_text("{}\n", encoding="utf-8")
+            target = runner.AuditTarget(engine, "engine", is_engine=True)
+            self.assertEqual(target.files(), [engine / "modules" / "README.md"])
 
 
 if __name__ == "__main__":

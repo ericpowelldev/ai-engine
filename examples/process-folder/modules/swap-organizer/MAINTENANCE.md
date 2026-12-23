@@ -8,6 +8,8 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 
 `__tests__/features/tables/test_connectors.py` runs the connectors of the tables on a test context: they hand a status line part whose command runs the script `tables` on the written file, and write `tables.json` in the module's folder of the wired folder.
 
+`__tests__/features/tables/scripts/test_count.py` runs the script `count.py` on a temporary tables file: it prints the number of tables, and a missing file, a file with no list, or a call without one fails.
+
 The engine's `__tests__/test_examples.py` proves that its flow, its amendment, its parts, and its file reach a wired folder.
 
 ## Generated files

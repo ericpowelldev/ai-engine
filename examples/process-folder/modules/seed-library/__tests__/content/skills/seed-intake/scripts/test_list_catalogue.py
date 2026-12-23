@@ -12,7 +12,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[5] / "content" / "skills" / "seed-intake" / "scripts" / "list_catalogue.py"
 
-# CORE ---------------------------------------------------------------- #
+# CORE - CATALOGUE SCRIPT ---------------------------------------------------------------- #
 
 
 class ListScriptTest(unittest.TestCase):

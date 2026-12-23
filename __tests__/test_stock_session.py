@@ -46,7 +46,6 @@ from lib.documents.item import README_FILE
 from lib.forms.orientation_report_part import script_part_words
 from lib.forms.worker_tiers import WORKER_TIERS
 from lib.names.names import path_key
-from lib.patterns.pattern_files import read_patterns
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, WIRED_OPTION, run_line
 from lib.sessions.values import SESSION_ID_VARIABLE
 
@@ -186,6 +185,7 @@ SKILL_FILES = FILES["skill_files"]
 REPORT_PARTS_FILE = script_file(STOCK_MODULES_FOLDER / SESSION_MODULE / "features" / "orientation" / "parts_file.py")
 STATUS_PARTS_FILE = script_file(STOCK_MODULES_FOLDER / STATUS_LINE_MODULE / "features" / "line" / "status_parts_file.py")
 LOADS_FILE = script_file(STOCK_MODULES_FOLDER / CONTENT_MODULE / "features" / "budgets" / "loads_file.py")
+PATTERN_FILE = script_file(STOCK_MODULES_FOLDER / CONTENT_MODULE / "features" / "on_demand" / "pattern_files.py")
 
 # CORE - END-TO-END SESSION TESTS ---------------------------------------------------------------- #
 
@@ -313,7 +313,7 @@ class StockSessionTest(unittest.TestCase):
         cls.cold_wrap_text = cls.wired_documents[SKILL_FILES.SKILL_PATH.format(name="cold-wrap")]
         content_folder = cls.places.wired_module_folder(CONTENT_KEY)
         cls.loads = LOADS_FILE.read_loads(cls.wired_folder / content_folder / LOADS_FILE.LOADS_FILE_NAME)["loads"]
-        cls.pieces = read_patterns(cls.wired_folder / content_folder / FILES["loading_files"].GUARD_FILE_NAME)
+        cls.pieces = PATTERN_FILE.read_patterns(cls.wired_folder / content_folder / FILES["loading_files"].GUARD_FILE_NAME)
         cls.report_parts = json.loads((cls.wired_folder / cls.places.wired_module_file(SESSION_KEY, REPORT_PARTS_FILE.PARTS_FILE_NAME)).read_text(encoding="utf-8"))["parts"]
         cls.status_parts = json.loads((cls.wired_folder / cls.places.wired_module_file(STATUS_LINE_KEY, STATUS_PARTS_FILE.PARTS_FILE_NAME)).read_text(encoding="utf-8"))
         cls.pointers = {name: (cls.wired_folder / SKILL_FILES.RULE_PATH.format(name=name)).read_text(encoding="utf-8") for name in cls.pieces}

@@ -2,6 +2,7 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
+import json
 import unittest
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -11,7 +12,6 @@ from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE, PROFILE_
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
-from lib.audits.findings import render_finding
 from lib.files.files import render_json_object
 from lib.names.names import path_key
 
@@ -19,10 +19,11 @@ MODULE_FOLDER = Path(__file__).resolve().parents[3]
 AUDIT_FOLDER = MODULE_FOLDER / "features" / "audits"
 
 audit_session_case = import_module_file(Path(__file__).resolve().parent / "audit_session_case.py")
+findings_rules = import_module_file(AUDIT_FOLDER / "rules" / "findings.py")
 module_audits = import_module_file(AUDIT_FOLDER / "module_audits.py")
-wired_copy = import_module_file(AUDIT_FOLDER / "wired_copy.py")
 runner = import_module_file(AUDIT_FOLDER / "runner.py")
 target = import_module_file(AUDIT_FOLDER / "target.py")
+wired_copy = import_module_file(AUDIT_FOLDER / "wired_copy.py")
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -34,6 +35,10 @@ OFF = "off-module"
 
 # A line of a document of the faulty module, written again in a document of the session's engine.
 ENGINE_DOCUMENT_LINE = "The brandx agent keeps the oven schedule of the bakery."
+
+# A form of the engine's library that the faulty module uses and that no document of it names.
+FORM_FILE = "lib/forms/bread_part.py"
+FORM_TEXT = "def read_parts(handed):\n    return handed\n"
 
 # The planted texts that name a person or a machine, put together here so that no file of the engine holds them whole.
 HOME_FOLDER = "/".join(("", "Users", "someone", "notes"))
@@ -47,17 +52,33 @@ PLANTED_DOCUMENTS = {
 # What each audit finds in the faulty module: a part of each of its lines, in order. The audits `code_form` and `layout` have more, which tests of their own count.
 EXPECTED = {
     "brand_words": [f"README.md:3: names the brand {BRAND}", f"docs/agent.md:3: names the brand {BRAND}"],
-    "dead_code": ["features/checked/twin.py", "features/weights/twin.py", "features/weights/scripts/weigh.py:4: no other line names the function weigh"],
+    "content_cuts": ["features/checked/shelf.py:14: cuts content"],
+    "dead_code": ["features/checked/twin.py", "features/weights/reach.py", "features/weights/twin.py", "features/weights/scripts/weigh.py:4: no other line names the function weigh"],
+    "engine_words": ["docs/words.md:3"],
     "file_name_literals": ["features/weights/reach.py:13"],
+    "fixed_engine_root": ["features/checked/scripts/tidy.py:19"],
+    "foreign_scripts": ["content/skills/study/README.md:9: the line names a path into the module notes-handler"],
+    "import_layers": ["features/weights/bake.py:7: imports flour_scales"],
+    "loads_by_path": ["features/weights/bake.py:14: uses sys.path"],
     "machine_paths": ["docs/paths.md:1: the path of a home"],
     "markdown_fences": ["docs/fences.md:7"],
     "missing_tests": ["features/weights/wiring/brandx: the wiring", "features/weights/scripts/weigh.py: no test"],
     "module_imports": ["features/weights/reach.py:5: the file imports", "features/weights/reach.py:12: the file loads code"],
+    "module_names": ["features/weights/bake.py:19: types clean-module"],
+    "named_parts": ["docs/parts.md:3: the name OVEN_MINUTES is not in", "docs/unread.md: no other document"],
     "named_paths": ["docs/missing.md:3: the path docs/nowhere.md"],
+    "names_of_tests": [f"__tests__/features/checked/{name}.py: no code of the test names" for name in ("test_failing", "test_hanging", "test_kettle", "test_weak")],
+    "newer_python": ["features/weights/bake.py:25: uses a union of types"],
+    "older_forms": ["features/weights/bake.py:19: reads one value by the key module or the key box"],
+    "option_owners": ["features/checked/shelf.py:29: the feature checked reads the option give_up_seconds"],
     "options_table": ["README.md: the generated table"],
     "outside_places": ["features/weights/reach.py:13"],
+    "passing_functions": ["features/checked/shelf.py:22: the function parts_of"],
     "personal_data": ["docs/personal.md:1: an address of mail"],
+    "places_of_tests": ["features/unlisted/__fixtures__: "],
     "python_commands": ["docs/commands.md:3"],
+    "readme_levels": ["README.md:13: names what sits deeper than directly beneath it, features/weights/bake.py"],
+    "real_places": ["__tests__/features/checked/test_kettle.py:13: a test asks Path.home()"],
     "references": [
         "content/skills/study/README.md:5: names the skill nowhere",
         "content/skills/study/README.md:6: the include docs/first.md#Missing has no such heading",
@@ -67,8 +88,15 @@ EXPECTED = {
         "content/skills/study/README.md:7: the script gone is neither",
         "content/skills/study/README.md:8: the file docs/absent.md is not a file",
     ],
-    "repeated_functions": ["features/checked/twin.py:4: the function twice_the_gains has the same body as features/weights/twin.py:4", "features/weights/twin.py:4: the function double_positive"],
+    "repeated_functions": ["features/checked/twin.py:4: the function twice_the_gains has the same body as double_positive of features/weights/twin.py", "features/weights/twin.py:4: the function double_positive"],
+    "restated_defaults": ["features/weights/bake.py:21: types a fallback for the option give_up_seconds", "docs/words.md:5: states the default of the option weights.give_up_seconds"],
+    "scripts_by_path": ["content/skills/study/README.md:15: starts the script tidy.py", "docs/commands.md:3: starts the script weigh.py"],
+    "session_exits": ["features/weights/bake.py:20: the function bake ends the process"],
+    "swallowed_errors": ["features/weights/bake.py:17: the function bake catches every error"],
+    "typed_caps": ["features/checked/shelf.py:19: holds a size"],
+    "unnamed_forms": ["MAINTENANCE.md: the module uses the form bread_part"],
     "unused_options": ["module.json: no code of the module names the option weights.loaves"],
+    "weak_tests": [f"__tests__/features/checked/{name}.py:{line}: " for name, line in (("test_failing", 7), ("test_hanging", 8), ("test_weak", 7))],
     "work_markers": ["README.md:3"],
     "writing": ["docs/dashes.md:1: an em-dash"],
 }
@@ -88,21 +116,22 @@ def snapshot(folder: Path) -> Dict[str, Tuple[int, int]]:
 
 def lines_of(folder: Path, *named: str, environ: Optional[dict] = None) -> Dict[str, List[str]]:
     """Run the audits named, or all of them, on a folder, giving their lines without the audit's name, by audit."""
-    findings, problem = runner.find_findings(folder, named, session.environ if environ is None else environ)
-    assert findings is not None, problem
+    run, problem = runner.run_audits(folder, named, session.environ if environ is None else environ)
+    assert run is not None, problem
     grouped: Dict[str, List[str]] = {}
-    for finding in findings:
-        grouped.setdefault(finding.audit, []).append(render_finding(finding).split(": ", 1)[1])
+    for finding in run.findings:
+        grouped.setdefault(finding.audit, []).append(findings_rules.render_finding(finding).split(": ", 1)[1])
     return grouped
 
 
 def setUpModule() -> None:
-    """Make the session, which loads the handler and the clean module, plant the texts in the faulty module, and run every audit on it once."""
+    """Make the session, which loads the handler and the clean module, plant a form in its engine and the texts in the faulty module, and run every audit on it once."""
     global session, faulty_lines
     session = audit_session_case.make_audit_session([HANDLER, CLEAN])
     documents = session.root / "engine" / "docs"
     documents.mkdir()
     (documents / "bakery.md").write_text(ENGINE_DOCUMENT_LINE + "\n", encoding="utf-8")
+    write_text(session.root / "engine" / FORM_FILE, FORM_TEXT)
     for relative, line in PLANTED_DOCUMENTS.items():
         (session.modules[FAULTY] / relative).write_text(line + "\n", encoding="utf-8")
     faulty_lines = lines_of(session.modules[FAULTY])
@@ -137,9 +166,9 @@ class ModuleAuditsTest(unittest.TestCase):
     def test_repeated_lines_finds_the_line_of_two_documents_and_the_one_that_the_engine_repeats(self) -> None:
         self.assertEqual(len(faulty_lines["repeated_lines"]), 3)
         text = "\n".join(faulty_lines["repeated_lines"])
-        self.assertRegex(text, r"docs/first\.md:3: .*docs/second\.md:3")
-        self.assertRegex(text, r"docs/agent\.md:3: .*engine:docs/bakery\.md:1")
-        self.assertRegex(text, r"content/notes/faulty\.json:\d+: .*faulty\.json:\d+, content/notes/faulty\.json:\d+")
+        self.assertRegex(text, r"docs/first\.md:3: .*docs/first\.md, docs/second\.md")
+        self.assertRegex(text, r"docs/agent\.md:3: .*engine:docs/bakery\.md")
+        self.assertRegex(text, r"content/notes/faulty\.json:\d+: .*faulty\.json, content/notes/faulty\.json")
 
     def test_tests_finds_the_failing_file_and_the_one_over_the_time_limit(self) -> None:
         failing, hanging = faulty_lines["tests"]
@@ -196,6 +225,20 @@ class ModuleAuditsTest(unittest.TestCase):
         self.assertEqual(list(found), ["references"])
         self.assertEqual(len(found["references"]), 1, found)
 
+    def test_references_finds_an_env_that_only_another_module_lists_also_in_an_included_section(self) -> None:
+        own = audit_session_case.make_audit_session([HANDLER, CLEAN])
+        self.addCleanup(own.temporary.cleanup)
+        declaration = own.modules[HANDLER] / "module.json"
+        declared = json.loads(declaration.read_text(encoding="utf-8"))
+        write_json(declaration, {**declared, "envs": {"TILL_FOLDER": {"description": "Where the till is."}}})
+        module = own.modules[CLEAN]
+        write_text(module / "docs" / "till.md", "# Till\n\n## Folder\n\nThe till is at {{ENV:TILL_FOLDER}}.\n")
+        skill = module / "content" / "skills" / "bake" / "README.md"
+        skill.write_text(skill.read_text(encoding="utf-8") + "\nSee {{ENV:TILL_FOLDER}}.\n\n{{INCLUDE:docs/till.md#Folder}}\n", encoding="utf-8")
+        found = lines_of(module, "references", environ=own.environ)["references"]
+        unlisted = [line for line in found if "TILL_FOLDER is not listed in envs" in line]
+        self.assertEqual(len(unlisted), 2, found)
+
     def test_the_wired_copy_leaves_the_session_and_the_modules_untouched(self) -> None:
         before = snapshot(session.root)
         lines_of(session.modules[FAULTY], *module_audits.SESSION_AUDITS)
@@ -230,26 +273,26 @@ class ModuleAuditsTest(unittest.TestCase):
     def test_the_option_leaves_an_audit_out_of_a_run_that_names_none_and_a_name_runs_it_anyway(self) -> None:
         module = target.resolve_target(session.modules[FAULTY])[0]
         off = {name: False for name in runner.audits_of(module) if name != "layout"}
-        self.assertEqual(list(runner.audits_to_run(module, (), off)), ["layout"])
-        self.assertEqual(list(runner.audits_to_run(module, ("tests",), off)), ["tests"])
-        self.assertEqual(list(runner.audits_to_run(module, (), {})), list(runner.audits_of(module)))
+        for named, option, expected in (((), off, ["layout"]), (("tests",), off, ["tests"]), ((), {}, list(runner.audits_of(module)))):
+            audits, notes = runner.choose_audits(module, named, option)
+            self.assertEqual((list(audits), notes), (expected, []))
 
     def test_the_option_never_turns_off_the_audits_that_every_run_on_the_engine_makes(self) -> None:
         engine = target.resolve_target(session.root / "engine")[0]
         off = dict.fromkeys(runner.audits_of(engine), False)
-        self.assertEqual(set(runner.audits_to_run(engine, (), off)), set(runner.ENGINE_ALWAYS))
+        self.assertEqual(set(runner.choose_audits(engine, (), off)[0]), set(runner.ENGINE_ALWAYS))
 
     def test_a_limit_keeps_the_findings_about_its_file_and_a_repeated_line_is_found_there(self) -> None:
         folder = session.modules[FAULTY]
-        findings, _problem = runner.find_findings(folder, ("repeated_lines", "work_markers", "validity"), session.environ, limits=[str(folder / "docs" / "second.md")])
+        findings = runner.run_audits(folder, ("repeated_lines", "work_markers", "validity"), session.environ, limits=[str(folder / "docs" / "second.md")])[0].findings
         self.assertEqual([(finding.audit, finding.path) for finding in findings if finding.path], [("repeated_lines", "docs/second.md")])
         self.assertIn("validity", {finding.audit for finding in findings if not finding.path})
-        self.assertIsNone(runner.find_findings(folder, (), session.environ, limits=[str(folder / "missing.md")])[0])
+        self.assertIsNone(runner.run_audits(folder, (), session.environ, limits=[str(folder / "missing.md")])[0])
 
     def test_a_folder_that_is_neither_and_an_unknown_audit_are_refused(self) -> None:
-        self.assertIsNone(runner.find_findings(session.root, (), session.environ)[0])
-        findings, problem = runner.find_findings(session.modules[CLEAN], ("spelling",), session.environ)
-        self.assertIsNone(findings)
+        self.assertIsNone(runner.run_audits(session.root, (), session.environ)[0])
+        run, problem = runner.run_audits(session.modules[CLEAN], ("spelling",), session.environ)
+        self.assertIsNone(run)
         self.assertIn("spelling", problem)
 
 

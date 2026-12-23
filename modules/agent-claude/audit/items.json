@@ -1,37 +1,9 @@
 [
-  {
-    "name": "enforce-group-has-a-why",
-    "question": "Does each enforce group have a why that says what the setting protects or allows?",
-    "evidence": "The why of each enforce group, quoted"
-  },
-  {
-    "name": "enforce-group-one-concern",
-    "question": "Does each enforce group hold settings of one concern, so that its why covers all of them?",
-    "evidence": "The why and the settings of each group, quoted"
-  },
-  {
-    "name": "enforce-settings-are-valid-for-the-agent",
-    "question": "Is each setting a real setting of the agent whose wiring folder holds the document, in that agent's own format?",
-    "evidence": "Each setting key, quoted, with the agent's documentation for it"
-  },
-  {
-    "name": "enforce-permissions-narrow",
-    "question": "Does each allowed permission cover only what the work needs, and does each deny entry hold across the modules that merge with it?",
-    "evidence": "Each permissions entry, quoted, with the work it serves"
-  },
-  {
-    "name": "enforce-replace-is-deliberate",
-    "question": "Is each replace path used only where the group must override the lists of earlier modules, and not where a joined list would do?",
-    "evidence": "Each replace list, quoted, with the group it belongs to"
-  },
-  {
-    "name": "ignore-patterns-are-narrow",
-    "question": "Does each ignore pattern match only settings that the agent writes itself, and does each have a why?",
-    "evidence": "Each ignore entry, quoted, with the settings its pattern matches"
-  },
-  {
-    "name": "settings-use-envs-by-name",
-    "question": "Does each setting that needs a machine-specific path use an env placeholder and not a typed path?",
-    "evidence": "Each setting that holds a path, quoted"
-  }
+  {"name": "enforce-group-has-a-why", "question": "Does the why of an enforce group not say what its settings protect or allow? The audit validity already finds a group with no why. Breaks: it only names the setting, or says that it is wanted. Holds: a reader learns from it what can happen, or cannot, because of the settings.", "evidence": "The why, with the settings of its group"},
+  {"name": "enforce-group-one-concern", "question": "Does an enforce group hold settings that its why does not cover? Breaks: a setting of the group serves another purpose than the why gives. Holds: every setting serves that one purpose, also where they sit under different keys.", "evidence": "The why, with the setting that it does not cover"},
+  {"name": "enforce-settings-are-valid-for-the-agent", "question": "Does this document hold a setting that the agent does not have, or in a form that it does not read? Breaks: a key, a value, or a permission entry is none of the agent's, by its documentation. Holds: each key and value is one of the agent's own, in the form that its documentation gives.", "evidence": "The setting, with what the documentation of the agent says"},
+  {"name": "enforce-permissions-narrow", "question": "Does a permission here allow more than its why needs, or deny what the work of another module could need? Breaks: an allow entry covers every use of a tool, or a whole tree, for a purpose that a narrower one serves, or a deny entry blocks far more than its why gives a reason for. Holds: each entry reaches as far as its why, also where that is a whole tool, or this document sets no permission.", "evidence": "The entry, with the why"},
+  {"name": "enforce-replace-is-deliberate", "question": "Is a list replaced where joining it would do? Breaks: a replace names a list, and nothing in the why says that what earlier modules put into it must go. Holds: the why needs the list to hold only these items, or no group has a replace.", "evidence": "The replace, with the why of its group"},
+  {"name": "ignore-patterns-are-narrow", "question": "Does an ignore pattern let through settings that the agent does not write by itself? Breaks: a pattern also matches a setting that a person or a module sets, or its group has a why that does not speak of what the pattern matches. Holds: each pattern matches only the state that the why names, also by a *, or this document ignores nothing.", "evidence": "The pattern, with a setting that it should not match"},
+  {"name": "settings-use-envs-by-name", "question": "Is a path of one machine typed in a setting? The audit machine_paths already finds the path of a home folder. Breaks: a setting holds an absolute path of a place that another machine need not have. Holds: the place comes from an env placeholder, the path is relative to the project, or it is one that every machine has or that the pattern of a permission needs, or no setting holds a path.", "evidence": "The setting that holds the path"}
 ]

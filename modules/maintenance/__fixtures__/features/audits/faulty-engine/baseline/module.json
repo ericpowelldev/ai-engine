@@ -1,0 +1,9 @@
+{
+  "name": "made-up-baseline",
+  "options": {
+    "oven": { "heat_seconds": 60 }
+  },
+  "content_types": {
+    "amendments": {}
+  }
+}

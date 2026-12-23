@@ -1,4 +1,4 @@
-"""What an audit judges: one module, or the engine outside its `modules/`, and the files of it that an audit reads."""
+"""What an audit judges: one module, or the engine without its modules, and the files of it that an audit reads."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -12,8 +12,9 @@ from typing import Iterable, List, Mapping, Optional, Tuple
 
 from baseline.features.entry.script_session import script_engine_root
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME
-from lib.audits.inventory import TEXT_SUFFIXES, list_text_files
 from lib.names.names import path_key, same_folder
+
+from .rules.files import TEXT_SUFFIXES, list_text_files
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -28,13 +29,13 @@ class AuditTarget:
 
     @property
     def left_out(self) -> Tuple[Path, ...]:
-        """Give the folders of the target that no audit of it reads: the engine's `modules/`, whose modules are each a target of their own."""
-        return (self.folder / MODULES_FOLDER_NAME,) if self.is_engine else ()
+        """Give the folders of the target that no audit of it reads: each module of the engine's `modules/`, which is a target of its own."""
+        declarations = (self.folder / MODULES_FOLDER_NAME).glob(f"*/{MODULE_FILE_NAME}") if self.is_engine else ()
+        return tuple(sorted(declaration.parent for declaration in declarations))
 
-    def files(self, suffixes: Iterable[str] = TEXT_SUFFIXES, *, with_fixtures: bool = False, with_tests: bool = True) -> List[Path]:
-        """List the files of the target with one of the suffixes, in path order."""
-        return list_text_files(self.folder, suffixes, with_fixtures, with_tests, self.left_out)
-
+    def files(self, suffixes: Iterable[str] = TEXT_SUFFIXES, *, with_fixtures: bool = False, with_set_apart: bool = False, with_tests: bool = True) -> List[Path]:
+        """List the files of the target with one of the suffixes, in path order, with the planted pieces and the exceptions of its `audit/` folder only when asked."""
+        return list_text_files(self.folder, suffixes, with_fixtures, with_tests, self.left_out, with_set_apart)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -49,12 +50,12 @@ def add_target_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--root", help="the engine's folder, by default the session's engine, else the engine that runs this script")
 
 
+def is_in_engine(folder: Path, engine_root: Path) -> bool:
+    """Tell whether a folder is the engine's root or lies inside it."""
+    place, root = Path(folder).resolve(), Path(engine_root).resolve()
+    return place == root or root in place.parents
+
 # CORE - TARGET ---------------------------------------------------------------- #
-
-
-def module_folder_of(file: Path) -> Optional[Path]:
-    """Give the folder of the module that holds a file, the nearest one above it with a `module.json`, or None."""
-    return next((folder for folder in Path(file).parents if (folder / MODULE_FILE_NAME).is_file()), None)
 
 
 def choose_target(folder: object, root: object, environ: Mapping[str, str]) -> Tuple[Optional[AuditTarget], str]:

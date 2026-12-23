@@ -23,6 +23,9 @@ def main(argv: List[str]) -> int:
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"count.py: {error}", file=sys.stderr)
         return 1
+    if not isinstance(tables, list):
+        print("count.py: the tables file has no list of tables", file=sys.stderr)
+        return 1
     print(f"{len(tables)} tables")
     return 0
 

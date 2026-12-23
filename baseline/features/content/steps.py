@@ -18,14 +18,6 @@ from baseline.file_names import BASELINE_FOLDER_NAME
 from lib.documents.item import DOCUMENTS_FIELD, SHARED_FIELD, SHARED_FOLDER, SKILLS_FIELD, part_name, shared_folder_of
 from lib.documents.markers import map_texts
 
-# CONSTANTS ---------------------------------------------------------------- #
-
-# The stages in the order they run.
-STAGE_AMEND = "amend"
-STAGE_FILL = "fill"
-STAGE_REMOVE_MARKERS = "remove_markers"
-STAGES = (STAGE_AMEND, STAGE_FILL, STAGE_REMOVE_MARKERS)
-
 # TYPES ---------------------------------------------------------------- #
 
 
@@ -49,12 +41,12 @@ StepFunction = Callable[[str, TextFacts, Issues], str]
 
 @dataclass(frozen=True)
 class ContentStep:
-    """One step: the module key of the module that states it, its name, its function `(text, facts, issues) -> text`, and its stage, which is to fill when the module states none."""
+    """One step: the module key of the module that states it, its name, its function `(text, facts, issues) -> text`, and its stage, one of `STAGES`."""
 
     module: str
     name: str
     function: StepFunction
-    stage: str = STAGE_FILL
+    stage: str
 
 
 @dataclass(frozen=True)
@@ -129,6 +121,14 @@ class StepRun:
             return text
         return result
 
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+# The stages in the order they run.
+STAGE_AMEND = "amend"
+STAGE_FILL = "fill"
+STAGE_REMOVE_MARKERS = "remove_markers"
+STAGES = (STAGE_AMEND, STAGE_FILL, STAGE_REMOVE_MARKERS)
 
 # CORE - CONTENT STEPS ---------------------------------------------------------------- #
 

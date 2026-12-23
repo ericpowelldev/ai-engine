@@ -9,7 +9,7 @@ from pathlib import Path
 
 from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_PATH
 from lib.files.python_file import load_python_file
-from lib.sessions.values import SESSION_ID_VARIABLE, set_value
+from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME, set_value
 
 kit = load_python_file(Path(__file__).resolve().parent / "wrap_test_case.py", once=True)
 
@@ -35,6 +35,14 @@ class WrapStateTest(kit.WrapTestCase):
         self.assertIn("  flow: standard", out)
         listed = sorted(line.split(" (")[0].strip() for line in out.splitlines() if line.startswith(f"  {self.root}"))
         self.assertEqual(listed, sorted(str(path) for path in expected))
+
+    def test_a_damaged_values_file_is_named_and_the_state_goes_on(self) -> None:
+        write(self.state / SESSION / VALUES_FILE_NAME).write_text("{broken", encoding="utf-8")
+        changed = write(self.work / "a.txt")
+        code, out, _error = self.run_script(wrap_state, [])
+        self.assertEqual(code, 0)
+        self.assertIn(VALUES_FILE_NAME, out)
+        self.assertIn(str(changed), out)
 
     def test_the_scan_of_a_folder_leaves_out_the_state_folder(self) -> None:
         write(self.state / SESSION / "values-note.txt")

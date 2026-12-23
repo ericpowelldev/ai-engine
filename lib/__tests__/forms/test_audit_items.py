@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lib.forms.audit_items import AUDIT_ITEMS_FILE, audit_items_of, read_audit_items
+from lib.forms.audit_items import AUDIT_ITEMS_FILE, JUDGED, SCRIPTED, UNCHECKED, audit_items_of, item_kinds, read_audit_items
 
 # CORE - AUDIT ITEMS TESTS ---------------------------------------------------------------- #
 
@@ -28,6 +28,42 @@ class AuditItemsTest(unittest.TestCase):
         self.assertEqual([kept["target"] for kept in items], ["module", "engine"])
         self.assertEqual(len(problems), 1)
         self.assertIn("target", problems[0])
+
+    def test_an_item_of_each_kind_is_kept_whole(self) -> None:
+        guards = {"principle": "Label the jars", "target": "module"}
+        items = [
+            {"name": "s", "audit": "labels", **guards},
+            {"name": "j", "question": "q?", "evidence": "e", "pack": "jars", **guards},
+            {"name": "u", "unchecked": "Nothing can tell.", **guards},
+        ]
+        self.assertEqual(audit_items_of(items), (items, []))
+        self.assertEqual([item_kinds(item) for item in items], [[SCRIPTED], [JUDGED], [UNCHECKED]])
+
+    def test_an_item_of_no_kind_of_two_kinds_or_with_a_wrong_field_is_a_problem(self) -> None:
+        judged = {"name": "j", "question": "q?", "evidence": "e"}
+        wrong = [
+            {"name": "n", "principle": "Label the jars"},
+            {**judged, "audit": "labels"},
+            {"name": "n", "audit": "labels", "evidence": "e"},
+            {"name": "n", "audit": "labels", "unchecked": "why"},
+            {"name": "n", "audit": " "},
+            {"name": "n", "unchecked": ""},
+            {"name": "n", "audit": "labels", "pack": "jars"},
+            {**judged, "pack": 3},
+            {**judged, "principle": ""},
+            {"audit": "labels"},
+        ]
+        items, problems = audit_items_of(wrong)
+        self.assertEqual(items, [])
+        self.assertEqual(len(problems), len(wrong))
+
+    def test_only_a_judged_item_states_what_it_opens_and_only_in_known_values(self) -> None:
+        judged = {"name": "j", "question": "q?", "evidence": "e"}
+        kept = {**judged, "opens": ["callers"]}
+        wrong = [{**judged, "opens": []}, {**judged, "opens": "callers"}, {**judged, "opens": ["moon"]}, {**judged, "opens": [3]}, {"name": "s", "audit": "labels", "opens": ["callers"]}]
+        items, problems = audit_items_of([kept, *wrong])
+        self.assertEqual(items, [kept])
+        self.assertEqual(len(problems), len(wrong))
 
     def test_a_module_s_items_file_is_read_and_a_missing_one_gives_none(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

@@ -45,8 +45,10 @@ class PhaseRunner:
                 self._call(phase, module, connector, texts)
 
     def finish(self) -> None:
-        """Keep the files of the wirings that failed to load. It comes before the writer finishes."""
-        self._keep_files_of_failed_wiring()
+        """Keep the files of the last run of each module whose connectors file failed to load, except those that this run wrote again. It comes before the writer finishes."""
+        for wiring in self._wirings:
+            if wiring.failed_files:
+                self._writer.carry_forward(wiring.key)
 
     def _call(self, phase: str, module: LoadedModule, connector: Connector, texts: Optional[SessionTexts]) -> None:
         """Call one connector with its context. An exception is a wiring issue, the connector's files of the last run are kept, and the run goes on."""
@@ -56,9 +58,3 @@ class PhaseRunner:
         except (Exception, SystemExit) as error:  # a connector is a module's code, and any failure is reported
             self._writer.carry_forward(module.key, connector.name)
             self._facts.issues.add(_connector_source(self._facts.issues, module.key, connector), f"failed in the {phase} phase: {type(error).__name__}: {error}")
-
-    def _keep_files_of_failed_wiring(self) -> None:
-        """Keep the files of the last run of each module whose connectors file failed to load, except those that this run wrote again."""
-        for wiring in self._wirings:
-            if wiring.failed_files:
-                self._writer.carry_forward(wiring.key)

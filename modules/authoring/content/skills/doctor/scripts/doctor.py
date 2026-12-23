@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence, Tuple
 
+from baseline.file_names import LOCAL_FOLDER_NAME
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.machine import home_folder_of, machine_platform, this_machine
 from baseline.features.launching.ready import ready_profile
@@ -53,7 +54,7 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line of `doctor`."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Check a profile on this machine, and with --repair first mend what making it ready again mends.")
     parser.add_argument("--profile", help="the profile's folder, in place of the session's")
-    parser.add_argument(REPAIR_OPTION, action="store_true", help="first mend the failing points that making the profile ready again mends, writing only in the .local/ folders, then check again")
+    parser.add_argument(REPAIR_OPTION, action="store_true", help=f"first mend the failing points that making the profile ready again mends, writing only in the {LOCAL_FOLDER_NAME}/ folders, then check again")
     return parser.parse_args(list(argv))
 
 

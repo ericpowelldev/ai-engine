@@ -64,6 +64,7 @@ def main() -> None:
         if settings is not None and data:
             collect_event(event_of(data, settings), settings, lock_wait)
     except Exception:  # noqa: BLE001
+        # A hook must never hold a session up or block it, so a failure leaves the ledger as it is.
         pass
     raise SystemExit(0)
 

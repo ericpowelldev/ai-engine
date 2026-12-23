@@ -12,13 +12,16 @@ from lib.options.number_checks import is_count
 # CONSTANTS ---------------------------------------------------------------- #
 
 AUDITS_GROUP = "audits"
-AREA_CHARS_OPTION = "area_chars"
+KEPT_RUNS_OPTION = "kept_runs"
+PACK_CHARS_OPTION = "pack_chars"
 SCRIPTED_AUDITS_OPTION = "scripted_audits"
 TIERS_OPTION = "tiers"
 TIMEOUT_OPTION = "test_timeout_seconds"
 
-COUNT_OPTIONS = (AREA_CHARS_OPTION, TIMEOUT_OPTION)
-TIER_ROLES = ("reader", "verifier")
+COUNT_OPTIONS = (KEPT_RUNS_OPTION, PACK_CHARS_OPTION, TIMEOUT_OPTION)
+READER_ROLE = "reader"
+VERIFIER_ROLE = "verifier"
+TIER_ROLES = (READER_ROLE, VERIFIER_ROLE)
 
 # HELPERS ---------------------------------------------------------------- #
 

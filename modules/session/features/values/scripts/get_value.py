@@ -1,6 +1,6 @@
 """get_value.py: print one named value of the session, or every value as `name: value` lines.
 
-An unknown name prints nothing. It exits 2 with a message when the name, the session, or the session's wired folder cannot be used.
+An unknown name prints nothing. It exits 2 with a message when the name, the session, or the session's wired folder cannot be used, and 1 when the values file is damaged.
 
 Usage: engine.py run <module path> get [<name>] [--session <id>]
 """
@@ -14,8 +14,8 @@ import os
 import sys
 from typing import List, Mapping, Optional, Sequence
 
-from baseline.features.entry.script_output import USAGE_EXIT_CODE, say
-from lib.sessions.values import read_values
+from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
+from lib.sessions.values import DamagedValuesError, read_values
 
 from ...session_target import TargetError, session_target
 from ..target import require_value_name
@@ -56,7 +56,12 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     except TargetError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
-    for line in value_lines(read_values(state_folder, session_id), arguments.name):
+    try:
+        values = read_values(state_folder, session_id)
+    except DamagedValuesError as error:
+        say(SCRIPT_NAME, str(error))
+        return FAILURE_EXIT_CODE
+    for line in value_lines(values, arguments.name):
         print(line)
     return 0
 
