@@ -568,9 +568,8 @@ class StockSessionTest(unittest.TestCase):
             self.assertEqual({"description", "body"}, parts, path)
             self.assertEqual(2, sum(path in line for line in self.budgets_report.stdout.splitlines()), path)
 
-    def test_the_exempt_skills_of_the_content_module_are_exempt_in_the_loads(self) -> None:
-        content = next(module for module in self.resolved.modules if module.key == CONTENT_KEY)
-        expected = {SKILL_FILES.SKILL_PATH.format(name=name) for name in content.settings["budgets"]["exempt_skills"]}
+    def test_the_exempt_skills_are_exempt_in_the_loads(self) -> None:
+        expected = {SKILL_FILES.SKILL_PATH.format(name=name) for name in self.resolved.limits["general"]["exempt_skills"]}
         self.assertTrue(expected)
         self.assertEqual(expected, {load["path"] for load in self.loads if load["exempt"]})
 
