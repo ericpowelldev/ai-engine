@@ -48,7 +48,7 @@ BUDGET_LIMITS = wiring_file(MODULE_FOLDER, "budgets", "shared", "limits")
 
 def over_message(part: str, content_type: str, path: str, size: int, limit: int) -> str:
     """Give the issue of one load over its limit, as the module writes it."""
-    judged = {"part": part, "content_type": content_type, "path": path, "chars": size, "limit": limit, "hard_limit": None}
+    judged = {"part": part, "content_type": content_type, "path": path, "chars": size, "limit": limit, "amended_limit": limit, "hard_limit": None}
     return BUDGET_LIMITS.over_text(judged, module_source(FIXTURE_MODULE), CUT_PERCENT)
 
 
@@ -129,7 +129,7 @@ class BudgetsWiringTest(unittest.TestCase):
         exempt_body = [load for load in loads if load["exempt"]]
         self.assertEqual([load["path"] for load in exempt_body], [path_of(loads, "skills", "body", FIXTURE.OPEN_TILL["name"])])
         self.assertFalse(exempt_body[0]["over"])
-        self.assertEqual(data["always_on_totals"], [{"path": greeting_path, "chars": len(FIXTURE.GREETING["text"]), "limit": limits["always_on_total"], "hard_limit": HARD_CAP, "over": False}])
+        self.assertEqual(data["always_on_totals"], [{"path": greeting_path, "chars": len(FIXTURE.GREETING["text"]), "limit": limits["always_on_total"], "amended_limit": limits["always_on_total"], "hard_limit": HARD_CAP, "over": False}])
 
     def test_a_wiring_with_no_load_to_judge_over_its_limit_still_writes_the_loads_file_with_the_loads_it_measured(self) -> None:
         result = self.wire(with_fixture=False)

@@ -39,6 +39,7 @@ from baseline.features.content.collect import (
     prepare_skill,
     read_always_on_pieces,
     read_skills,
+    with_added_chars,
     with_entry_texts,
 )
 from baseline.features.content.entry import Entry
@@ -129,8 +130,9 @@ def session_texts(
     steps: Sequence[ContentStep],
     facts: SessionFacts,
     settings: Mapping[str, Mapping[str, Any]],
+    added_chars: Mapping[str, int] = MappingProxyType({}),
 ) -> SessionTexts:
-    """Give the texts of the session from the values that the modules handed and the routed content, with the content steps run once over each text. Each entry of a content-type loaded on demand is a skill too, a later module winning over a handed skill of its name."""
+    """Give the texts of the session from the values that the modules handed and the routed content, with the content steps run once over each text. Each entry of a content-type loaded on demand is a skill too, a later module winning over a handed skill of its name. `added_chars` is the view of how many characters the amendments added to each text, which the steps fill as they run."""
     issues = facts.issues
     load_order = [module.key for module in facts.modules]
     gathered = on_demand_skills([name for name, content_type in content_types.items() if content_type.on_demand], content, issues)
@@ -140,12 +142,17 @@ def session_texts(
     stepped = run.on_content(content)
     # The texts of an entry on demand have passed the steps with its content, so its skill takes them from there.
     entries = {id(skill): stepped[skill.content_type][position] for skill, position in gathered}
+    prepared = {name: with_entry_texts(skill, entries[id(skill)]) if id(skill) in entries else prepare_skill(skill, run) for name, skill in skills.items()}
+    always_on_pieces = tuple(ordered_always_on(prepare_always_on(piece, run) for piece in pieces))
+    # Read only here, since a number is known once the steps have run on its text.
+    added = MappingProxyType(dict(added_chars))
     return SessionTexts(
-        skills=MappingProxyType({name: with_entry_texts(skill, entries[id(skill)]) if id(skill) in entries else prepare_skill(skill, run) for name, skill in skills.items()}),
-        always_on_pieces=tuple(ordered_always_on(prepare_always_on(piece, run) for piece in pieces)),
+        skills=MappingProxyType({name: with_added_chars(skill, added) for name, skill in prepared.items()}),
+        always_on_pieces=always_on_pieces,
         content=MappingProxyType({name: tuple(entries) for name, entries in stepped.items()}),
         replaced_skills=tuple(replaced),
         replaced_content=MappingProxyType({name: tuple(content_type.replaced) for name, content_type in content_types.items() if content_type.replaced}),
+        added_chars=added,
     )
 
 
@@ -222,7 +229,7 @@ def wire_profile(
     runner.run(PHASE_HAND)
     collected = handed_after_hand_phase(facts.handoffs)
     settings = {module.key: module.settings for module in resolved.modules}
-    texts = session_texts(collected, content_types, routed, steps, facts, settings)
+    texts = session_texts(collected, content_types, routed, steps, facts, settings, amendments.added_chars)
     writer.log.unapplied_amendments = amendments.unapplied()
 
     # Read, Write, Last, And Measure Phases //

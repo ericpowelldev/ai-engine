@@ -14,9 +14,9 @@ from typing import Any, Dict, Iterator, List, Mapping, Set, Tuple
 
 from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_ROOT, LIB_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILE_FILE_NAME, PROFILE_LIMITS_KEY, STOCK_PROFILE_FOLDER, STOCK_PROFILE_FOLDER_NAME
 from baseline.features.issues.issues import Issues
-from baseline.features.content.gather import gather_content
 from baseline.features.modules.engine_version import read_engine_version
 from baseline.features.profiles.brands import brands_of_profile
+from baseline.features.profiles.limits import AMENDED_LIMIT_ENDING
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.features.profiles.resolve import REASON_OFF, resolve_profile
 from lib.forms.worker_tiers import WORKER_TIERS
@@ -65,6 +65,12 @@ def engine_parts() -> Dict[str, str]:
     folders = [Path(ENGINE_ROOT, name) for name in (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME)]
     folders += [Path(ENGINE_ROOT, MODULES_FOLDER_NAME, name) for name in module_folders()]
     return {folder.name: "\n".join(file.read_text(encoding="utf-8") for file in sorted(folder.rglob("*.py")) if not {"__tests__", "__fixtures__"}.intersection(file.parts)) for folder in folders}
+
+
+def is_named(name: str, code: str) -> bool:
+    """Tell whether code names a limit, or for a limit on an amended text, the limit that it belongs to, since code builds the one name from the other."""
+    own_name = name[: -len(AMENDED_LIMIT_ENDING)] if name.endswith(AMENDED_LIMIT_ENDING) else name
+    return re.search(rf"[\"'.]{re.escape(own_name)}\b", code) is not None
 
 
 def code_of_group(group: str, parts: Mapping[str, str], handled: Mapping[str, Set[str]]) -> str:
@@ -123,8 +129,8 @@ class StockProfileTest(unittest.TestCase):
         listed = stock_profile()["load_order"]
         self.assertEqual(sorted(listed), listed)
 
-    def test_the_exempt_skills_are_skills_that_the_loaded_modules_bring(self) -> None:
-        skills = gather_content(self.resolved.modules, self.resolved.limits, [], Issues())["skills"].entries
+    def test_the_exempt_skills_are_skills_of_the_loaded_modules_switched_off_or_on(self) -> None:
+        skills = {folder.name for module in self.resolved.modules for folder in Path(module.folder).glob("content/skills/*")}
         self.assertEqual([], [name for name in self.resolved.limits["general"]["exempt_skills"] if name not in skills])
 
     def test_no_module_declares_an_option_that_a_limit_states(self) -> None:
@@ -143,7 +149,7 @@ class StockProfileTest(unittest.TestCase):
         unnamed = set()
         for path in leaf_paths(stock_profile()[PROFILE_LIMITS_KEY]):
             code = code_of_group(path[0], parts, handled)
-            unnamed.update(".".join(path) for name in path if not re.search(rf"[\"'.]{re.escape(name)}\b", code))
+            unnamed.update(".".join(path) for name in path if not is_named(name, code))
         self.assertEqual([], sorted(unnamed))
 
     def test_each_tier_has_every_limit_of_a_tier(self) -> None:

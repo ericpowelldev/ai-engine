@@ -1,4 +1,4 @@
-"""Last connector: writes the parts file of the orientation report from the parts that modules handed, the part of the entry documents, the option that chooses the parts, and the limit that cuts them."""
+"""Last connector: writes the parts file of the orientation report from the parts that modules handed, the part of the entry documents, the option that chooses the parts, the limit that cuts them, and the limit on the whole report."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -26,9 +26,10 @@ ENTRY_DOCUMENTS_SCRIPT = "entry-documents"
 OPTION_GROUP = "orientation"
 SHOWN_PARTS_OPTION = "shown_parts"
 
-# The group and the name of the limit on the characters of one part.
+# The group of the limits on the report, and the names of those on the characters of one part and of the whole report.
 LIMIT_GROUP = "session_report"
 PART_LIMIT = "part"
+TOTAL_LIMIT = "total"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -67,7 +68,8 @@ def shown_parts_option(context) -> List[str]:
 
 
 def write_report_parts(context) -> None:
-    """Write the parts file: the handed parts in order, then the part of the entry documents, with the chosen parts and the limit on a part's size."""
+    """Write the parts file: the handed parts in order, then the part of the entry documents, with the chosen parts and the limits on the size of a part and of the whole report."""
     entry_documents = build_script_part(ENTRY_DOCUMENTS_PART_NAME, context.module_folder, ENTRY_DOCUMENTS_SCRIPT, instruction_file_names(context) + [README_NAME])
-    report_parts = ReportParts(handed_parts(context) + [entry_documents], shown_parts_option(context), context.limits[LIMIT_GROUP][PART_LIMIT])
+    limits = context.limits[LIMIT_GROUP]
+    report_parts = ReportParts(handed_parts(context) + [entry_documents], shown_parts_option(context), limits[PART_LIMIT], limits[TOTAL_LIMIT])
     context.writer.write(context.places.wired_module_file(context.module_key, PARTS_FILE_NAME), render_parts(report_parts))

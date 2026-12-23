@@ -20,6 +20,7 @@ from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Set, 
 from baseline.features.content.gather import ContentType, content_items, handled_content_types, type_limits
 from baseline.features.content.validator import load_validator, run_validator
 from baseline.features.issues.issues import Issues, module_text, module_texts
+from baseline.features.profiles.limits import BODY_AMENDED_LIMIT
 from baseline.features.profiles.resolve import LoadedModule
 from baseline.features.entry.script_output import USAGE_EXIT_CODE, say
 from baseline.features.entry.script_session import ScriptSessionError, resolve_script_profile, session_places
@@ -49,11 +50,12 @@ class ListedEntry:
 SCRIPT_NAME = "entry_context"
 NOTHING = "(none)"
 NO_LIMIT = "none"
-# The general limits that a content-type's own group replaces by stating them.
-REPLACEABLE_LIMITS = (PART_BODY, PART_DESCRIPTION)
+# The general limits that a content-type's own group replaces, each with the limits of that group that do so.
+replacing_limits = {PART_BODY: (PART_BODY,), BODY_AMENDED_LIMIT: (PART_BODY, BODY_AMENDED_LIMIT), PART_DESCRIPTION: (PART_DESCRIPTION,)}
 # What each general limit that applies to a piece limits, in the order shown.
 GENERAL_HOLDS = {
     PART_BODY: "one body",
+    BODY_AMENDED_LIMIT: "one body with what amendments added",
     PART_DESCRIPTION: "one description",
     ALWAYS_ON_TOTAL_LIMIT: "a file's whole always-on text",
     HARD_CAP_LIMIT: "the most of one body and of a file's whole always-on text",
@@ -167,7 +169,7 @@ def limit_rows(limits: Mapping[str, Any], content_type: str) -> List[Tuple[str, 
     """List each limit in effect on a piece of the content-type by its dotted name: those of its own group, then each general one that applies, with what it limits."""
     own = limits.get(content_type, {})
     general = limits.get(GENERAL_LIMITS, {})
-    replaced = [name for name in REPLACEABLE_LIMITS if name in own]
+    replaced = [name for name, replacing in replacing_limits.items() if any(limit in own for limit in replacing)]
     return [
         *((name, value, "") for name, value in option_rows(own, f"{content_type}.")),
         *((f"{GENERAL_LIMITS}.{name}", general[name], holds) for name, holds in GENERAL_HOLDS.items() if name in general and name not in replaced),

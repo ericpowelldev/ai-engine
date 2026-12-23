@@ -149,6 +149,24 @@ class ReportTest(unittest.TestCase):
         self.assertIn("the report ran out of time", texts[1]["text"])
         self.assertEqual(texts[2]["text"], FIXTURE_CONNECTORS.NOTES_TEXT)
 
+    # The Limits //
+
+    def test_the_parts_file_carries_both_limits_of_the_report(self) -> None:
+        written = {}
+        context = SimpleNamespace(
+            module_key=MODULE_NAME,
+            module_folder=str(MODULE_FOLDER),
+            handoffs=SimpleNamespace(get=lambda name: []),
+            options={"orientation": {"shown_parts": []}},
+            option_defaults={"orientation": {"shown_parts": []}},
+            limits={"session_report": {"part": 40, "total": 90}},
+            places=SimpleNamespace(wired_module_file=lambda key, name: name),
+            writer=SimpleNamespace(write=written.__setitem__),
+        )
+        REPORT_PARTS.write_report_parts(context)
+        data = json.loads(written[PARTS_FILE.PARTS_FILE_NAME])
+        self.assertEqual((data["part_chars"], data["total_chars"]), (40, 90))
+
     # The Options //
 
     def test_an_option_of_the_wrong_kind_is_an_issue_and_then_every_part_shows(self) -> None:

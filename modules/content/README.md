@@ -42,7 +42,7 @@ What an agent reads: the content-types of a session and what is done with their 
 - `on_demand.pointer_line`, `on_demand.prompt_line_text`: each a text. `{name}` in `on_demand.pointer_line` stands for the skill's name.
 - `on_demand.loaded_log_keep_days`: a whole number above zero.
 
-The module's limits are in the groups `general`, `activities`, `glossary`, `instructions`, and `skills` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
+The module reads its limits from the groups `general`, `activities`, `glossary` (`glossary.total` too), `instructions`, and `skills` of the profile's section `limits`, and from the group of any content-type whose loads it judges (the engine's `docs/load-order-and-settings.md`, section *Limits*).
 
 `docs/session.md` says what the budgets and loading on demand do with these and with the limits, and `docs/forms.md` gives the forms of the activities, the glossary, and the instructions.
 

@@ -13,13 +13,13 @@ The content steps then run on each shared document under the name `~shared--<doc
 
 ## A skill
 
-`skill_fields(item)` of `lib/documents/skill_item.py` reads the frontmatter of a skill. `read_skill(folder)` reads a skill's folder whole, and `handed_skill(name, fields, module_folder, folder, content_type)` builds the handed skill from its fields. Both serve a skill of its own and a skill inside another item.
+`skill_fields(item)` of `lib/documents/skill_item.py` reads the frontmatter of a skill. `read_skill(folder)` reads a skill's folder whole, and `handed_skill(name, fields, module_folder, folder, content_type)` builds the handed skill from its fields, with an optional `text_name` and `kind` (`../forms/forms.md`, *A skill*). Both serve a skill of its own and a skill inside another item.
 
 ## The copies of background documents
 
 A wiring writes each background document, after the content steps, to `engine/documents/<module name>/<content-type>/<item>/<document>.md` of the wired folder, and that of a skill inside an item to `skills/<skill>/<document>.md` below the item. A shared document goes to `engine/documents/<module name>/<content-type>/~shared/<document>.md`, once, and only when a text of the session points to it, or another shared document that is written. `lib/documents/copies.py` does it for a content-type:
 
-- `write_copies(context, content_type, load_of)`, in a write connector, writes the copies.
+- `write_copies(context, content_type, load_of)`, in a write connector, writes the copies. `load_of` receives each copy as a `DocumentCopy`, whose `added_chars` is how many characters the amendments added to its text.
 - `point_to_copies(text, folder, context, content_type)`, in a content step, turns each pointer to a document into the path of its copy.
 
 | In a text | Becomes the path of the copy |

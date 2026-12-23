@@ -13,9 +13,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from baseline.__tests__.engine_test_helpers import profile_parts, write_json, write_stock_profile
+from baseline.features.amendments.amendments import PART_SEPARATOR, TextAmendments
+from baseline.features.amendments.validate import ACTION_ADDS
 from baseline.features.content.entry import Entry
 from baseline.features.content.gather import ContentType
-from baseline.features.content.steps import STAGE_FILL, ContentStep
+from baseline.features.content.steps import STAGE_AMEND, STAGE_FILL, ContentStep
 from baseline.features.wiring.session_context import Handoffs
 from baseline.features.wiring.wire_profile import WireProfileResult, report_late_handed, session_texts, wire_profile
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, PROFILE_FILE_NAME
@@ -29,6 +31,7 @@ from lib.names.names import path_key
 
 BRAND = "brandx"
 FIXTURES = Path(__file__).resolve().parents[3] / "__fixtures__" / "features" / "wiring"
+MARKED = "<!-- amendable: Tip -->\nHeat the oven.\n<!-- /amendable -->"
 ONCE = "<once>!"
 
 # CORE - SESSION TEXTS TESTS ---------------------------------------------------------------- #
@@ -121,6 +124,42 @@ class OnDemandTest(unittest.TestCase):
         texts = self.texts(content, handed, Issues())
         self.assertEqual({name: (skill.module, skill.body) for name, skill in texts.skills.items()}, {"early": ("two", "Handed." + ONCE), "late": ("two", "Entry." + ONCE)})
         self.assertEqual(sorted((skill.name, skill.module, skill.body) for skill in texts.replaced_skills), [("early", "one", "Entry."), ("late", "one", "Handed.")])
+
+
+class AddedCharsTest(unittest.TestCase):
+    """A flow with a skill and documents and a plain skill, whose bodies the steps see as content and again as handed skills, and a guide loaded on demand."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        types = {name: ContentType(name, "one", Path("/one"), f"content/{name}", "validate.py", on_demand=name == "guides") for name in ("flows", "guides", "skills")}
+        content = {
+            "flows": [Entry("day", "one", {"documents": {"start": MARKED}, "shared_documents": {"terms": MARKED}, "skills": {"bake": {"body": MARKED}}}, "/one/day")],
+            "guides": [Entry("tidy", "one", {"description": "Tidy up.", "body": MARKED})],
+            "skills": [Entry("wrap", "one", {"description": "Wrap up.", "body": MARKED})],
+        }
+        handed = [
+            build_skill("day-bake", "Bake.", MARKED, text_name="day--bake", content_type="flows", kind="step"),
+            build_skill("wrap", "Wrap up.", MARKED),
+            build_skill("plain", "Never amended.", MARKED),
+        ]
+        cls.tips = {"day--bake": "Bake it twice.", "wrap": "Lock up.", "tidy": "Sweep.", "day--start": "Open the door.", "~shared--terms": "A loaf is bread."}
+        amendments = TextAmendments(Entry(f"/two/{name}.md", "two", {"target": name, "parts": [{"part": "Tip", "action": ACTION_ADDS, "text": tip}]}) for name, tip in cls.tips.items())
+        facts = SimpleNamespace(issues=Issues(), modules=[SimpleNamespace(key="one"), SimpleNamespace(key="two")])
+        step = ContentStep("one", "amend", amendments.amend_text, STAGE_AMEND)
+        collected = {SKILL: [(skill, "one") for skill in handed], ALWAYS_ON_TEXT: []}
+        cls.texts = session_texts(collected, types, content, [step], facts, {}, amendments.added_chars)
+
+    def added(self, name: str) -> int:
+        """Give how many characters the amendment of a text adds."""
+        return len(PART_SEPARATOR + self.tips[name])
+
+    def test_a_skill_has_what_was_added_to_its_text_by_the_name_of_the_text_and_keeps_its_kind(self) -> None:
+        self.assertEqual({name: (skill.added_chars, skill.kind) for name, skill in self.texts.skills.items()}, {"day-bake": (self.added("day--bake"), "step"), "wrap": (self.added("wrap"), ""), "tidy": (self.added("tidy"), ""), "plain": (0, "")})
+
+    def test_the_texts_give_what_was_added_to_each_amended_text_read_only(self) -> None:
+        self.assertEqual(dict(self.texts.added_chars), {name: self.added(name) for name in self.tips})
+        with self.assertRaises(TypeError):
+            self.texts.added_chars["wrap"] = 0
 
 
 class LateHandedTest(unittest.TestCase):

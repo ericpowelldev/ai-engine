@@ -35,6 +35,6 @@ The life of one session: its values, the orientation report at its start, its wr
 - `idle_wrap.idle_seconds`: how long a session sits idle before the idle wrap wakes it.
 - `orientation.shown_parts`: the names of the report's parts that show; an empty list shows every part.
 
-The module's limits are the groups `session_report`, for a part of the report (`docs/report.md`), and `script_output`, for what the skill `wrap` is shown, of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
+The module's limits are the groups `session_report`, for a part of the report and, by `session_report.total`, for the whole of it (`docs/report.md`), and `script_output`, for what the skill `wrap` is shown, of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
 
 `docs/` holds one document per concept.

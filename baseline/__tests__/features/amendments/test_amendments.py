@@ -97,6 +97,38 @@ class AmendTextTest(unittest.TestCase):
         self.assertEqual(len(amendments.unapplied()), 1)
 
 
+class AddedCharsTest(unittest.TestCase):
+    def added(self, *sections: dict, text: str = MARKED, times: int = 1) -> int:
+        """Give how many characters the sections, each of a module of its own, added to a text that is seen a number of times."""
+        amendments = TextAmendments([amendment(f"module-{index}", item) for index, item in enumerate(sections)])
+        for _time in range(times):
+            amendments.amend_text(text, FACTS, Issues())
+        return amendments.added_chars[FACTS.name]
+
+    def test_what_several_amendments_added_to_the_parts_of_a_text_is_one_number(self) -> None:
+        more, tail = section(ACTION_ADDS, "more"), section(ACTION_ADDS, "and the tail", "Tail")
+        both = f"{MARKED}\n{MARKED.replace('Tip', 'Tail')}\n"
+        self.assertEqual(self.added(more, more, tail, text=both), len(PART_SEPARATOR) * 3 + len("more") * 2 + len("and the tail"))
+        self.assertEqual(self.added(section(ACTION_REPLACES, "older")), len("older") - len("old"))
+
+    def test_a_text_that_became_shorter_or_lost_its_part_has_nothing_added(self) -> None:
+        for shorter in (section(ACTION_REPLACES, "o"), section(ACTION_REMOVES)):
+            with self.subTest(action=shorter["action"]):
+                self.assertEqual(self.added(shorter), 0)
+
+    def test_a_text_that_is_seen_twice_is_counted_once(self) -> None:
+        more = section(ACTION_ADDS, "more")
+        self.assertEqual(self.added(more, times=2), self.added(more))
+
+    def test_a_text_that_no_amendment_names_or_that_has_no_marker_has_no_number_and_the_numbers_are_read_only(self) -> None:
+        amendments = TextAmendments([amendment("first", section(ACTION_ADDS, "more"))])
+        amendments.amend_text(MARKED, SimpleNamespace(name="other"), Issues())
+        amendments.amend_text("no markers", FACTS, Issues())
+        self.assertEqual(dict(amendments.added_chars), {})
+        with self.assertRaises(TypeError):
+            amendments.added_chars[FACTS.name] = 1
+
+
 class AmendmentsWiringTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

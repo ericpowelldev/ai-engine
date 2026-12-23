@@ -7,11 +7,14 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, instruction_file_name, stock_brand, wire_temporary_profile, wiring_file, write_json
+from baseline.features.wiring.session_context import Handoffs, ModuleHandoffs
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.content.entry import Entry
+from baseline.features.issues.issues import Issues
 from baseline.file_names import ENV_FILE_NAME, ENVS_KEY, LOCAL_FOLDER_NAME, SECRETS_KEY
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -56,6 +59,52 @@ class GlossaryWiringTest(unittest.TestCase):
             self.assertIn("Store every jar in the cellar, never beside {{ENV:SEED_KEY}}.", definition)
         instruction = result.wired_folder / INSTRUCTION_FILE
         self.assertNotIn("packet", instruction.read_text(encoding="utf-8") if instruction.exists() else "")
+
+
+class TotalLimitTest(unittest.TestCase):
+    def term(self, name: str, *roles: str) -> Entry:
+        """Give a term for the named roles, or for every role."""
+        return Entry(name, "seeds", {"also": [], "meaning": f"The meaning of {name}.", "wiring": {"agent_roles": list(roles)} if roles else {}})
+
+    def issues(self, entries: list, total: int) -> list:
+        """Hand the glossary of the entries under a limit on the whole, and give the messages of the issues."""
+        issues = Issues()
+        context = SimpleNamespace(
+            texts=SimpleNamespace(content={"glossary": entries}),
+            handoffs=ModuleHandoffs(Handoffs(), "content"),
+            limits={"glossary": {"total": total}, "general": {"cut_percent": 10}},
+            issues=issues,
+            module_key="content",
+        )
+        GLOSSARY_TEXT.hand_glossary(context)
+        return [issue["message"] for issue in issues.as_dicts()]
+
+    def size(self, *entries: Entry) -> int:
+        """Give the size of the text of the terms."""
+        return len(GLOSSARY_TEXT.term_lines(entries))
+
+    def test_a_whole_within_or_at_the_limit_or_under_no_limit_gives_no_issue(self) -> None:
+        entries = [self.term("bed"), self.term("plot")]
+        size = self.size(*entries)
+        for total in (size + 1, size, 0):
+            self.assertEqual(self.issues(entries, total), [])
+
+    def test_the_same_text_over_the_limit_gives_one_issue_that_names_both(self) -> None:
+        entries = [self.term("bed"), self.term("plot")]
+        size = self.size(*entries)
+        [message] = self.issues(entries, size - 1)
+        self.assertTrue(message.startswith(f"the glossary for {GLOSSARY_TEXT.MAIN_ROLE_TEXT} and for {GLOSSARY_TEXT.WORKERS_ROLE_TEXT} has {size} characters"))
+        self.assertIn(f"of {size - 1}: ", message)
+        self.assertIn("cut to at most", message)
+
+    def test_different_texts_are_each_judged_alone(self) -> None:
+        main, workers = self.term("bed", "main"), self.term("wheelbarrow", "workers")
+        small, large = self.size(main), self.size(workers)
+        [message] = self.issues([main, workers], small)
+        self.assertTrue(message.startswith(f"the glossary for {GLOSSARY_TEXT.WORKERS_ROLE_TEXT} has {large} characters"))
+        messages = self.issues([main, workers], small - 1)
+        self.assertEqual(len(messages), 2)
+        self.assertTrue(messages[0].startswith(f"the glossary for {GLOSSARY_TEXT.MAIN_ROLE_TEXT} has {small} characters"))
 
 
 class TermsForRoleTest(unittest.TestCase):

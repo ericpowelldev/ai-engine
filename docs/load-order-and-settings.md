@@ -108,16 +108,16 @@ A profile that needs another value states only that one, in its own `limits`:
 It is merged as configuration is (*The order of merging*, below), so every other limit stays as it was.
 
 - **Names:** the engine's own profile says which names a group has, and the kind of each value: a whole number of 0 or more, a list of texts, or an object. An unknown name is ignored, with a wiring issue.
-- **Groups of content-types:** the group of any content-type may also state `always_on`, `description`, and `body`. A group that the engine's own profile lacks is usable when a module that the profiles name handles a content-type of its name, whether or not that module loads. It takes any name, for a whole number or an object of them, so that the module's validator can have limits of its own. Any other group is ignored, with a wiring issue.
+- **Groups of content-types:** the group of any content-type may also state `always_on`, `description`, `body`, and `body_amended`. A group that the engine's own profile lacks is usable when a module that the profiles name handles a content-type of its name, whether or not that module loads. It takes any name, for a whole number or an object of them, so that the module's validator can have limits of its own. Any other group is ignored, with a wiring issue.
 - **A wrong kind:** the value is ignored, with a wiring issue, so the value beneath it holds.
 - **Out of range:** the engine's own value applies, with a wiring issue. `general.hard_cap` is at least 1 and at most the engine's own. A number that is divided or counted by is at least 1: `general.chars_per_token`, `token_step`, and those of `script_output` and `audits`. `general.cut_percent` and `workers.headroom_percent` are percentages.
-- **0 is no limit,** wherever a size or a count is compared with the limit.
+- **0 is no limit,** wherever a size or a count is compared with the limit. A limit that ends in `_amended` is the exception: at 0, the limit on the own text holds for the whole (*Amended texts*, below).
 
 `engine.py load-order --profile <folder>` prints every limit in effect with the file that sets it.
 
 ### The hard cap
 
-`general.hard_cap` is the most characters that any body, and the whole always-on text of a file, may have. Agents keep only the start of a longer text, for example after a compaction, so the rest is lost to them. A profile may lower it, and never raise it or turn it off. A limit on a body, a description, or always-on text that is set above it is held to it, with a wiring issue.
+`general.hard_cap` is the most characters that any body, and the whole always-on text of a file, may have. Agents keep only the start of a longer text, for example after a compaction, so the rest is lost to them. A profile may lower it, and never raise it or turn it off. Any limit on a body, its amended one too, on a description, or on always-on text that is set above it is held to it, with a wiring issue.
 
 ### What each limit limits
 
@@ -127,23 +127,30 @@ A soft cap only warns (`principles.md`). Sizes are in characters unless the row 
 |---|---|---|
 | `general` | `always_on_total` | Soft cap on the whole always-on text of one file |
 | `general` | `body` | Soft cap on one body that a session loads, where its content-type states none |
+| `general` | `body_amended` | Soft cap on such a body with what amendments added to it (*Amended texts*, below) |
 | `general` | `description` | Soft cap on one description that a session loads, where its content-type states none |
 | `general` | `hard_cap` | The hard cap (above) |
 | `general` | `cut_percent` | How far below a cap the warning of a text over it says to cut, as a percentage |
 | `general` | `chars_per_token` | How many characters count as one token where tokens are estimated |
 | `general` | `exempt_skills` | The skills, by name, whose bodies no soft cap judges. The hard cap still holds |
-| Any content-type | `always_on`, `description`, `body` | Soft caps on one piece of its always-on text, and on one of its descriptions and bodies. The last two replace the general ones |
+| Any content-type | `always_on`, `description`, `body`, `body_amended` | Soft caps on one piece of its always-on text, and on one of its descriptions and bodies. `description` and `body` replace the general ones, and `body_amended` replaces the general one. A group that states `body` takes no general `body_amended` |
+| `always_on` | `always_on` | One piece of the always-on text whose module states no content-type, such as those of the stock modules |
 | `activities` | `load_when` | The text `load_when` of an activity |
 | `activities` | `rule.entry`, `gotcha.entry` | All the text of one rule or gotcha, its name aside |
 | `activities` | `rule.statement`, `rule.why` | The statement and the reason of a rule |
 | `activities` | `rule.parts`, `rule.part` | The number of parts of a rule, and the text of one part |
 | `activities` | `gotcha.trap`, `gotcha.cause`, `gotcha.do` | The three texts of a gotcha |
 | `activities` | `example`, `example_lines`, under `rule` and `gotcha` | One `prefer` or `avoid`: its characters and its lines |
+| `flows` | `main`, `step` | The main text of a flow, and one of its steps |
+| `flows` | `main_amended`, `step_amended` | The same with what amendments added |
+| `flows` | `start`, `end` | The text that a flow opens with, and the one it closes with |
 | `glossary` | `meaning` | The meaning of one term |
+| `glossary` | `total` | All the terms that the main session gets, and all that a worker gets |
 | `amendments` | `part` | One section of an amendment |
 | `request-reminders` | `text` | The text of one reminder |
 | `request-reminders` | `reminders` | The number of reminders that the main session gets |
 | `session_report` | `part` | One part of the orientation report. A longer one is cut |
+| `session_report` | `total` | The whole orientation report. A longer one says so, and is not cut |
 | `script_output` | `mention_lines`, `mention_line_chars` | The mentions that the search for mentions of a name lists, in lines, and the characters of each line |
 | `script_output` | `wrap_lines` | The lines of each list that the skill `wrap` is shown |
 | `script_output` | `usage_rows` | The rows of a table of the usage report |
@@ -155,10 +162,19 @@ A soft cap only warns (`principles.md`). Sizes are in characters unless the row 
 | `audits` | `whole_function` | The longest function that a pack shows whole |
 | `audits` | `option_readers`, `option_tests` | The numbers of readers and of tests of an option whose code a pack shows |
 | `audits` | `option_document_lines` | The number of document lines that a pack shows for an option or a feature |
+| `workers` | `definition` | The text that a worker gets as its definition. It counts toward no `always_on_total` |
 | `workers` | `headroom_percent` | How far before the soft token limit and the turn limit the engine acts, as a percentage |
 | `workers` | `tiers.<tier>.soft_tokens` | The context tokens of a worker at which it is told to report soon. It is never blocked |
 | `workers` | `tiers.<tier>.token_step` | The further tokens after which it is told again |
 | `workers` | `tiers.<tier>.turns` | The model calls after which a worker's tool calls are blocked |
+
+### Amended texts
+
+What amendments add to a text does not count toward its author's limit. So a body has two soft caps: `body` holds for its own text, and `body_amended` for the whole. The limits `main` and `step` of the flows work the same way. A limit with no `_amended` beside it holds for the whole text, so amendments get no room of their own there. When `_amended` is the lower of the two, the other holds for the whole as well.
+
+### Raising a limit
+
+Leave the engine's own values as they are for a module that several profiles share, so that it fits each of them. Raise a limit in a profile only where the profile's own content adds to a shared text: the whole always-on text, an activity that several modules add to, the glossary, the orientation report, and the definition of a worker. Profiles that are used side by side stay easiest to compare when they raise the same limits to the same values.
 
 ## Envs
 

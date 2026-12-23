@@ -338,7 +338,7 @@ class WorkersWiringTest(unittest.TestCase):
 
 
 class DefinitionLoadsTest(unittest.TestCase):
-    def test_each_definition_states_its_body_as_one_load_of_always_on_text(self) -> None:
+    def test_each_definition_states_its_body_as_one_load_of_a_definition(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(os.path.realpath(temporary.name))
@@ -368,6 +368,7 @@ class DefinitionLoadsTest(unittest.TestCase):
         for path, lead in leads.items():
             with self.subTest(path=path):
                 self.assertEqual((loads[path].part, loads[path].size), (PART_ALWAYS_ON, len(f"{lead}\n\n{NOTES_TEXT}")))
+                self.assertEqual((loads[path].content_type, loads[path].kind), (DEFINITIONS.DEFINITION_CONTENT_TYPE, DEFINITIONS.DEFINITION_KIND))
 
 
 class TierNamesTest(unittest.TestCase):

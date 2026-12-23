@@ -116,8 +116,10 @@ class EntryContextTest(unittest.TestCase):
     def test_a_nested_limit_is_named_in_full_and_a_stated_body_replaces_the_general_one(self) -> None:
         limits = {"activities": {"rule": {"entry": 5}}, "general": {"body": 6, "hard_cap": 7}}
         self.assertEqual([row[:2] for row in CONTEXT.limit_rows(limits, "activities")], [("activities.rule.entry", 5), ("general.body", 6), ("general.hard_cap", 7)])
-        limits = {"notes": {"body": 3}, "general": {"body": 6, "hard_cap": 7}}
+        limits = {"notes": {"body": 3}, "general": {"body": 6, "body_amended": 8, "hard_cap": 7}}
         self.assertEqual([row[:2] for row in CONTEXT.limit_rows(limits, "notes")], [("notes.body", 3), ("general.hard_cap", 7)])
+        limits["notes"] = {"body_amended": 9}
+        self.assertEqual([row[:2] for row in CONTEXT.limit_rows(limits, "notes")], [("notes.body_amended", 9), ("general.body", 6), ("general.hard_cap", 7)])
 
     def test_the_entries_that_hold_every_word_of_the_keyword_show_whether_each_is_in_effect(self) -> None:
         self.assertEqual(self.section(self.run_script(CONTENT_TYPE, "dough")[1], "Entries that hold"), [f"- Proofing: module {self.handler_text}, in effect"])

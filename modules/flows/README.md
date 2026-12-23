@@ -23,4 +23,11 @@ A flow is a way of working, such as preparing a seed swap day, that a session wo
 
 The module's limits are the group `flows` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
 
+- `flows.main`: a flow's own text, in the skill `flow-<flow>`. `flows.main_amended`: that text with its amendments.
+- `flows.step`: the text of one skill of a flow. `flows.step_amended`: that text with its amendments.
+- `flows.start`: a flow's `start.md`, with its amendments.
+- `flows.end`: a flow's `end.md`, with its amendments.
+
+Every other background document falls under `general.body`.
+
 `docs/` holds one document per concept.

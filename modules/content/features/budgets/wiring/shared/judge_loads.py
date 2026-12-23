@@ -35,10 +35,10 @@ def judge_loads(context) -> None:
     general = context.limits[GENERAL_LIMITS]
     hard_cap, cut_percent = general[HARD_CAP_LIMIT], cut_percent_in(general)
     chars_per_token = read_limits(context, GENERAL_LIMITS, {CHARS_PER_TOKEN_LIMIT: ONE_OR_MORE})[CHARS_PER_TOKEN_LIMIT]
-    lowered, problems = limits.lower_to_hard_cap(context.limits, hard_cap)
+    loads = context.measured_loads or ()
+    lowered, problems = limits.lower_to_hard_cap(context.limits, hard_cap, loads)
     for problem in problems:
         add_issue(context, problem)
-    loads = context.measured_loads or ()
     modules = {module.key: module for module in context.modules}
     judged = [_with_module_fields(limits.judge_load(load, lowered, hard_cap), modules.get(load.module)) for load in loads]
     totals = limits.judge_always_on_totals(loads, lowered, hard_cap)

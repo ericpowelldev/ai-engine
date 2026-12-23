@@ -16,6 +16,7 @@ from baseline.features.wired_folder.log import WiringLog, fingerprint, log_text,
 from baseline.features.wired_folder.mark import add_mark, has_mark
 from baseline.features.wired_folder.target import resolve_target
 from lib.files.files import differs_from_disk, remove_empty_parents, write_whole
+from lib.options.number_checks import is_count
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -30,7 +31,7 @@ class Change:
 
 @dataclass(frozen=True)
 class Load:
-    """One load of the agent in a write: its content-type, its part, the module that brought its text (empty for the writing module), the text or the size that is measured (neither for the whole written text), and the name of the item it measures (a skill's name, or the content-type of a piece of the always-on text), empty when it states none."""
+    """One load of the agent in a write: its content-type, its part, the module that brought its text (empty for the writing module), the text or the size that is measured (neither for the whole written text), and the name of the item it measures (a skill's name, or the content-type of a piece of the always-on text), empty when it states none, the kind that its content-type chose for its body or always-on text, empty when it states none, and how many characters the amendments added to its text."""
 
     content_type: str
     part: str
@@ -38,6 +39,8 @@ class Load:
     text: Optional[str] = None
     size: Optional[int] = None
     name: str = ""
+    kind: str = ""
+    added_chars: int = 0
 
 
 # The loads that a write states: none, one, or several.
@@ -46,7 +49,7 @@ StatedLoads = Union[Load, Sequence[Load], None]
 
 @dataclass(frozen=True)
 class MeasuredLoad:
-    """One measured load: the file it is written in, the module that brought it, its content-type, its part, its size in characters, and the name of the item it measures, empty when its write states none."""
+    """One measured load: the file it is written in, the module that brought it, its content-type, its part, its size in characters, the name of the item it measures and its kind, each empty when its write states none, and how many characters of its text the amendments added."""
 
     path: str
     module: str
@@ -54,6 +57,8 @@ class MeasuredLoad:
     part: str
     size: int
     name: str = ""
+    kind: str = ""
+    added_chars: int = 0
 
 
 @dataclass(frozen=True)
@@ -134,8 +139,10 @@ def _load_problem(load: object) -> Optional[str]:
         return f"{load.part!r} is not a part of a load"
     if load.text is not None and load.size is not None:
         return "a load states its text or its size, not both"
-    if load.size is not None and (isinstance(load.size, bool) or not isinstance(load.size, int) or load.size < 0):
+    if load.size is not None and not is_count(load.size):
         return f"{load.size!r} is not the size of a load"
+    if not is_count(load.added_chars):
+        return f"{load.added_chars!r} is not a number of added characters"
     return None
 
 
@@ -221,7 +228,7 @@ class Writer:
     def measured_loads(self) -> List[MeasuredLoad]:
         """List one entry per load of the kept writes, in path order and then in the order each write states them, each counted to the module that brought it."""
         return [
-            MeasuredLoad(relative, load.module or pending.module, load.content_type, load.part, measured_size(load, pending.text), load.name)
+            MeasuredLoad(relative, load.module or pending.module, load.content_type, load.part, measured_size(load, pending.text), load.name, load.kind, load.added_chars)
             for relative, pending in sorted(self._pending.items())
             for load in pending.loads
         ]

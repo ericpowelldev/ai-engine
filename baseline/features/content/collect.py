@@ -15,7 +15,7 @@ from baseline.features.issues.issues import Issues
 from lib.documents.routing import FILETYPES_KEY
 from lib.forms.always_on_text import ALWAYS_ON_TEXT, always_on_text_problem
 from lib.forms.handed import FOLDER_FIELD, MODULE_FOLDER_FIELD
-from lib.forms.skill import BRAND_KEYS_FIELD, CONTENT_TYPE_FIELD, DEFAULT_CONTENT_TYPE, INPUT_FIELD, SKILL, TEXT_NAME_FIELD, TRIGGERED_BY_ANY, TRIGGERED_BY_FIELD, skill_problem
+from lib.forms.skill import BRAND_KEYS_FIELD, CONTENT_TYPE_FIELD, DEFAULT_CONTENT_TYPE, INPUT_FIELD, KIND_FIELD, SKILL, TEXT_NAME_FIELD, TRIGGERED_BY_ANY, TRIGGERED_BY_FIELD, skill_problem
 from lib.names.names import is_valid_path_name, path_key
 
 # TYPES ---------------------------------------------------------------- #
@@ -36,7 +36,7 @@ class AlwaysOnPiece:
 
 @dataclass(frozen=True)
 class Skill:
-    """One skill, a text that an agent loads by its name: the module key of the module that brings it, its content-type, who starts it, its input or None, the file patterns that its work is recognized by, its groups of keys per brand, each read only by that brand's wiring, the name its content steps know its texts by or None for its own, and the absolute folder of its item or None."""
+    """One skill, a text that an agent loads by its name: the module key of the module that brings it, its content-type, who starts it, its input or None, the file patterns that its work is recognized by, its groups of keys per brand, each read only by that brand's wiring, the name its content steps know its texts by or None for its own, the absolute folder of its item or None, the kind of its body that its content-type chose, empty when it states none, and how many characters the amendments added to its text."""
 
     name: str
     module: str
@@ -49,17 +49,20 @@ class Skill:
     brand_keys: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     text_name: Optional[str] = None
     folder: Optional[str] = None
+    kind: str = ""
+    added_chars: int = 0
 
 
 @dataclass(frozen=True)
 class SessionTexts:
-    """What the write phase receives, each text after the content steps: the skills by name, the pieces of the always-on text in its order, and the routed content by content-type. The skills and the content that a later module replaced come as they were before the steps, for a connector that lists every definition of a name."""
+    """What the write phase receives, each text after the content steps: the skills by name, the pieces of the always-on text in its order, the routed content by content-type, and how many characters the amendments added to each text that they changed, by the name that the content steps know it by. The skills and the content that a later module replaced come as they were before the steps, for a connector that lists every definition of a name."""
 
     skills: Mapping[str, Skill]
     always_on_pieces: Tuple[AlwaysOnPiece, ...]
     content: Mapping[str, Tuple[Entry, ...]]
     replaced_skills: Tuple[Skill, ...] = ()
     replaced_content: Mapping[str, Tuple[Entry, ...]] = field(default_factory=lambda: MappingProxyType({}))
+    added_chars: Mapping[str, int] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def always_on(self) -> str:
@@ -97,6 +100,7 @@ def _skill_of(value: dict, module: str) -> Skill:
         brand_keys=copy.deepcopy(value.get(BRAND_KEYS_FIELD, {})),
         text_name=value.get(TEXT_NAME_FIELD),
         folder=value.get(FOLDER_FIELD),
+        kind=value.get(KIND_FIELD, ""),
     )
 
 
@@ -200,6 +204,11 @@ def prepare_skill(skill: Skill, run: StepRun) -> Skill:
 def with_entry_texts(skill: Skill, entry: Entry) -> Skill:
     """Give the skill of an entry with the texts of that entry, the content steps already run on them."""
     return replace(skill, description=_text_of(entry, "description"), body=_text_of(entry, "body"))
+
+
+def with_added_chars(skill: Skill, added_chars: Mapping[str, int]) -> Skill:
+    """Give a skill with how many characters the amendments added to its text, from the numbers by text name."""
+    return replace(skill, added_chars=added_chars.get(_text_name_of(skill), 0))
 
 
 def prepare_always_on(piece: AlwaysOnPiece, run: StepRun) -> AlwaysOnPiece:

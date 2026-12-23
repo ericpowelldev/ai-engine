@@ -45,7 +45,10 @@ Of the feature `limits`:
 
 - `limits.guard`: whether the guard is on, true or false.
 
-The headroom and the limits of each tier are the group `workers` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
+The group `workers` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*) has:
+
+- `workers.definition`: the body of one worker's or explorer's definition.
+- `workers.headroom_percent` and `workers.tiers`: the headroom and the limits of each tier (`docs/limits.md`).
 
 Of the feature `hang_check`:
 

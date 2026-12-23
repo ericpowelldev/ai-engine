@@ -8,7 +8,7 @@ from pathlib import Path
 
 from lib.documents.routing import FILETYPES_KEY, WIRING_KEY
 from lib.documents.skill_item import handed_skill, read_skill
-from lib.forms.skill import INPUT_FIELD, TEXT_NAME_FIELD, TRIGGERED_BY_ANY, TRIGGERED_BY_FIELD
+from lib.forms.skill import INPUT_FIELD, KIND_FIELD, TEXT_NAME_FIELD, TRIGGERED_BY_ANY, TRIGGERED_BY_FIELD
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -22,6 +22,10 @@ class HandedSkillTest(unittest.TestCase):
         named = handed_skill("swap-set", FIELDS, "/shop", "/shop/set", text_name="swap--set")
         self.assertEqual((named["name"], named[TEXT_NAME_FIELD]), ("swap-set", "swap--set"))
         self.assertNotIn(TEXT_NAME_FIELD, handed_skill("swap-set", FIELDS, "/shop", "/shop/set"))
+
+    def test_a_kind_is_handed_only_when_given(self) -> None:
+        self.assertEqual(handed_skill("swap-set", FIELDS, "/shop", "/shop/set", kind="step")[KIND_FIELD], "step")
+        self.assertNotIn(KIND_FIELD, handed_skill("swap-set", FIELDS, "/shop", "/shop/set"))
 
 
 class ReadSkillTest(unittest.TestCase):

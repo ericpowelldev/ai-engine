@@ -77,6 +77,8 @@ When the entries of one activity come from several modules, the activity's `load
 
 A document that cannot be read, or is not an object with a list under `terms`, is one wiring issue. A term with a missing field, a field of the wrong form, or a term used twice in one document is a wiring issue, and only that term is left out. A meaning over the soft cap `glossary.meaning` is a wiring issue, and the term stays.
 
+The soft cap `glossary.total` limits the text of all the terms handed to one agent role: the main session's and the workers' are each measured as a whole. A text over it is a wiring issue, and every term stays. When both roles are handed the same text, the two give one issue.
+
 ## Instructions
 
 ### A document

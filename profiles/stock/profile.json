@@ -32,36 +32,43 @@
   ],
   "limits": {
     "general": {
-      "always_on_total": 6000,
-      "body": 12000,
-      "description": 320,
-      "hard_cap": 20000,
+      "always_on_total": 8192,
+      "body": 10240,
+      "body_amended": 12288,
+      "description": 256,
+      "hard_cap": 12800,
       "cut_percent": 10,
-      "chars_per_token": 4,
-      "exempt_skills": ["audit-module", "entry", "retro", "study"]
+      "chars_per_token": 3,
+      "exempt_skills": ["audit-engine", "audit-module", "entry", "retro", "study"]
     },
     "activities": {
+      "body": 8192,
       "load_when": 0,
-      "rule": { "entry": 800, "statement": 0, "why": 0, "parts": 0, "part": 0, "example": 0, "example_lines": 0 },
-      "gotcha": { "entry": 800, "trap": 0, "cause": 0, "do": 0, "example": 0, "example_lines": 0 }
+      "rule": { "entry": 512, "statement": 0, "why": 0, "parts": 0, "part": 0, "example": 0, "example_lines": 0 },
+      "gotcha": { "entry": 512, "trap": 0, "cause": 0, "do": 0, "example": 0, "example_lines": 0 }
     },
-    "amendments": { "part": 0 },
+    "always_on": { "always_on": 512 },
+    "amendments": { "part": 1024 },
     "audits": {
       "pack": 48000, "mark": 12000, "shown_piece": 6000, "shown_problems": 5, "whole_function": 500,
       "option_readers": 12, "option_tests": 5, "option_document_lines": 6
     },
-    "flows": {},
-    "glossary": { "meaning": 250 },
-    "instructions": { "always_on": 0 },
+    "flows": {
+      "main": 4096, "main_amended": 5120, "step": 6144, "step_amended": 7168,
+      "start": 1280, "end": 1280
+    },
+    "glossary": { "meaning": 256, "total": 2048 },
+    "instructions": { "always_on": 1024 },
     "request-reminders": { "text": 128, "reminders": 4 },
     "script_output": {
       "mention_lines": 60, "mention_line_chars": 160,
       "usage_rows": 10, "usage_workers": 3, "usage_tools": 6, "usage_rereads": 5,
       "wrap_lines": 100
     },
-    "session_report": { "part": 2400 },
+    "session_report": { "part": 2560, "total": 4096 },
     "skills": {},
     "workers": {
+      "definition": 2048,
       "headroom_percent": 10,
       "tiers": {
         "xs": { "soft_tokens": 90000, "token_step": 10000, "turns": 40 },

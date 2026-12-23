@@ -16,7 +16,7 @@ from lib.forms.skill import DEFAULT_CONTENT_TYPE as CONTENT_TYPE, SKILL
 
 def document_load(entry, copy: DocumentCopy) -> Load:
     """Give the load of a background document of the skills, a body counted to the module of its skill."""
-    return Load(CONTENT_TYPE, PART_BODY, entry.module, text=copy.text.strip())
+    return Load(CONTENT_TYPE, PART_BODY, entry.module, text=copy.text.strip(), added_chars=copy.added_chars)
 
 
 # CORE - CONNECTORS ---------------------------------------------------------------- #

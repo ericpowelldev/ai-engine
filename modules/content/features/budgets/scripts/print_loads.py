@@ -1,12 +1,12 @@
-"""print_loads.py: print each load of a wired folder with its size, its estimated tokens, and each of its caps with what is left below it, then each file's always-on total, then the warning of each one over a cap.
+"""print_loads.py: print each load of a wired folder with its size, its estimated tokens, and each of its caps with what is left below it, then each file's always-on total, then the warning of each one over a cap. A body that amendments added to has a soft cap on its own text and one on the whole.
 
-With `--path` and `--after` it prints what a change to a wired file would give: each cap that the change counts toward, the size after it, and what is left below the cap, then the warning of each cap that it is over, which names the size to cut to. `--after` is a file with the new text, and `--before` a file with the text that it replaces, left out for added text. Both files hold only the text that the agent gets.
+With `--path` and `--after` it prints what a change to a wired file would give: each cap that the change counts toward, the size after it, and what is left below the cap, then the warning of each cap that it is over, which names the size to cut to. `--after` is a file with the new text, and `--before` a file with the text that it replaces, left out for added text. Both files hold only the text that the agent gets. With `--amendment` the change is to an amendment, so it counts toward the whole and the added characters, and not toward the own size.
 
 The loads come from the loads file that the wiring wrote in the wired folder for the entry the script was started under, and nothing is changed. The wired folder is the session's.
 With `--check` the exit code is 1 when a size is over a cap. A missing or unreadable loads file, a wrong argument, or a path with no load exits 2.
 
 Usage: engine.py run <module path> loads [--check]
-       engine.py run <module path> loads --path <wired file> --after <file> [--before <file>] [--check]
+       engine.py run <module path> loads --path <wired file> --after <file> [--before <file>] [--amendment] [--check]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -28,7 +28,7 @@ from lib.documents.documents import read_document
 from lib.options.caps import cut_percent_in
 
 from ..loads_file import LOADS_FILE_NAME, read_loads
-from ..wiring.shared.limits import is_over_a_cap, over_text, total_over_text
+from ..wiring.shared.limits import is_over_a_cap, over_text, own_size, total_over_text
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -47,17 +47,20 @@ DESCRIPTION_KEY = "description"
 
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
-    """Read the switch `--check`, and the wired file and the text files of a change."""
+    """Read the switches `--check` and `--amendment`, and the wired file and the text files of a change."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Print the loads of a wired folder, or what a change to one of its files would give.")
     parser.add_argument("--check", action="store_true", help="exit 1 when a size is over a cap")
     parser.add_argument("--path", help="the wired file that changes")
     parser.add_argument("--after", help="a file with the new text")
     parser.add_argument("--before", help="a file with the text that is replaced, left out for added text")
+    parser.add_argument("--amendment", action="store_true", help="the change is to an amendment")
     arguments = parser.parse_args(list(argv))
     if (arguments.path is None) != (arguments.after is None):
         parser.error("--path and --after go together")
     if arguments.before is not None and arguments.path is None:
         parser.error("--before needs --path and --after")
+    if arguments.amendment and arguments.path is None:
+        parser.error("--amendment needs --path and --after")
     return arguments
 
 
@@ -73,15 +76,19 @@ def cap_text(size: int, name: str, cap: int) -> str:
 
 def caps_text(judged: Mapping) -> str:
     """Write each cap of a judged load or total. A size over the hard cap has that cap alone."""
-    size = judged["chars"]
+    size, own = judged["chars"], own_size(judged)
     soft, hard = judged["limit"], judged["hard_limit"]
+    whole = judged["amended_limit"]
+    added = size - own
     if hard is not None and size > hard:
         return cap_text(size, "hard cap", hard)
     found = []
     if judged.get("exempt"):
         found.append("exempt from the soft cap")
     elif soft is not None:
-        found.append(cap_text(size, "soft cap", soft))
+        found.append(cap_text(own, "soft cap", soft))
+        if added or whole != soft:
+            found.append(cap_text(size, "amended cap", whole))
     if hard is not None:
         found.append(cap_text(size, "hard cap", hard))
     return ", ".join(found) or "no cap of its own"
@@ -93,14 +100,21 @@ def load_module_text(load: Mapping) -> str:
 
 
 def load_label(load: Mapping) -> str:
-    """Name one load by its part, content-type, module, and file."""
-    return f"{load['part']} of {load['content_type']} (module {load_module_text(load)}, {load['path']})"
+    """Name one load by its part, its kind where it has one, its content-type, module, and file."""
+    part = f"{load['part']} ({load['kind']})" if load["kind"] else load["part"]
+    return f"{part} of {load['content_type']} (module {load_module_text(load)}, {load['path']})"
+
+
+def added_text(judged: Mapping) -> str:
+    """Write how many characters of a judged load amendments added, or nothing when none count apart."""
+    added = judged["chars"] - own_size(judged)
+    return f" ({added} added by amendments)" if added else ""
 
 
 def load_line(load: Mapping, chars_per_token: int) -> str:
     """Write one load: its name, size, estimated tokens, and caps, and whether it is over."""
     flag = " OVER" if load["over"] else ""
-    return f"{load_label(load)}: {load['chars']} characters, about {estimated_tokens(load['chars'], chars_per_token)} tokens, {caps_text(load)}{flag}"
+    return f"{load_label(load)}: {load['chars']} characters{added_text(load)}, about {estimated_tokens(load['chars'], chars_per_token)} tokens, {caps_text(load)}{flag}"
 
 
 def total_line(total: Mapping, chars_per_token: int) -> str:
@@ -167,13 +181,15 @@ def counted_loads(loads: Sequence[Mapping], wired_file: Path, before: str) -> Li
     return found
 
 
-def changed(judged: Mapping, delta: int) -> Mapping:
-    """Give a judged load or total with its size after a change, and whether it is then over a cap."""
+def changed(judged: Mapping, delta: int, amendment: bool) -> Mapping:
+    """Give a judged load or total with its size after a change, and whether it is then over a cap. A change to an amendment counts toward the added characters too, which never go below 0."""
     after = {**judged, "chars": judged["chars"] + delta}
+    if amendment:
+        after["added_chars"] = max(0, judged.get("added_chars", 0) + delta)
     return {**after, "over": is_over_a_cap(after)}
 
 
-def change_report(data: Mapping, path: str, wired_folder: Path, before_file: Optional[str], after_file: str) -> Tuple[List[str], bool]:
+def change_report(data: Mapping, path: str, wired_folder: Path, before_file: Optional[str], after_file: str, amendment: bool) -> Tuple[List[str], bool]:
     """Give the lines of what a change to a wired file would give, and whether a size is then over a cap."""
     relative = wired_relative(path, wired_folder)
     loads = [load for load in data["loads"] if load["path"] == relative]
@@ -184,20 +200,20 @@ def change_report(data: Mapping, path: str, wired_folder: Path, before_file: Opt
         raise ChangeError("the file of --before is empty: leave --before out for added text")
     delta = len(read_text(after_file, "--after")) - len(before)
     counted = counted_loads(loads, wired_folder / relative, before)
-    pieces = [load for load in counted if load["part"] == PART_ALWAYS_ON]
-    in_several = len(pieces) > 1 or len({load["part"] for load in counted}) > 1
+    pieces = [load for load in counted if load["part"] == PART_ALWAYS_ON and not load["by_itself"]]
+    in_several = sum(load["part"] == PART_ALWAYS_ON for load in counted) > 1 or len({load["part"] for load in counted}) > 1
     lines, judged = [], []
     cut_percent = cut_percent_in(data)
     for load in counted:
-        after = changed(load, delta)
+        after = changed(load, delta, amendment)
         if after["limit"] is None and after["hard_limit"] is None:
             continue
         note = " (counts only if the change is in this piece)" if in_several else ""
-        lines.append(f"{load_label(load)}: {load['chars']} -> {after['chars']} characters, {caps_text(after)}{note}")
+        lines.append(f"{load_label(load)}: {load['chars']} -> {after['chars']} characters{added_text(after)}, {caps_text(after)}{note}")
         judged.append((after, over_text(after, load_module_text(load), cut_percent)))
     for total in data["always_on_totals"]:
         if pieces and total["path"] == relative:
-            after = changed(total, delta)
+            after = changed(total, delta, amendment)
             lines.append(f"always-on text in {relative}: {total['chars']} -> {after['chars']} characters, {caps_text(after)}")
             judged.append((after, total_over_text(after, cut_percent)))
     lines += [f"after the change, {warning}" for _, warning in judged if warning]
@@ -224,7 +240,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
         lines, over = report_lines(data), has_over([*data["loads"], *data["always_on_totals"]])
     else:
         try:
-            lines, over = change_report(data, arguments.path, Path(environ[WIRED_FOLDER_VARIABLE]), arguments.before, arguments.after)
+            lines, over = change_report(data, arguments.path, Path(environ[WIRED_FOLDER_VARIABLE]), arguments.before, arguments.after, arguments.amendment)
         except ChangeError as error:
             say(SCRIPT_NAME, str(error))
             return USAGE_EXIT_CODE

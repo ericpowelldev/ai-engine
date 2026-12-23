@@ -1,5 +1,5 @@
 ---
-description: Audit one module with scripted audits, readers who each judge one pack of evidence, a second reader who checks the breaks they state, and a gate that holds the report back until the reading is proven, then draft a cut for each piece of it that is over a cap.
+description: Audit a module with scripted audits, readers who each judge one pack of evidence, a second reader who checks their findings, and a gate that holds the report until the reading is proven. Then draft cuts for what is over a cap.
 triggered_by: architect
 input: the module to audit, as its folder
 feature: module_audit
@@ -15,7 +15,7 @@ Audit the one module that the architect names against the engine. In what follow
 
 The audit ended with its report. These cuts are separate work, and each is an offer: nothing is cut before the architect approves its wording.
 
-1. **Choose the warnings.** Take each line of `wire-copy` that says that a piece of the target is over a soft cap or the hard cap. When there is none, stop here. The report alone covers a warning about the whole always-on text of a file or about another module: draft no cut for either.
+1. **Choose the warnings.** Take each line of `wire-copy` that says that a piece of the target is over a soft cap or the hard cap. When there is none, stop here. The report alone covers a warning about the whole always-on text of a file, about another module, or about the characters that amendments added, unless the target brings the amendment: draft no cut for any of them.
 2. **Draft one cut for each piece.** Read the piece in full in the target, with the `background` of its `metadata` when it has one. Bring it to the size to cut to that the warning names, counted as the warning counts it: the size that the warning gives, less what the cut removes. Cut repetition and spare words first. Accuracy comes before size, so a cut never drops something that the content needs to say. When the size cannot be reached without such a loss, draft a split, or a move of the detail to a place that loads when the work needs it.
 3. **Show each draft** with its file, the text now and the new text, the size before and after, and what it loses. When the target is inside the engine's root, say that an update of the engine replaces it. Then wait: the architect approves or refuses each draft. When the architect asks for a change, make it, and show the draft again.
 4. **Write only the approved drafts,** unchanged, and set `date_modified` to today in the `metadata` of each changed piece that has one.

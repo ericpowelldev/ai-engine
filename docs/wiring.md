@@ -69,6 +69,7 @@ In the write phase, `texts` has them after the content steps. A brand's wiring w
 | `skills` | The skills by name |
 | `always_on`, `always_on_pieces` | The always-on text joined, and its pieces in order, each with its module and its content-type |
 | `content` | The routed content by content-type |
+| `added_chars` | The characters that amendments added to each text that they changed, by text name, read-only |
 | `replaced_skills`, `replaced_content` | What later modules replaced, as it was before the steps, so that a connector can list every definition of a name |
 
 ## Handed forms
@@ -173,6 +174,8 @@ A load is a text that the agent carries. A write states each load in its file as
 | `module` | Optional: the module key of the module that brought the text. Without it, the writing module |
 | `text` or `size` | Optional, one or neither: the text to measure, or the size in characters. With neither, the whole file is measured. A write with several loads states one for each |
 | `name` | Optional: the name of the item it measures, such as a skill's name, or the content-type of a piece of the always-on text |
+| `kind` | Optional: a word that the content-type chose for a body or an always-on text, by which a measure connector may judge it |
+| `added_chars` | Optional: how many characters of the text amendments added |
 
 A wrong load raises an error in the connector.
 

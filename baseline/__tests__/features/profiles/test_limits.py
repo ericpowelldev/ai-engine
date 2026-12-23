@@ -112,8 +112,8 @@ class NamesTest(LimitsTestCase):
         self.assertEqual(resolved.limits, own_limits)
         self.assert_issues("limits.general.title", "limits.notes.title", "limits.notes.entry.title", "limits.oven.body", "limits.attic")
 
-    def test_a_content_type_may_always_limit_its_body_its_description_and_its_always_on_pieces(self) -> None:
-        parts = {"body": 1, "description": 2, "always_on": 3}
+    def test_a_content_type_may_always_limit_its_body_whole_or_apart_its_description_and_its_always_on_pieces(self) -> None:
+        parts = {"body": 1, "body_amended": 4, "description": 2, "always_on": 3}
         resolved = self.limited({"notes": parts, "recipes": parts})
         self.assertEqual((resolved.limits["notes"], resolved.limits["recipes"]), ({**own_limits["notes"], **parts}, parts))
         self.assert_issues()

@@ -55,8 +55,8 @@ def read_skill(folder: Path) -> Tuple[Optional[dict], List[str]]:
     return fields, [*(f"{README_FILE}: {text}" for text in found), *problems]
 
 
-def handed_skill(name: str, fields: Mapping, module_folder: str, folder: str, content_type: str = DEFAULT_CONTENT_TYPE, text_name: Optional[str] = None) -> dict:
-    """Build the handed skill of a skill's fields, as brought by the module in a folder, from the skill's own folder. A text name is what the content steps know its texts by, when it differs from the name."""
+def handed_skill(name: str, fields: Mapping, module_folder: str, folder: str, content_type: str = DEFAULT_CONTENT_TYPE, text_name: Optional[str] = None, kind: Optional[str] = None) -> dict:
+    """Build the handed skill of a skill's fields, as brought by the module in a folder, from the skill's own folder. A text name is what the content steps know its texts by, when it differs from the name, and a kind is the word that its content-type chose for its body."""
     return build_skill(
         name,
         fields["description"],
@@ -69,4 +69,5 @@ def handed_skill(name: str, fields: Mapping, module_folder: str, folder: str, co
         content_type=content_type,
         module_folder=module_folder,
         folder=folder,
+        kind=kind,
     )

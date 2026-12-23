@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import List, Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, amendment_added_text, files_under, stock_brand, wire_temporary_profile, wired_skill_text
+from baseline.features.content.entry import Entry
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import read_places
 from baseline.features.wired_folder.writer import PART_BODY
@@ -40,6 +41,7 @@ WIRING_FOLDER = MODULE_FOLDER / "features" / "flows" / "wiring" / "shared"
 FLOW_SKILLS = import_module_file(WIRING_FOLDER / "flow_skills.py")
 FLOW_FILES = import_module_file(WIRING_FOLDER / "flow_files.py")
 FLOW_PARTS = import_module_file(WIRING_FOLDER / "flow_parts.py")
+VALIDATE = import_module_file(MODULE_FOLDER / "features" / "flows" / "validate.py")
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -55,8 +57,39 @@ def documents_of(result: WireProfileResult) -> str:
 class DocumentLoadTest(unittest.TestCase):
     def test_every_document_of_a_flow_is_measured_as_a_body_of_its_module(self) -> None:
         for name in ("start", "end", "pricing-notes"):
-            load = FLOW_FILES.document_load(SimpleNamespace(module="bakery"), DocumentCopy(f"{name}.md", f"{name}.md", "\n Text of a document. \n"))
+            load = FLOW_FILES.document_load(SimpleNamespace(module="bakery", folder="order"), DocumentCopy(f"{name}.md", f"{name}.md", "\n Text of a document. \n"))
             self.assertEqual((load.part, load.module, load.text), (PART_BODY, "bakery", "Text of a document."))
+
+    def test_only_the_start_and_end_documents_of_the_flow_itself_state_a_kind(self) -> None:
+        entry = SimpleNamespace(module="bakery", folder="order")
+        step = os.path.join(entry.folder, "skills", "take")
+        cases = ((entry.folder, "start", FLOW_SKILLS.START_KIND), (entry.folder, "end", FLOW_SKILLS.END_KIND), (entry.folder, "pricing-notes", ""), (step, "start", ""), (step, "slip", ""))
+        for folder, name, kind in cases:
+            with self.subTest(folder=folder, name=name):
+                source = os.path.join(folder, f"{name}.md")
+                self.assertEqual(FLOW_FILES.document_load(entry, DocumentCopy(source, source, "Text.")).kind, kind)
+
+    def test_the_load_of_an_amended_start_text_carries_its_added_characters(self) -> None:
+        entry = SimpleNamespace(module="bakery", folder="order")
+        source = os.path.join(entry.folder, "start.md")
+        load = FLOW_FILES.document_load(entry, DocumentCopy(source, source, "Text.\n\nMore.", added_chars=7))
+        self.assertEqual((load.kind, load.added_chars), (FLOW_SKILLS.START_KIND, 7))
+
+
+class SkillKindTest(unittest.TestCase):
+    def test_the_skill_of_a_flow_and_each_of_its_skills_state_their_kind(self) -> None:
+        [fields], _problems = VALIDATE.validate(ORDER_FLOW, {})
+        entry = Entry(fields["name"], "bakery", fields["fields"], str(ORDER_FLOW))
+        context = SimpleNamespace(
+            brand=BRAND,
+            platform="linux",
+            module_folder=str(MODULE_FOLDER),
+            places=SimpleNamespace(engine_root="engine", module_folders={"bakery": str(FLOWS_MODULE)}),
+            writer=SimpleNamespace(wired_folder=Path("wired")),
+        )
+        self.assertEqual(FLOW_SKILLS.flow_skill(context, entry)["kind"], FLOW_SKILLS.MAIN_KIND)
+        steps = FLOW_SKILLS.skills_of_flow(context, entry)
+        self.assertEqual({skill["kind"] for skill in steps}, {FLOW_SKILLS.STEP_KIND})
 
 
 class FlowsWiringTest(unittest.TestCase):

@@ -45,6 +45,11 @@ The places file (`write_places` of `baseline/features/wired_folder/places.py`) a
 
 A wrong `Load` raises `ValueError`. `measured_loads` gives one `MeasuredLoad` per stated load of the kept files, in path order and then in the order each write states them.
 
+Two fields of a `Load` are optional, and its `MeasuredLoad` has them as they were stated:
+
+- **`kind`** is a word that the content-type chose for the kind of the text, such as one step of a longer item. It is for the load of a body or of an always-on text, and never for that of a description.
+- **`added_chars`** is how many characters of the text the amendments added (`content.md`, *Running the content steps*). The size of the load counts them too.
+
 ## Changes from outside
 
 `baseline/features/outside_changes/` compares the wired folder with the previous wiring's log, before anything is written:

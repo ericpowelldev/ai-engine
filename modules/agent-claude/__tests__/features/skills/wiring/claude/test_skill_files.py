@@ -144,6 +144,11 @@ class SkillFilesTest(unittest.TestCase):
             ],
         )
 
+    def test_only_the_load_of_a_body_states_the_kind_and_the_added_characters_of_its_skill(self) -> None:
+        self.write(skill(filetypes=("till/*.md",), kind="opening", added_chars=7))
+        stated = [(load.part, load.kind, load.added_chars) for load in self.writer.measured_loads()]
+        self.assertEqual(stated, [(PART_DESCRIPTION, "", 0), (PART_DESCRIPTION, "", 0), (PART_BODY, "opening", 7)])
+
 
 if __name__ == "__main__":
     unittest.main()

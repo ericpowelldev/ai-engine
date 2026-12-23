@@ -19,4 +19,4 @@ The `README.md` of each brand's folder `features/tiers/wiring/<brand>/` gives th
 
 ## The guidance on which tier fits a task
 
-Every session has it as a piece of the always-on text at the place that the option `tiers.place` sets: one line per tier with its purpose, from `TIER_PURPOSES` of `features/tiers/wiring/shared/tier_guidance.py`, and the explorer's purpose.
+Every session has it as a piece of the always-on text at the place that the option `tiers.place` sets: one line per tier with its purpose, from `TIER_PURPOSES` of `features/tiers/wiring/shared/tier_guidance.py`, and what the explorer is.

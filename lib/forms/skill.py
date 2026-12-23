@@ -25,6 +25,8 @@ TRIGGERED_BY_VALUES = (TRIGGERED_BY_ANY, TRIGGERED_BY_AGENT, TRIGGERED_BY_ARCHIT
 BRAND_KEYS_FIELD = "brand_keys"
 CONTENT_TYPE_FIELD = "content_type"
 INPUT_FIELD = "input"
+# The word that the skill's content-type chose for the kind of its body, such as the part that the body has in an item.
+KIND_FIELD = "kind"
 # The name that the content steps know the skill's texts by, when it differs from the skill's name.
 TEXT_NAME_FIELD = "text_name"
 
@@ -70,6 +72,7 @@ def build_skill(
     content_type: str = DEFAULT_CONTENT_TYPE,
     module_folder: Optional[str] = None,
     folder: Optional[str] = None,
+    kind: Optional[str] = None,
 ) -> dict:
     """Build a handed skill, leaving out each field that is not given or empty."""
     value = {"name": name, "description": description, "body": body, TRIGGERED_BY_FIELD: triggered_by, CONTENT_TYPE_FIELD: content_type}
@@ -80,6 +83,7 @@ def build_skill(
         TEXT_NAME_FIELD: text_name,
         MODULE_FOLDER_FIELD: module_folder,
         FOLDER_FIELD: folder,
+        KIND_FIELD: kind,
     }
     value.update({key: item for key, item in optional.items() if item})
     return value
@@ -99,6 +103,7 @@ def skill_problem(value: Any) -> Optional[str]:
         or (content_type_problem(value) if CONTENT_TYPE_FIELD in value else None)
         or filetypes_problem(value.get(FILETYPES_KEY, []))
         or optional_text_problem(value, INPUT_FIELD)
+        or optional_text_problem(value, KIND_FIELD)
         or optional_text_problem(value, TEXT_NAME_FIELD)
         or _brand_keys_problem(value)
         or folder_problem(value, MODULE_FOLDER_FIELD)

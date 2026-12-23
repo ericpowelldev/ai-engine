@@ -242,6 +242,7 @@
     },
     "limits": {
       "activities": {
+        "body": "int",
         "gotcha": {
           "cause": "int",
           "do": "int",
@@ -261,6 +262,9 @@
           "why": "int"
         }
       },
+      "always_on": {
+        "always_on": "int"
+      },
       "amendments": {
         "part": "int"
       },
@@ -274,10 +278,18 @@
         "shown_problems": "int",
         "whole_function": "int"
       },
-      "flows": {},
+      "flows": {
+        "end": "int",
+        "main": "int",
+        "main_amended": "int",
+        "start": "int",
+        "step": "int",
+        "step_amended": "int"
+      },
       "general": {
         "always_on_total": "int",
         "body": "int",
+        "body_amended": "int",
         "chars_per_token": "int",
         "cut_percent": "int",
         "description": "int",
@@ -285,7 +297,8 @@
         "hard_cap": "int"
       },
       "glossary": {
-        "meaning": "int"
+        "meaning": "int",
+        "total": "int"
       },
       "instructions": {
         "always_on": "int"
@@ -304,10 +317,12 @@
         "wrap_lines": "int"
       },
       "session_report": {
-        "part": "int"
+        "part": "int",
+        "total": "int"
       },
       "skills": {},
       "workers": {
+        "definition": "int",
         "headroom_percent": "int",
         "tiers": {
           "lg": {
@@ -394,6 +409,7 @@
       "name": "text"
     },
     "skill": {
+      "added_chars": "int",
       "body": "str",
       "brand_keys": "Mapping[str, Mapping[str, Any]]",
       "content_type": "str",
@@ -401,6 +417,7 @@
       "filetypes": "Tuple[str, ...]",
       "folder": "Optional[str]",
       "input": "Optional[str]",
+      "kind": "str",
       "module": "str",
       "name": "str",
       "text_name": "Optional[str]",

@@ -41,14 +41,13 @@ def tier_lines() -> str:
 
 
 def guidance_text() -> str:
-    """Write the guidance: the tiers and their purposes, the explorer, and the cost of a wrong tier."""
+    """Write the guidance: how to choose a tier, the tiers and their purposes, and the explorer."""
     return "\n\n".join(
         (
             GUIDANCE_HEADING,
-            "Give each task to the worker of the tier that fits the reasoning it needs. The higher the tier, the more reasoning the task needs.",
+            "Give each task to the worker of the smallest tier that can reason it through.",
             tier_lines(),
-            f"The explorer is the `{EXPLORER_TIER}` worker with no tools that write, for {EXPLORER_PURPOSE}.",
-            "A larger tier than the task needs spends tokens for nothing, and a smaller one costs a redo.",
+            f"The explorer is the `{EXPLORER_TIER}` worker with no tools that write.",
         )
     )
 

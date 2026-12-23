@@ -22,6 +22,7 @@ Name: `skill`. A text that an agent loads by its name, handed in the hand phase.
 - `text_name` is optional: a text with something in it, the name that the content steps know the skill's description and body by. Without it, they know them by the skill's name.
 - `module_folder` is optional: the absolute folder of the loaded module that brought the skill, when another module hands it. The skill is that module's for the order of a later module winning and for its measured loads. Without it, the skill is the handing module's. A folder that is no loaded module's is a wiring issue, and the skill is left out.
 - `folder` is optional: the absolute folder of the skill's item, where its placeholders look for files first.
+- `kind` is optional: a text with something in it, the word that the skill's content-type chose for the kind of its body, for the module that writes the skill to state in the measured load of the body. Without it, the body has no kind.
 
 ## A piece of the always-on text
 

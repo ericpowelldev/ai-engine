@@ -1,10 +1,11 @@
-"""The content step that applies the amendments of the loaded modules to the marked parts of the text that each names, and that knows which amendments changed no text."""
+"""The content step that applies the amendments of the loaded modules to the marked parts of the text that each names, and that knows how much they made each text longer and which of them changed no text."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, List, Sequence, Set, Tuple
+from types import MappingProxyType
+from typing import Dict, Iterable, List, Mapping, Sequence, Set, Tuple
 
 from baseline.features.amendments.validate import ACTION_ADDS, ACTION_REMOVES, AMENDMENTS_TYPE
 from baseline.features.content.entry import Entry, entry_source
@@ -37,9 +38,15 @@ class TextAmendments:
     def __init__(self, entries: Iterable[Entry]) -> None:
         self._by_target: Dict[str, Dict[str, List[Tuple[Entry, dict]]]] = {}
         self._applied: Set[Tuple[str, str]] = set()
+        self._added_chars: Dict[str, int] = {}
         for entry in entries:
             for section in entry.fields["parts"]:
                 self._by_target.setdefault(entry.fields["target"], {}).setdefault(section["part"], []).append((entry, section))
+
+    @property
+    def added_chars(self) -> Mapping[str, int]:
+        """Give, read-only and by the name of each text whose parts were amended so far, how many characters the amendments made it longer, 0 for one that they made no longer."""
+        return MappingProxyType(self._added_chars)
 
     def amend_text(self, text: str, facts, issues) -> str:
         """Apply the amendments of a text's name to the parts it marks, the markers staying, and report each part that it does not mark, once per amending module. A text with no marker is not judged: another text of its name, such as a skill's body beside its description, may have them."""
@@ -47,6 +54,7 @@ class TextAmendments:
         marked = {part.name: text[part.text_start : part.text_end] for part in reversed(amendable_parts(text)[0])} if parts else {}
         if not marked:
             return text
+        own_length = len(text)
         for part, amending in parts.items():
             if part in marked:
                 self._applied.add((facts.name, part))
@@ -54,6 +62,8 @@ class TextAmendments:
                 continue
             for module in dict.fromkeys(entry.module for entry, _section in amending):
                 issues.add(entry_source(issues.module_source(module), AMENDMENTS_TYPE, facts.name), f"amends the part {part}, which {facts.name} does not mark as amendable")
+        # Set and never summed: the steps can see one text twice under one name.
+        self._added_chars[facts.name] = max(0, len(text) - own_length)
         return text
 
     def unapplied(self) -> List[str]:

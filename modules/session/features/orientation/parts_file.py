@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, List
 
 from lib.forms.orientation_report_part import orientation_report_part_problem
+from lib.options.number_checks import is_whole_number
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -20,11 +21,12 @@ class PartsFileError(ValueError):
 
 @dataclass(frozen=True)
 class ReportParts:
-    """What the wiring settled for the report: the parts in order, the names of the parts that show (empty for all), and the size limit of a part (zero for none)."""
+    """What the wiring settled for the report: the parts in order, the names of the parts that show (empty for all), the size limit of a part, and the one of the whole report (zero for none)."""
 
     parts: List[dict] = field(default_factory=list)
     shown_parts: List[str] = field(default_factory=list)
     part_chars: int = 0
+    total_chars: int = 0
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -33,6 +35,11 @@ class ReportParts:
 PARTS_FILE_NAME = "report-parts.json"
 
 # HELPERS ---------------------------------------------------------------- #
+
+
+def _limit_of(value: Any) -> int:
+    """Give a value that is a whole number as a limit, and no limit for any other."""
+    return value if is_whole_number(value) else 0
 
 
 def _is_text_list(value: Any) -> bool:
@@ -45,7 +52,7 @@ def _is_text_list(value: Any) -> bool:
 
 def render_parts(report_parts: ReportParts) -> str:
     """Give the text of the parts file."""
-    data = {"parts": report_parts.parts, "shown_parts": report_parts.shown_parts, "part_chars": report_parts.part_chars}
+    data = {"parts": report_parts.parts, "shown_parts": report_parts.shown_parts, "part_chars": report_parts.part_chars, "total_chars": report_parts.total_chars}
     return json.dumps(data, indent=2, sort_keys=True) + "\n"
 
 
@@ -59,5 +66,4 @@ def read_parts(path: Path) -> ReportParts:
         raise PartsFileError(f"{path} does not hold the parts of the report")
     parts = [part for part in data["parts"] if orientation_report_part_problem(part) is None]
     shown = data.get("shown_parts")
-    chars = data.get("part_chars")
-    return ReportParts(parts, list(shown) if _is_text_list(shown) else [], chars if isinstance(chars, int) and not isinstance(chars, bool) else 0)
+    return ReportParts(parts, list(shown) if _is_text_list(shown) else [], _limit_of(data.get("part_chars")), _limit_of(data.get("total_chars")))

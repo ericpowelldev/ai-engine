@@ -1,4 +1,4 @@
-"""The text of the orientation report: its header, which names the working folder, the part `issues`, the choice of the parts that show, the cut of each part to its size limit, and the report's layout."""
+"""The text of the orientation report: its header, which names the working folder, the part `issues`, the choice of the parts that show, the cut of each part to its size limit, the line on a whole report over its limit, and the report's layout."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -19,6 +19,7 @@ NO_ISSUES_LINE = "No wiring issues."
 ISSUES_NOTICE = "Mention these wiring issues to the architect."
 ISSUE_LINE_START = "- "
 CUT_NOTICE = "\n[cut: this part is over its size limit]"
+TOTAL_NOTICE = "[over size: this report has {size} characters, over its limit of {limit}; tell the architect]"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -56,6 +57,11 @@ def cut_issues(text: str, limit: Any, log_name: str) -> str:
     return cut_text(text, limit)
 
 
+def total_notice(size: int, limit: Any) -> List[str]:
+    """Give the line that says that a report of a size is over the limit on the whole, or no line within it. A limit that is no whole number above zero gives none."""
+    return [TOTAL_NOTICE.format(size=size, limit=limit)] if is_count(limit, 1) and size > limit else []
+
+
 # CORE - REPORT TEXT ---------------------------------------------------------------- #
 
 
@@ -77,13 +83,16 @@ def chosen_parts(parts: Sequence[Mapping[str, str]], names: Sequence[str]) -> Li
     return [part for part in parts if part["name"] in names]
 
 
-def render_report(parts: Sequence[Mapping[str, str]], names: Sequence[str], part_chars: Any, log_name: str, start_folder: str) -> str:
-    """Give the report: the header, then each chosen part that has a text, under a heading with its name, cut to the size limit (the part `issues` by whole issues)."""
-    blocks = [header_text(start_folder)]
+def render_report(parts: Sequence[Mapping[str, str]], names: Sequence[str], part_chars: Any, log_name: str, start_folder: str, total_chars: Any) -> str:
+    """Give the report: the header, then each chosen part that has a text, under a heading with its name, cut to the size limit (the part `issues` by whole issues). A report over the limit on the whole has a line below its header that says so."""
+    header = header_text(start_folder)
+    blocks = []
     for part in chosen_parts(parts, names):
         text = part["text"].strip("\n")
         if not text.strip():
             continue
         cut = cut_issues(text, part_chars, log_name) if part["name"] == PART_NAME_ISSUES else cut_text(text, part_chars)
         blocks.append(f"## {part['name']}\n\n{cut}")
-    return "\n\n".join(blocks)
+    size = len("\n\n".join([header, *blocks]))
+    # The notice sits below the header, where a cut of the report's end leaves it.
+    return "\n\n".join([header, *total_notice(size, total_chars), *blocks])

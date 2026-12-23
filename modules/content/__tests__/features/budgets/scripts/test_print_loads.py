@@ -39,12 +39,12 @@ print_loads = import_module_file(SCRIPT_FOLDER / "print_loads.py")
 def load(path: str, chars: int, over: bool, exempt: bool = False, part: str = "body", limit: int = 50) -> dict:
     """Build one judged load of the loads file."""
     hard_limit = HARD_CAP if part == "body" else None
-    return {"path": path, "module": "bakery", "module_folder": "/shop/bakery", "module_label": "Bakery", "content_type": "notes", "part": part, "chars": chars, "limit": limit, "hard_limit": hard_limit, "exempt": exempt, "over": over}
+    return {"path": path, "module": "bakery", "module_folder": "/shop/bakery", "module_label": "Bakery", "content_type": "notes", "part": part, "kind": "", "chars": chars, "added_chars": 0, "limit": limit, "amended_limit": limit, "hard_limit": hard_limit, "by_itself": False, "exempt": exempt, "over": over}
 
 
 def total(path: str, chars: int, limit: int, over: bool) -> dict:
     """Build one judged always-on total of the loads file."""
-    return {"path": path, "chars": chars, "limit": limit, "hard_limit": HARD_CAP, "over": over}
+    return {"path": path, "chars": chars, "limit": limit, "amended_limit": limit, "hard_limit": HARD_CAP, "over": over}
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -97,6 +97,19 @@ class PrintLoadsTest(unittest.TestCase):
             with self.subTest(value=value):
                 self.loads_file.write_text(json.dumps({**data, "chars_per_token": value}), encoding="utf-8")
                 self.assertEqual(self.run_script([], session)[0], USAGE_EXIT_CODE)
+
+    def test_a_file_whose_loads_or_totals_lack_a_field_is_not_read(self) -> None:
+        for name, build in (("amended_limit", lambda items: (items, [])), ("over", lambda items: ([], items))):
+            with self.subTest(name=name):
+                item = load("a.md", 10, False)
+                del item[name]
+                self.write_loads(*build([item]))
+                self.assertEqual(self.run_script(["--check"], {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)})[0], USAGE_EXIT_CODE)
+
+    def test_an_amended_text_shows_what_is_left_for_the_whole_where_both_limits_are_equal(self) -> None:
+        self.write_loads([{**load("a.md", 45, False, limit=50), "added_chars": 20}], [])
+        _, lines = self.run_script([], {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)})
+        self.assertIn("soft cap 50 (25 left), amended cap 50 (5 left)", lines[0])
 
     def change(self, path: str, after: str, before: str = None, extra: tuple = ()) -> tuple:
         """Run the script for a change to a wired file, with the texts written to files."""
@@ -154,6 +167,30 @@ class PrintLoadsTest(unittest.TestCase):
         _, lines = self.change("main.md", "Rule number one.", "Rule one.")
         self.assertIn("always-on text in main.md: 9 -> 16", lines[0])
         self.assertIn(f"at most {cut_size(12, CUT_PERCENT)} characters", lines[-1])
+
+    def test_a_change_to_an_amendment_counts_toward_the_whole_and_not_toward_the_own_size(self) -> None:
+        (self.wired / "skill.md").write_text("Knead the dough.\n", encoding="utf-8")
+        judged = {**load("skill.md", 16, False, limit=20), "kind": "glaze", "added_chars": 0, "amended_limit": 40}
+        self.write_loads([judged], [])
+        _, lines = self.change("skill.md", "x" * 10)
+        for text in ("body (glaze) of notes", "16 -> 26 characters,", "soft cap 20 (over by 6)", "amended cap 40 (14 left)"):
+            self.assertIn(text, lines[0])
+        code, lines = self.change("skill.md", "x" * 10, extra=("--amendment", "--check"))
+        self.assertEqual((code, len(lines)), (0, 1))
+        for text in ("16 -> 26 characters (10 added by amendments)", "soft cap 20 (4 left)", "amended cap 40 (14 left)"):
+            self.assertIn(text, lines[0])
+        _, lines = self.change("skill.md", "x" * 30, extra=("--amendment",))
+        self.assertIn("with the 30 characters that amendments added", lines[-1])
+        with self.assertRaises(SystemExit):
+            self.run_script(["--amendment"], {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)})
+
+    def test_a_change_to_a_text_that_is_judged_by_itself_leaves_the_total_of_its_file(self) -> None:
+        (self.wired / "main.md").write_text("Rule one.\n", encoding="utf-8")
+        judged = {**load("main.md", 9, False, part="always_on"), "hard_limit": HARD_CAP, "kind": "card", "by_itself": True}
+        self.write_loads([judged], [total("main.md", 3, 12, False)])
+        _, lines = self.change("main.md", "Rule number one.", "Rule one.")
+        self.assertEqual(len(lines), 1)
+        self.assertIn("always_on (card) of notes", lines[0])
 
     def test_a_wrong_change_exits_with_the_usage_code(self) -> None:
         self.write_skill()

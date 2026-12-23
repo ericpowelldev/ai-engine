@@ -13,12 +13,12 @@ from lib.forms.skill import TRIGGERED_BY_ANY, TRIGGERED_BY_VALUES, build_skill, 
 
 class SkillFormTest(unittest.TestCase):
     def test_a_built_skill_is_in_the_form_and_leaves_out_what_is_not_given(self) -> None:
-        full = build_skill("bake", "Bake.", "Steps.", input_hint="the loaf", filetypes=["*.dough"], brand_keys={"brandx": {"model": "small"}}, text_name="day--README", content_type="flows", module_folder="/m", folder="/m/content/flows/bake")
+        full = build_skill("bake", "Bake.", "Steps.", input_hint="the loaf", filetypes=["*.dough"], brand_keys={"brandx": {"model": "small"}}, text_name="day--README", content_type="flows", module_folder="/m", folder="/m/content/flows/bake", kind="step")
         self.assertIsNone(skill_problem(full))
         plain = build_skill("bake", "Bake.", "")
         self.assertIsNone(skill_problem(plain))
         self.assertEqual(plain["triggered_by"], TRIGGERED_BY_ANY)
-        self.assertFalse({"input", "filetypes", "brand_keys", "text_name", "module_folder", "folder"} & set(plain))
+        self.assertFalse({"input", "filetypes", "brand_keys", "text_name", "module_folder", "folder", "kind"} & set(plain))
         self.assertIsNone(skill_problem({"name": "bake", "description": "Bake.", "body": ""}))
 
     def test_each_value_of_triggered_by_is_in_the_form(self) -> None:
@@ -36,6 +36,7 @@ class SkillFormTest(unittest.TestCase):
             "input": " ",
             "filetypes": ["./*.py"],
             "brand_keys": {"Brand X": {}},
+            "kind": 3,
             "text_name": 3,
             "module_folder": "relative",
             "folder": "relative",

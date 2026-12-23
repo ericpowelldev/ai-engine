@@ -7,7 +7,6 @@ from __future__ import annotations
 import json
 from typing import List
 
-from baseline.features.content.collect import ALWAYS_ON_TEXT_TYPE
 from baseline.features.wired_folder.writer import PART_ALWAYS_ON, Load
 from lib.options.settings_file import add_issue, read_group
 
@@ -19,6 +18,10 @@ from .worker_names import EXPLORER_FILE, EXPLORER_NAME, WORKER_NAME
 # CONSTANTS ---------------------------------------------------------------- #
 
 WORKER_FILE = "agents/worker-{tier}.md"
+
+# The content-type and the kind of the load of a definition, by which its limit is named.
+DEFINITION_CONTENT_TYPE = "workers"
+DEFINITION_KIND = "definition"
 
 # The tools that write, which the explorer may not use.
 EXPLORER_DISALLOWED_TOOLS = ("Edit", "NotebookEdit", "Write")
@@ -38,7 +41,7 @@ def definition_body(lead: str, texts: List[str]) -> str:
 
 def definition_load(body: str) -> Load:
     """Give the load of a definition: its body, which the worker carries as always-on text, without its frontmatter."""
-    return Load(ALWAYS_ON_TEXT_TYPE, PART_ALWAYS_ON, text=body, name=ALWAYS_ON_TEXT_TYPE)
+    return Load(DEFINITION_CONTENT_TYPE, PART_ALWAYS_ON, text=body, name=DEFINITION_CONTENT_TYPE, kind=DEFINITION_KIND)
 
 
 def definition_text(name: str, description: str, entry: dict, disallowed: tuple, body: str) -> str:

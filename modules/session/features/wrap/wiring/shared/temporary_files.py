@@ -30,9 +30,9 @@ def files_text(folder: Path) -> str:
         (
             HEADING,
             "",
-            f"- **A temporary file,** such as a test file, a throwaway script, or a log, goes in `{folder.as_posix()}`, and nowhere else. Create the folder when it is missing, quote its path in a shell command, and remove the file once it has served.",
-            f"- **The rest of `{folder.parent.name}/`** is never a place for a file of your own, and a test never writes there.",
-            "- **A file that is kept** goes where the architect, the project, or the task's own instructions say. When none of them says, ask where to put it.",
+            f"- **A temporary file,** such as a test, a throwaway script, or a log, goes only in `{folder.as_posix()}`. Create the folder when it is missing, quote its path, and remove the file once it has served.",
+            f"- **The rest of `{folder.parent.name}/`** never gets a file of yours or of a test.",
+            "- **A file that is kept** goes where the architect, the project, or the task says. When none does, ask.",
         )
     )
 

@@ -13,7 +13,7 @@ from baseline.features.profiles.env_filling import LEFT_OUT, EnvFiller
 from baseline.features.profiles.envs import ResolvedEnvs
 from baseline.features.profiles.merge import is_empty_value, lay_over
 from baseline.features.profiles.profile_file import ProfileFile
-from baseline.features.wired_folder.writer import LOAD_PARTS
+from baseline.features.wired_folder.writer import LOAD_PARTS, PART_BODY
 from baseline.file_names import PROFILE_LIMITS_KEY
 from lib.forms.handed import is_text
 from lib.options.caps import CUT_PERCENT_KEY
@@ -41,8 +41,12 @@ COUNT_KIND = OptionCheck(is_count, "a whole number of 0 or more")
 OBJECT_KIND = OptionCheck(lambda value: isinstance(value, dict), "an object")
 TEXTS_KIND = OptionCheck(lambda value: isinstance(value, list) and all(is_text(text) for text in value), "a list of texts")
 
-# The limits that the group of any content-type may state, one for each part of a load, each beside a number that stands for its kind.
-part_limit_kinds = {part: 0 for part in LOAD_PARTS}
+# What the name of a limit on a whole text, with what amendments added, ends in after the name of the limit on the text's own size.
+AMENDED_LIMIT_ENDING = "_amended"
+BODY_AMENDED_LIMIT = PART_BODY + AMENDED_LIMIT_ENDING
+
+# The limits that the group of any content-type may state, one for each part of a load and one for a whole amended body, each beside a number that stands for its kind.
+part_limit_kinds = {name: 0 for name in (*LOAD_PARTS, BODY_AMENDED_LIMIT)}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -60,7 +64,7 @@ def _zeros_for(stated: Any) -> Any:
 
 
 def _replaced_by(stated: Any, limits: ResolvedLimits, content_types: Collection[str]) -> Dict[str, Any]:
-    """Give what a profile's limits are filled over: the values beneath, and a 0 for each number that may be stated where none stands, which is each part of a load of a content-type and any name of an open group."""
+    """Give what a profile's limits are filled over: the values beneath, and a 0 for each number that may be stated where none stands, which is each limit that any content-type's group may state and any name of an open group."""
     replaced: Dict[str, Any] = {name: dict(part_limit_kinds) for name in content_types}
     groups = stated.items() if isinstance(stated, dict) else ()
     open_groups = {name: _zeros_for(group) for name, group in groups if name in content_types and name not in limits.defaults and isinstance(group, dict)}

@@ -7,7 +7,7 @@ from __future__ import annotations
 import unittest
 from types import SimpleNamespace
 
-from lib.documents.copies import copies_of, point_to_copies, write_copies
+from lib.documents.copies import copies_of, point_to_copies, shared_copies_of, write_copies
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -40,6 +40,13 @@ class CopiesTest(unittest.TestCase):
             ],
         )
 
+    def test_each_copy_has_what_was_added_to_its_text_by_the_name_of_the_text(self) -> None:
+        added = {"order--start": 5, "order--take--notes": 7, "~shared--till": 9}
+        self.assertEqual([copy.added_chars for copy in copies_of(ENTRY, "flows", PLACES, added)], [0, 5, 7])
+        shared = SimpleNamespace(name="order", module="shop-1", folder=FOLDER, fields={"documents": {}, "shared_documents": {"till": "Till.", "unused": "Unused."}})
+        self.assertEqual([copy.added_chars for copy in shared_copies_of(shared, "flows", PLACES, added)], [9, 0])
+        self.assertEqual([copy.added_chars for copy in copies_of(ENTRY, "flows", PLACES)], [0, 0, 0])
+
     def test_a_name_leads_to_the_document_of_the_text_s_own_skill_before_the_one_of_the_item(self) -> None:
         self.assertEqual(pointed("`notes.md` `start.md`", FOLDER), f"`{COPIES}/notes.md` `{COPIES}/start.md`")
         self.assertEqual(pointed("`notes.md` `start.md`", f"{FOLDER}/skills/take"), f"`{COPIES}/skills/take/notes.md` `{COPIES}/start.md`")
@@ -58,14 +65,14 @@ class WriteCopiesTest(unittest.TestCase):
             for name in ("order", "refund")
         ]
         till = "/wired/engine/documents/shop/flows/~shared/till.md"
-        texts = SimpleNamespace(always_on=f"Read {till}.", skills={}, content={"flows": entries})
+        texts = SimpleNamespace(always_on=f"Read {till}.", skills={}, content={"flows": entries}, added_chars={"refund--notes": 5, "~shared--till": 9})
         context = SimpleNamespace(texts=texts, places=PLACES, writer=SimpleNamespace(wired_folder="/wired", write=lambda *stated: written.append(stated)))
-        write_copies(context, "flows", lambda entry, copy: (entry.module, copy.text))
+        write_copies(context, "flows", lambda entry, copy: (entry.module, copy.text, copy.added_chars))
         folder = "engine/documents/shop/flows"
         expected = [
-            (f"{folder}/order/notes.md", "Notes of order.\n", ("shop-1", "Notes of order.")),
-            (f"{folder}/refund/notes.md", "Notes of refund.\n", ("shop-1", "Notes of refund.")),
-            (f"{folder}/~shared/till.md", "Till.\n", ("shop-1", "Till.")),
+            (f"{folder}/order/notes.md", "Notes of order.\n", ("shop-1", "Notes of order.", 0)),
+            (f"{folder}/refund/notes.md", "Notes of refund.\n", ("shop-1", "Notes of refund.", 5)),
+            (f"{folder}/~shared/till.md", "Till.\n", ("shop-1", "Till.", 9)),
         ]
         self.assertEqual(sorted(written), expected)
 

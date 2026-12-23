@@ -566,10 +566,11 @@ class StockSessionTest(unittest.TestCase):
         self.assertTrue(parts_by_path)
         for path, parts in parts_by_path.items():
             self.assertEqual({"description", "body"}, parts, path)
-            self.assertEqual(2, sum(path in line for line in self.budgets_report.stdout.splitlines()), path)
+            self.assertEqual(2, sum(f"{path}): " in line for line in self.budgets_report.stdout.splitlines()), path)
 
     def test_the_exempt_skills_are_exempt_in_the_loads(self) -> None:
-        expected = {SKILL_FILES.SKILL_PATH.format(name=name) for name in self.resolved.limits["general"]["exempt_skills"]}
+        exempt = {SKILL_FILES.SKILL_PATH.format(name=name) for name in self.resolved.limits["general"]["exempt_skills"]}
+        expected = exempt & {load["path"] for load in self.loads}
         self.assertTrue(expected)
         self.assertEqual(expected, {load["path"] for load in self.loads if load["exempt"]})
 

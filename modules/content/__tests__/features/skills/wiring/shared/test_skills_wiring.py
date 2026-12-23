@@ -88,6 +88,13 @@ class SkillsWiringTest(unittest.TestCase):
             if path.endswith(".md"):
                 self.assertNotIn(str(SKILLS_FOLDER), (result.wired_folder / path).read_text(encoding="utf-8"), path)
 
+    def test_the_load_of_an_amended_document_states_the_characters_that_the_amendment_added(self) -> None:
+        result = self.wire(AMENDMENTS_MODULE, limits={"description": 10_000})
+        [file] = [path for path in files_under(result.wired_folder) if Path(path).name == "loads.json"]
+        loads = json.loads((result.wired_folder / file).read_text(encoding="utf-8"))["loads"]
+        [document] = [load for load in loads if load["path"] == f"{copies_of(result)}/prices.md"]
+        self.assertGreater(document["added_chars"], 0)
+
     def test_a_skill_over_the_cap_of_its_content_type_is_an_issue_and_is_still_handed(self) -> None:
         shorter = read_document(SKILLS_FOLDER / "till-closing" / "README.md")[0]["description"]
         result = self.wire(limits={"description": len(shorter)})

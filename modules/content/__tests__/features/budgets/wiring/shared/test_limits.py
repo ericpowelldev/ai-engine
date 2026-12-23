@@ -7,6 +7,7 @@ from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.features.wired_folder.writer import MeasuredLoad
+from lib.options.caps import cut_size
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -121,6 +122,103 @@ class AlwaysOnTotalsTest(unittest.TestCase):
         warning = limits.total_over_text(total, CUT_PERCENT)
         self.assertIn("hard cap", warning)
         self.assertNotIn("soft cap", warning)
+
+
+class AmendedBodyTest(unittest.TestCase):
+    """A body judged by its own size and by its whole size."""
+
+    LIMITS = {"general": {"body": 50, "body_amended": 70, "exempt_skills": ["close-till"]}, "notes": {"body": 40}}
+
+    def judged(self, size: int, added: int, content_type: str = "recipes", stated: dict = None, name: str = "") -> dict:
+        """Judge a body of a size with a number of added characters."""
+        load = MeasuredLoad("a.md", "m", content_type, "body", size, name, added_chars=added)
+        return limits.judge_load(load, stated or self.LIMITS, HARD_CAP)
+
+    def warning(self, judged: dict) -> str:
+        """Give the warning of a judged load."""
+        return limits.over_text(judged, "the shop", CUT_PERCENT)
+
+    def test_an_amended_text_is_judged_by_its_own_size_and_by_its_whole_size(self) -> None:
+        self.assertIsNone(self.warning(self.judged(70, 20)))
+        own = self.warning(self.judged(65, 10))
+        self.assertIn("without what amendments added, has 55 characters", own)
+        self.assertIn("soft cap of 50", own)
+        whole = self.warning(self.judged(71, 30))
+        self.assertIn("with the 30 characters that amendments added, has 71", whole)
+        self.assertIn("soft cap of 70", whole)
+        self.assertIn("soft cap of 50", self.warning(self.judged(90, 30)))
+
+    def test_a_text_that_has_more_added_than_it_is_long_has_an_own_size_of_zero(self) -> None:
+        self.assertEqual(limits.own_size(self.judged(10, 30)), 0)
+
+    def test_only_the_general_body_raised_gives_no_warning_on_a_text_without_amendments(self) -> None:
+        raised = {"general": {"body": 90, "body_amended": 70}}
+        judged = self.judged(80, 0, stated=raised)
+        self.assertEqual((judged["amended_limit"], judged["over"]), (raised["general"]["body"], False))
+
+    def test_a_body_of_zero_leaves_the_text_and_the_whole_without_a_limit(self) -> None:
+        for content_type, stated in (("recipes", {"general": {"body": 0, "body_amended": 70}}), ("notes", {**self.LIMITS, "notes": {"body": 0, "body_amended": 60}})):
+            with self.subTest(content_type=content_type):
+                judged = self.judged(1_000, 100, content_type, stated)
+                self.assertEqual((judged["limit"], judged["amended_limit"], judged["over"]), (None, None, False))
+
+    def test_a_group_with_a_body_and_no_amended_limit_allows_no_extra(self) -> None:
+        judged = self.judged(41, 10, "notes")
+        self.assertEqual(judged["amended_limit"], self.LIMITS["notes"]["body"])
+        self.assertIn("soft cap of 40", self.warning(judged))
+
+    def test_a_group_with_only_an_amended_limit_replaces_the_general_one_for_the_whole(self) -> None:
+        judged = self.judged(61, 20, "notes", {**self.LIMITS, "notes": {"body_amended": 60}})
+        self.assertEqual((judged["limit"], judged["amended_limit"], judged["over"]), (50, 60, True))
+
+    def test_an_amended_limit_that_is_no_number_leaves_the_limit_on_the_own_text(self) -> None:
+        judged = self.judged(41, 10, "notes", {**self.LIMITS, "notes": {"body": 40, "body_amended": {"crust": 60}}})
+        self.assertEqual((judged["amended_limit"], judged["over"]), (40, True))
+
+    def test_a_hard_warning_of_an_amended_text_names_the_cut_to_the_limit_on_the_whole(self) -> None:
+        warning = self.warning(self.judged(HARD_CAP + 1, HARD_CAP))
+        self.assertIn("hard cap", warning)
+        self.assertIn(f"at most {cut_size(70, CUT_PERCENT)} characters", warning)
+
+    def test_an_exempt_skill_is_exempt_from_both_soft_limits(self) -> None:
+        self.assertIsNone(self.warning(self.judged(1_000, 500, "skills", name="close-till")))
+
+
+class KindTest(unittest.TestCase):
+    """A load judged by the limit of its kind."""
+
+    LIMITS = {"general": {"always_on_total": 100, "body": 50}, "recipes": {"glaze": 20, "glaze_amended": 30, "card": 10, "sketch": 0, "always_on": 5}}
+
+    def load(self, kind: str, size: int, part: str = "body", added: int = 0, content_type: str = "recipes") -> MeasuredLoad:
+        """Build a measured load of a kind."""
+        return MeasuredLoad("main.md", "m", content_type, part, size, kind=kind, added_chars=added)
+
+    def test_a_kind_is_judged_by_its_limit_and_its_amended_one_and_without_one_as_its_part(self) -> None:
+        judged = limits.judge_load(self.load("glaze", 30, added=10), self.LIMITS, HARD_CAP)
+        self.assertEqual((judged["limit"], judged["amended_limit"], judged["over"]), (20, 30, False))
+        self.assertTrue(limits.judge_load(self.load("glaze", 31, added=11), self.LIMITS, HARD_CAP)["over"])
+        for load in (self.load("crumb", 45), self.load("glaze", 45, content_type="notes")):
+            with self.subTest(load=load):
+                self.assertEqual(limits.judge_load(load, self.LIMITS, HARD_CAP)["limit"], self.LIMITS["general"]["body"])
+
+    def test_an_always_on_text_of_a_kind_is_judged_by_itself_and_counts_toward_no_total(self) -> None:
+        card, sketch = self.load("card", 11, "always_on"), self.load("sketch", 200, "always_on")
+        judged = limits.judge_load(card, self.LIMITS, HARD_CAP)
+        self.assertEqual((judged["limit"], judged["hard_limit"], judged["by_itself"], judged["over"]), (10, HARD_CAP, True, True))
+        self.assertFalse(limits.judge_load(sketch, self.LIMITS, HARD_CAP)["over"])
+        self.assertIn("hard cap", limits.over_text(limits.judge_load(self.load("sketch", HARD_CAP + 1, "always_on"), self.LIMITS, HARD_CAP), "the shop", CUT_PERCENT))
+        plain = self.load("crumb", 4, "always_on")
+        self.assertEqual(limits.judge_load(plain, self.LIMITS, HARD_CAP)["limit"], self.LIMITS["recipes"]["always_on"])
+        [total] = limits.judge_always_on_totals([card, sketch, plain], self.LIMITS, HARD_CAP)
+        self.assertEqual(total["chars"], plain.size)
+
+    def test_a_limit_of_a_measured_kind_above_the_hard_cap_is_lowered_with_one_problem_each(self) -> None:
+        high = HARD_CAP + 1
+        stated = {"general": {"body_amended": high}, "recipes": {"glaze": high, "glaze_amended": high, "body_amended": high, "batch": high}}
+        lowered, problems = limits.lower_to_hard_cap(stated, HARD_CAP, [self.load("glaze", 1)])
+        self.assertEqual(lowered["general"], {"body_amended": HARD_CAP})
+        self.assertEqual(lowered["recipes"], {"glaze": HARD_CAP, "glaze_amended": HARD_CAP, "body_amended": HARD_CAP, "batch": high})
+        self.assertEqual(len(problems), 4)
 
 
 if __name__ == "__main__":
