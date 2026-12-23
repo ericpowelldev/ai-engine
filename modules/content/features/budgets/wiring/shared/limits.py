@@ -1,4 +1,4 @@
-"""The budgets of loads: the checks of the module's options, and the judgment of each measured load and of each file's always-on text against its soft cap and the hard cap."""
+"""The budgets of loads: the limits of the profile that judge loads, each held to the hard cap, and the judgment of each measured load and of each file's always-on text against its soft cap and the hard cap."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,63 +6,26 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from baseline.features.wired_folder.writer import LOAD_PARTS, PART_ALWAYS_ON, PART_BODY, MeasuredLoad
-from lib.forms.handed import is_text
-from lib.options.caps import HARD_CAP, hard_cap_warning, soft_cap_warning
-from lib.options.number_checks import is_count
-from lib.options.settings_file import OptionCheck
+from baseline.features.wired_folder.writer import LOAD_PARTS, PART_ALWAYS_ON, PART_BODY, PART_DESCRIPTION, MeasuredLoad
+from lib.options.caps import hard_cap_warning, soft_cap_warning
+from lib.options.limits import ALWAYS_ON_TOTAL_LIMIT, GENERAL_LIMITS
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-LIMIT_SUFFIX = "_chars"
-LOAD_LIMITS_OPTION = "load_limits"
-CONTENT_TYPE_LIMITS_OPTION = "content_type_limits"
-# The group of the module's options that holds those of the budgets.
-OPTION_GROUP = "budgets"
-
-EXEMPT_SKILLS_OPTION = "exempt_skills"
+# The general limit that only the budgets read.
+EXEMPT_SKILLS_LIMIT = "exempt_skills"
+# The general limits that the hard cap holds for. In the group of a content-type, those of the parts of a load are.
+GENERAL_SIZE_LIMITS = (ALWAYS_ON_TOTAL_LIMIT, PART_BODY, PART_DESCRIPTION)
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def limit_key(part: str) -> str:
-    """Name the key of a limits object that limits one part of a load."""
-    return f"{part}{LIMIT_SUFFIX}"
-
-
-def _is_usable_limits(value: Any, complete: bool) -> bool:
-    """Tell whether a value is an object of limits: each key limits a part of a load, each value is a whole number above zero, and with `complete` every part has its key."""
-    known = [limit_key(part) for part in LOAD_PARTS]
-    if not isinstance(value, dict) or not set(value) <= set(known):
-        return False
-    return all(is_count(limit, 1) for limit in value.values()) and (not complete or set(value) == set(known))
-
-
-def _is_usable_load_limits(value: Any) -> bool:
-    """Tell whether a value of the option `budgets.load_limits` is usable: an object of limits that holds every key."""
-    return _is_usable_limits(value, complete=True)
-
-
-def _is_usable_content_type_limits(value: Any) -> bool:
-    """Tell whether a value of the option `budgets.content_type_limits` is usable: an object of partial objects of limits by content-type."""
-    return isinstance(value, dict) and all(_is_usable_limits(limits, complete=False) for limits in value.values())
-
-
-# The options, each by its check.
-OPTION_CHECKS = {
-    LOAD_LIMITS_OPTION: OptionCheck(_is_usable_load_limits, "an object"),
-    CONTENT_TYPE_LIMITS_OPTION: OptionCheck(_is_usable_content_type_limits, "an object"),
-    EXEMPT_SKILLS_OPTION: OptionCheck(lambda value: isinstance(value, list) and all(is_text(name) for name in value), "a list of texts"),
-}
-
-
-def piece_limit(options: Mapping[str, Any], content_type: str, part: str) -> Optional[int]:
-    """Give the limit of one part of a load of a content-type: the content-type's own limit, else the general one. A piece of the always-on text has only its content-type's own limit, since the general one limits each file's whole always-on text. A part with no limit has none."""
-    key = limit_key(part)
-    own = options[CONTENT_TYPE_LIMITS_OPTION].get(content_type, {})
-    if key in own:
-        return own[key]
-    return None if part == PART_ALWAYS_ON else options[LOAD_LIMITS_OPTION].get(key)
+def piece_limit(limits: Mapping[str, Any], content_type: str, part: str) -> Optional[int]:
+    """Give the limit of one part of a load of a content-type: the content-type's own limit, else the general one. A piece of the always-on text has only its content-type's own limit, since `always_on_total` limits each file's whole always-on text. A part with no limit, or one of 0, has none."""
+    own = limits.get(content_type, {})
+    if part in own:
+        return own[part] or None
+    return None if part == PART_ALWAYS_ON else limits[GENERAL_LIMITS].get(part) or None
 
 
 def is_exempt(load: MeasuredLoad, exempt_skills: Sequence[str]) -> bool:
@@ -70,26 +33,24 @@ def is_exempt(load: MeasuredLoad, exempt_skills: Sequence[str]) -> bool:
     return load.part == PART_BODY and load.name in exempt_skills
 
 
-def _lowered_limits(limits: Mapping[str, int], shown: str, problems: List[str]) -> Dict[str, int]:
-    """Give one object of limits with each value above the hard cap lowered to it, adding a problem for each."""
-    for key, limit in limits.items():
-        if limit > HARD_CAP:
-            problems.append(f"the option {shown}.{key} is {limit}, over the hard cap of {HARD_CAP}, so the hard cap applies")
-    return {key: min(limit, HARD_CAP) for key, limit in limits.items()}
+def _lowered_group(group: str, values: Mapping[str, Any], names: Sequence[str], hard_cap: Optional[int], problems: List[str]) -> Dict[str, Any]:
+    """Give one group of limits with each named one above the hard cap lowered to it, adding a problem for each."""
+    lowered = dict(values)
+    for name in names:
+        limit = lowered.get(name, 0)
+        if hard_cap and limit > hard_cap:
+            problems.append(f"the limit {group}.{name} is {limit}, over the hard cap of {hard_cap}, so the hard cap applies")
+            lowered[name] = hard_cap
+    return lowered
 
 
-# CORE - OPTIONS ---------------------------------------------------------------- #
+# CORE - LIMITS ---------------------------------------------------------------- #
 
 
-def lower_to_hard_cap(options: Mapping[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
-    """Give the checked options with each limit above the hard cap lowered to it, and one problem for each such limit."""
+def lower_to_hard_cap(limits: Mapping[str, Any], hard_cap: Optional[int]) -> Tuple[Dict[str, Any], List[str]]:
+    """Give the limits with each size of a load above the hard cap lowered to it, and one problem for each such limit."""
     problems: List[str] = []
-    shown = f"{OPTION_GROUP}.{CONTENT_TYPE_LIMITS_OPTION}"
-    lowered = {
-        **options,
-        LOAD_LIMITS_OPTION: _lowered_limits(options[LOAD_LIMITS_OPTION], f"{OPTION_GROUP}.{LOAD_LIMITS_OPTION}", problems),
-        CONTENT_TYPE_LIMITS_OPTION: {name: _lowered_limits(limits, f"{shown}.{name}", problems) for name, limits in options[CONTENT_TYPE_LIMITS_OPTION].items()},
-    }
+    lowered = {group: _lowered_group(group, values, GENERAL_SIZE_LIMITS if group == GENERAL_LIMITS else LOAD_PARTS, hard_cap, problems) for group, values in limits.items()}
     return lowered, problems
 
 
@@ -99,7 +60,7 @@ def lower_to_hard_cap(options: Mapping[str, Any]) -> Tuple[Dict[str, Any], List[
 def cap_warning(what: str, judged: Mapping[str, Any], cut_percent: Optional[int]) -> Optional[str]:
     """Give the warning for a judged load or total: the hard one where the hard cap applies and the size is over it, else the soft one unless the load is exempt, or None within its caps."""
     soft_limit = None if judged.get("exempt") else judged["limit"]
-    hard = hard_cap_warning(what, judged["chars"], soft_limit, cut_percent) if judged["hard_limit"] is not None else None
+    hard = hard_cap_warning(what, judged["chars"], judged["hard_limit"], soft_limit, cut_percent)
     return hard or soft_cap_warning(what, judged["chars"], soft_limit, cut_percent)
 
 
@@ -108,29 +69,29 @@ def is_over_a_cap(judged: Mapping[str, Any]) -> bool:
     return cap_warning("", judged, None) is not None
 
 
-def judge_load(load: MeasuredLoad, options: Mapping[str, Any]) -> Dict[str, Any]:
-    """Give a measured load with its soft cap, the hard cap when it is a body, whether it is exempt, and whether it is over a cap, from checked options."""
+def judge_load(load: MeasuredLoad, limits: Mapping[str, Any], hard_cap: Optional[int]) -> Dict[str, Any]:
+    """Give a measured load with its soft cap, the hard cap when it is a body, whether it is exempt, and whether it is over a cap, from the limits."""
     judged = {
         "path": load.path,
         "module": load.module,
         "content_type": load.content_type,
         "part": load.part,
         "chars": load.size,
-        "limit": piece_limit(options, load.content_type, load.part),
-        "hard_limit": HARD_CAP if load.part == PART_BODY else None,
-        "exempt": is_exempt(load, options[EXEMPT_SKILLS_OPTION]),
+        "limit": piece_limit(limits, load.content_type, load.part),
+        "hard_limit": (hard_cap or None) if load.part == PART_BODY else None,
+        "exempt": is_exempt(load, limits[GENERAL_LIMITS].get(EXEMPT_SKILLS_LIMIT, ())),
     }
     return {**judged, "over": is_over_a_cap(judged)}
 
 
-def judge_always_on_totals(loads: Sequence[MeasuredLoad], options: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    """Give, for each file that holds always-on text, its whole always-on size with the general soft cap, the hard cap, and whether it is over a cap, in the order of the loads, from checked options."""
-    limit = options[LOAD_LIMITS_OPTION].get(limit_key(PART_ALWAYS_ON))
+def judge_always_on_totals(loads: Sequence[MeasuredLoad], limits: Mapping[str, Any], hard_cap: Optional[int]) -> List[Dict[str, Any]]:
+    """Give, for each file that holds always-on text, its whole always-on size with the general soft cap, the hard cap, and whether it is over a cap, in the order of the loads, from the limits."""
+    limit = limits[GENERAL_LIMITS].get(ALWAYS_ON_TOTAL_LIMIT) or None
     sizes: Dict[str, int] = {}
     for load in loads:
         if load.part == PART_ALWAYS_ON:
             sizes[load.path] = sizes.get(load.path, 0) + load.size
-    totals = [{"path": path, "chars": chars, "limit": limit, "hard_limit": HARD_CAP} for path, chars in sizes.items()]
+    totals = [{"path": path, "chars": chars, "limit": limit, "hard_limit": hard_cap or None} for path, chars in sizes.items()]
     return [{**total, "over": is_over_a_cap(total)} for total in totals]
 
 

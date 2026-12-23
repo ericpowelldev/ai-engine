@@ -7,12 +7,14 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, profile_parts, write_json, write_stock_profile
 from baseline.features.modules.module_code import import_module_file
-from baseline.file_names import PLACES_PATH
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, PLACES_PATH, PROFILE_FILE_NAME
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import places_of
 from lib.files.files import render_json_object
@@ -48,14 +50,21 @@ class WrapTestCase(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(os.path.realpath(temporary.name))
         profile = self.root / "profile"
-        places = places_of(profile, self.root / "engine", {})
+        self.engine = self.root / "engine"
+        self.engine.mkdir()
+        shutil.copy(ENGINE_SOURCE_ROOT / ENGINE_VERSION_FILE_NAME, self.engine / ENGINE_VERSION_FILE_NAME)
+        write_stock_profile(self.engine)
+        write_json(profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts([])})
+        places = places_of(profile, self.engine, {})
         self.sessions = Path(places.sessions_folder)
         self.wired = self.root / "wired"
         write(self.wired / PLACES_PATH, render_json_object(places.to_dict()))
         self.session_folder = make_session_folder(self.sessions, SESSION)
         self.work = self.root / "work"
         self.work.mkdir()
-        self.environ = {WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION}
+        home = self.root / "home"
+        home.mkdir()
+        self.environ = {"HOME": str(home), WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION}
         current = os.getcwd()
         os.chdir(self.work)
         self.addCleanup(os.chdir, current)

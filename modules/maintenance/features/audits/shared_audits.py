@@ -11,11 +11,10 @@ from typing import Callable, Dict, List, Sequence, Tuple
 from baseline.features.amendments.validate import AMENDMENTS_TYPE
 from baseline.features.creating.module import TEMPLATE_PARTS
 from baseline.features.entry.python_version import MINIMUM_PYTHON_VERSION
-from baseline.file_names import BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, MODULE_FILE_NAME, PROFILE_CONFIGURATION_KEY, PROFILE_FILE_NAME, stock_profile_folder_of
-from lib.files.files import read_json_object
+from baseline.file_names import BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, MODULE_FILE_NAME, PROFILE_CONFIGURATION_KEY, PROFILE_LIMITS_KEY
 
 from .audit_context import AuditContext
-from .declared import CONTENT_FOLDER, OPTIONS_FIELD, SCRIPTS_FIELD, content_types_of, declared_object, script_files, table_options
+from .declared import CONTENT_FOLDER, OPTIONS_FIELD, SCRIPTS_FIELD, content_types_of, declared_object, script_files, stock_profile_of, table_options
 from .rules import brand_words, code_form, content_cuts, dead_code, documented_defaults, engine_words, file_name_literals, fixed_engine_root, import_layers, machine_paths, markdown_fences, module_names, named_parts, named_paths, names_of_tests, newer_python, older_forms, outside_places, passing_functions, personal_data, places_of_tests, python_commands, readme_levels, real_places, repeated_functions, repeated_lines, restated_defaults, session_exits, swallowed_errors, typed_caps, weak_tests, work_markers, writing
 from .rules.findings import Finding
 from .rules.files import AUDITED_SUFFIXES, CODE_SUFFIXES, DOCUMENT_SUFFIXES, list_text_files
@@ -44,14 +43,21 @@ def _on_files(find: Callable[[Sequence[Path], Path], List[Finding]], **chosen: o
     return lambda context: find(context.target.files(**chosen), context.target.folder)
 
 
-def _stock_profile_options(engine_root: Path) -> List[dict]:
-    """Give the options that the engine's own profile states for each module, which hold the default limits, or none when it cannot be read."""
+def _capping_limits(limits: dict) -> dict:
+    """Give limits without each one of 0, which means no limit, so there is no value that a text could restate."""
+    return {name: _capping_limits(value) if isinstance(value, dict) else value for name, value in limits.items() if isinstance(value, bool) or value != 0}
+
+
+def _stock_profile_defaults(engine_root: Path, with_options: bool) -> List[dict]:
+    """Give the defaults that the engine's own profile states: its limits, and with `with_options` the options of each module. None when it cannot be read."""
     try:
-        configuration = read_json_object(Path(stock_profile_folder_of(str(engine_root))) / PROFILE_FILE_NAME).get(PROFILE_CONFIGURATION_KEY)
+        profile = stock_profile_of(engine_root)
     except (OSError, ValueError):
         return []
+    configuration = profile.get(PROFILE_CONFIGURATION_KEY) if with_options else None
     stated = [entry.get(OPTIONS_FIELD) for entry in configuration.values() if isinstance(entry, dict)] if isinstance(configuration, dict) else []
-    return [options for options in stated if isinstance(options, dict)]
+    limits = profile.get(PROFILE_LIMITS_KEY)
+    return [*([_capping_limits(limits)] if isinstance(limits, dict) else []), *(declared for declared in stated if isinstance(declared, dict))]
 
 
 def _engine_files(context: AuditContext, folders: Sequence[str], suffixes: Tuple[str, ...]) -> List[Path]:
@@ -173,13 +179,13 @@ def find_repeated_lines(context: AuditContext) -> List[Finding]:
 
 
 def find_restated_defaults(context: AuditContext) -> List[Finding]:
-    """Report each line of the target's code that states a value for an option that the `module.json` behind that code declares, and each sentence, table row, and comment that states the default of an option: one of the module or of the baseline, and for the engine, one of any of its modules."""
+    """Report each line of the target's code that states a value for an option that the `module.json` behind that code declares, and each sentence, table row, and comment that states the default of an option or a limit of the engine's own profile: an option of the module or of the baseline, and for the engine, of any of its modules."""
     folder, code = context.target.folder, context.target.files(PYTHON_SUFFIXES, with_tests=False)
     library = list_text_files(context.engine_root / LIB_FOLDER_NAME, PYTHON_SUFFIXES, with_tests=False)
     in_code = restated_defaults.restated_default_findings(code, folder, table_options(declared_object(context.declaring_folder)), library)
     declaring = list(dict.fromkeys((context.declaring_folder, context.baseline_folder, *(context.stock_modules if context.target.is_engine else ()))))
     declarations = [table_options(declared_object(module)) for module in declaring]
-    declarations.extend(_stock_profile_options(context.engine_root) if context.target.is_engine else ())
+    declarations.extend(_stock_profile_defaults(context.engine_root, context.target.is_engine))
     items = [path for path in context.target.files((JSON_SUFFIX,), with_tests=False) if path.is_relative_to(folder / CONTENT_FOLDER)]
     return in_code + documented_defaults.documented_default_findings([*context.target.files(DOCUMENT_SUFFIXES), *items, *code], folder, declarations)
 
@@ -191,7 +197,7 @@ def find_session_exits(context: AuditContext) -> List[Finding]:
 
 
 def find_typed_caps(context: AuditContext) -> List[Finding]:
-    """Report each line of the target's code that types the number of a cap on content, in place of an option."""
+    """Report each line of the target's code that types the number of a cap on content, in place of a limit of a profile."""
     library = list_text_files(context.engine_root / LIB_FOLDER_NAME, PYTHON_SUFFIXES, with_tests=False)
     return typed_caps.typed_cap_findings(context.target.files(PYTHON_SUFFIXES, with_tests=False), library, context.target.folder)
 

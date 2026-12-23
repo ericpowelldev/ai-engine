@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Dict, List, Optional
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, wire_temporary_profile, wiring_file
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_limits, wire_temporary_profile, wiring_file
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of, read_places
@@ -88,8 +88,8 @@ def group_of_command(settings: dict, event: str, command: str) -> Optional[dict]
 
 
 def every_tier(**limits: int) -> dict:
-    """Give the option `tier_limits` that states the same limits for every tier, since a profile's entry merges over the defaults tier by tier."""
-    return {tier: dict(limits) for tier in WORKER_TIERS}
+    """Give the profile's limits of the workers that state the same limits for every tier, since a profile's limits merge over the engine's own tier by tier."""
+    return {"workers": {"tiers": {tier: dict(limits) for tier in WORKER_TIERS}}}
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -101,7 +101,7 @@ class WorkersWiringTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(os.path.realpath(temporary.name))
 
-    def wire(self, options: dict, fixture_options: Optional[dict] = None, with_agent_module: bool = True) -> WireProfileResult:
+    def wire(self, options: dict, fixture_options: Optional[dict] = None, with_agent_module: bool = True, limits: Optional[dict] = None) -> WireProfileResult:
         """Wire a profile that loads the fixture module, this module with the given options, and the agent module unless told not to, which installs no plugin."""
         grouped: dict = {}
         for name, value in options.items():
@@ -109,7 +109,7 @@ class WorkersWiringTest(unittest.TestCase):
         modules = [LoadedModule(FIXTURE_MODULE, options=fixture_options or {}), LoadedModule(MODULE_FOLDER, options=grouped)]
         if with_agent_module:
             modules.append(LoadedModule(agent_module_folder(BRAND)))
-        wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="camping")
+        wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="camping", limits=limits)
         self.home, self.engine = wiring.home, wiring.engine
         return wiring.result
 
@@ -280,18 +280,18 @@ class WorkersWiringTest(unittest.TestCase):
         self.assertTrue(Path(limits[LIMIT_SETTINGS.TRANSCRIPT_READER_KEY]).is_file())
 
     def test_a_guard_turned_off_and_no_turn_limit_leave_no_hook_before_a_call(self) -> None:
-        result = self.wire({"guard": False, "turn_limit": 0, "tier_limits": every_tier(turn_limit=0)})
+        result = self.wire({"guard": False}, limits=every_tier(turns=0))
         self.assertEqual(result.issues.as_dicts(), [])
         settings = self.written_settings(result)
         self.assertEqual([command for command in commands_of(settings, LIMIT_HOOKS.BEFORE_TOOL_EVENT) if str(MODULE_FOLDER) in command], [])
         for event in LIMIT_HOOKS.AFTER_TOOL_EVENTS:
             self.assertIn(self.command(result, LIMIT_HOOKS.LIMITS_SCRIPT), commands_of(settings, event))
 
-    def test_an_unusable_limit_option_takes_its_default_with_one_issue(self) -> None:
-        result = self.wire({"tier_limits": {"huge": {"turn_limit": 3}}})
+    def test_an_unusable_limit_takes_the_engines_own_value_with_one_issue(self) -> None:
+        result = self.wire({}, limits={"workers": {"tiers": {MIDDLE: {"token_step": 0}}}})
         self.assertEqual(len(result.issues.as_dicts()), 1)
         limits = LIMIT_SETTINGS.read_limit_settings(result.wired_folder, MODULE_KEY)
-        self.assertEqual(limits[LIMIT_SETTINGS.TIER_LIMITS_OPTION], LIMIT_SETTINGS.limits_by_tier(DEFAULT_OPTIONS["limits"]))
+        self.assertEqual(limits[LIMIT_SETTINGS.TIERS], stock_limits()["workers"]["tiers"])
         settings = self.written_settings(result)
         self.assertIn(self.command(result, LIMIT_HOOKS.LIMITS_SCRIPT), commands_of(settings, LIMIT_HOOKS.BEFORE_TOOL_EVENT))
 
@@ -304,9 +304,9 @@ class WorkersWiringTest(unittest.TestCase):
     # The Hooks Through The Entry Script //
 
     def test_the_hooks_block_a_worker_and_note_a_step_once_on_a_fixture_transcript(self) -> None:
-        tier_limits = every_tier(soft_token_limit=300, soft_token_step=1000, turn_limit=0)
-        tier_limits[MIDDLE]["turn_limit"] = 2
-        result = self.wire({"tier_limits": tier_limits})
+        limits_stated = every_tier(soft_tokens=300, token_step=1000, turns=0)
+        limits_stated["workers"]["tiers"][MIDDLE]["turns"] = 2
+        result = self.wire({}, limits=limits_stated)
         worker_event = {"session_id": SESSION_ID, "agent_id": WORKER_ID, "agent_type": f"worker-{MIDDLE}", "transcript_path": str(SESSION_TRANSCRIPT), "hook_event_name": LIMIT_HOOKS.BEFORE_TOOL_EVENT}
         guard = self.command(result, LIMIT_HOOKS.GUARD_SCRIPT)
         blocked = self.run_hook(result, guard, worker_event)
@@ -326,7 +326,7 @@ class WorkersWiringTest(unittest.TestCase):
         self.assertEqual(self.run_hook(result, limits, finished_event).stdout, "")
 
     def test_no_hook_of_the_limits_stops_a_call_when_the_engine_is_gone(self) -> None:
-        result = self.wire({"turn_limit": 2})
+        result = self.wire({}, limits=every_tier(turns=2))
         self.engine.rename(self.root / "moved-engine")
         for script in (LIMIT_HOOKS.GUARD_SCRIPT, LIMIT_HOOKS.LIMITS_SCRIPT):
             with self.subTest(script=script):

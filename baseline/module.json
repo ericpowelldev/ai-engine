@@ -17,8 +17,6 @@
     "wiring": true
   },
   "options": {
-    "caps": { "cut_percent": 10 },
-    "limits": { "amendments": {} },
     "outside_changes": { "compare": true, "ignore": [] }
   },
   "content_types": {

@@ -1,4 +1,4 @@
-"""Tests of the audit `typed_caps`: a typed number where a cap on content is asked for is a finding, and a cap that an option or the hard cap gives is none."""
+"""Tests of the audit `typed_caps`: a typed number where a cap on content is asked for is a finding, and a cap that a limit gives is none."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -70,11 +70,10 @@ class TypedCapsTest(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertEqual(lines_of(code), [1])
 
-    def test_a_cap_that_an_option_or_the_hard_cap_gives_is_no_finding(self) -> None:
+    def test_a_cap_that_a_limit_or_the_caller_gives_is_no_finding(self) -> None:
         for code in (
             'warn("body", 9, limits.get("body"))',
             'warn("body", 9, None)',
-            f"from caps import {typed_caps.HARD_CAP_NAME}\n\nwarn('body', 9, {typed_caps.HARD_CAP_NAME})",
             "def check(text, cap):\n    return warn('body', len(text), cap)",
             "def check(text, cap=None):\n    return text",
         ):

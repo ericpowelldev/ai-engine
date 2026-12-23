@@ -26,6 +26,8 @@ pieces = import_module_file(RULES_FOLDER.parent / "evidence" / "pieces.py")
 # CONSTANTS ---------------------------------------------------------------- #
 
 ENGINE_ROOT = Path(BASE_ENGINE_ROOT)
+# The characters of a stretch that a mark closes, in the packs made here.
+MARK = 200
 MODULES_FOLDER = ENGINE_ROOT / MODULES_FOLDER_NAME
 
 # A made-up piece that every judged item can be asked about.
@@ -187,12 +189,12 @@ class AuditItemsTest(unittest.TestCase):
             with self.subTest(module=module.name):
                 pack = module_pack(module)
                 self.assertEqual(len(pack["items"]), sum(item_kinds(item) == [JUDGED] for item in read_audit_items(module)[0]))
-                text = pieces.pack_text(pack["items"], pack["pieces"])
+                text = pieces.pack_text(pack["items"], pack["pieces"], MARK)
                 self.assertEqual([], [item["name"] for number, item in enumerate(pack["items"], start=1) if f"{number}. {item['question']}" not in text])
-                ledger = {"pieces": {str(PIECE["id"]): " ".join(pieces.piece_marks(PIECE))}, "questions": {str(number): [] for number in range(1, len(pack["items"]) + 1)}}
-                self.assertEqual([], ledgers.ledger_problems(pack, ledger, []))
+                ledger = {"pieces": {str(PIECE["id"]): " ".join(pieces.piece_marks(PIECE, MARK))}, "questions": {str(number): [] for number in range(1, len(pack["items"]) + 1)}}
+                self.assertEqual([], ledgers.ledger_problems(pack, ledger, [], MARK))
                 ledger["questions"].popitem()
-                self.assertEqual(1, len(ledgers.ledger_problems(pack, ledger, [])))
+                self.assertEqual(1, len(ledgers.ledger_problems(pack, ledger, [], MARK)))
 
 
 # CORE - REGISTER TESTS ---------------------------------------------------------------- #

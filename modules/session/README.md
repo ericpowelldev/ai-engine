@@ -21,7 +21,6 @@ The life of one session: its values, the orientation report at its start, its wr
 | `cleanup.unused_days` | `90` |
 | `idle_wrap.give_up_seconds` | `21600` |
 | `idle_wrap.idle_seconds` | `3300` |
-| `orientation.part_chars` | `2400` |
 | `orientation.shown_parts` | `[]` |
 | `features.values` | `true` |
 | `features.cleanup` | `true` |
@@ -34,7 +33,8 @@ The life of one session: its values, the orientation report at its start, its wr
 - `cleanup.unused_days`: how many days a session folder stays unused before it is removed, a whole number above zero (`docs/cleanup.md`).
 - `idle_wrap.give_up_seconds`: how long one watcher of the idle wrap lasts.
 - `idle_wrap.idle_seconds`: how long a session sits idle before the idle wrap wakes it.
-- `orientation.part_chars`: the size limit of a part of the report in characters, where zero cuts nothing (`docs/report.md`).
 - `orientation.shown_parts`: the names of the report's parts that show; an empty list shows every part.
+
+The module's limits are the groups `session_report`, for a part of the report (`docs/report.md`), and `script_output`, for what the skill `wrap` is shown, of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
 
 `docs/` holds one document per concept.

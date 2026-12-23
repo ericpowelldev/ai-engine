@@ -13,7 +13,7 @@ The content steps then run on each shared document under the name `~shared--<doc
 
 ## A skill
 
-`skill_fields(item)` of `lib/documents/skill_item.py` reads the frontmatter of a skill. `read_skill(folder, description_limit, cut_percent)` reads a skill's folder whole, and `handed_skill(name, fields, module_folder, folder, content_type)` builds the handed skill from its fields. Both serve a skill of its own and a skill inside another item.
+`skill_fields(item)` of `lib/documents/skill_item.py` reads the frontmatter of a skill. `read_skill(folder)` reads a skill's folder whole, and `handed_skill(name, fields, module_folder, folder, content_type)` builds the handed skill from its fields. Both serve a skill of its own and a skill inside another item.
 
 ## The copies of background documents
 

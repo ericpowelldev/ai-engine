@@ -1,4 +1,4 @@
-"""Connectors file of a fixture module: it hands two skills and one piece of the always-on text of its own content-type."""
+"""Connectors file of a fixture module: it hands two skills and one piece of the always-on text of the content-type `instructions`."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -17,7 +17,7 @@ OPEN_TILL = {
     "description": "Open.",
     "body": "Count the float, write it in the book, and unlock the drawer for the day.",
 }
-GREETING = {"text": "Greet each guest by name.", "place": 10, "content_type": "notes"}
+GREETING = {"text": "Greet each guest by name.", "place": 10, "content_type": "instructions"}
 
 # CORE - NOTES ---------------------------------------------------------------- #
 

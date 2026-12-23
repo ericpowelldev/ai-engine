@@ -1,4 +1,4 @@
-"""Tests of the engine's own profile as it is on disk: it resolves with no issue, names no brand, extends nothing, names the baseline and every module of the modules folder, lists each of those modules once in its load order, loads the baseline and then the enabled ones in that order, skips the disabled ones, and its settings name only items that the loaded modules bring."""
+"""Tests of the engine's own profile as it is on disk: it resolves with no issue, names no brand, extends nothing, names the baseline and every module of the modules folder, lists each of those modules once in its load order, loads the baseline and then the enabled ones in that order, skips the disabled ones, its settings name only items that the loaded modules bring, and its limits are the only statement of each limit and are all named by the code that handles or names their group."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import unittest
-from typing import Dict, List
+from pathlib import Path
+from typing import Any, Dict, Iterator, List, Mapping, Set, Tuple
 
-from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_ROOT, MODULES_FOLDER_NAME, PROFILE_FILE_NAME, STOCK_PROFILE_FOLDER, STOCK_PROFILE_FOLDER_NAME
+from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_ROOT, LIB_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILE_FILE_NAME, PROFILE_LIMITS_KEY, STOCK_PROFILE_FOLDER, STOCK_PROFILE_FOLDER_NAME
 from baseline.features.issues.issues import Issues
 from baseline.features.content.gather import gather_content
 from baseline.features.modules.engine_version import read_engine_version
@@ -18,10 +20,10 @@ from baseline.features.profiles.brands import brands_of_profile
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.features.profiles.resolve import REASON_OFF, resolve_profile
 from lib.forms.worker_tiers import WORKER_TIERS
+from lib.options.limits import GENERAL_LIMITS
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-CONTENT_MODULE = "content"
 WORKERS_MODULE = "workers"
 
 # What sets the name of a stock module apart from the name of an architect's.
@@ -47,6 +49,28 @@ def ordered_folder_names(enabled: bool) -> List[str]:
     profile = stock_profile()
     configuration: Dict[str, dict] = profile.get("configuration", {})
     return [os.path.basename(profile["modules"][name]) for name in profile["load_order"] if configuration.get(name, {}).get("enabled", True) is enabled]
+
+
+def leaf_paths(value: Mapping[str, Any], above: Tuple[str, ...] = ()) -> Iterator[Tuple[str, ...]]:
+    """Give the path of each value of an object that is no object with something in it."""
+    for name, inner in value.items():
+        if isinstance(inner, dict) and inner:
+            yield from leaf_paths(inner, (*above, name))
+        else:
+            yield (*above, name)
+
+
+def engine_parts() -> Dict[str, str]:
+    """Give the Python code, without tests and fixtures, of the library, the baseline, and each module, by folder name."""
+    folders = [Path(ENGINE_ROOT, name) for name in (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME)]
+    folders += [Path(ENGINE_ROOT, MODULES_FOLDER_NAME, name) for name in module_folders()]
+    return {folder.name: "\n".join(file.read_text(encoding="utf-8") for file in sorted(folder.rglob("*.py")) if not {"__tests__", "__fixtures__"}.intersection(file.parts)) for folder in folders}
+
+
+def code_of_group(group: str, parts: Mapping[str, str], handled: Mapping[str, Set[str]]) -> str:
+    """Give the code that may read a group of limits: for the general group all of it, else that of each part that handles a content-type of the group's name or holds the name as a text."""
+    named = re.compile(rf"[\"']{re.escape(group)}[\"'.]")
+    return "\n".join(code for part, code in parts.items() if group == GENERAL_LIMITS or group in handled.get(part, ()) or named.search(code))
 
 
 # CORE - STOCK PROFILE TESTS ---------------------------------------------------------------- #
@@ -100,9 +124,32 @@ class StockProfileTest(unittest.TestCase):
         self.assertEqual(sorted(listed), listed)
 
     def test_the_exempt_skills_are_skills_that_the_loaded_modules_bring(self) -> None:
-        skills = gather_content(self.resolved.modules, [], Issues())["skills"].entries
-        exempt = self.loaded[CONTENT_MODULE].settings["budgets"]["exempt_skills"]
-        self.assertEqual([], [name for name in exempt if name not in skills])
+        skills = gather_content(self.resolved.modules, self.resolved.limits, [], Issues())["skills"].entries
+        self.assertEqual([], [name for name in self.resolved.limits["general"]["exempt_skills"] if name not in skills])
+
+    def test_no_module_declares_an_option_that_a_limit_states(self) -> None:
+        limits = stock_profile()[PROFILE_LIMITS_KEY]
+        names = {path[-1] for path in leaf_paths(limits)}
+        for module in self.resolved.modules:
+            for path in leaf_paths(module.declaration.options):
+                with self.subTest(module=module.label, option=".".join(path)):
+                    self.assertNotIn(path[-1], names)
+                    self.assertFalse(path[0] == PROFILE_LIMITS_KEY and len(path) > 1 and path[1] in limits)
+
+    def test_the_code_that_handles_or_names_a_group_names_each_of_its_limits(self) -> None:
+        """Proves that no limit is left without a word in the code that may read it. A name that is common there may still pass, so this proves no reader."""
+        parts = engine_parts()
+        handled = {os.path.basename(module.folder): {content_type["name"] for content_type in module.declaration.content_types} for module in self.resolved.modules}
+        unnamed = set()
+        for path in leaf_paths(stock_profile()[PROFILE_LIMITS_KEY]):
+            code = code_of_group(path[0], parts, handled)
+            unnamed.update(".".join(path) for name in path if not re.search(rf"[\"'.]{re.escape(name)}\b", code))
+        self.assertEqual([], sorted(unnamed))
+
+    def test_each_tier_has_every_limit_of_a_tier(self) -> None:
+        tiers = self.resolved.limits["workers"]["tiers"]
+        self.assertEqual(list(WORKER_TIERS), list(tiers))
+        self.assertEqual(1, len({tuple(limits) for limits in tiers.values()}))
 
     def test_each_tier_carries_content_types_that_the_loaded_modules_declare(self) -> None:
         declared = {content_type["name"] for module in self.resolved.modules for content_type in module.declaration.content_types}

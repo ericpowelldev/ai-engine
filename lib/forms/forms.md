@@ -109,7 +109,7 @@ Each item has a `name` and the fields of exactly one kind (`KIND_FIELDS` of `aud
 | `module_texts` | Every document of the content of the module that holds the piece |
 | `named` | The skills and documents that the piece names |
 | `naming_tests` | The tests of a module that name the option or feature that the piece declares |
-| `options` | The options of every module |
+| `options` | The options of every module, and the limits of the engine's own profile |
 | `resembled` | The functions that the piece says one of its own resembles |
 | `shown_files` | The files of code that the piece shows a place of, whole |
 

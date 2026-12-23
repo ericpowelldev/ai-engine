@@ -30,57 +30,45 @@
     "engine-usage",
     "engine-workers"
   ],
-  "configuration": {
-    "engine-baseline": {
-      "options": {
-        "caps": { "cut_percent": 10 },
-        "limits": { "amendments": {} }
-      }
+  "limits": {
+    "general": {
+      "always_on_total": 6000,
+      "body": 12000,
+      "description": 320,
+      "hard_cap": 20000,
+      "cut_percent": 10,
+      "chars_per_token": 4,
+      "exempt_skills": ["audit-module", "entry", "retro", "study"]
     },
-    "engine-content": {
-      "options": {
-        "budgets": {
-          "content_type_limits": {},
-          "exempt_skills": ["audit-module", "entry", "retro", "study"],
-          "load_limits": { "always_on_chars": 6000, "body_chars": 12000, "description_chars": 320 }
-        },
-        "limits": {
-          "activities": { "gotcha": { "entry_chars": 800 }, "rule": { "entry_chars": 800 } },
-          "glossary": { "meaning_chars": 250 },
-          "instructions": {},
-          "skills": {}
-        }
-      }
+    "activities": {
+      "load_when": 0,
+      "rule": { "entry": 800, "statement": 0, "why": 0, "parts": 0, "part": 0, "example": 0, "example_lines": 0 },
+      "gotcha": { "entry": 800, "trap": 0, "cause": 0, "do": 0, "example": 0, "example_lines": 0 }
     },
-    "engine-flows": {
-      "options": {
-        "limits": { "flows": {} }
-      }
+    "amendments": { "part": 0 },
+    "audits": {
+      "pack": 48000, "mark": 12000, "shown_piece": 6000, "shown_problems": 5, "whole_function": 500,
+      "option_readers": 12, "option_tests": 5, "option_document_lines": 6
     },
-    "engine-request-reminders": {
-      "options": {
-        "limits": {
-          "request-reminders": { "text_chars": 128, "total_reminders": 4 }
-        }
-      }
+    "flows": {},
+    "glossary": { "meaning": 250 },
+    "instructions": { "always_on": 0 },
+    "request-reminders": { "text": 128, "reminders": 4 },
+    "script_output": {
+      "mention_lines": 60, "mention_line_chars": 160,
+      "usage_rows": 10, "usage_workers": 3, "usage_tools": 6, "usage_rereads": 5,
+      "wrap_lines": 100
     },
-    "engine-session": {
-      "options": {
-        "orientation": { "part_chars": 2400 }
-      }
-    },
-    "engine-workers": {
-      "options": {
-        "limits": {
-          "headroom_percent": 10,
-          "tier_limits": {
-            "xs": { "soft_token_limit": 90000, "soft_token_step": 10000, "turn_limit": 40 },
-            "sm": { "soft_token_limit": 100000, "soft_token_step": 20000, "turn_limit": 60 },
-            "md": { "soft_token_limit": 120000, "soft_token_step": 20000, "turn_limit": 80 },
-            "lg": { "soft_token_limit": 150000, "soft_token_step": 20000, "turn_limit": 120 },
-            "xl": { "soft_token_limit": 180000, "soft_token_step": 20000, "turn_limit": 150 }
-          }
-        }
+    "session_report": { "part": 2400 },
+    "skills": {},
+    "workers": {
+      "headroom_percent": 10,
+      "tiers": {
+        "xs": { "soft_tokens": 90000, "token_step": 10000, "turns": 40 },
+        "sm": { "soft_tokens": 100000, "token_step": 20000, "turns": 60 },
+        "md": { "soft_tokens": 120000, "token_step": 20000, "turns": 80 },
+        "lg": { "soft_tokens": 150000, "token_step": 20000, "turns": 120 },
+        "xl": { "soft_tokens": 180000, "token_step": 20000, "turns": 150 }
       }
     }
   }

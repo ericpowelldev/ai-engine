@@ -8,7 +8,6 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Dict, List, Set
 
-from baseline.features.content.gather import LIMITS_OPTION
 from baseline.features.modules.declaration import FEATURES_KEY
 from baseline.file_names import LIB_FOLDER_NAME, MODULE_FILE_NAME
 from lib.documents.item import MARKDOWN_SUFFIX, README_FILE, SCRIPTS_FOLDER
@@ -16,7 +15,7 @@ from lib.documents.markers import WHEN, read_markers
 from lib.options.options_table import START_LINE, replace_options_table
 
 from .audit_context import AuditContext
-from .declared import CONTENT_FOLDER, CONTENT_TYPES_FIELD, OPTIONS_FIELD, SCRIPTS_FIELD, declared_object, option_names, table_options
+from .declared import CONTENT_FOLDER, OPTIONS_FIELD, SCRIPTS_FIELD, declared_object, option_names, table_options
 from .layout import LAYOUT, find_layout
 from .module_imports import MODULE_IMPORTS, find_module_imports
 from .references import REFERENCES, find_references
@@ -113,17 +112,15 @@ def find_options_table(context: AuditContext) -> List[Finding]:
 
 
 def find_unused_options(context: AuditContext) -> List[Finding]:
-    """Report each option of the module that no code of it names, itself or by a constant of `lib/` that holds its name, and no `when` marker of its content names. The baseline reads the limits of a module that handles content-types."""
+    """Report each option of the module that no code of it names, itself or by a constant of `lib/` that holds its name, and no `when` marker of its content names."""
     declared = declared_object(context.target.folder)
     code = "\n".join(line for path in context.target.files(CODE_SUFFIXES, with_tests=False) for line in read_lines(path))
-    read_by_baseline = (LIMITS_OPTION,) if declared.get(CONTENT_TYPES_FIELD) else ()
     marked = _marked_options(context)
     constants = _library_constants(context.engine_root)
     return [
         Finding(UNUSED_OPTIONS, MODULE_FILE_NAME, 0, f"no code of the module names the option {dotted}")
         for dotted, name in option_names(declared)
-        if name not in read_by_baseline
-        and not any(mark == dotted or mark.startswith(f"{dotted}.") for mark in marked)
+        if not any(mark == dotted or mark.startswith(f"{dotted}.") for mark in marked)
         and not any(re.search(rf"\b{re.escape(word)}\b", code) for word in (name, *constants.get(name, ())))
     ]
 

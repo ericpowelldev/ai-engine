@@ -8,7 +8,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Sequence
+from typing import Optional, Sequence
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, instruction_file_name, stock_brand, wire_temporary_profile
 from baseline.features.wiring.wire_profile import WireProfileResult
@@ -34,7 +34,7 @@ SHELF_BODY = read_document(SHELF_MODULE / "content" / "instructions" / "shelf.md
 
 
 class InstructionsWiringTest(unittest.TestCase):
-    def wire(self, settings: dict, fixtures: Sequence[Path] = (FIXTURE_MODULE,)) -> WireProfileResult:
+    def wire(self, settings: dict, fixtures: Sequence[Path] = (FIXTURE_MODULE,), limits: Optional[dict] = None) -> WireProfileResult:
         """Wire the profile with the given settings of this module, the agent module installing no plugin."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -43,7 +43,7 @@ class InstructionsWiringTest(unittest.TestCase):
             *(LoadedModule(fixture) for fixture in fixtures),
             LoadedModule(agent_module_folder(BRAND)),
         ]
-        return wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules, profile_name="seeds").result
+        return wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules, profile_name="seeds", limits=limits).result
 
     def always_on_text(self, result: WireProfileResult) -> str:
         """Read the brand's always-on file, empty when it is not written."""
@@ -57,12 +57,12 @@ class InstructionsWiringTest(unittest.TestCase):
         self.assertIn(SEED_BODY, text)
         self.assertNotIn("description:", text)
 
-    def test_a_cap_of_the_profile_settings_keeps_a_body_over_it_with_an_issue(self) -> None:
-        result = self.wire({"limits": {"instructions": {"body_chars": 1}}, "features": {"budgets": False, "lookup": False}})
+    def test_a_document_over_the_limit_of_its_pieces_is_an_issue_by_its_measured_load_and_stays(self) -> None:
+        result = self.wire({}, limits={"instructions": {"always_on": 1}})
         self.assertIn(SEED_BODY, self.always_on_text(result))
-        added = result.issues.as_dicts()
-        self.assertEqual(len(added), 1)
-        self.assertIn("over the soft cap", added[0]["message"])
+        [issue] = result.issues.as_dicts()
+        self.assertIn("the always_on of instructions", issue["message"])
+        self.assertIn("over the soft cap of 1", issue["message"])
 
     def test_only_the_instructions_of_the_last_loaded_module_that_brings_any_are_handed(self) -> None:
         for fixtures, last_body, other_body in (((FIXTURE_MODULE, SHELF_MODULE), SHELF_BODY, SEED_BODY), ((SHELF_MODULE, FIXTURE_MODULE), SEED_BODY, SHELF_BODY)):

@@ -1,4 +1,4 @@
-"""Checks of option values: whole counts, and numbers above zero."""
+"""Checks of the values of options and limits: whole counts, and numbers above zero."""
 
 # IMPORTS ---------------------------------------------------------------- #
 

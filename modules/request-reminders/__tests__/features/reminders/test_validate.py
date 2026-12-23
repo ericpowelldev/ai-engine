@@ -13,7 +13,7 @@ from baseline.features.modules.module_code import import_module_file
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 TEXT_CAP = 20
-LIMITS = {"text_chars": TEXT_CAP}
+LIMITS = {"text": TEXT_CAP}
 
 # VARIABLES ---------------------------------------------------------------- #
 

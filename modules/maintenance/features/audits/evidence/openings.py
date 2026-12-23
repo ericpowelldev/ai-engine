@@ -11,11 +11,11 @@ from functools import cached_property
 from pathlib import Path
 from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
 
-from baseline.file_names import BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, MODULE_FILE_NAME
+from baseline.file_names import BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, MODULE_FILE_NAME, PROFILE_LIMITS_KEY
 from lib.documents.item import MARKDOWN_SUFFIX, README_FILE, part_name
 
 from ..collectors import FORMS_FOLDER, Evidence
-from ..declared import CONTENT_FOLDER, OPTIONS_FIELD, declared_object
+from ..declared import CONTENT_FOLDER, OPTIONS_FIELD, declared_object, stock_limits_of
 from ..rules.files import DOCS_FOLDER, FIXTURES_FOLDER, MAINTENANCE_FILE, TESTS_FOLDER, list_text_files
 from ..rules.python_code import PYTHON_SUFFIX, ImportedName, imported_files
 from .code_units import CodeFile, CodeUnit
@@ -298,9 +298,14 @@ class Openings:
                         yield _file_state(file)
 
     def options(self, _piece: Piece) -> Iterator[str]:
-        """The options of every module."""
+        """The options of every module, and the limits of the engine's own profile."""
         for module in self._modules:
             yield f"{module}:{json.dumps(declared_object(module).get(OPTIONS_FIELD), sort_keys=True)}"
+        try:
+            limits = stock_limits_of(self.evidence.engine_root)
+        except (OSError, ValueError) as error:
+            limits = str(error)
+        yield f"{PROFILE_LIMITS_KEY}:{json.dumps(limits, sort_keys=True)}"
 
     # The Engine's Documents //
 

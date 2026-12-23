@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from types import MappingProxyType
 from pathlib import Path
 
 from lib.documents.documents import read_document, read_json_document
@@ -97,6 +98,9 @@ class FiletypeProblemTest(unittest.TestCase):
 class CountLimitTest(unittest.TestCase):
     def test_a_whole_number_is_the_limit(self) -> None:
         self.assertEqual(7, count_limit({"size": 7}, "size"))
+
+    def test_a_read_only_mapping_is_read(self) -> None:
+        self.assertEqual(7, count_limit(MappingProxyType({"size": 7}), "size"))
 
     def test_anything_else_means_no_limit(self) -> None:
         for limits in ({}, {"size": True}, {"size": 1.5}, {"size": "7"}, [], None):

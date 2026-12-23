@@ -4,12 +4,11 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterable, List, Optional
+from typing import Iterable, List, Optional
 
 from baseline.features.content.entry import Entry, for_role
 from baseline.features.content.route import MAIN_ROLE
 from baseline.features.wiring.wiring_load import wiring_brands
-from lib.documents.routing import count_limit
 from lib.forms.always_on_text import ALWAYS_ON_TEXT, build_always_on_text
 from lib.options.caps import soft_cap_warning
 from lib.options.number_checks import is_whole_number
@@ -22,9 +21,8 @@ FEATURE = "reminders"
 # The file in this module's folder of the wired folder.
 REMINDERS_FILE_NAME = "reminders.txt"
 
-LIMITS_OPTION = "limits"
 PLACE_OPTION = "place"
-TOTAL_LIMIT = "total_reminders"
+TOTAL_LIMIT = "reminders"
 
 # The check of each option of the always-on piece.
 OPTION_CHECKS = {PLACE_OPTION: OptionCheck(is_whole_number, "a whole number")}
@@ -52,10 +50,9 @@ def note_text(reminders: Iterable[Entry]) -> str:
     return "\n".join([NOTE_LABEL, *lines]) + "\n" if lines else ""
 
 
-def total_warning(count: int, limits: Any) -> Optional[str]:
-    """Return the warning for more reminders than the cap `total_reminders`, or None. It names no size to cut to, since the reminders are of several modules."""
-    own = limits.get(CONTENT_TYPE) if isinstance(limits, dict) else None
-    return soft_cap_warning("the main session", count, count_limit(own, TOTAL_LIMIT), None, "reminders")
+def total_warning(count: int, cap: Optional[int]) -> Optional[str]:
+    """Return the warning for more reminders than the cap `reminders`, or None. It names no size to cut to, since the reminders are of several modules."""
+    return soft_cap_warning("the main session", count, cap, None, "reminders")
 
 
 # CORE - HAND CONNECTOR ---------------------------------------------------------------- #
@@ -66,7 +63,7 @@ def hand_guidance(context) -> None:
     reminders = main_reminders(context.content)
     if not reminders:
         return
-    warning = total_warning(len(reminders), context.options.get(LIMITS_OPTION))
+    warning = total_warning(len(reminders), context.limits[CONTENT_TYPE][TOTAL_LIMIT])
     if warning:
         add_issue(context, warning)
     if context.brand not in wiring_brands(context.module_folder, [FEATURE]):

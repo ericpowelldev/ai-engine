@@ -9,7 +9,7 @@ from typing import Dict, Optional, Tuple
 
 from lib.forms.worker_tiers import WORKER_TIERS, is_worker_tier
 
-from .limit_settings import SOFT_TOKEN_LIMIT, SOFT_TOKEN_STEP, TURN_LIMIT
+from .limit_settings import SOFT_TOKENS, TOKEN_STEP, TURNS
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -43,8 +43,8 @@ def tier_of_worker(worker_type: str) -> str:
 
 
 def step_reached(context: int, limit: int, step: int) -> int:
-    """Give how many steps a context has passed: 0 below the limit, 1 from the limit, and one more for each whole step above it."""
-    return 0 if context < limit else 1 + (context - limit) // step
+    """Give how many steps a context has passed: 0 below the limit or with a limit of zero, which is none, 1 from the limit, and one more for each whole step above it."""
+    return 0 if not limit or context < limit else 1 + (context - limit) // step
 
 
 def token_note_text(context: int, step: int) -> str:
@@ -54,7 +54,7 @@ def token_note_text(context: int, step: int) -> str:
 
 def token_verdict(context: int, limits: Dict[str, int], noted_step: int) -> Tuple[Optional[Verdict], int]:
     """Give the note of the newest step that a context has passed above the step noted before, or none, with the step to keep as noted. The soft limit never blocks."""
-    step = step_reached(context, limits[SOFT_TOKEN_LIMIT], limits[SOFT_TOKEN_STEP])
+    step = step_reached(context, limits[SOFT_TOKENS], limits[TOKEN_STEP])
     if step <= noted_step:
         return None, noted_step
     return Verdict(token_note_text(context, step), block=False), step
@@ -70,7 +70,7 @@ def turn_block_text(calls: int) -> str:
 
 def turn_verdict(calls: int, limits: Dict[str, int]) -> Optional[Verdict]:
     """Block once a worker's model calls have reached a turn limit above zero."""
-    limit = limits[TURN_LIMIT]
+    limit = limits[TURNS]
     if limit == 0 or calls < limit:
         return None
     return Verdict(turn_block_text(calls), block=True)

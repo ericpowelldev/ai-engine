@@ -1,4 +1,4 @@
-"""Resolve a profile: its chain with a project's profile laid over it, the envs, the load order, and the loaded modules with their settings, in that order."""
+"""Resolve a profile: its chain with a project's profile laid over it, the envs, the load order, the loaded modules with their settings, and the limits, in that order."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,15 +7,18 @@ from __future__ import annotations
 import dataclasses
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from baseline.features.issues.issues import Issues
+from baseline.features.modules.declaration import read_declaration
 from baseline.features.modules.engine_version import Version, read_engine_version
 from baseline.features.profiles.configuration import lay_over_configuration
 from baseline.features.profiles.env_file import EnvFile, env_file_path
 from baseline.features.profiles.env_filling import EnvFiller, env_names_in
 from baseline.features.profiles.envs import ResolvedEnvs, resolve_envs
 from baseline.features.profiles.layers import LaidProfiles, ProfileLayers, launched_and_project, read_layers
+from baseline.features.profiles.limits import resolve_limits
 from baseline.features.profiles.load_order import FIELD_ENABLED, LoadOrder, LoadOrderEntry, add_named_folders, lay_over_order, report_unlisted_names
 from baseline.features.profiles.loaded_modules import REASON_NO_MODULE, REASON_NOT_LISTED, REASON_OFF, LoadedModule, SkippedEntry, load_modules
 from baseline.features.profiles.module_names import ModuleNames, lay_over_names
@@ -42,7 +45,7 @@ class ProfileFolderError(Exception):
 
 @dataclass
 class ResolvedProfile(LaidProfiles):
-    """One launched profile resolved: its chain (base first), a project's profile laid over it, the load order, the loaded modules in order, the entry of every module that the profiles name, the skipped entries, the envs, and the env files that were read."""
+    """One launched profile resolved: its chain (base first), a project's profile laid over it, the load order, the loaded modules in order, the entry of every module that the profiles name, the skipped entries, the envs, the env files that were read, the limits in effect by group with the file that set each, and the engine's own limits."""
 
     profile: ProfileFile
     chain: List[ProfileFile]
@@ -53,6 +56,9 @@ class ResolvedProfile(LaidProfiles):
     skipped: List[SkippedEntry] = field(default_factory=list)
     envs: ResolvedEnvs = field(default_factory=ResolvedEnvs)
     env_files: List[EnvFile] = field(default_factory=list)
+    limits: Dict[str, Any] = field(default_factory=dict)
+    limit_sources: Dict[str, str] = field(default_factory=dict)
+    limit_defaults: Dict[str, Any] = field(default_factory=dict)
 
 
 # HELPERS ---------------------------------------------------------------- #
@@ -133,6 +139,17 @@ def declared_envs(modules: Sequence[LoadedModule], env_files: Sequence[EnvFile],
     return resolve_envs(env_files, environ, [name for name, _secret in declared], [name for name, secret in declared if secret])
 
 
+# CORE - CONTENT TYPES ---------------------------------------------------------------- #
+
+
+def _named_content_types(named: Sequence[LoadOrderEntry], modules: Sequence[LoadedModule], engine_version: Version) -> Set[str]:
+    """Give the content-types of every module that the profiles name, loaded or not. Reading a module that does not load adds no issue, and one that cannot be read gives none."""
+    loaded = {module.folder for module in modules}
+    others = (read_declaration(Path(entry.path), engine_version, Issues()) for entry in named if entry.path not in loaded)
+    declarations = [module.declaration for module in modules] + [declaration for declaration in others if declaration is not None]
+    return {declared["name"] for declaration in declarations for declared in declaration.content_types}
+
+
 # CORE - PROFILE TEXTS ---------------------------------------------------------------- #
 
 
@@ -175,12 +192,14 @@ def resolve_profile(
     entries, order_skipped, named = resolve_load_order(layers.profiles, file_envs, home_folder, engine_root, issues)
     modules, load_skipped = load_modules(entries, engine_version, issues)
 
-    # Envs And Settings //
+    # Envs, Settings, And Limits //
 
     envs = declared_envs(modules, layers.env_files, environ)
     _report_late_secrets(layers, file_envs, envs, issues)
     for module in modules:
         resolve_settings(module, envs, issues)
+    content_types = _named_content_types(named, modules, engine_version)
+    limits = resolve_limits(layers.profiles, content_types, envs, issues)
     chain, project_profile = _with_texts(layers, envs, environ, issues)
 
     return ResolvedProfile(
@@ -193,6 +212,9 @@ def resolve_profile(
         skipped=order_skipped + load_skipped,
         envs=envs,
         env_files=layers.env_files,
+        limits=limits.values,
+        limit_sources=limits.sources,
+        limit_defaults=limits.defaults,
     )
 
 

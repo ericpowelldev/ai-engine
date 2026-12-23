@@ -11,6 +11,8 @@ The forms of the declarations are computed from the `module.json` of the baselin
 - **`options` and `features`:** the form of each of these objects. A module with none is left out.
 - **`content_types`:** for each content-type that the module declares, by its name, the form of its whole declaration.
 
+`limits` is the form of the section `limits` of the engine's own profile: the name of each limit, and the type of its value. It is left out when the profile or the section is missing.
+
 The code forms are read from the engine's code as text, and each row of `CODE_FORMS` in `features/engine_audit/scripts/forms.py` names one: its name in the record, its file, and its class or constant.
 
 - **A class:** each field of the class, with the text of its type as the code writes it.
@@ -29,6 +31,7 @@ A code form whose file is missing is left out. A file that holds no such class, 
     "options": { "<module>": { "<option>": "<type>", "<group>": { "<option>": "<type>" } } },
     "features": { "<module>": { "<feature>": "<type>" } },
     "content_types": { "<module>": { "<content-type>": { "<key>": "<type>" } } },
+    "limits": { "<group>": { "<limit>": "<type>" } },
     "<code form>": { "<field or text>": "<type or text>" }
   }
 }

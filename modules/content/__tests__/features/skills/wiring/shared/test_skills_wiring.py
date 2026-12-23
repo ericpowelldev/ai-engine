@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from typing import Dict, Optional
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, stock_brand, wire_temporary_profile, write_json, write_text
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, module_source, stock_brand, wire_temporary_profile, write_json, write_text
 from baseline.features.wired_folder.places import read_places
 from baseline.features.wiring.wire_profile import WireProfileResult
 from lib.documents.documents import read_document
@@ -54,9 +54,9 @@ class SkillsWiringTest(unittest.TestCase):
         """Wire the profile with the skills of the fixture module and the given modules after it."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        options = {"features": {name: False for name in OTHER_FEATURES}, "limits": {FEATURE: limits or {}}}
+        options = {"features": {name: False for name in OTHER_FEATURES if not (limits and name == "budgets")}}
         modules = [LoadedModule(MODULE_FOLDER, options=options), *(LoadedModule(folder) for folder in (SKILLS_MODULE, *extra, agent_module_folder(BRAND)))]
-        return wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules).result
+        return wire_temporary_profile(Path(os.path.realpath(temporary.name)), BRAND, modules, limits={FEATURE: limits or {}}).result
 
     def quote_text(self, result: WireProfileResult) -> str:
         """Read the one wired file of the skill `catering-quote`, beside the copies of its documents."""
@@ -90,10 +90,11 @@ class SkillsWiringTest(unittest.TestCase):
 
     def test_a_skill_over_the_cap_of_its_content_type_is_an_issue_and_is_still_handed(self) -> None:
         shorter = read_document(SKILLS_FOLDER / "till-closing" / "README.md")[0]["description"]
-        result = self.wire(limits={"description_chars": len(shorter)})
-        [issue] = result.issues.as_dicts()
-        self.assertIn("catering-quote", issue["source"] + issue["message"])
-        self.assertIn("over the soft cap", issue["message"])
+        result = self.wire(limits={"description": len(shorter)})
+        # The feature `budgets` brings a skill of its own, which the low cap reports too.
+        [message] = [issue["message"] for issue in result.issues.as_dicts() if module_source(SKILLS_MODULE) in issue["message"]]
+        self.assertIn("catering-quote", message)
+        self.assertIn("over the soft cap", message)
         self.assertTrue(any("catering-quote" in path for path in files_under(result.wired_folder)))
 
 

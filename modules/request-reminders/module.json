@@ -6,9 +6,6 @@
     "reminders": true
   },
   "options": {
-    "limits": {
-      "request-reminders": { "text_chars": 128, "total_reminders": 4 }
-    },
     "place": 30
   },
   "content_types": {

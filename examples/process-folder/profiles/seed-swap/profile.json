@@ -5,6 +5,9 @@
     "seed-library": "../../modules/seed-library"
   },
   "load_order": ["...", "seed-library"],
+  "limits": {
+    "varieties": { "description": 128 }
+  },
   "configuration": {
     "seed-library": { "options": { "label_style": "dated" } },
     "engine-atlas": { "enabled": false },

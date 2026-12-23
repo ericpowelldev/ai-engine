@@ -309,13 +309,13 @@ def asserts_weakly(unit: CodeUnit, helpers: Sequence[CodeUnit]) -> bool:
     return names <= WEAK_ASSERTIONS
 
 
-def test_places(index: CodeIndex) -> List[Tuple[CodeUnit, bool, Tuple[Place, ...]]]:
-    """Give each test with whether it only makes weak assertions, and its places: the test, then the helpers of its file that it uses."""
+def test_places(index: CodeIndex, whole_chars: int) -> List[Tuple[CodeUnit, bool, Tuple[Place, ...]]]:
+    """Give each test with whether it only makes weak assertions, and its places: the test, then the helpers of its file that it uses, each helper of at most `whole_chars` characters whole."""
     found: List[Tuple[CodeUnit, bool, Tuple[Place, ...]]] = []
     for file in index.files.values():
         for unit in test_units(file):
             helpers = helpers_of(unit)
-            found.append((unit, asserts_weakly(unit, helpers), (unit.place, *(excerpt(helper, assertion_nodes(helper)) for helper in helpers))))
+            found.append((unit, asserts_weakly(unit, helpers), (unit.place, *(excerpt(helper, assertion_nodes(helper), whole_chars=whole_chars) for helper in helpers))))
     return found
 
 

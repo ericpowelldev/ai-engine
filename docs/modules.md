@@ -37,8 +37,7 @@ Only `module.json` is required, and a module has only the folders it uses. Nothi
   },
   "options": {
     "label_style": "plain",
-    "status": { "show_count": true },
-    "limits": { "varieties": {} }
+    "status": { "show_count": true }
   },
   "envs": {
     "SEED_LIBRARY_SITE": { "description": "The library's public page" },
@@ -70,7 +69,7 @@ A module has no type, no version of its own, no list of dependencies, no `enable
 
 ## Options
 
-A module with several features has each option of one feature under that feature's name in `options`, as `options.<feature>.<option>`. An option of no single feature, and `limits` by content-type, stay at the top. A module with one feature has its options flat. A profile states a value in the same shape, in `configuration.<name>.options` (`load-order-and-settings.md`), and an option in a condition of a text takes its dotted name (`content.md`).
+A module with several features has each option of one feature under that feature's name in `options`, as `options.<feature>.<option>`. An option of no single feature stays at the top. A module with one feature has its options flat. A profile states a value in the same shape, in `configuration.<name>.options` (`load-order-and-settings.md`), and an option in a condition of a text takes its dotted name (`content.md`). A limit on content is no option: no `module.json` states one, and a profile states it in its section `limits` (`load-order-and-settings.md`, *Limits*).
 
 ## Envs
 
@@ -118,7 +117,7 @@ def validate(path, limits):
 ```
 
 - **`path`** is one item.
-- **`limits`** is the handler's option `limits.<type>` as the profile's settings resolve it, empty when there is none, with `cut_percent` added: the baseline's option `caps.cut_percent` (`cut_percent_in` of `lib/options/caps.py` reads it, and the warnings of that file take it). So a profile sets the limits of a content-type in the configuration of the module that handles it.
+- **`limits`** is a copy of the content-type's group of the profile's limits (`load-order-and-settings.md`, *Limits*), with `cut_percent` added: the limit `general.cut_percent` (`cut_percent_in` of `lib/options/caps.py` reads it, and the warnings of that file take it).
 - **`entries`** is a list, each entry an object with `name`, a text, and `fields`, an object.
 - **`problems`** is a list of texts, each a wiring issue of that item.
 

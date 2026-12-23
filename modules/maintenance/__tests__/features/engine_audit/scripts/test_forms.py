@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import write_json, write_text
-from baseline.file_names import ENGINE_VERSION_FILE_NAME
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, PROFILE_FILE_NAME, PROFILE_LIMITS_KEY, stock_profile_folder_of
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.features.modules.engine_version import read_engine_version
@@ -88,6 +88,21 @@ class FormsTest(unittest.TestCase):
         before = forms.compute_forms(self.root)
         self.change_bakery_options({"limit": 99, "rounding": {"up": False, "names": ["a"]}})
         self.assertEqual(forms.compute_forms(self.root), before)
+
+    def write_limits(self, limits: dict) -> None:
+        """Write the own profile of the made-up engine with some limits."""
+        write_json(Path(stock_profile_folder_of(str(self.root))) / PROFILE_FILE_NAME, {PROFILE_LIMITS_KEY: limits})
+
+    def test_a_removed_and_a_renamed_limit_are_changes_of_form_and_a_changed_value_is_none(self) -> None:
+        self.assertNotIn("limits", forms.compute_forms(self.root))
+        self.write_limits({"ovens": {"loaves": 4, "trays": 2, "heat": 1}})
+        forms.record_forms(self.root)
+        self.write_limits({"ovens": {"loaves": 9, "trays": 2, "heat": 1}})
+        self.assertEqual(run_forms(["--root", str(self.root)]), (0, "", ""))
+        self.write_limits({"ovens": {"loaves": 4, "racks": 2}})
+        code, out, _error = run_forms(["--root", str(self.root)])
+        self.assertEqual(code, FAILURE_EXIT_CODE)
+        self.assertEqual(out.splitlines(), ["removed limits.ovens.heat", "added limits.ovens.racks: int", "removed limits.ovens.trays"])
 
     def test_nothing_recorded_allows_every_form_and_writes_nothing(self) -> None:
         self.assertEqual(run_forms(["--root", str(self.root)]), (0, "", ""))

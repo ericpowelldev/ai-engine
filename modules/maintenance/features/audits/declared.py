@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import List, Set, Tuple
 
 from baseline.features.modules.declaration import BRAND_PLACEHOLDER, FEATURES_KEY
-from baseline.file_names import MODULE_FILE_NAME
+from baseline.file_names import MODULE_FILE_NAME, PROFILE_FILE_NAME, PROFILE_LIMITS_KEY, stock_profile_folder_of
 from lib.files.files import read_json_object
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -27,6 +27,18 @@ def declared_object(folder: Path) -> dict:
         return read_json_object(Path(folder) / MODULE_FILE_NAME)
     except (OSError, ValueError):
         return {}
+
+
+def stock_profile_of(engine_root: Path) -> dict:
+    """Read the engine's own profile, giving an empty object when there is no file. Raises OSError or ValueError for one that cannot be read."""
+    path = Path(stock_profile_folder_of(str(engine_root))) / PROFILE_FILE_NAME
+    return read_json_object(path) if path.is_file() else {}
+
+
+def stock_limits_of(engine_root: Path) -> dict:
+    """Give the section `limits` of the engine's own profile, empty when the file or the section is missing. Raises as `stock_profile_of` does."""
+    section = stock_profile_of(engine_root).get(PROFILE_LIMITS_KEY)
+    return section if isinstance(section, dict) else {}
 
 
 def script_files(folder: Path) -> List[Path]:

@@ -12,7 +12,6 @@ from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Optional, Sequ
 from baseline.features.wiring.wiring_load import PHASE_MEASURE, PHASE_WRITE
 from baseline.features.content.collect import SessionTexts
 from baseline.features.content.entry import Entry
-from baseline.features.content.gather import cut_percent_of
 from baseline.features.issues.issues import Issues
 from baseline.features.profiles.envs import value_or_environment
 from baseline.features.profiles.loaded_modules import LoadedModule
@@ -167,7 +166,7 @@ class ModuleAmender:
 
 @dataclass(frozen=True)
 class SessionFacts:
-    """What the baseline knows of one wiring, the same for every connector and content step: the wired folder as an absolute path and the routed content before the content steps, read-only. `cut_percent` is how far below a cap a cut goes, as the baseline's option states it. It holds no other setting of a module: a connector reads its own in its context's options."""
+    """What the baseline knows of one wiring, the same for every connector and content step: the wired folder as an absolute path and the routed content before the content steps, read-only. `limits` are the resolved limits by group, and `limit_defaults` those of the engine's own profile, both read-only at every depth. It holds no other setting of a module: a connector reads its own in its context's options."""
 
     places: Places
     wired_folder: str
@@ -181,12 +180,13 @@ class SessionFacts:
     handoffs: Handoffs
     amender: Amender
     content: RoutedContent = field(default_factory=lambda: MappingProxyType({}))
-    cut_percent: Optional[int] = None
+    limits: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    limit_defaults: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True)
 class SessionContext:
-    """What one connector sees in one phase, with its module's key and its module's folder. The routed content, before the content steps, is there in every phase. The texts of the session are there only in the write phase, and the measured loads only in the measure phase; otherwise each is None."""
+    """What one connector sees in one phase, with its module's key and its module's folder. The routed content, before the content steps, is there in every phase. The texts of the session are there only in the write phase, and the measured loads only in the measure phase; otherwise each is None. `limits` are the resolved limits by group, and `limit_defaults` those of the engine's own profile, both read-only at every depth."""
 
     phase: str
     module_key: str
@@ -200,6 +200,8 @@ class SessionContext:
     platform: str
     options: dict
     option_defaults: dict
+    limits: Mapping[str, Any]
+    limit_defaults: Mapping[str, Any]
     envs: SessionEnvs
     writer: ConnectorWriter
     issues: Issues
@@ -208,7 +210,6 @@ class SessionContext:
     content: RoutedContent
     texts: Optional[SessionTexts] = None
     measured_loads: Optional[Tuple[MeasuredLoad, ...]] = None
-    cut_percent: Optional[int] = None
 
 
 # CORE - SESSION CONTEXT ---------------------------------------------------------------- #
@@ -219,6 +220,13 @@ def session_envs_of(resolved: ResolvedProfile) -> SessionEnvs:
     envs = resolved.envs
     listed = frozenset(name for module in resolved.modules for name in module.declaration.envs)
     return SessionEnvs({name: value_text(value) for name, value in envs.values.items()}, envs.secrets, listed, envs.environ)
+
+
+def _read_only(value: Any) -> Any:
+    """Give a value whose objects and lists cannot be changed, at any depth: a list becomes a tuple."""
+    if isinstance(value, dict):
+        return MappingProxyType({key: _read_only(item) for key, item in value.items()})
+    return tuple(_read_only(item) for item in value) if isinstance(value, list) else value
 
 
 def build_session_facts(
@@ -246,7 +254,8 @@ def build_session_facts(
         handoffs=Handoffs(),
         amender=Amender(amendments, [module.key for module in resolved.modules], issues),
         content=MappingProxyType({name: tuple(copy.deepcopy(list(entries))) for name, entries in content.items()}),
-        cut_percent=cut_percent_of(resolved.modules),
+        limits=_read_only(resolved.limits),
+        limit_defaults=_read_only(resolved.limit_defaults),
     )
 
 
@@ -272,6 +281,8 @@ def context_for(
         platform=facts.platform,
         options=copy.deepcopy(module.settings),
         option_defaults=module.declaration.default_settings,
+        limits=facts.limits,
+        limit_defaults=facts.limit_defaults,
         envs=facts.envs,
         writer=writer.for_connector(module.key, connector),
         issues=facts.issues,
@@ -280,5 +291,4 @@ def context_for(
         content=facts.content,
         texts=texts if phase == PHASE_WRITE else None,
         measured_loads=tuple(writer.measured_loads()) if phase == PHASE_MEASURE else None,
-        cut_percent=facts.cut_percent,
     )

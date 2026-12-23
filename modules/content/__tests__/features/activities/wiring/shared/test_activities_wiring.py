@@ -106,11 +106,6 @@ class ActivitiesWiringTest(unittest.TestCase):
         self.assertIn("so its default applies", found[0]["message"])
         self.assertTrue(files_holding(result.wired_folder, "## global-keep-it-short"))
 
-    def test_a_group_of_the_limits_that_is_no_object_is_reported_once(self) -> None:
-        found = self.wire({"limits": {"activities": {"rule": 800}}}).issues.as_dicts()
-        self.assertEqual(len(found), 1)
-        self.assertIn("limits.activities.rule", found[0]["message"])
-
 
 class ActivityFieldsTest(unittest.TestCase):
     def test_an_activity_skill_is_named_for_its_activity_and_amended_by_the_activity_s_name(self) -> None:

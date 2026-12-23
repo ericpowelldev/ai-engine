@@ -75,7 +75,7 @@ When the entries of one activity come from several modules, the activity's `load
 | `wiring` | No | The group that routes the term: `agent_roles` (`main`, `workers`), `agent_brands`, and `platforms` |
 | `metadata` | No | As the engine's `docs/content.md`, section *Metadata*, says |
 
-A document that cannot be read, or is not an object with a list under `terms`, is one wiring issue. A term with a missing field, a field of the wrong form, or a term used twice in one document is a wiring issue, and only that term is left out. A meaning over the soft cap `meaning_chars` is a wiring issue, and the term stays.
+A document that cannot be read, or is not an object with a list under `terms`, is one wiring issue. A term with a missing field, a field of the wrong form, or a term used twice in one document is a wiring issue, and only that term is left out. A meaning over the soft cap `glossary.meaning` is a wiring issue, and the term stays.
 
 ## Instructions
 
@@ -95,4 +95,4 @@ Every packet carries its variety, its harvest year, and its donor.
 - `description` says what the instructions are for. It is required, and it is never written for the agent.
 - The body is required, and is kept without the spacing around it.
 
-A document that cannot be read, has no frontmatter, has no `description`, or has an empty body is a wiring issue, and is left out. A body over the soft cap `body_chars` is a wiring issue, and the document stays.
+A document that cannot be read, has no frontmatter, has no `description`, or has an empty body is a wiring issue, and is left out. A body over the soft cap `instructions.always_on` is a wiring issue, and the document stays.

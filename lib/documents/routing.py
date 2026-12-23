@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional, Tuple
+from typing import Any, Mapping, Optional, Tuple
 
 from lib.names.names import is_valid_path_name
 
@@ -48,7 +48,7 @@ def brand_keys_of(wiring: dict) -> dict:
 
 def count_limit(limits: Any, key: str) -> Optional[int]:
     """Return the value of a limit when it is a whole number that is not a bool, or None: such a limit means none."""
-    value = limits.get(key) if isinstance(limits, dict) else None
+    value = limits.get(key) if isinstance(limits, Mapping) else None
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 

@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -20,6 +22,7 @@ from baseline.features.entry.script_session import (
     resolve_script_profile,
     run_profile_folders,
     script_engine_root,
+    script_limits,
     script_module_folder,
     script_module_key,
     script_module_settings,
@@ -30,6 +33,7 @@ from baseline.features.entry.script_session import (
 from baseline.features.wired_folder.places import places_of
 from lib.files.files import render_json_object
 from lib.names.names import path_key
+from lib.options.limits import ONE_OR_MORE
 
 # CORE - SCRIPT SESSION TESTS ---------------------------------------------------------------- #
 
@@ -131,6 +135,21 @@ class ScriptModuleTest(unittest.TestCase):
                 resolved = resolve_script_profile(environ, str(self.engine), Issues(), given)
                 self.assertEqual(Path(resolved.profile.folder).resolve(), self.profile.resolve())
                 self.assertEqual([module.key for module in resolved.modules], [path_key(self.engine / "baseline"), path_key(self.module)])
+
+    def test_a_script_gets_the_checked_limits_of_a_group_and_each_problem_is_said_under_its_name(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            engine, profile = Path(temporary) / "engine", Path(temporary) / "profile"
+            write_json(engine / ENGINE_VERSION_FILE_NAME, {"version": "1.0.0"})
+            write_stock_profile(engine, limits={"script_output": {"trays": 4, "racks": 2}})
+            write_json(profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts([]), "limits": {"script_output": {"trays": 0}}})
+            resolved = resolve_script_profile(self.environ(self.module), str(engine), Issues(), str(profile))
+        messages = io.StringIO()
+        with contextlib.redirect_stderr(messages):
+            limits = script_limits(resolved, "proofer", "script_output", {"trays": ONE_OR_MORE, "racks": ONE_OR_MORE})
+        self.assertEqual(limits, {"trays": 4, "racks": 2})
+        self.assertEqual(len(messages.getvalue().splitlines()), 1)
+        self.assertTrue(messages.getvalue().startswith("proofer: "))
+        self.assertIn("script_output.trays", messages.getvalue())
 
     def test_no_profile_an_unknown_home_or_a_refused_folder_is_refused(self) -> None:
         session = self.environ(self.module)

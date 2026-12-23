@@ -1,6 +1,6 @@
 # Packs of evidence
 
-A judged item is answered from a pack: pieces that a script gathers from the target, such as a function or a section of a document, which one reader reads in full. A piece shows the lines that its questions are about, with what surrounds them as far as it bears on them, and names each place with its path and lines, so that a reader can open it. Each pack has one collector (`features/audits/collectors.py`). The pieces of a pack are split into packs of about `audits.pack_chars` characters. A piece is never split, so a larger one makes a larger pack.
+A judged item is answered from a pack: pieces that a script gathers from the target, such as a function or a section of a document, which one reader reads in full. A piece shows the lines that its questions are about, with what surrounds them as far as it bears on them, and names each place with its path and lines, so that a reader can open it. Each pack has one collector (`features/audits/collectors.py`). The pieces of a pack are split into packs of about `audits.pack` characters. A piece is never split, so a larger one makes a larger pack.
 
 A function counts as changed when it differs from the state that the last run of every pack that passed recorded (`gate.md`). Before there is such a run, `changed_code` gathers each function.
 

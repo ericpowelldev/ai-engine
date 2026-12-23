@@ -1,4 +1,4 @@
-"""What the engine's scripts share in reading their session: the places file of the session's wired folder, the session's sessions folder, the profile of the run, the script's own module folder, the module key that finds its data folder, its module's folder in the wired folder, and its module's settings in effect.
+"""What the engine's scripts share in reading their session: the places file of the session's wired folder, the session's sessions folder, the profile of the run, the script's own module folder, the module key that finds its data folder, its module's folder in the wired folder, its module's settings in effect, and the checked limits of a group.
 
 A script reads its own module's folder only through `script_module_folder`, and its key only through `script_module_key`: `engine.py run` sets the folder for each script it starts, so a module never finds itself by a name.
 """
@@ -11,15 +11,18 @@ import os
 import platform
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Optional, Tuple
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 from baseline.file_names import ENGINE_ROOT
+from baseline.features.entry.script_output import say
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.machine import home_folder_of, machine_platform
 from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.profiles.resolve import LoadedModule, ProfileFolderError, ResolvedProfile, resolve_profile_folder
 from baseline.features.wired_folder.places import Places, PlacesError, read_places
 from lib.names.names import path_key
+from lib.options.limits import check_limits
+from lib.options.settings_file import OptionCheck
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -124,6 +127,14 @@ def resolve_script_profile(
         return resolve_profile_folder(profile_folder, project_folder, engine_root, home_folder, issues, environ=environ)
     except ProfileFolderError as error:
         raise ScriptSessionError(str(error)) from error
+
+
+def script_limits(resolved: ResolvedProfile, script_name: str, group: str, checks: Mapping[str, OptionCheck]) -> Dict[str, Any]:
+    """Give a script the checked limits of one group of a resolved profile, as `check_limits` does, saying each problem on standard error under the script's name."""
+    checked = check_limits(resolved.limits, resolved.limit_defaults, group, checks)
+    for problem in checked.problems:
+        say(script_name, problem)
+    return checked.values
 
 
 def script_module_settings(profile: ScriptProfile, environ: Mapping[str, str], project_folder: Optional[str] = None) -> LoadedModule:

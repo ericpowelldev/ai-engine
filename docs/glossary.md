@@ -12,13 +12,13 @@ Terms the engine's documents use in one sense each.
 - **connector**: a function of a feature's connectors file that runs in one phase of a wiring.
 - **content-type**: a kind of content that one loaded module handles for every loaded module.
 - **content step**: a function that a wiring runs once over every text.
-- **engine's own profile**: the profile in `profiles/stock/`, which lists every stock module, states the default limits, and is where every chain ends.
+- **engine's own profile**: the profile in `profiles/stock/`, which lists every stock module, states every limit, and is where every chain ends.
 - **entry (of content)**: one named result that a validator reads from an item.
 - **entry (of a load order)**: one name in a `load_order`, or `"..."`, which stands for the inherited modules that the list does not name.
 - **env**: a named value of a machine, from a `.local/env.json` or the real environment, given to scripts and usable in a profile and in texts.
 - **feature**: one thing that a module does, with its code in `features/<feature>/` and a switch that a profile sets.
 - **handed form**: the shape of a value that one module hands and another reads, so that neither names the other.
-- **hard cap**: the most characters that any body, and the whole always-on text of a file, may have. No setting raises it, and content over it stays in with a warning.
+- **hard cap**: the most characters that any body, and the whole always-on text of a file, may have. A profile may lower it and never raise it, and content over it stays in with a warning.
 - **item**: one file or folder in a module's folder of a content-type.
 - **known profiles**: the profiles this machine has registered.
 - **launch facts**: what a brand's wiring hands so the engine can launch its agent.
@@ -37,7 +37,7 @@ Terms the engine's documents use in one sense each.
 - **secret**: an env whose value only scripts get, because a `.local/env.json` names it under `secrets` or a loaded module declares it so.
 - **session folder**: the folder `<unix start>-<session id>` of one session in a profile's `.local/sessions/`.
 - **skill**: a text that an agent loads by its name.
-- **soft cap**: a size in characters that an option sets for a text, over which the text stays in with a warning.
+- **soft cap**: a size that a limit sets for a text, over which the text stays in with a warning.
 - **stock module**: a module in the engine's `modules/` that the engine's own profile lists.
 - **wired folder**: the folder that one wiring writes for one profile and one brand, and that the agent reads.
 - **wiring**: one run that turns a profile into a wired folder. The `wiring` of an item is the group that decides which wirings it goes to.

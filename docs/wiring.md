@@ -47,7 +47,7 @@ Every connector receives one context:
 | `handoffs`, `amender`, `writer`, `issues` | Handing, amending, writing, and reporting (below) |
 | `texts` | The texts of the session, in the write phase only, else None |
 | `measured_loads` | The measured loads, in the measure phase only, else None |
-| `cut_percent` | How far below a cap a cut goes, from the baseline's option `caps.cut_percent` |
+| `limits`, `limit_defaults` | The limits in effect by group, and those of the engine's own profile, both read-only at every depth (`load-order-and-settings.md`, *Limits*) |
 
 A connector reads the settings of its own module only.
 

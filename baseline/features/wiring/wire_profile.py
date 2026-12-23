@@ -210,7 +210,7 @@ def wire_profile(
     )
     places = _places_of(resolved, engine_root)
     wirings: List[ModuleWiring] = load_wiring(resolved.modules, brand, issues)
-    content_types = gather_content(resolved.modules, known_brands_of(resolved.modules), issues)
+    content_types = gather_content(resolved.modules, resolved.limits, known_brands_of(resolved.modules), issues)
     routed = routed_entries(content_types, brand, platform)
     facts = build_session_facts(resolved, places, str(writer.wired_folder), brand, platform, stated_amendments(wirings), routed, issues)
     amendments = TextAmendments(routed.get(AMENDMENTS_TYPE, ()))

@@ -48,10 +48,10 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
 def run_lines(run_folder: Path, inventory: Mapping[str, Any], run: GateRun) -> List[str]:
     """Give the lines of what a run still needs, or of its report when it is over."""
     lines = [set_aside_line(run.set_aside)] if run.set_aside else []
-    lines += [f"read: {pack_file(run_folder, reading.pack).name} -> {ledger_file(run_folder, reading.pack).name}: {shown_problems(reading.problems)}" for reading in run.in_state(WAITS)]
+    lines += [f"read: {pack_file(run_folder, reading.pack).name} -> {ledger_file(run_folder, reading.pack).name}: {shown_problems(reading.problems, inventory['shown_problems'])}" for reading in run.in_state(WAITS)]
     lines += [f"check: {file.name} -> {file.with_suffix(LEDGER_SUFFIX).name}" for file in run.second_files]
     lines += [f"not usable: {problem}" for problem in run.answer_problems]
-    lines += [f"not read: {reading.pack['id']}: {shown_problems(reading.problems)}" for reading in run.in_state(NOT_READ)]
+    lines += [f"not read: {reading.pack['id']}: {shown_problems(reading.problems, inventory['shown_problems'])}" for reading in run.in_state(NOT_READ)]
     if run.is_over:
         lines.append(f"{INCOMPLETE_WORD if run.in_state(NOT_READ) else PASSED_WORD}: {counts_line(run)}")
         lines.append(f"report: {write_report(run_folder, inventory, run)}")

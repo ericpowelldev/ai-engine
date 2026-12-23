@@ -15,7 +15,6 @@ Auditing a module or the engine with scripted audits, readers, and a gate that p
 | Option | Default |
 |---|---|
 | `audits.kept_runs` | `5` |
-| `audits.pack_chars` | `48000` |
 | `audits.scripted_audits` | `{}` |
 | `audits.test_timeout_seconds` | `120` |
 | `audits.tiers.reader` | `"md"` |
@@ -27,10 +26,11 @@ Auditing a module or the engine with scripted audits, readers, and a gate that p
 <!-- /generated -->
 
 - `audits.kept_runs`: how many finished runs of each audited module, and of the engine, stay on the disk with their reports.
-- `audits.pack_chars`: about how many characters one pack of evidence has, which one reader reads in full. A piece of evidence is never split, so a larger one makes a larger pack.
 - `audits.scripted_audits`: by audit name, false leaves that audit out of a run that names no audit.
 - `audits.test_timeout_seconds`: the time limit of one test file in the audit `tests`.
 - `audits.tiers`: the worker tier of the readers (`reader`) and of the second reader (`verifier`).
+
+The sizes of the audits, such as that of one pack of evidence, are the group `audits` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
 
 Both checks start off, and the option `each` of the module that handles checks turns each on by its name.
 

@@ -84,7 +84,7 @@ def report_text(run_folder: Path, inventory: Mapping[str, Any], run: GateRun) ->
     lines += _section("Breaks", break_lines(inventory, run, KEPT))
     lines += _section("Breaks of earlier runs, still open", open_lines(inventory))
     lines += _section("Breaks that the second reader dropped", break_lines(inventory, run, DROPPED))
-    lines += _section("Packs not read", [f"- {reading.pack['id']}: {shown_problems(reading.problems)}" for reading in run.in_state(NOT_READ)])
+    lines += _section("Packs not read", [f"- {reading.pack['id']}: {shown_problems(reading.problems, inventory['shown_problems'])}" for reading in run.in_state(NOT_READ)])
     lines += _section("Readings that were refused", refusal_lines(run_folder, inventory, run))
     lines += _section("Items with no piece to judge", [f"- {name}" for name in inventory["items_without_piece"]])
     lines += _section("Items with no planted pair, so that nothing proves their verdicts", [f"- {name}" for name in inventory["unproven"]])

@@ -21,10 +21,6 @@ KIND_GOTCHA = "gotcha"
 # The always-on activity that goes to every brand. Any other always-on activity is named for the one brand it goes to.
 EVERY_BRAND_ACTIVITY = "global"
 
-# The groups of the content-type's limits, each an object of caps: the activity's own, and one per kind of entry.
-LIMIT_GROUPS = ("activity", KIND_RULE, KIND_GOTCHA)
-
-
 # Per kind: the list in the document, the required text fields, and the optional fields.
 KINDS = {
     KIND_RULE: {
@@ -106,15 +102,15 @@ def _size(entry: dict) -> int:
 def _field_warnings(kind: str, entry: dict, group: dict, cut_percent: Optional[int]) -> List[Optional[str]]:
     """Give the warning, or None, for each text field of an entry."""
     fields = KINDS[kind]["required"] + ("why",)
-    return [soft_cap_warning(field, len(entry[field]), count_limit(group, f"{field}_chars"), cut_percent) for field in fields if isinstance(entry.get(field), str)]
+    return [soft_cap_warning(field, len(entry[field]), count_limit(group, field), cut_percent) for field in fields if isinstance(entry.get(field), str)]
 
 
 def _part_warnings(entry: dict, group: dict, cut_percent: Optional[int]) -> List[Optional[str]]:
     """Give the warnings, or None, for the number of parts of a rule and the text of each."""
     parts = entry.get("parts")
     count = len(parts) if isinstance(parts, list) else 0
-    found = [soft_cap_warning("parts", count, count_limit(group, "max_parts"), cut_percent, unit="parts")]
-    return found + [soft_cap_warning(f"the text of part {part['label']}", len(part["text"]), count_limit(group, "part_chars"), cut_percent) for part in _parts_of(entry)]
+    found = [soft_cap_warning("parts", count, count_limit(group, "parts"), cut_percent, unit="parts")]
+    return found + [soft_cap_warning(f"the text of part {part['label']}", len(part["text"]), count_limit(group, "part"), cut_percent) for part in _parts_of(entry)]
 
 
 def _example_warnings(entry: dict, group: dict, cut_percent: Optional[int]) -> List[Optional[str]]:
@@ -122,7 +118,7 @@ def _example_warnings(entry: dict, group: dict, cut_percent: Optional[int]) -> L
     found: List[Optional[str]] = []
     for name, lines in _examples_of(entry):
         found.append(soft_cap_warning(name, len(lines), count_limit(group, "example_lines"), cut_percent, unit="lines"))
-        found.append(soft_cap_warning(name, len("\n".join(lines)), count_limit(group, "example_chars"), cut_percent))
+        found.append(soft_cap_warning(name, len("\n".join(lines)), count_limit(group, "example"), cut_percent))
     return found
 
 
@@ -131,7 +127,7 @@ def _cap_warnings(kind: str, entry: Any, group: dict, cut_percent: Optional[int]
     if not isinstance(entry, dict):
         return []
     found = _field_warnings(kind, entry, group, cut_percent) + _part_warnings(entry, group, cut_percent) + _example_warnings(entry, group, cut_percent)
-    found.append(soft_cap_warning("the entry", _size(entry), count_limit(group, "entry_chars"), cut_percent))
+    found.append(soft_cap_warning("the entry", _size(entry), count_limit(group, "entry"), cut_percent))
     return [warning for warning in found if warning]
 
 
@@ -216,7 +212,7 @@ def _load_when_warnings(document: Any, limits: dict) -> List[str]:
     text = document.get("load_when") if isinstance(document, dict) else None
     if not isinstance(text, str):
         return []
-    warning = soft_cap_warning("load_when", len(text), count_limit(_limits_group(limits, "activity"), "load_when_chars"), cut_percent_in(limits))
+    warning = soft_cap_warning("load_when", len(text), count_limit(limits, "load_when"), cut_percent_in(limits))
     return [warning] if warning else []
 
 

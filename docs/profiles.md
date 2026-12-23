@@ -11,7 +11,7 @@ seed-swap/
     └── env.json             this machine's envs and secrets
 ```
 
-Only `profile.json` is required. `load-order-and-settings.md` shows a full one, and describes its modules, its load order, its configuration, and the envs.
+Only `profile.json` is required. `load-order-and-settings.md` shows a full one, and describes its modules, its load order, its limits, its configuration, and the envs.
 
 ```json
 {
@@ -29,6 +29,7 @@ Only `profile.json` is required. `load-order-and-settings.md` shows a full one, 
 | `extends` | The one other profile it builds on, by the path of that profile's folder, in a form of `load-order-and-settings.md`. A relative path is from this profile's folder | It builds on the engine's own profile directly |
 | `modules` | Short names for module folders (`load-order-and-settings.md`, *Names*) | Only the inherited names |
 | `load_order` | The names of the modules that load, in order | The inherited order |
+| `limits` | The limits on content that differ from the inherited ones (`load-order-and-settings.md`, *Limits*) | The inherited limits |
 | `configuration` | By name, whether each module loads, and its feature switches and options | The inherited configuration |
 
 ## The process folder
@@ -43,7 +44,7 @@ Every profile builds on the engine's own profile, in `<engine>/profiles/stock/`,
 engine's own profile  ←  seed-swap  ←  spring-swap
 ```
 
-Each profile is laid over the one it builds on: its names, its load order, its configuration, and its envs. So a profile states only what differs, and it gets the stock modules of a later engine version by itself, unless its load order is written without `"..."` (`load-order-and-settings.md`).
+Each profile is laid over the one it builds on: its names, its load order, its limits, its configuration, and its envs. So a profile states only what differs, and it gets the stock modules of a later engine version by itself, unless its load order is written without `"..."` (`load-order-and-settings.md`).
 
 When `extends` leads to a folder with no usable `profile.json`, or back to a profile already in the chain, the chain goes on to the engine's own profile from there, with a warning.
 
@@ -113,4 +114,4 @@ The engine's own folder has a `.local/` too, with only what the engine needs on 
 
 - A part of `profile.json` of the wrong form, such as an `extends` that is not text. That part is ignored.
 - An `extends` that leads nowhere, or back into the chain.
-- The issues of the names, the load order, the configuration, and the envs (`load-order-and-settings.md`).
+- The issues of the names, the load order, the limits, the configuration, and the envs (`load-order-and-settings.md`).

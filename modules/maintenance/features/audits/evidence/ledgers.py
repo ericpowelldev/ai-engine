@@ -154,10 +154,10 @@ def _key_problems(stated: object, known: Collection[int], field: str) -> List[st
     return [f"{word} {number} is missing" for number in known if number not in numbers] + [f"{word} {name} is not in the pack" for name, number in zip(stated, numbers) if number not in known]
 
 
-def _mark_problems(pack: Mapping[str, Any], stated: Mapping[str, Any]) -> List[str]:
+def _mark_problems(pack: Mapping[str, Any], stated: Mapping[str, Any], mark: int) -> List[str]:
     """Refuse each piece whose marks are not the ones that the pack shows after it."""
     marks = {number_of(name): value for name, value in stated.items()}
-    return [f"piece {piece['id']} has other marks than the pack" for piece in pack["pieces"] if piece["id"] in marks and str(marks[piece["id"]]).lower().split() != piece_marks(piece)]
+    return [f"piece {piece['id']} has other marks than the pack" for piece in pack["pieces"] if piece["id"] in marks and str(marks[piece["id"]]).lower().split() != piece_marks(piece, mark)]
 
 
 def _break_problems(pack: Mapping[str, Any], stated: Mapping[str, Any], roots: Sequence[str]) -> List[str]:
@@ -180,12 +180,12 @@ def _break_problems(pack: Mapping[str, Any], stated: Mapping[str, Any], roots: S
     return problems
 
 
-def ledger_problems(pack: Mapping[str, Any], ledger: Mapping[str, Any], roots: Sequence[str]) -> List[str]:
+def ledger_problems(pack: Mapping[str, Any], ledger: Mapping[str, Any], roots: Sequence[str], mark: int) -> List[str]:
     """Say what is wrong with the form and the evidence of a ledger: a piece or a question that is missing or unknown, marks that differ, and a break that shows nothing."""
     pieces, questions = ledger.get(PIECES_FIELD), ledger.get(QUESTIONS_FIELD)
     problems = _key_problems(pieces, [piece["id"] for piece in pack["pieces"]], PIECES_FIELD) + _key_problems(questions, range(1, len(pack["items"]) + 1), QUESTIONS_FIELD)
     if isinstance(pieces, dict):
-        problems += _mark_problems(pack, pieces)
+        problems += _mark_problems(pack, pieces, mark)
     if isinstance(questions, dict):
         problems += _break_problems(pack, questions, roots)
     return problems

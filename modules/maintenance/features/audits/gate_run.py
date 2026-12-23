@@ -72,16 +72,13 @@ SECOND_NAME = "second-{number}"
 SECOND_PATTERN = "second-*"
 # How many readers read a pack before it is reported as not read.
 MOST_READINGS = 3
-MOST_PROBLEMS_SHOWN = 5
-# A longer piece is named to the second reader, who opens it at the quote.
-MOST_SHOWN_CHARS = 6000
 
 NO_LEDGER = "it has no ledger yet"
 REFUSED_FOR_GOOD = f"{MOST_READINGS} readings were refused"
 NOT_PROVEN = "its judgments are not reliable"
 IS_OUTDATED = "what proves its questions changed after the run was prepared: prepare a new run"
 
-INVENTORY_FIELDS = {"folder": str, "roots": list, "homes": list, "sources": dict, "packs": list, "pack_chars": int, "kept_runs": int, "store": str, "live": list, "tier": str}
+INVENTORY_FIELDS = {"folder": str, "roots": list, "homes": list, "sources": dict, "packs": list, "pack": int, "mark": int, "shown_piece": int, "shown_problems": int, "kept_runs": int, "store": str, "live": list, "tier": str}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -107,10 +104,10 @@ def pack_file(run_folder: Path, pack: Mapping[str, Any]) -> Path:
     return Path(run_folder) / f"{pack['id']}{PACK_FILE_SUFFIX}"
 
 
-def shown_problems(problems: Sequence[str]) -> str:
-    """Write the first problems of a pack on one line, with how many more there are."""
-    more = len(problems) - MOST_PROBLEMS_SHOWN
-    return "; ".join([*problems[:MOST_PROBLEMS_SHOWN], *([f"and {more} more"] if more > 0 else [])])
+def shown_problems(problems: Sequence[str], most: int) -> str:
+    """Write the first problems of a pack on one line, at most `most` of them, with how many more there are."""
+    more = len(problems) - most
+    return "; ".join([*problems[:most], *([f"and {more} more"] if more > 0 else [])])
 
 
 def refused_files(run_folder: Path, pack: Mapping[str, Any]) -> List[Path]:
@@ -134,7 +131,7 @@ def _set_aside(run_folder: Path, pack: Mapping[str, Any]) -> int:
 def read_ledger(file: Path, inventory: Mapping[str, Any], pack: Mapping[str, Any]) -> Tuple[List[Break], List[str]]:
     """Read a ledger of a pack, giving its breaks, or none and what is wrong with its form and its evidence."""
     ledger, problem = read_answers(file)
-    problems = [problem] if ledger is None else ledger_problems(pack, ledger, inventory["roots"])
+    problems = [problem] if ledger is None else ledger_problems(pack, ledger, inventory["roots"], inventory["mark"])
     return ([], problems) if ledger is None or problems else (breaks_of(ledger), [])
 
 
@@ -184,10 +181,10 @@ def _second_files(run_folder: Path, suffix: str) -> List[Path]:
 
 
 def _break_text(inventory: Mapping[str, Any], reading: PackReading, name: str, one: Break) -> str:
-    """Write one break as the second reader gets it: its question, the place, the piece or where to open it, the quote, and the reason."""
+    """Write one break as the second reader gets it: its question, the place, the piece or, for a longer one than is shown, where to open it, the quote, and the reason."""
     piece = next(piece for piece in reading.pack["pieces"] if piece["id"] == one.piece)
     path, line = place_of_quote(piece, one.quote, inventory["roots"])
-    shown = ended(piece["text"]) if len(piece["text"]) <= MOST_SHOWN_CHARS else f"The piece is long: open {path} at line {line}.\n"
+    shown = ended(piece["text"]) if len(piece["text"]) <= inventory["shown_piece"] else f"The piece is long: open {path} at line {line}.\n"
     item = reading.pack["items"][one.question - 1]
     return f"=== break {name}: {path}, line {line} ===\nQuestion: {item['question']}\nQuote: {one.quote}\nReason: {one.reason}\n{piece_line(one.piece, piece['path'], piece['first_line'], piece['last_line'])}\n{shown}"
 
@@ -201,7 +198,7 @@ def hand_out_breaks(run_folder: Path, inventory: Mapping[str, Any], run: GateRun
     texts = [_break_text(inventory, reading, name, one) for name, (reading, one) in run.breaks.items() if name not in run.answers]
     groups: List[List[str]] = []
     for text in texts:
-        if not groups or sum(map(len, groups[-1])) + len(text) > inventory["pack_chars"]:
+        if not groups or sum(map(len, groups[-1])) + len(text) > inventory["pack"]:
             groups.append([])
         groups[-1].append(text)
     first = 1 + max((int(name.rpartition("-")[2]) for name in answered if name.rpartition("-")[2].isdecimal()), default=0)

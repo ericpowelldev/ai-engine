@@ -1,24 +1,40 @@
-"""The options that the scripts of this module read, which its `module.json` holds under the group `audits`, and the checks of their values."""
+"""The options and the limits that the scripts of this module read, each under the group `audits`, the options in its `module.json` and the limits in a profile, and the checks of their values."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-from typing import Any, Iterable, List, Mapping
+from typing import Any, Iterable, List, Mapping, NamedTuple, Tuple
 
 from lib.forms.worker_tiers import worker_tier_problem
+from lib.options.limits import ONE_OR_MORE, check_limits
 from lib.options.number_checks import is_count
+
+# TYPES ---------------------------------------------------------------- #
+
+
+class AuditLimits(NamedTuple):
+    """The sizes of the audits, each named as its limit: in characters, but for the numbers of what is shown for an option and of the problems shown of a pack."""
+
+    mark: int
+    option_document_lines: int
+    option_readers: int
+    option_tests: int
+    pack: int
+    shown_piece: int
+    shown_problems: int
+    whole_function: int
+
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 AUDITS_GROUP = "audits"
 KEPT_RUNS_OPTION = "kept_runs"
-PACK_CHARS_OPTION = "pack_chars"
 SCRIPTED_AUDITS_OPTION = "scripted_audits"
 TIERS_OPTION = "tiers"
 TIMEOUT_OPTION = "test_timeout_seconds"
 
-COUNT_OPTIONS = (KEPT_RUNS_OPTION, PACK_CHARS_OPTION, TIMEOUT_OPTION)
+COUNT_OPTIONS = (KEPT_RUNS_OPTION, TIMEOUT_OPTION)
 READER_ROLE = "reader"
 VERIFIER_ROLE = "verifier"
 TIER_ROLES = (READER_ROLE, VERIFIER_ROLE)
@@ -38,6 +54,12 @@ def option_label(name: str) -> str:
 
 
 # CORE - CHECKS ---------------------------------------------------------------- #
+
+
+def audit_limits(limits: Mapping[str, Any], defaults: Mapping[str, Any]) -> Tuple[AuditLimits, List[str]]:
+    """Give the limits of the group `audits` with a line for each one that is not usable, so the engine's own value applies."""
+    checked = check_limits(limits, defaults, AUDITS_GROUP, {name: ONE_OR_MORE for name in AuditLimits._fields})
+    return AuditLimits(**checked.values), checked.problems
 
 
 def count_problems(settings: Mapping[str, Any], options: Iterable[str] = COUNT_OPTIONS) -> List[str]:

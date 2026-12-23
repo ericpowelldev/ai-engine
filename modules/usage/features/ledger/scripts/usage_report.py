@@ -1,10 +1,11 @@
 """usage_report.py: report where the tokens of the sessions in the usage ledger went.
 
 Usage: engine.py run <module path> usage-report [--ledger <folder>] [--by session|prompt|skill|flow|file|worker|trend] [--session <id or its start>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--top <n>]
+Without `--top`, a table prints at most the rows that the limit `script_output.usage_rows` of the run's profile allows.
 The ledger's folder, which holds the sessions' folders, is the one given with `--ledger`, else the one that the usage settings file of the session's wired folder names.
 It reads only the ledger, never a transcript, joins the lines of one prompt or one worker, and prints a header line and one table. It changes nothing. Weighted tokens are an estimate.
 Tables, chosen with `--by`: session (the default), prompt (of one session, so it needs `--session`), skill, flow (the flow each line was made under), file, worker, and trend (per week).
-Exit codes: 0 when it ran, also with no lines in the range, and 2 when it cannot run: an option that does not parse, `--by prompt` without `--session`, or no ledger known.
+Exit codes: 0 when it ran, also with no lines in the range, and 2 when it cannot run: an option that does not parse, `--by prompt` without `--session`, no ledger known, or, without `--top`, a profile that cannot be resolved.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -19,14 +20,15 @@ from datetime import date
 from pathlib import Path
 from typing import Callable, Dict, Hashable, List, Mapping, Optional, Tuple
 
-from ..report import ReportError, ReportParser, render_table, run_report, share, whole
+from ..report import ReportError, ReportParser, render_table, report_limits, run_report, share, whole
 from ..usage_ledger import KIND_WORKER, merge_lines, read_ledger
 from ..usage_settings import LEDGER_FOLDER_KEY, script_usage_settings, session_wired_folder
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 BY_CHOICES = ("session", "prompt", "skill", "flow", "file", "worker", "trend")
-TOP = 10
+SCRIPT_NAME = "usage-report"
+ROWS_LIMIT = "usage_rows"
 SESSION_ID_SHOWN = 8
 NOTHING = "(none)"
 
@@ -299,13 +301,13 @@ def header_lines(lines: List[dict], skipped: int) -> List[str]:
 
 def parse_arguments(argv: Optional[List[str]]) -> argparse.Namespace:
     """Read the command line."""
-    parser = ReportParser(prog="usage-report", description="Report where the tokens of the sessions in the usage ledger went, from the ledger alone.")
+    parser = ReportParser(prog=SCRIPT_NAME, description="Report where the tokens of the sessions in the usage ledger went, from the ledger alone.")
     parser.add_argument("--ledger", help="the folder that holds the sessions' folders, in place of the one the usage settings name")
     parser.add_argument("--by", choices=BY_CHOICES, default="session", help="the table to print")
     parser.add_argument("--session", help="one session, by its id or the start of it")
     parser.add_argument("--since", type=date.fromisoformat, help="the first day, as YYYY-MM-DD")
     parser.add_argument("--until", type=date.fromisoformat, help="the last day, as YYYY-MM-DD")
-    parser.add_argument("--top", type=positive_count, default=TOP, help="the most rows a table prints, at least 1")
+    parser.add_argument("--top", type=positive_count, help="the most rows a table prints, at least 1 (default: the limit script_output.usage_rows of the profile)")
     return parser.parse_args(argv)
 
 
@@ -328,7 +330,12 @@ def select_session(lines: List[dict], start: str) -> List[dict]:
     return matched
 
 
-def table_lines(args: argparse.Namespace, lines: List[dict]) -> List[str]:
+def rows_shown(given: Optional[int], environ: Mapping[str, str]) -> int:
+    """Give the most rows a table prints: the number given, else the profile's limit."""
+    return given if given is not None else report_limits(SCRIPT_NAME, environ, ROWS_LIMIT)[ROWS_LIMIT]
+
+
+def table_lines(args: argparse.Namespace, lines: List[dict], top: int) -> List[str]:
     """Give the table that `--by` names."""
     tables = {
         "session": session_table,
@@ -339,26 +346,28 @@ def table_lines(args: argparse.Namespace, lines: List[dict]) -> List[str]:
         "worker": worker_table,
         "trend": trend_table,
     }
-    return tables[args.by](lines, args.top)
+    return tables[args.by](lines, top)
 
 
 def run(args: argparse.Namespace, environ: Mapping[str, str]) -> List[str]:
     """Do what the arguments ask, and give the lines to print."""
     if args.by == "prompt" and not args.session:
         raise ReportError("--by prompt needs --session.")
-    found, skipped = read_ledger(ledger_folder(args, environ), args.since, args.until)
+    folder = ledger_folder(args, environ)
+    top = rows_shown(args.top, environ)
+    found, skipped = read_ledger(folder, args.since, args.until)
     lines = merge_lines(found)
     if args.session:
         lines = select_session(lines, args.session)
     if not lines:
         return ["No usage is recorded in that range."] + skipped_lines(skipped)
-    return header_lines(lines, skipped) + [""] + table_lines(args, lines)
+    return header_lines(lines, skipped) + [""] + table_lines(args, lines, top)
 
 
 def main(argv: Optional[List[str]] = None, environ: Optional[Mapping[str, str]] = None) -> int:
     """Run the script and return its exit code: 0, or 2 when it could not run."""
     environ = os.environ if environ is None else environ
-    return run_report("usage-report", lambda: run(parse_arguments(argv), environ))
+    return run_report(SCRIPT_NAME, lambda: run(parse_arguments(argv), environ))
 
 
 # EXECUTE ---------------------------------------------------------------- #

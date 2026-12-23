@@ -151,11 +151,17 @@ class ReportTest(unittest.TestCase):
 
     # The Options //
 
-    def test_options_of_the_wrong_kind_are_issues_and_then_every_part_shows_and_the_size_limit_takes_its_default(self) -> None:
+    def test_an_option_of_the_wrong_kind_is_an_issue_and_then_every_part_shows(self) -> None:
         issues = Issues()
-        context = SimpleNamespace(module_key=MODULE_NAME, issues=issues, options={"orientation": {"shown_parts": "notes", "part_chars": -1}}, option_defaults={"orientation": {"part_chars": 7, "shown_parts": []}})
-        self.assertEqual((REPORT_PARTS.shown_parts_option(context), REPORT_PARTS.part_chars_option(context)), ([], 7))
-        self.assertEqual([issue["source"] for issue in issues.as_dicts()], [f"module {MODULE_NAME}"] * 2)
+        context = SimpleNamespace(module_key=MODULE_NAME, issues=issues, options={"orientation": {"shown_parts": "notes"}}, option_defaults={"orientation": {"shown_parts": []}})
+        self.assertEqual(REPORT_PARTS.shown_parts_option(context), [])
+        self.assertEqual([issue["source"] for issue in issues.as_dicts()], [f"module {MODULE_NAME}"])
+
+    def test_a_malformed_group_of_the_option_is_one_issue(self) -> None:
+        issues = Issues()
+        context = SimpleNamespace(module_key=MODULE_NAME, issues=issues, options={"orientation": "notes"}, option_defaults={"orientation": {"shown_parts": []}})
+        self.assertEqual(REPORT_PARTS.shown_parts_option(context), [])
+        self.assertEqual(len(issues.as_dicts()), 1)
 
 
 # EXECUTE ---------------------------------------------------------------- #

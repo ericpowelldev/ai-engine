@@ -1,6 +1,6 @@
 # Load order and settings
 
-A profile states in its `profile.json` which modules it names, in which order they load, and with which settings. It is laid over what the profile inherits, so a profile states only what differs. It is the same on every machine: what differs between machines goes in envs, in `.local/env.json`.
+A profile states in its `profile.json` which modules it names, in which order they load, with which settings, and which limits on content it changes. It is laid over what the profile inherits, so a profile states only what differs. It is the same on every machine: what differs between machines goes in envs, in `.local/env.json`.
 
 ## The profile file
 
@@ -19,11 +19,12 @@ A profile states in its `profile.json` which modules it names, in which order th
     "till": { "enabled": "{{ENV:TILL_ON}}" },
     "seed-library": { "options": { "label_style": "dated" } },
     "engine-workers": { "features": { "limits": false }, "options": { "hang_check": { "hang_seconds": 900 } } }
-  }
+  },
+  "limits": { "general": { "description": 500 } }
 }
 ```
 
-This profile builds on the profile in the sibling folder `base/`. It names two modules of its own, loads `engine-content` and `engine-checks` first, then every other inherited module, then its own two. It turns off `engine-atlas`, sets options of `seed-library` and `engine-workers`, and switches off one feature of `engine-workers`. Where the module `till` is, and whether it loads, differs between machines, so each machine states both in its `.local/env.json`:
+This profile builds on the profile in the sibling folder `base/`. It names two modules of its own, loads `engine-content` and `engine-checks` first, then every other inherited module, then its own two. It turns off `engine-atlas`, sets options of `seed-library` and `engine-workers`, and switches off one feature of `engine-workers`. It changes one limit (*Limits*, below). Where the module `till` is, and whether it loads, differs between machines, so each machine states both in its `.local/env.json`:
 
 ```json
 {
@@ -84,29 +85,80 @@ The baseline takes `options` only: it cannot be turned off, and its features are
 A module's settings are its options and the switches of its features. Their defaults are in its `module.json`, and its README describes them. A value that no file states takes its default silently.
 
 - **Options by feature:** a module with several features has each option of one feature under that feature's name, as `options.<feature>.<option>`. A module with one feature has its options flat.
-- **By content-type:** in a module that handles content-types, `limits` is an object by content-type, and so are some other options, as the module's README says:
+- **By content-type:** in a module that handles content-types, some options, such as `place`, are an object by content-type, as the module's README says:
 
 ```json
-"engine-content": { "options": { "limits": { "skills": { "description_chars": 500 } } } }
+"engine-content": { "options": { "place": { "instructions": 5 } } }
 ```
-
-### Where each limit is set
-
-The caps on content and the limits of workers are options of several modules. Their defaults are all in one file, the engine's own profile, `<engine>/profiles/stock/profile.json`, which every profile builds on. Edit them there to change them for every profile. A profile that needs another value states it in its own `configuration`, and it wins there.
-
-| What | Module | Option |
-|---|---|---|
-| How far below its cap a text is cut | `engine-baseline` | `caps.cut_percent` |
-| The soft caps on what a session loads | `engine-content` | `budgets` |
-| The soft caps on a rule, a gotcha, a term, a skill, and an instructions document | `engine-content` | `limits` |
-| The soft caps on an amendment, and on a flow | `engine-baseline`, `engine-flows` | `limits` |
-| The soft caps on a request reminder, and on how many a session has | `engine-request-reminders` | `limits` |
-| The tokens and turns of a worker, by tier | `engine-workers` | `limits` |
-| The most characters of a part of the orientation report | `engine-session` | `orientation.part_chars` |
 
 The model and effort of a worker belong to one brand, so their defaults are in that brand's folder, `modules/workers/features/tiers/wiring/<brand>/`. A profile changes them with the option `tiers.brand_tiers` of `engine-workers`.
 
-`engine.py load-order --profile <folder>` prints each option in effect with the file that sets it. No option raises the hard cap (`principles.md`).
+`engine.py load-order --profile <folder>` prints each option in effect with the file that sets it.
+
+## Limits
+
+The section `limits` of `profile.json` holds the budgets and limits on content, by group. The engine's own profile, `<engine>/profiles/stock/profile.json`, states every one of them, and every profile builds on it. Edit a value in the engine's own profile to change it for every profile. No `module.json` states a limit.
+
+A profile that needs another value states only that one, in its own `limits`:
+
+```json
+"limits": { "workers": { "tiers": { "sm": { "turns": 30 } } } }
+```
+
+It is merged as configuration is (*The order of merging*, below), so every other limit stays as it was.
+
+- **Names:** the engine's own profile says which names a group has, and the kind of each value: a whole number of 0 or more, a list of texts, or an object. An unknown name is ignored, with a wiring issue.
+- **Groups of content-types:** the group of any content-type may also state `always_on`, `description`, and `body`. A group that the engine's own profile lacks is usable when a module that the profiles name handles a content-type of its name, whether or not that module loads. It takes any name, for a whole number or an object of them, so that the module's validator can have limits of its own. Any other group is ignored, with a wiring issue.
+- **A wrong kind:** the value is ignored, with a wiring issue, so the value beneath it holds.
+- **Out of range:** the engine's own value applies, with a wiring issue. `general.hard_cap` is at least 1 and at most the engine's own. A number that is divided or counted by is at least 1: `general.chars_per_token`, `token_step`, and those of `script_output` and `audits`. `general.cut_percent` and `workers.headroom_percent` are percentages.
+- **0 is no limit,** wherever a size or a count is compared with the limit.
+
+`engine.py load-order --profile <folder>` prints every limit in effect with the file that sets it.
+
+### The hard cap
+
+`general.hard_cap` is the most characters that any body, and the whole always-on text of a file, may have. Agents keep only the start of a longer text, for example after a compaction, so the rest is lost to them. A profile may lower it, and never raise it or turn it off. A limit on a body, a description, or always-on text that is set above it is held to it, with a wiring issue.
+
+### What each limit limits
+
+A soft cap only warns (`principles.md`). Sizes are in characters unless the row says otherwise.
+
+| Group | Limit | What it limits |
+|---|---|---|
+| `general` | `always_on_total` | Soft cap on the whole always-on text of one file |
+| `general` | `body` | Soft cap on one body that a session loads, where its content-type states none |
+| `general` | `description` | Soft cap on one description that a session loads, where its content-type states none |
+| `general` | `hard_cap` | The hard cap (above) |
+| `general` | `cut_percent` | How far below a cap the warning of a text over it says to cut, as a percentage |
+| `general` | `chars_per_token` | How many characters count as one token where tokens are estimated |
+| `general` | `exempt_skills` | The skills, by name, whose bodies no soft cap judges. The hard cap still holds |
+| Any content-type | `always_on`, `description`, `body` | Soft caps on one piece of its always-on text, and on one of its descriptions and bodies. The last two replace the general ones |
+| `activities` | `load_when` | The text `load_when` of an activity |
+| `activities` | `rule.entry`, `gotcha.entry` | All the text of one rule or gotcha, its name aside |
+| `activities` | `rule.statement`, `rule.why` | The statement and the reason of a rule |
+| `activities` | `rule.parts`, `rule.part` | The number of parts of a rule, and the text of one part |
+| `activities` | `gotcha.trap`, `gotcha.cause`, `gotcha.do` | The three texts of a gotcha |
+| `activities` | `example`, `example_lines`, under `rule` and `gotcha` | One `prefer` or `avoid`: its characters and its lines |
+| `glossary` | `meaning` | The meaning of one term |
+| `amendments` | `part` | One section of an amendment |
+| `request-reminders` | `text` | The text of one reminder |
+| `request-reminders` | `reminders` | The number of reminders that the main session gets |
+| `session_report` | `part` | One part of the orientation report. A longer one is cut |
+| `script_output` | `mention_lines`, `mention_line_chars` | The mentions that the search for mentions of a name lists, in lines, and the characters of each line |
+| `script_output` | `wrap_lines` | The lines of each list that the skill `wrap` is shown |
+| `script_output` | `usage_rows` | The rows of a table of the usage report |
+| `script_output` | `usage_workers`, `usage_tools`, `usage_rereads` | What the measure of a session lists of its costliest workers, of its tools, and of files read more than once |
+| `audits` | `pack` | The text of one review pack of an audit |
+| `audits` | `mark` | The stretch of a piece after which a mark follows, to show how far a reader read |
+| `audits` | `shown_piece` | The longest piece that is shown again with a question. A longer one is named by its file and line |
+| `audits` | `shown_problems` | The problems of a refused reading that are named |
+| `audits` | `whole_function` | The longest function that a pack shows whole |
+| `audits` | `option_readers`, `option_tests` | The numbers of readers and of tests of an option whose code a pack shows |
+| `audits` | `option_document_lines` | The number of document lines that a pack shows for an option or a feature |
+| `workers` | `headroom_percent` | How far before the soft token limit and the turn limit the engine acts, as a percentage |
+| `workers` | `tiers.<tier>.soft_tokens` | The context tokens of a worker at which it is told to report soon. It is never blocked |
+| `workers` | `tiers.<tier>.token_step` | The further tokens after which it is told again |
+| `workers` | `tiers.<tier>.turns` | The model calls after which a worker's tool calls are blocked |
 
 ## Envs
 
@@ -135,7 +187,7 @@ An env is **not set** when no file has its name, or its value is `null`. It is *
 
 Either way, the env takes the value of the real environment variable of its name when that has one, as in a cloud session with no local file. Otherwise, a use of an env that is not set is a wiring issue, and a use of an empty one is silent.
 
-A value from the real environment is a text. Where it fills a whole value that replaces a number, `true`, or `false`, and in `enabled` and a feature switch, it is converted to that type. One that cannot be converted is left out, with a wiring issue.
+A value from the real environment is a text. Where it fills a whole value that replaces a number, `true`, or `false`, and in `enabled` and a feature switch, it is converted to that type. A limit is converted to a number also where one may be stated and none stands beneath it. One that cannot be converted is left out, with a wiring issue.
 
 ### Secrets
 
@@ -151,7 +203,7 @@ An env is not set for a script when it would replace a variable of the session, 
 
 ### Envs in a profile
 
-`{{ENV:<name>}}` works in every text value of `profile.json`: `name`, `description`, `extends`, a path, a name in `load_order`, `enabled`, a feature switch, and an option at any depth. It does not work in a key.
+`{{ENV:<name>}}` works in every text value of `profile.json`: `name`, `description`, `extends`, a path, a name in `load_order`, `enabled`, a feature switch, and an option or a limit at any depth. It does not work in a key.
 
 - **A value that is only the placeholder** takes the env's value with its type. Inside a longer text, the value is written as text.
 - **An env without a value** leaves that value out, so the inherited one or the default holds. A module whose path has no value is skipped, and so is its place in the order. A `load_order` list keeps its other names. Any other list with such a value is left out whole.
@@ -167,22 +219,22 @@ In a text and in an agent settings document, an env without a value becomes "not
 2. The merged envs of their `.local/env.json` files, and the secrets that those files name.
 3. The names to folders, `load_order`, and `enabled`.
 4. The `module.json` of each module that loads, with the envs and secrets it declares.
-5. Features and options.
+5. Features, options, and limits.
 6. Texts.
 
 The lookup of a profile's brands (`brands.md`) follows the same order, with the environment.
 
 ## The order of merging
 
-Configuration and envs merge from the weakest to the strongest:
+Configuration, limits, and envs merge from the weakest to the strongest:
 
 1. For configuration, the defaults of each module's `module.json`.
-2. Each profile, from the engine's own profile to the launched one: its `configuration`, and for envs its `.local/env.json`.
+2. Each profile, from the engine's own profile to the launched one: its `configuration`, its `limits`, and for envs its `.local/env.json`.
 3. A project's profile laid over the launched one (`project-profiles.md`).
 
 The load order of each profile is laid over the order beneath it in the same sequence.
 
-Configuration and envs merge by one rule:
+Configuration, limits, and envs merge by one rule:
 
 - **An object** is merged key by key, to any depth.
 - **A list replaces the list beneath it whole,** and an empty list does too.
@@ -205,6 +257,7 @@ It prints what is in effect for a profile, each part with the file or the module
 
 - the chain of profiles, and a project's profile laid over it.
 - each module in load order, with its description, its features, and its settings, and the modules that do not load, with the reason.
+- every limit on content, with the file that sets it.
 - the flow: the session's, when the profile is the session's and one is selected, else the option `default_flow`.
 - what each module's agent settings document enforces or ignores for the session's brand (`lib/forms/forms.md`).
 - the envs, with each secret hidden.
@@ -214,11 +267,12 @@ It prints what is in effect for a profile, each part with the file or the module
 
 The part that is wrong is skipped or ignored, the wiring goes on, and the agent still starts. `modules.md` lists the issues that concern a module.
 
-- A part of `profile.json` of the wrong form, such as a `load_order` that is not a list, an `enabled` that is not `true` or `false`, or `options` that is not an object.
+- A part of `profile.json` of the wrong form, such as a `load_order` that is not a list, an `enabled` that is not `true` or `false`, or `options` or `limits` that is not an object.
 - A name of the wrong form, a path to a folder with no `module.json`, two names for one folder in one file, or an inherited name that is given another folder.
 - A named module that is in no load order.
 - In `load_order`: an unknown name, a name listed twice, a further `"..."`, or `engine-baseline`.
 - A list without `"..."` that lacks inherited modules that are not turned off: one issue names them all.
 - In `configuration`: an unknown name, an unknown field, or anything but `options` for `engine-baseline`.
 - A setting that is not an option of the module, also inside a feature's group, or a switch of a feature that it does not have, most often a typing mistake.
+- In `limits`: an unknown group or name, a value of the wrong kind or out of range, or a size above the hard cap.
 - A use of an env that is not set, a secret named in a profile, or a value of the real environment that cannot be converted.

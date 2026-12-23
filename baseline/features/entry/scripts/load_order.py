@@ -1,4 +1,4 @@
-"""load_order.py: print what is in effect for a profile, writing nothing: its chain of profiles, a project's profile laid over it, each module in load order with its description, its features, and its settings, the entries that do not load, the flow in effect, the agent's settings of the session's brand with their module, the envs with each secret hidden, and the issues of resolving.
+"""load_order.py: print what is in effect for a profile, writing nothing: its chain of profiles, a project's profile laid over it, each module in load order with its description, its features, and its settings, every limit on content with the file that sets it, the entries that do not load, the flow in effect, the agent's settings of the session's brand with their module, the envs with each secret hidden, and the issues of resolving.
 
 Without `--profile`, it prints the session's profile, with the session's project's profile when none is given. The flow is the session value `flow` when the profile is the session's and it has one, else the `default_flow` of the loaded module that handles the content-type `flows`. The agent's settings are those of the brand in the session's variables.
 
@@ -39,6 +39,7 @@ from lib.sessions.values import DamagedValuesError, session_id_of
 SCRIPT_NAME = "load-order"
 HIDDEN_TEXT = "(hidden)"
 NONE_TEXT = "(none)"
+LIMITS_TITLE = "Limits:"
 FLOW_TITLE = "Flow:"
 AGENT_SETTINGS_TITLE = "Agent settings:"
 INDENT = "  "
@@ -149,6 +150,7 @@ def render_load_order(resolved: ResolvedProfile, issues: Issues, flow_of_session
         _section("Project's profile:", [_profile_line(project)] if project is not None else []),
         "Modules, in load order:",
         *(_module_section(position, module) for position, module in enumerate(resolved.modules, start=1)),
+        _section(LIMITS_TITLE, setting_lines(resolved.limits, resolved.limit_sources)),
         _section("Entries that do not load:", (f"{entry.path}: {entry.reason}  [{entry.file}]" for entry in resolved.skipped)),
         _section(FLOW_TITLE, _flow_lines(resolved.modules, flow_of_session)),
         _section(AGENT_SETTINGS_TITLE, _agent_setting_lines(resolved.modules, brand)),

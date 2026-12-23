@@ -1,6 +1,6 @@
 """entry_context.py: print what an entry of one content-type needs to know: where it may go, its limits, and what already covers it. It writes nothing.
 
-The session is read from the places file of the session's wired folder. It prints the module that handles the content-type and the content-type's place in a module, the places an entry may go (that place in each loaded module outside the engine's root), the limits in effect, the entries whose name or text holds every word of the keyword with whether each is in effect, a shared document being an entry of its own under `~shared--<document>`, and each name that two modules define. A missing or unknown content-type lists the content-types and exits 2.
+The session is read from the places file of the session's wired folder. It prints the module that handles the content-type and the content-type's place in a module, the places an entry may go (that place in each loaded module outside the engine's root), the limits in effect (those of the content-type and the general ones that apply to a piece of it), the entries whose name or text holds every word of the keyword with whether each is in effect, a shared document being an entry of its own under `~shared--<document>`, and each name that two modules define. A missing or unknown content-type lists the content-types and exits 2.
 
 Usage: engine.py run <module path> content/skills/entry/scripts/entry_context.py <content-type> [<keyword>...]
 """
@@ -17,15 +17,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
 
-from baseline.features.content.gather import ContentType, content_items, handled_content_types, handler_limits
+from baseline.features.content.gather import ContentType, content_items, handled_content_types, type_limits
 from baseline.features.content.validator import load_validator, run_validator
 from baseline.features.issues.issues import Issues, module_text, module_texts
 from baseline.features.profiles.resolve import LoadedModule
 from baseline.features.entry.script_output import USAGE_EXIT_CODE, say
 from baseline.features.entry.script_session import ScriptSessionError, resolve_script_profile, session_places
 from baseline.features.wired_folder.places import Places
+from baseline.features.wired_folder.writer import PART_BODY, PART_DESCRIPTION
 from lib.documents.item import SHARED_FIELD, SHARED_FOLDER, part_name
 from lib.names.names import is_inside
+from lib.options.caps import CUT_PERCENT_KEY
+from lib.options.limits import ALWAYS_ON_TOTAL_LIMIT, GENERAL_LIMITS, HARD_CAP_LIMIT
+from lib.options.options_table import option_rows
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -44,6 +48,17 @@ class ListedEntry:
 
 SCRIPT_NAME = "entry_context"
 NOTHING = "(none)"
+NO_LIMIT = "none"
+# The general limits that a content-type's own group replaces by stating them.
+REPLACEABLE_LIMITS = (PART_BODY, PART_DESCRIPTION)
+# What each general limit that applies to a piece limits, in the order shown.
+GENERAL_HOLDS = {
+    PART_BODY: "one body",
+    PART_DESCRIPTION: "one description",
+    ALWAYS_ON_TOTAL_LIMIT: "a file's whole always-on text",
+    HARD_CAP_LIMIT: "the most of one body and of a file's whole always-on text",
+    CUT_PERCENT_KEY: "the percentage below a cap that a cut goes",
+}
 WORD_PATTERN = re.compile(r"\w+")
 
 # HELPERS ---------------------------------------------------------------- #
@@ -148,11 +163,22 @@ def place_lines(content_type: ContentType, modules: Sequence[LoadedModule], engi
     return lines if len(lines) > 2 else lines + [NOTHING]
 
 
-def limit_lines(limits: dict) -> List[str]:
-    """Give the lines of the limits in effect for the content-type."""
+def limit_rows(limits: Mapping[str, Any], content_type: str) -> List[Tuple[str, Any, str]]:
+    """List each limit in effect on a piece of the content-type by its dotted name: those of its own group, then each general one that applies, with what it limits."""
+    own = limits.get(content_type, {})
+    general = limits.get(GENERAL_LIMITS, {})
+    replaced = [name for name in REPLACEABLE_LIMITS if name in own]
+    return [
+        *((name, value, "") for name, value in option_rows(own, f"{content_type}.")),
+        *((f"{GENERAL_LIMITS}.{name}", general[name], holds) for name, holds in GENERAL_HOLDS.items() if name in general and name not in replaced),
+    ]
+
+
+def limit_lines(rows: Sequence[Tuple[str, Any, str]]) -> List[str]:
+    """Give the lines of the limits in effect, a limit of 0 shown as no limit."""
     lines = ["", "# Limits in effect"]
-    lines.extend(f"- {name}: {value}" for name, value in limits.items())
-    return lines if limits else lines + [NOTHING]
+    lines.extend(f"- {name}: {NO_LIMIT if value == 0 else value}{f' ({holds})' if holds else ''}" for name, value, holds in rows)
+    return lines if rows else lines + [NOTHING]
 
 
 def match_lines(listed: Sequence[ListedEntry], in_effect: Mapping[str, str], keyword: str, validator_problem: Optional[str] = None) -> List[str]:
@@ -195,14 +221,14 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     content_type = content_types.get(arguments.content_type)
     if content_type is None:
         return unknown_content_type(content_types, arguments.content_type)
-    limits = handler_limits(resolved.modules)(content_type.name)
+    limits = type_limits(content_type.name, resolved.limits)
     listed, validator_problem = listed_entries(content_type, resolved.modules, limits)
     in_effect = module_in_effect(listed)
     keyword = " ".join(arguments.keyword)
     lines = [
         *content_type_lines(content_type, resolved.modules),
         *place_lines(content_type, resolved.modules, places.engine_root),
-        *limit_lines(limits),
+        *limit_lines(limit_rows(resolved.limits, content_type.name)),
         *match_lines(listed, in_effect, keyword, validator_problem),
         *clash_lines(listed, in_effect),
     ]

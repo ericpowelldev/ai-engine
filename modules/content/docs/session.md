@@ -19,13 +19,14 @@ The feature `budgets` judges every measured load of a wiring against its caps. A
 
 | What is measured | Soft cap | Hard cap |
 |---|---|---|
-| A description | `description_chars` | None |
-| A body: a skill, an activity, a flow's text, or a background document | `body_chars` | Yes |
-| Each file's whole always-on text, such as the definition of a worker | `always_on_chars` of `budgets.load_limits` | Yes |
+| A description | `description` | None |
+| A body: a skill, an activity, a flow's text, or a background document | `body` | Yes |
+| A piece of the always-on text | `always_on` of its content-type | None |
+| Each file's whole always-on text, such as the definition of a worker | `general.always_on_total` | Yes |
 
-- **Soft cap:** from `budgets.load_limits`, or the content-type's own limits in `budgets.content_type_limits`, where `always_on_chars` limits each piece of the always-on text. `budgets.exempt_skills` exempts the body of a skill from it, and not the skill's background documents.
-- **Hard cap:** one number that no option raises, held in `lib/options/caps.py` of the engine. A limit set above it is lowered to it, with a wiring issue.
-- **Warnings:** a warning names the size, the cap, and the size to cut to: the cap less the baseline's option `caps.cut_percent`. A size over both caps gets the hard warning alone, with the size to cut to of the soft cap.
+- **Soft cap:** a limit of the profile (the engine's `docs/load-order-and-settings.md`, section *Limits*): `description` and `body` from the content-type's group, else from `general`. `general.exempt_skills` exempts the body of a skill from it, and not the skill's background documents.
+- **Hard cap:** the limit `general.hard_cap`, which no profile raises. A limit set above it is held to it, with a wiring issue.
+- **Warnings:** a warning names the size, the cap, and the size to cut to: the cap less the limit `general.cut_percent`. A size over both caps gets the hard warning alone, with the size to cut to of the soft cap.
 
 Every judged load goes to `loads.json` in the module's folder of the wired folder, and the script `loads` reads it:
 

@@ -28,11 +28,11 @@ class ValidateTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.folder = Path(temporary.name)
 
-    def run_on_text(self, text: str, limits: dict = None, file_name: str = "tomato.md"):
+    def run_on_text(self, text: str, file_name: str = "tomato.md"):
         """Write a document into the temporary folder and run the validator on it."""
         path = self.folder / file_name
         path.write_text(text, encoding="utf-8")
-        return run_validator(self.function, path, limits or {})
+        return run_validator(self.function, path, {})
 
     def test_a_variety_gives_one_entry_named_by_its_file_with_its_description_and_body(self) -> None:
         entries, problems = self.run_on_text("---\ndescription: Saving tomato seed.\n---\n\n# Tomato\n\nFerment the seed.\n")
@@ -59,23 +59,6 @@ class ValidateTest(unittest.TestCase):
             with self.subTest(case=case):
                 entries, problems = self.run_on_text(text)
                 self.assertEqual((entries, len(problems)), ([], 1))
-
-    def test_a_description_over_the_cap_description_chars_keeps_the_entry_with_one_warning(self) -> None:
-        text = "---\ndescription: Saving tomato seed.\n---\n\nFerment the seed.\n"
-        entries, problems = self.run_on_text(text, {"description_chars": 5})
-        self.assertEqual((len(entries), len(problems)), (1, 1))
-        entries, problems = self.run_on_text(text, {"description_chars": 500})
-        self.assertEqual((len(entries), problems), (1, []))
-
-    def test_a_cap_that_is_no_whole_number_keeps_the_entry_with_one_warning(self) -> None:
-        text = "---\ndescription: Saving tomato seed.\n---\n\nFerment the seed.\n"
-        for wrong in ("5", 5.5, True):
-            entries, problems = self.run_on_text(text, {"description_chars": wrong})
-            self.assertEqual((len(entries), len(problems)), (1, 1), wrong)
-
-    def test_a_document_with_no_body_and_a_description_over_the_cap_reports_both(self) -> None:
-        entries, problems = self.run_on_text("---\ndescription: Saving tomato seed.\n---\n", {"description_chars": 5})
-        self.assertEqual((entries, len(problems)), ([], 2))
 
     def test_a_file_that_is_no_markdown_document_is_refused(self) -> None:
         entries, problems = self.run_on_text("{}", file_name="tomato.json")

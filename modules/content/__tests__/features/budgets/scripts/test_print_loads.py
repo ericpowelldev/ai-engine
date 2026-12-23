@@ -16,7 +16,7 @@ from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
 from lib.names.names import path_key
-from lib.options.caps import HARD_CAP, cut_size
+from lib.options.caps import cut_size
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -26,6 +26,8 @@ SCRIPT_FOLDER = MODULE_FOLDER / "features" / "budgets" / "scripts"
 MODULE_KEY = path_key(MODULE_FOLDER)
 ENTRY = {MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER)}
 CUT_PERCENT = 30
+HARD_CAP = 2000
+CHARS_PER_TOKEN = 7
 
 # VARIABLES ---------------------------------------------------------------- #
 
@@ -61,7 +63,7 @@ class PrintLoadsTest(unittest.TestCase):
         """Write a loads file into the temporary wired folder."""
         target = self.loads_file
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps({"loads": loads, "always_on_totals": totals, "cut_percent": CUT_PERCENT}), encoding="utf-8")
+        target.write_text(json.dumps({"loads": loads, "always_on_totals": totals, "cut_percent": CUT_PERCENT, "chars_per_token": CHARS_PER_TOKEN}), encoding="utf-8")
 
     def run_script(self, argv: list, environ: dict) -> tuple:
         """Run the script, giving its exit code and what it printed."""
@@ -85,6 +87,16 @@ class PrintLoadsTest(unittest.TestCase):
         session = {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)}
         self.assertEqual(self.run_script(["--check"], session)[0], FAILURE_EXIT_CODE)
         self.assertEqual(self.run_script([], session)[0], 0)
+
+    def test_the_tokens_are_estimated_by_the_loads_file_and_a_file_without_a_usable_number_is_not_read(self) -> None:
+        session = {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)}
+        self.write_loads([load("a.md", CHARS_PER_TOKEN * 3 + 1, False)], [])
+        self.assertIn("about 4 tokens", self.run_script([], session)[1][0])
+        data = json.loads(self.loads_file.read_text(encoding="utf-8"))
+        for value in (0, "4", None):
+            with self.subTest(value=value):
+                self.loads_file.write_text(json.dumps({**data, "chars_per_token": value}), encoding="utf-8")
+                self.assertEqual(self.run_script([], session)[0], USAGE_EXIT_CODE)
 
     def change(self, path: str, after: str, before: str = None, extra: tuple = ()) -> tuple:
         """Run the script for a change to a wired file, with the texts written to files."""

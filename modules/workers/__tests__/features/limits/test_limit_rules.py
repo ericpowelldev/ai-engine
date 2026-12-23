@@ -25,7 +25,7 @@ class RulesTest(unittest.TestCase):
             self.assertEqual(RULES.tier_of_worker(worker_type), LARGEST)
 
     def test_each_step_of_the_soft_token_limit_is_noted_once(self) -> None:
-        limits = {"soft_token_limit": 100, "soft_token_step": 50, "turn_limit": 0}
+        limits = {"soft_tokens": 100, "token_step": 50, "turns": 0}
         self.assertEqual(RULES.token_verdict(99, limits, 0), (None, 0))
         verdict, step = RULES.token_verdict(100, limits, 0)
         self.assertEqual((verdict.block, step), (False, 1))
@@ -33,10 +33,10 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(RULES.token_verdict(260, limits, step)[1], 4)
 
     def test_the_turn_limit_blocks_from_its_count_and_zero_means_none(self) -> None:
-        limits = {"soft_token_limit": 1, "soft_token_step": 1, "turn_limit": 3}
+        limits = {"soft_tokens": 1, "token_step": 1, "turns": 3}
         self.assertIsNone(RULES.turn_verdict(2, limits))
         self.assertTrue(RULES.turn_verdict(3, limits).block)
-        self.assertIsNone(RULES.turn_verdict(500, dict(limits, turn_limit=0)))
+        self.assertIsNone(RULES.turn_verdict(500, dict(limits, turns=0)))
 
 
 # EXECUTE ---------------------------------------------------------------- #

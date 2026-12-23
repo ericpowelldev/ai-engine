@@ -40,7 +40,6 @@ class ChangeError(Exception):
 # CONSTANTS ---------------------------------------------------------------- #
 
 SCRIPT_NAME = "loads"
-CHARS_PER_TOKEN = 4
 # The key of a skill file's frontmatter that holds its description.
 DESCRIPTION_KEY = "description"
 
@@ -62,9 +61,9 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     return arguments
 
 
-def estimated_tokens(chars: int) -> int:
+def estimated_tokens(chars: int, chars_per_token: int) -> int:
     """Estimate the tokens of a text from its characters, rounded up."""
-    return -(-chars // CHARS_PER_TOKEN)
+    return -(-chars // chars_per_token)
 
 
 def cap_text(size: int, name: str, cap: int) -> str:
@@ -98,25 +97,26 @@ def load_label(load: Mapping) -> str:
     return f"{load['part']} of {load['content_type']} (module {load_module_text(load)}, {load['path']})"
 
 
-def load_line(load: Mapping) -> str:
+def load_line(load: Mapping, chars_per_token: int) -> str:
     """Write one load: its name, size, estimated tokens, and caps, and whether it is over."""
     flag = " OVER" if load["over"] else ""
-    return f"{load_label(load)}: {load['chars']} characters, about {estimated_tokens(load['chars'])} tokens, {caps_text(load)}{flag}"
+    return f"{load_label(load)}: {load['chars']} characters, about {estimated_tokens(load['chars'], chars_per_token)} tokens, {caps_text(load)}{flag}"
 
 
-def total_line(total: Mapping) -> str:
+def total_line(total: Mapping, chars_per_token: int) -> str:
     """Write one file's always-on total with its caps, and whether it is over."""
     flag = " OVER" if total["over"] else ""
-    return f"always-on text in {total['path']}: {total['chars']} characters, about {estimated_tokens(total['chars'])} tokens, {caps_text(total)}{flag}"
+    return f"always-on text in {total['path']}: {total['chars']} characters, about {estimated_tokens(total['chars'], chars_per_token)} tokens, {caps_text(total)}{flag}"
 
 
 def report_lines(data: Mapping) -> List[str]:
     """Give every line of the report: the loads, their sum, the always-on totals, how far below a cap a cut goes, then the warning of each load and total over a cap."""
     loads = data["loads"]
     total_chars = sum(load["chars"] for load in loads)
-    lines = [load_line(load) for load in loads]
-    lines.append(f"{len(loads)} loads, {total_chars} characters, about {estimated_tokens(total_chars)} tokens")
-    lines += [total_line(total) for total in data["always_on_totals"]]
+    chars_per_token = data["chars_per_token"]
+    lines = [load_line(load, chars_per_token) for load in loads]
+    lines.append(f"{len(loads)} loads, {total_chars} characters, about {estimated_tokens(total_chars, chars_per_token)} tokens")
+    lines += [total_line(total, chars_per_token) for total in data["always_on_totals"]]
     cut_percent = cut_percent_in(data)
     if cut_percent is not None:
         lines.append(f"the size to cut to is the cap less {cut_percent}%, rounded down")

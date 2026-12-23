@@ -18,7 +18,6 @@
       "idle_seconds": 3300
     },
     "orientation": {
-      "part_chars": 2400,
       "shown_parts": []
     }
   },

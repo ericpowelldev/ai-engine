@@ -41,10 +41,10 @@ def shared_names(module_folder: Path) -> Set[str]:
     return {part_name(SHARED_FOLDER, document) for document in read_shared(Path(module_folder) / SHARED_SKILL_DOCUMENTS)[0]}
 
 
-def defining_modules(modules: Sequence[LoadedModule]) -> Dict[Tuple[str, str], Set[str]]:
-    """Give, by content-type and name, the keys of the modules that define the name. An amendment defines none."""
+def defining_modules(resolved: ResolvedProfile) -> Dict[Tuple[str, str], Set[str]]:
+    """Give, by content-type and name, the keys of the modules of a resolved profile that define the name. An amendment defines none."""
     found: Dict[Tuple[str, str], Set[str]] = {}
-    for content_type in gather_content(modules, known_brands_of(modules), Issues()).values():
+    for content_type in gather_content(resolved.modules, resolved.limits, known_brands_of(resolved.modules), Issues()).values():
         if content_type.name == AMENDMENTS_TYPE:
             continue
         for entry in (*content_type.entries.values(), *content_type.replaced):
@@ -64,7 +64,7 @@ def hand_phase_facts(resolved: ResolvedProfile, engine_root: Path, brand: str, r
     folder = Path(resolved.profile.folder)
     places = places_of(folder, engine_root, {module.key: Path(module.folder) for module in resolved.modules})
     wirings = load_wiring(resolved.modules, brand, issues)
-    content = routed_entries(gather_content(resolved.modules, known_brands_of(resolved.modules), issues), brand, running)
+    content = routed_entries(gather_content(resolved.modules, resolved.limits, known_brands_of(resolved.modules), issues), brand, running)
     facts = build_session_facts(resolved, places, str(folder), brand, running, stated_amendments(wirings), content, issues)
     PhaseRunner(wirings, resolved.modules, facts, Writer(folder, dry_run=True, brand=brand)).run(PHASE_HAND)
     return facts
@@ -80,7 +80,7 @@ def skill_links(resolved: ResolvedProfile, engine_root: Path, brands: Sequence[s
     for handed in facts_by_route.values():
         for skill in read_skills(handed.handoffs.get_with_modules(SKILL), {module.key for module in every}, Issues()):
             found.setdefault(skill.name, set()).add(skill.module)
-    for content_type in gather_content(every, known_brands_of(every), Issues()).values():
+    for content_type in gather_content(every, resolved.limits, known_brands_of(every), Issues()).values():
         if content_type.name == DEFAULT_CONTENT_TYPE or content_type.on_demand:
             for entry in (*content_type.entries.values(), *content_type.replaced):
                 found.setdefault(entry.name, set()).add(entry.module)

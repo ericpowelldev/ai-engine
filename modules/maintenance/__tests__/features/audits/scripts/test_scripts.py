@@ -15,7 +15,7 @@ from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_
 from baseline.features.launching.variables import BRAND_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of, read_places
-from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, PLACES_PATH, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, PLACES_PATH, PROFILE_FILE_NAME, PROFILE_LIMITS_KEY
 from lib.files.files import render_json_object
 from lib.names.names import path_key
 
@@ -81,6 +81,12 @@ class ScriptsTest(unittest.TestCase):
         profile_file = Path(self.environ[PROFILE_FOLDER_VARIABLE]) / PROFILE_FILE_NAME
         audit_session_case.configure(profile_file, MODULE_FOLDER, {"options": {"audits": options}})
 
+    def set_limits(self, limits: dict) -> None:
+        """Set the limits of the group `audits` in the session's profile."""
+        profile_file = Path(self.environ[PROFILE_FOLDER_VARIABLE]) / PROFILE_FILE_NAME
+        profile = json.loads(profile_file.read_text(encoding="utf-8"))
+        write_json(profile_file, {**profile, PROFILE_LIMITS_KEY: {"audits": limits}})
+
     # Prepare And Inventory //
 
     def test_the_items_come_from_this_module_the_target_and_the_handler_of_its_content_and_fit_the_target(self) -> None:
@@ -107,10 +113,10 @@ class ScriptsTest(unittest.TestCase):
     def test_prepare_refuses_no_target_no_session_and_unusable_options_and_writes_nothing(self) -> None:
         self.assertEqual(run(prepare, [self.session.root], self.environ)[0], USAGE_EXIT_CODE)
         self.assertEqual(run(prepare, [self.session.modules[CLEAN]], self.no_session)[0], USAGE_EXIT_CODE)
-        self.set_options({"pack_chars": 0, "tiers": {"reader": "huge"}})
+        self.set_options({"kept_runs": 0, "tiers": {"reader": "huge"}})
         code, lines, errors = run(prepare, [self.session.modules[CLEAN]], self.environ)
         self.assertEqual((code, lines), (USAGE_EXIT_CODE, []))
-        self.assertIn("pack_chars", errors)
+        self.assertIn("kept_runs", errors)
         self.assertIn("tiers.reader", errors)
         self.set_options({})
         self.assertEqual(run(prepare, [self.session.modules[CLEAN], "--pack", "lids"], self.environ)[0], USAGE_EXIT_CODE)
@@ -163,7 +169,7 @@ class ScriptsTest(unittest.TestCase):
         for relative in ("README.md", "modules/README.md", "lib/big.md", "lib/__fixtures__/left-out.md", "modules/stock/README.md", f"modules/stock/{MODULE_FILE_NAME}"):
             write_text(engine / relative, "A line of the engine.\n" * 5)
         write_json(items_file, [{"name": "lines", "question": "Is it a line?", "evidence": "The line"}])
-        self.set_options({"pack_chars": 60})
+        self.set_limits({"pack": 60})
         code, lines, errors = run(inventory_script, ["--root", engine, "--items", items_file, "--pack", "everything"], self.environ)
         self.assertEqual((code, errors), (0, ""))
         found = json.loads("\n".join(lines))["packs"]
@@ -172,15 +178,15 @@ class ScriptsTest(unittest.TestCase):
 
     def test_the_settings_in_effect_show_the_profile_over_the_defaults_and_a_bad_one_fails(self) -> None:
         tier = json.loads((MODULE_FOLDER / MODULE_FILE_NAME).read_text(encoding="utf-8"))["options"]["audits"]["tiers"]["verifier"]
-        self.set_options({"pack_chars": 70, "tiers": {"reader": "lg"}})
+        self.set_options({"kept_runs": 70, "tiers": {"reader": "lg"}})
         code, lines, errors = run(settings_script, [], self.environ)
         self.assertEqual((code, errors), (0, ""))
-        for start in ("audits.pack_chars = 70  [", 'audits.tiers.reader = "lg"  [', f"audits.tiers.verifier = {json.dumps(tier)}  ["):
+        for start in ("audits.kept_runs = 70  [", 'audits.tiers.reader = "lg"  [', f"audits.tiers.verifier = {json.dumps(tier)}  ["):
             self.assertTrue(any(line.startswith(start) for line in lines), lines)
-        self.set_options({"pack_chars": 0, "tiers": {"verifier": "huge"}})
+        self.set_options({"kept_runs": 0, "tiers": {"verifier": "huge"}})
         code, _lines, errors = run(settings_script, [], self.environ)
         self.assertEqual(code, FAILURE_EXIT_CODE)
-        self.assertIn("pack_chars", errors)
+        self.assertIn("kept_runs", errors)
         self.assertIn("tiers.verifier", errors)
 
     def test_outside_a_session_the_settings_are_the_defaults_from_the_module_file(self) -> None:
@@ -193,6 +199,21 @@ class ScriptsTest(unittest.TestCase):
         self.assertEqual([problem.split()[2] for problem in runner_settings.count_problems(settings, ["good", "zero", "text", "flag", "missing"])], ["audits.zero", "audits.text", "audits.flag", "audits.missing"])
         self.assertEqual(len(runner_settings.tier_problems({"audits": {"tiers": {"reader": "largest"}}})), len(runner_settings.TIER_ROLES))
         self.assertEqual(runner_settings.tier_problems({"audits": {"tiers": []}}), ["the option audits.tiers is not an object"])
+
+    def test_an_inventory_holds_the_limits_of_the_profile_and_an_unusable_one_is_said_and_takes_the_engine_value(self) -> None:
+        self.set_limits({"mark": 0, "shown_piece": 71})
+        code, lines, errors = run(inventory_script, [self.session.modules[CLEAN]], self.environ)
+        self.assertEqual(code, 0)
+        self.assertIn("audits.mark", errors)
+        inventory = json.loads("\n".join(lines))
+        self.assertEqual((inventory["shown_piece"], inventory["mark"] > 0), (71, True))
+
+    def test_the_problems_of_a_pack_are_shown_up_to_the_limit_of_the_profile(self) -> None:
+        self.set_limits({"shown_problems": 1})
+        code, lines, _errors = run(inventory_script, [self.session.modules[CLEAN]], self.environ)
+        self.assertEqual(code, 0)
+        shown = gate_run.shown_problems(["first", "second", "third"], json.loads("\n".join(lines))["shown_problems"])
+        self.assertEqual(("first" in shown, "second" in shown, "2 more" in shown), (True, False, True))
 
     # The Wired Copy //
 
@@ -317,7 +338,7 @@ class RunTest(unittest.TestCase):
 
     def write(self, pack: dict, breaks: Mapping[int, List[dict]], marks: Optional[str] = None) -> dict:
         """Write the ledger of a pack with some breaks by question, and with its marks or one text in their place."""
-        ledger = {"pieces": {str(piece["id"]): marks or " ".join(pieces.piece_marks(piece)) for piece in pack["pieces"]}, "questions": {str(number): breaks.get(number, []) for number in range(1, len(pack["items"]) + 1)}}
+        ledger = {"pieces": {str(piece["id"]): marks or " ".join(pieces.piece_marks(piece, self.inventory["mark"])) for piece in pack["pieces"]}, "questions": {str(number): breaks.get(number, []) for number in range(1, len(pack["items"]) + 1)}}
         write_json(self.run_folder / f"{pack['id']}.json", ledger)
         return ledger
 

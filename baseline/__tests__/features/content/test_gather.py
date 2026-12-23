@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from baseline.__tests__.engine_test_helpers import write_json, write_text
-from baseline.features.content.gather import LIMITS_OPTION, gather_content, handled_content_types, handler_limits
+from baseline.features.content.gather import gather_content, handled_content_types, type_limits
 from baseline.features.content.item_feature import is_item_on
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.declaration import ModuleDeclaration
@@ -47,7 +47,7 @@ class HandlerTest(unittest.TestCase):
         first = loaded("first", STONES, [DECLARATION])
         second = loaded("second", STONES, [dict(DECLARATION, validator="features/stones/validate_marked.py")])
         issues = Issues()
-        stones = gather_content([first, second], KNOWN_BRANDS, issues)["stones"]
+        stones = gather_content([first, second], {}, KNOWN_BRANDS, issues)["stones"]
         self.assertEqual(stones.handler, "second")
         self.assertTrue(all(entry.fields.get("marked") for entry in stones.entries.values()))
 
@@ -62,7 +62,7 @@ class GatherTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.issues = Issues()
         modules = [loaded("bringer", BRINGER), loaded("stones", STONES, [DECLARATION])]
-        cls.stones = gather_content(modules, KNOWN_BRANDS, cls.issues)["stones"]
+        cls.stones = gather_content(modules, {}, KNOWN_BRANDS, cls.issues)["stones"]
 
     def test_a_handler_listed_after_the_bringer_reads_its_content(self) -> None:
         self.assertEqual(self.stones.entries["beta"].module, "bringer")
@@ -86,14 +86,13 @@ class GatherTest(unittest.TestCase):
 class GatherProblemsTest(unittest.TestCase):
     def test_a_validator_that_does_not_load_is_an_issue_and_gathers_nothing(self) -> None:
         issues = Issues()
-        gathered = gather_content([loaded("stones", STONES, [dict(DECLARATION, validator="features/none.py")])], KNOWN_BRANDS, issues)
+        gathered = gather_content([loaded("stones", STONES, [dict(DECLARATION, validator="features/none.py")])], {}, KNOWN_BRANDS, issues)
         self.assertEqual(gathered["stones"].entries, {})
         self.assertEqual(sources(issues), ["module stones stones"])
 
     def test_the_limits_of_a_type_reach_its_validator(self) -> None:
         issues = Issues()
-        modules = [loaded("stones", STONES, [DECLARATION], {LIMITS_OPTION: {"stones": {"max_text": 1}}})]
-        gathered = gather_content(modules, KNOWN_BRANDS, issues)
+        gathered = gather_content([loaded("stones", STONES, [DECLARATION])], {"stones": {"max_text": 1}}, KNOWN_BRANDS, issues)
         self.assertEqual(gathered["stones"].entries, {})
         self.assertTrue(any("over the limit" in issue.message for issue in issues))
 
@@ -101,13 +100,13 @@ class GatherProblemsTest(unittest.TestCase):
         kinds = [DECLARATION, dict(DECLARATION, name="gems")]
         for limited, other in (("stones", "gems"), ("gems", "stones")):
             with self.subTest(limited=limited):
-                gathered = gather_content([loaded("stones", STONES, kinds, {LIMITS_OPTION: {limited: {"max_text": 1}}})], KNOWN_BRANDS, Issues())
+                gathered = gather_content([loaded("stones", STONES, kinds)], {limited: {"max_text": 1}}, KNOWN_BRANDS, Issues())
                 self.assertEqual(gathered[limited].entries, {})
                 self.assertTrue(gathered[other].entries)
 
     def test_content_that_no_module_handles_gives_no_issue(self) -> None:
         issues = Issues()
-        gather_content([loaded("one", BRINGER), loaded("two", BRINGER)], KNOWN_BRANDS, issues)
+        gather_content([loaded("one", BRINGER), loaded("two", BRINGER)], {}, KNOWN_BRANDS, issues)
         self.assertEqual(list(issues), [])
 
 
@@ -123,7 +122,7 @@ class FeatureTest(unittest.TestCase):
             for on, kept in ((True, ["cut", "polish"]), (False, ["polish"])):
                 with self.subTest(on=on):
                     module.declaration.features = {"quarry": on}
-                    entry = gather_content([module], KNOWN_BRANDS, Issues())["stones"].entries["item"]
+                    entry = gather_content([module], {}, KNOWN_BRANDS, Issues())["stones"].entries["item"]
                     self.assertEqual(list(entry.fields["skills"]), kept)
 
     def test_only_the_baseline_handles_the_amendments(self) -> None:
@@ -142,7 +141,7 @@ class FeatureTest(unittest.TestCase):
             write_text(root / "features/stones/validate.py", 'def validate(path, limits):\n    return [{"name": path.name, "fields": {"skills": {"cut": {"wiring": {"platforms": ["moon"]}}, "polish": {}}}}], []\n')
             write_text(root / "content/stones/item/README.md", "Item.\n")
             issues = Issues()
-            [entry] = gather_content([loaded("own", root, [DECLARATION])], KNOWN_BRANDS, issues)["stones"].entries.values()
+            [entry] = gather_content([loaded("own", root, [DECLARATION])], {}, KNOWN_BRANDS, issues)["stones"].entries.values()
             self.assertEqual(list(entry.fields["skills"]), ["polish"])
             [issue] = issues.as_dicts()
             self.assertIn("skills/cut", issue["source"])
@@ -176,43 +175,19 @@ class FeatureTest(unittest.TestCase):
                 self.assertTrue(is_item_on(Path(folder) / name, {}, "an item", Issues()))
 
 
-class HandlerLimitsTest(unittest.TestCase):
-    def test_a_type_gets_the_limits_of_its_handler_only(self) -> None:
-        first = loaded("first", STONES, [DECLARATION], {LIMITS_OPTION: {"stones": {"max_text": 1}}})
-        second = loaded("second", STONES, [DECLARATION], {LIMITS_OPTION: {"stones": {"max_text": 2}, "pebbles": {"max_text": 4}}})
-        bringer = loaded("bringer", BRINGER, (), {LIMITS_OPTION: {"stones": {"max_text": 3}}})
-        limits = handler_limits([first, second, bringer])
-        self.assertEqual(limits("stones"), second.settings[LIMITS_OPTION]["stones"])
-        self.assertEqual(limits("pebbles"), {})
+class TypeLimitsTest(unittest.TestCase):
+    def test_a_type_gets_its_own_group_only_and_a_change_to_it_stays_in_it(self) -> None:
+        limits = {"stones": {"vein": {"width": 5}}, "gems": {"body": 7}}
+        stones = type_limits("stones", limits)
+        self.assertEqual(stones, limits["stones"])
+        stones["vein"]["width"] = 0
+        self.assertEqual(limits["stones"], {"vein": {"width": 5}})
+        self.assertEqual(type_limits("pebbles", limits), {})
 
-    def test_limits_that_are_missing_or_no_object_are_empty_and_a_change_to_the_given_limits_stays_in_them(self) -> None:
-        for settings in ({}, {LIMITS_OPTION: ["max_text"]}, {LIMITS_OPTION: {"stones": 3}}, {LIMITS_OPTION: {"max_text": 1}}):
-            with self.subTest(settings=settings):
-                self.assertEqual(handler_limits([loaded("stones", STONES, [DECLARATION], settings)])("stones"), {})
-        module = loaded("stones", STONES, [DECLARATION], {LIMITS_OPTION: {"stones": {"max_text": 1}}})
-        handler_limits([module])("stones")["max_text"] = 0
-        self.assertEqual(module.settings[LIMITS_OPTION], {"stones": {"max_text": 1}})
-
-
-class CutPercentTest(unittest.TestCase):
-    def baseline(self, stated: object) -> LoadedModule:
-        """Build a loaded baseline whose default percentage is 20, with the percentage it states."""
-        module = loaded("baseline", STONES, settings={"caps": {"cut_percent": stated}})
-        module.entry = LoadOrderEntry(str(STONES), is_baseline=True)
-        module.declaration.options = {"caps": {"cut_percent": 20}}
-        return module
-
-    def test_every_type_gets_the_percentage_of_the_baseline_with_its_limits(self) -> None:
-        stones = loaded("stones", STONES, [DECLARATION], {LIMITS_OPTION: {"stones": {"max_text": 1}}})
-        self.assertEqual(handler_limits([self.baseline(5), stones])("stones"), {"max_text": 1, "cut_percent": 5})
-
-    def test_an_unusable_percentage_takes_the_default_with_one_issue(self) -> None:
-        modules = [self.baseline(100), loaded("stones", STONES, [DECLARATION, dict(DECLARATION, name="gems")])]
-        issues = Issues()
-        gather_content(modules, KNOWN_BRANDS, issues)
-        own = [issue for issue in issues.as_dicts() if "caps.cut_percent" in issue["message"]]
-        self.assertEqual(len(own), 1)
-        self.assertEqual(handler_limits(modules)("stones"), {"cut_percent": 20})
+    def test_every_type_gets_the_general_cut_percentage_with_its_limits(self) -> None:
+        limits = {"general": {"cut_percent": 5, "body": 9}, "stones": {"max_text": 1}}
+        self.assertEqual(type_limits("stones", limits), {"max_text": 1, "cut_percent": 5})
+        self.assertEqual(type_limits("gems", limits), {"cut_percent": 5})
 
 
 if __name__ == "__main__":

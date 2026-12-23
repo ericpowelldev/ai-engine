@@ -27,7 +27,7 @@ Each pack holds pieces that were invented for it: for each planted pair of its i
 ## The checks of a ledger
 
 - **Every piece and every question.** `pieces` names each piece of the pack and `questions` each question, by their numbers, and neither names another. No name comes twice in one object.
-- **The marks.** Each piece has the marks that the pack shows after its text, one for each stretch of `MARK_CHARS` characters (`features/audits/evidence/pieces.py`). They are found only by reading the pack, down to its end.
+- **The marks.** Each piece has the marks that the pack shows after its text, one for each stretch of as many characters as the limit `audits.mark` of the profile states. They are found only by reading the pack, down to its end.
 - **The evidence of a break.** The quote stands in the text that the pack shows for that piece, or in the lines of the places that the piece names, as their files have them when the gate runs. White space may differ. The lines that the pack itself adds do not count. A quote under `LEAST_QUOTE_CHARS` is a whole line. The reason has at least `LEAST_REASON_WORDS` words, and is not the quote.
 - **The planted pieces.** Each is judged right on the item that it was planted for. What a reader says of it on another item counts for nothing.
 
@@ -37,7 +37,7 @@ A refused ledger is moved to `refused/`, so that the next reader cannot copy it,
 
 ## The second reader
 
-The breaks of the packs that passed are written into `second-<number>.md`, each file up to the option `audits.pack_chars`. A break has an id of its pack and a hash, which stays the same while the break does. An answer settles its break when it names the verdict `kept` or `dropped` and a reason that is neither the first reader's nor the same as another answer's in the file. Each break that is not settled is handed out again in a new file.
+The breaks of the packs that passed are written into `second-<number>.md`, each file up to the limit `audits.pack`. A break has an id of its pack and a hash, which stays the same while the break does. An answer settles its break when it names the verdict `kept` or `dropped` and a reason that is neither the first reader's nor the same as another answer's in the file. Each break that is not settled is handed out again in a new file.
 
 ## What is kept
 

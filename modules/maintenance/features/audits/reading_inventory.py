@@ -21,7 +21,7 @@ from .audit_context import AuditContext
 from .collectors import EVERYTHING, PACK_NAMES, Evidence, settings_places
 from .items import inventory_items, unchecked_items
 from .packs import make_inventory_of_packs
-from .runner_settings import KEPT_RUNS_OPTION, PACK_CHARS_OPTION, READER_ROLE, TIERS_OPTION, TIMEOUT_OPTION, audit_options, count_problems, tier_problems
+from .runner_settings import KEPT_RUNS_OPTION, READER_ROLE, TIERS_OPTION, TIMEOUT_OPTION, audit_limits, audit_options, count_problems, tier_problems
 from .session import OWN_MODULE_FOLDER, AuditSession, own_data_folder, own_settings, read_session
 from .target import AuditTarget, add_target_arguments, choose_target
 from .verdict_store import read_store, set_aside_line, store_file
@@ -105,12 +105,13 @@ def file_items(path: Path, target: AuditTarget) -> Tuple[Optional[List[dict]], L
 
 
 def make_pack_inventory(folder: Optional[str], root: Optional[str], items_file: Optional[str], environ: Mapping[str, str], names: Optional[Sequence[str]] = None, with_everything: bool = False, tier: Optional[str] = None) -> Tuple[Optional[dict], List[str]]:
-    """Build the inventory of packs for the module or the engine chosen, in the session of the environment, of the packs named or of all but the full read, for the tier given or the one of the options, giving it with a line for each item or planted pair left out and for a store of verdicts that was moved aside, or None and why it cannot be built."""
+    """Build the inventory of packs for the module or the engine chosen, in the session of the environment, of the packs named or of all but the full read, for the tier given or the one of the options, giving it with a line for each unusable limit, each item or planted pair left out, and for a store of verdicts that was moved aside, or None and why it cannot be built."""
     settings = own_settings(environ)
     session, session_problem = read_session(environ)
     target, target_problem = choose_target(folder, root, environ)
     unknown = [f"{name} is no pack: the packs are {', '.join(PACK_NAMES)}" for name in names or () if name not in PACK_NAMES]
-    problems = [line for line in (session_problem, target_problem, *count_problems(settings, [KEPT_RUNS_OPTION, PACK_CHARS_OPTION]), *tier_problems(settings), *unknown) if line]
+    limits, limit_problems = audit_limits(session.resolved.limits, session.resolved.limit_defaults) if session else (None, [])
+    problems = [line for line in (session_problem, target_problem, *count_problems(settings, [KEPT_RUNS_OPTION]), *tier_problems(settings), *unknown) if line]
     if problems or session is None or target is None:
         return None, problems
     if items_file:
@@ -129,10 +130,10 @@ def make_pack_inventory(folder: Optional[str], root: Optional[str], items_file: 
     except ScriptSessionError as error:
         return None, [str(error)]
     store = read_store(store_file(data_folder, target.folder, Path(items_file) if items_file else None))
-    evidence = Evidence(target, engine_root, modules, session, store, options[PACK_CHARS_OPTION])
+    evidence = Evidence(target, engine_root, modules, session, store, limits)
     inventory, more = make_inventory_of_packs(evidence, items, sources, tier or options[TIERS_OPTION][READER_ROLE], names, with_everything or EVERYTHING in (names or ()))
     notes = [set_aside_line(store.set_aside)] if store.set_aside else []
-    return {**inventory, "kept_runs": options[KEPT_RUNS_OPTION], "unchecked": unchecked_for(target, sources)}, [*notes, *left_out, *more]
+    return {**inventory, "kept_runs": options[KEPT_RUNS_OPTION], "unchecked": unchecked_for(target, sources)}, [*limit_problems, *notes, *left_out, *more]
 
 
 def chosen_inventory(arguments: argparse.Namespace, environ: Mapping[str, str]) -> Tuple[Optional[dict], List[str]]:

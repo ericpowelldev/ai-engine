@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -17,7 +18,7 @@ from baseline.file_names import ENGINE_VERSION_FILE_NAME
 from baseline.features.issues.issues import module_text
 from baseline.features.launching.variables import BRAND_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.profiles.loaded_modules import REASON_NO_MODULE, REASON_OFF, REASON_UNREADABLE
-from baseline.features.entry.scripts.load_order import AGENT_SETTINGS_TITLE, FLOW_TITLE, HIDDEN_TEXT, NONE_TEXT, SCRIPT_NAME, main, parse_arguments
+from baseline.features.entry.scripts.load_order import AGENT_SETTINGS_TITLE, FLOW_TITLE, HIDDEN_TEXT, LIMITS_TITLE, NONE_TEXT, SCRIPT_NAME, main, parse_arguments
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
@@ -56,7 +57,7 @@ class LoadOrderScriptTest(unittest.TestCase):
         write_json(os.path.join(cls.engine, ENGINE_VERSION_FILE_NAME), {"version": "1.0.0"})
         write_json(os.path.join(cls.engine, "baseline", "module.json"), {"name": "The baseline", "features": {"core": True}, "options": {"width": 1}})
         cls.stock = os.path.join(cls.engine, "profiles", "stock")
-        write_json(os.path.join(cls.stock, "profile.json"), {"name": "stock", "modules": {"flour": "../../../modules/flour"}, "load_order": ["flour"]})
+        write_json(os.path.join(cls.stock, "profile.json"), {"name": "stock", "modules": {"flour": "../../../modules/flour"}, "load_order": ["flour"], "limits": {"general": {"body": 100}, "glossary": {"meaning": 9}}})
         for name in ("flour", "baker", "shop-tools"):
             write_json(os.path.join(cls.root, "modules", name, "module.json"), {"name": f"The {name}"})
         os.makedirs(os.path.join(cls.root, "modules", "cracked"))
@@ -117,6 +118,16 @@ class LoadOrderScriptTest(unittest.TestCase):
         sections = self.sections(self.printed(["--profile", self.profile]))
         lines = next(lines for title, lines in sections.items() if "(The baseline)" in title)
         self.assertEqual(lines, [f"width = 1  [{os.path.join(self.engine, 'baseline', 'module.json')}]"])
+
+    def test_every_limit_in_effect_shows_after_the_modules_with_the_file_that_sets_it(self) -> None:
+        profile = os.path.join(self.root, "profiles", "bakery-limits")
+        file = write_profile(profile, module_paths("baker"))
+        write_json(file, {**json.loads(Path(file).read_text(encoding="utf-8")), "limits": {"general": {"body": 50}}})
+        sections = self.sections(self.printed(["--profile", profile]))
+        stock_file = os.path.join(self.stock, "profile.json")
+        self.assertEqual(sections[LIMITS_TITLE], [f"general.body = 50  [{file}]", f"glossary.meaning = 9  [{stock_file}]"])
+        titles = list(sections)
+        self.assertTrue(titles[titles.index(LIMITS_TITLE) - 1][:1].isdigit())
 
     def test_the_envs_with_their_sources_and_no_secret(self) -> None:
         third = os.path.join(self.root, "profiles", "bakery-three")

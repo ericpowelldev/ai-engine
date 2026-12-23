@@ -26,20 +26,19 @@ class HandedSkillTest(unittest.TestCase):
 
 class ReadSkillTest(unittest.TestCase):
     def read(self, frontmatter: str):
-        """Read a skill with the given frontmatter lines and a description cap that its description is over."""
+        """Read a skill with the given frontmatter lines."""
         with tempfile.TemporaryDirectory() as temporary:
             (Path(temporary) / "README.md").write_text(f"---\n{frontmatter}\n---\n\nSet them out.\n", encoding="utf-8")
-            return read_skill(Path(temporary), 3)
+            return read_skill(Path(temporary))
 
-    def test_a_description_over_its_cap_keeps_the_skill_with_one_warning(self) -> None:
+    def test_a_skill_of_the_right_form_has_no_problem(self) -> None:
         fields, problems = self.read("description: Set out.")
-        self.assertEqual((fields["description"], len(problems)), ("Set out.", 1))
-        self.assertIn("cap", problems[0])
+        self.assertEqual((fields["description"], problems), ("Set out.", []))
 
-    def test_a_fault_of_the_form_and_a_cap_are_both_reported(self) -> None:
+    def test_a_fault_of_the_form_is_reported_and_gives_no_fields(self) -> None:
         fields, problems = self.read("description: Set out.\ninput: [1]")
         self.assertIsNone(fields)
-        self.assertEqual(len(problems), 2)
+        self.assertEqual(len(problems), 1)
 
 
 if __name__ == "__main__":

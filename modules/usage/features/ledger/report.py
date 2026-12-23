@@ -1,11 +1,14 @@
-"""report.py: what the two usage reports share: the number and table formats, and how a report reads its command line, fails, and prints."""
+"""report.py: what the two usage reports share: the number and table formats, and how a report reads its command line and its limits, fails, and prints."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 import argparse
-from typing import Callable, List
+from typing import Callable, Dict, List, Mapping
 
 from baseline.features.entry.script_output import USAGE_EXIT_CODE, say
+from baseline.features.entry.script_session import ScriptSessionError, resolve_script_profile, script_engine_root, script_limits
+from baseline.features.issues.issues import Issues
+from lib.options.limits import ONE_OR_MORE
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -21,6 +24,11 @@ class ReportParser(argparse.ArgumentParser):
         """Raise the message as a ReportError, so that a bad argument ends the run with a message."""
         raise ReportError(message)
 
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+# The group of the limits on what a script prints.
+LIMITS_GROUP = "script_output"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -44,6 +52,18 @@ def render_table(rows: List[List[str]]) -> List[str]:
     """Align rows of cells into plain text lines: the first column on the left, the others on the right."""
     widths = [max(len(row[index]) for row in rows) for index in range(len(rows[0]))]
     return ["  ".join(cell.ljust(width) if index == 0 else cell.rjust(width) for index, (cell, width) in enumerate(zip(row, widths))).rstrip() for row in rows]
+
+
+# CORE - LIMITS ---------------------------------------------------------------- #
+
+
+def report_limits(script_name: str, environ: Mapping[str, str], *names: str) -> Dict[str, int]:
+    """Give the named limits of the run's profile, each 1 or more, raising ReportError when the profile cannot be resolved."""
+    try:
+        resolved = resolve_script_profile(environ, script_engine_root(environ), Issues())
+    except ScriptSessionError as error:
+        raise ReportError(str(error)) from error
+    return script_limits(resolved, script_name, LIMITS_GROUP, {name: ONE_OR_MORE for name in names})
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #

@@ -35,7 +35,7 @@ Run `{{SCRIPT:entry_context}} <content-type> <keyword>`, with one or two words t
 
 - the module that handles the content-type, and the content-type's place in a module;
 - the places an entry may go: that place in each loaded module outside the engine's root, each marked as existing or absent;
-- the limits in effect for the content-type, each a cap on one part of an entry, with `cut_percent`, the setting for how far below a cap a cut goes;
+- the limits in effect for the content-type, each by its dotted name: the caps on an entry and its parts, with `general.cut_percent`, the limit for how far below a cap a cut goes;
 - the entries whose name or text holds every word of the keyword, each with its module and whether it is in effect;
 - the names that two modules define, each with the module in effect.
 
@@ -67,9 +67,9 @@ Read the target file and each entry the script lists. When an entry covers this 
 <!-- amendable: Size of a draft -->
 A cap only warns, and accuracy comes before size: a cut never drops something that the content needs to say. A cut is always an offer: the architect sees its wording beside the uncut text, and nothing is cut before they approve it.
 
-1. **Measure** the draft against every cap that it counts toward: each limit that the script of step 4 printed, and each cap on a text that the draft becomes part of, such as the whole always-on text. Count a limited part exactly as the content-type's validator counts it, with a script and never by eye. The `module.json` of the module that handles the content-type names the validator, which is `features/<feature>/validate.py` when it names none.
+1. **Measure** the draft against every cap that it counts toward: each limit that the script of step 4 printed, and each cap on a text that the draft becomes part of, such as the whole always-on text. Count a description, a body, and always-on text as written, and any other limited part exactly as the content-type's validator counts it, with a script and never by eye. The `module.json` of the module that handles the content-type names the validator, which is `features/<feature>/validate.py` when it names none.
 2. **At or below its cap,** leave a piece as it is, and note how much is left.
-3. **Over its cap,** draft a cut of the piece to the size to cut to, measure it, and keep the uncut text to show beside it. The warning of a wiring names that size. For a limit that the script of step 4 printed, it is the limit less its `cut_percent`, rounded down. Cut repetition and spare words first.
+3. **Over its cap,** draft a cut of the piece to the size to cut to, measure it, and keep the uncut text to show beside it. The warning of a wiring names that size. For a limit that the script of step 4 printed, it is the limit less the percentage `general.cut_percent`, rounded down. Cut repetition and spare words first.
 4. **When a text of several entries is over its cap,** such as the whole always-on text, propose cuts across its entries, or moves of entries to content that loads on demand, which together bring it to the size to cut to. Draft the new text of each entry that changes.
 5. **When a cut would lose something needed,** propose a split, or a move of the detail to a place that loads when the work needs it.
 <!-- /amendable -->

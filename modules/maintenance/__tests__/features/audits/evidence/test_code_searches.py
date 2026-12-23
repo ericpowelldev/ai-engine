@@ -108,7 +108,7 @@ class ProblemSearchesTest(unittest.TestCase):
 
     def test_a_test_is_weak_when_it_and_its_helpers_only_assert_that_something_is_there(self) -> None:
         text = "class JarTest:\n    def check(self, jar):\n        self.assertEqual(jar, 1)\n\n    def test_strong(self):\n        self.check(1)\n\n    def test_weak(self):\n        self.assertTrue(fill())\n\n    def test_none(self):\n        fill()\n\n\ndef fill():\n    return 1\n"
-        found = {unit.short_name: (is_weak, len(places)) for unit, is_weak, places in code_searches.test_places(index_case.index_of(self, {"__tests__/test_jar.py": text}))}
+        found = {unit.short_name: (is_weak, len(places)) for unit, is_weak, places in code_searches.test_places(index_case.index_of(self, {"__tests__/test_jar.py": text}), len(text))}
         self.assertEqual(found, {"test_strong": (False, 2), "test_weak": (True, 2), "test_none": (True, 2)})
 
     def test_a_name_is_found_as_a_text_and_through_the_constant_that_holds_it(self) -> None:

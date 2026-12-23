@@ -110,9 +110,9 @@ class AmendmentsWiringTest(unittest.TestCase):
             write_text(cls.place / file, f"---\nfeature: morning\n---\n\n## Tip (adds)\n\nAmended {target} for {{{{ENV:SHOP}}}}.\n")
         write_text(cls.place / "swap-day" / "end.md", "---\nfeature: evening\n---\n\n## Tip (adds)\n\nLock up.\n")
         write_text(cls.place / "opening.md", "## Tip (adds)\n\nUnlock the back door.\n")
-        baseline = LoadedModule(Path("engine:baseline"), options={"limits": {"amendments": {"part_chars": 200}}})
+        baseline = LoadedModule(Path("engine:baseline"))
         write_text(cls.place / "wrap--long.md", f"## Tip (adds)\n\n{'long ' * 50}\n")
-        cls.result = wire_temporary_profile(root, "brandx", [baseline, LoadedModule(ORDER_BOOK), LoadedModule(cls.extra)]).result
+        cls.result = wire_temporary_profile(root, "brandx", [baseline, LoadedModule(ORDER_BOOK), LoadedModule(cls.extra)], limits={"amendments": {"part": 200}}).result
         cls.seen = json.loads((cls.result.wired_folder / "seen.json").read_text(encoding="utf-8"))
 
     def test_a_text_of_each_kind_of_name_is_amended_before_its_placeholders_are_filled(self) -> None:
@@ -124,7 +124,7 @@ class AmendmentsWiringTest(unittest.TestCase):
         self.assertEqual(len(unfilled), len(targets))
         self.assertFalse(any(module_source(self.extra) in issue["source"] for issue in unfilled))
 
-    def test_the_cap_of_the_baseline_s_options_keeps_a_section_with_an_issue(self) -> None:
+    def test_the_cap_of_the_amendments_keeps_a_section_with_an_issue(self) -> None:
         over = [issue["source"] for issue in self.result.issues.as_dicts() if "SHOP" not in issue["message"]]
         self.assertEqual(over, [f"{module_source(self.extra)} amendments/wrap--long.md"])
 

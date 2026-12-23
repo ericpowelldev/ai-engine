@@ -1,4 +1,4 @@
-"""The helpers of the neutral limits' tests: the loaded limits files, the default options, and the test case that writes a settings file and a fixture worker transcript in a temporary folder."""
+"""The helpers of the neutral limits' tests: the loaded limits files, the engine's own limits, and the test case that writes a settings file and a fixture worker transcript in a temporary folder."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.__tests__.engine_test_helpers import write_test_places
+from baseline.__tests__.engine_test_helpers import stock_limits, write_test_places
 from baseline.features.modules.module_code import import_module_file
 from lib.forms.worker_tiers import WORKER_TIERS
 
@@ -33,9 +33,9 @@ def limits_file(name: str):
     return import_module_file(LIMITS_FOLDER / f"{name}.py")
 
 
-def options_with(**changes) -> dict:
-    """Give the default options with some changed."""
-    return {**json.loads(json.dumps(DEFAULT_OPTIONS)), **changes}
+def tiers_with(changes: dict) -> dict:
+    """Give the engine's own limits of each tier, with the changes given laid over every tier."""
+    return {tier: {**limits, **changes} for tier, limits in stock_limits()["workers"]["tiers"].items()}
 
 
 # HELPERS - LOADED FILES ---------------------------------------------------------------- #
@@ -59,11 +59,15 @@ class LimitsTestCase(unittest.TestCase):
         self.sessions = self.root / "sessions"
         self.transcript = self.root / "transcripts" / f"{SESSION_ID}.jsonl"
 
-    def write_settings(self, **changes) -> None:
-        """Write the settings file of the temporary wired folder from the default options with some changed, no tier having limits of its own unless given."""
+    def write_settings(self, headroom_percent=None, own_tiers=None, **changes) -> None:
+        """Write the settings file of the temporary wired folder from the engine's own limits, with the changes laid over every tier and then a tier's own over it."""
         path = self.settings_file
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(SETTINGS.render_limit_settings(options_with(**{SETTINGS.TIER_LIMITS_OPTION: {}, **changes}), str(self.sessions), str(FIXTURE_READER)), encoding="utf-8")
+        tiers = tiers_with(changes)
+        for tier, own in (own_tiers or {}).items():
+            tiers[tier].update(own)
+        percent = stock_limits()["workers"]["headroom_percent"] if headroom_percent is None else headroom_percent
+        path.write_text(SETTINGS.render_limit_settings(tiers, percent, str(self.sessions), str(FIXTURE_READER)), encoding="utf-8")
 
     def write_worker_transcript(self, contexts) -> None:
         """Write the worker's transcript in the fixture reader's form."""

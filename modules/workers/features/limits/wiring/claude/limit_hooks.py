@@ -37,16 +37,16 @@ def hook_group(command: str, matcher: str = "") -> Dict[str, Any]:
     return group
 
 
-def limit_hooks(context, options: dict, with_reader: bool) -> Dict[str, List[dict]]:
-    """Build the hooks of the limits, by event: the guard when its option is true, and with a reader the soft token limit and, when a tier has one, the turn limit."""
+def limit_hooks(context, guard: bool, tiers: dict, with_reader: bool) -> Dict[str, List[dict]]:
+    """Build the hooks of the limits, by event: the guard when it is on, and with a reader the soft token limit and, when a tier has one, the turn limit."""
     engine_root, module_folder, wired_folder = context.places.engine_root, context.module_folder, str(context.writer.wired_folder)
     hooks: Dict[str, List[dict]] = {}
-    if options[LIMIT_SETTINGS.GUARD_OPTION]:
+    if guard:
         hooks.setdefault(BEFORE_TOOL_EVENT, []).append(hook_group(event_run_line(engine_root, wired_folder, module_folder, GUARD_SCRIPT), LAUNCH_MATCHER))
     if not with_reader:
         return hooks
     limits = event_run_line(engine_root, wired_folder, module_folder, LIMITS_SCRIPT)
-    if LIMIT_SETTINGS.has_turn_limit(options):
+    if LIMIT_SETTINGS.has_turn_limit(tiers):
         hooks.setdefault(BEFORE_TOOL_EVENT, []).append(hook_group(limits))
     for event in AFTER_TOOL_EVENTS:
         hooks[event] = [hook_group(limits)]
@@ -57,9 +57,10 @@ def limit_hooks(context, options: dict, with_reader: bool) -> Dict[str, List[dic
 
 
 def hand_limit_hooks(context) -> None:
-    """Hand the hooks of the limits, from the options with a default for each of the wrong form. The shared connector reports each problem."""
+    """Hand the hooks of the limits, from the guard's option and the tiers' limits, with a default for each of the wrong form. The shared connector reports each problem."""
     options = read_options(context, LIMIT_SETTINGS.OPTION_CHECKS, reports=False, group=LIMIT_SETTINGS.OPTION_GROUP)
     reader, _problem = transcript_reader_for(context.handoffs, context.brand)
-    hooks = limit_hooks(context, options, reader is not None)
+    tiers = LIMIT_SETTINGS.read_tier_limits(context, reports=False)
+    hooks = limit_hooks(context, options[LIMIT_SETTINGS.GUARD_OPTION], tiers, reader is not None)
     if hooks:
         context.handoffs.hand(SETTINGS_HANDOFF, {"settings": {"hooks": hooks}})

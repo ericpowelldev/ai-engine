@@ -65,8 +65,6 @@ class Piece:
 HASH_DIGITS = 24
 PART_MARK = "\0"
 SHOWN_BEFORE = "(as in piece {number})"
-# A piece is shown with one mark for each stretch of this many characters, so that its marks show how far a reader read.
-MARK_CHARS = 12000
 MARK_DIGITS = 4
 MARK_SALT = "mark"
 
@@ -100,11 +98,11 @@ def read_places(text: str) -> List[Place]:
     return [Place(line["path"], int(line["first"]), int(line["last"]), ended(text[line.end() : end].lstrip("\n"))) for line, end in zip(lines, ends)]
 
 
-def _stretches(text: str) -> List[str]:
-    """Split a text between its lines into stretches, each the first that reaches the length of a mark."""
+def _stretches(text: str, mark: int) -> List[str]:
+    """Split a text between its lines into stretches, each the first that reaches `mark` characters."""
     found = [""]
     for line in text.splitlines(keepends=True):
-        if len(found[-1]) >= MARK_CHARS:
+        if len(found[-1]) >= mark:
             found.append("")
         found[-1] += line
     return found
@@ -143,18 +141,18 @@ def texts_in_pack(pieces: Sequence[Piece]) -> List[str]:
     return texts
 
 
-def piece_marks(piece: Mapping[str, Any]) -> List[str]:
-    """Give the marks of a piece, as an inventory holds it, in their order: one for each stretch of its text."""
-    return [text_hash(MARK_SALT, str(piece["id"]), piece["hash"], str(number))[:MARK_DIGITS] for number in range(len(_stretches(piece["text"])))]
+def piece_marks(piece: Mapping[str, Any], mark: int) -> List[str]:
+    """Give the marks of a piece, as an inventory holds it, in their order: one for each stretch of `mark` characters of its text, so that they show how far a reader read."""
+    return [text_hash(MARK_SALT, str(piece["id"]), piece["hash"], str(number))[:MARK_DIGITS] for number in range(len(_stretches(piece["text"], mark)))]
 
 
-def shown_piece(piece: Mapping[str, Any]) -> str:
+def shown_piece(piece: Mapping[str, Any], mark: int) -> str:
     """Give the text of a piece, as an inventory holds it, with a mark after each stretch of it."""
-    return "".join(f"{ended(stretch)}=== mark of piece {piece['id']}: {mark} ===\n" for stretch, mark in zip(_stretches(piece["text"]), piece_marks(piece)))
+    return "".join(f"{ended(stretch)}=== mark of piece {piece['id']}: {code} ===\n" for stretch, code in zip(_stretches(piece["text"], mark), piece_marks(piece, mark)))
 
 
-def pack_text(items: Sequence[Mapping[str, str]], pieces: Sequence[Mapping[str, Any]], roots: Sequence[str] = ()) -> str:
+def pack_text(items: Sequence[Mapping[str, str]], pieces: Sequence[Mapping[str, Any]], mark: int, roots: Sequence[str] = ()) -> str:
     """Write a pack as a reader gets it: the folders that its paths start from, its questions, numbered in their order, then each piece, as an inventory holds it, between a line with its number, its path, and its lines, and its marks."""
     questions = [f"{number}. {item['question']}\n   What to quote: {item['evidence']}" for number, item in enumerate(items, start=1)]
-    shown = [f"{piece_line(piece['id'], piece['path'], piece['first_line'], piece['last_line'])}\n{shown_piece(piece)}" for piece in pieces]
+    shown = [f"{piece_line(piece['id'], piece['path'], piece['first_line'], piece['last_line'])}\n{shown_piece(piece, mark)}" for piece in pieces]
     return "\n".join([*(["FOLDERS", "", *(f"- {root}" for root in roots), ""] if roots else []), "QUESTIONS", "", *questions, "", "PIECES", "", *shown])
