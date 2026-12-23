@@ -40,7 +40,7 @@ SESSION_START = wiring_file(MODULE_FOLDER, "values", BRAND, "session_start")
 SESSION_START_HOOK = wiring_file(MODULE_FOLDER, "values", BRAND, "session_start_hook")
 INSTRUCTION_FILE_NAME = wiring_file(MODULE_FOLDER, "orientation", BRAND, "instruction_file").INSTRUCTION_FILE_NAME
 FIXTURE_CONNECTORS = wiring_file(FIXTURE_MODULE, "notes", "shared", "connectors")
-BOTH_FEATURES = (SESSION_START_HOOK.VALUES_FEATURE, SESSION_START_HOOK.ORIENTATION_FEATURE)
+DEFAULT_UNUSED_DAYS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]["cleanup"]["unused_days"]
 
 # The issues of the wiring: the value of the fixture module that is no part.
 EXPECTED_ISSUES = [
@@ -81,7 +81,7 @@ class SessionStartTest(unittest.TestCase):
 
     def run_hook(self, source: str, launched: bool) -> str:
         """Run the handed hook as the agent runs it, in a session that a launcher started on the wired folder or in one with no session variable, and give its output."""
-        hook = SESSION_START_HOOK.session_start_hook(str(self.engine), str(self.wired), str(MODULE_FOLDER), BOTH_FEATURES)
+        hook = SESSION_START_HOOK.session_start_hook(str(self.engine), str(self.wired), str(MODULE_FOLDER), SESSION_START_HOOK.FEATURES_IN_ORDER, DEFAULT_UNUSED_DAYS)
         self.assertIn(hook, self.settings()["hooks"][SESSION_START_HOOK.SESSION_START_EVENT])
         environment = {"HOME": str(self.home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
         if launched:
@@ -132,7 +132,7 @@ class SessionStartTest(unittest.TestCase):
             with self.subTest(event_text=event_text):
                 printed = io.StringIO()
                 with contextlib.redirect_stdout(printed):
-                    self.assertEqual(SESSION_START.main(BOTH_FEATURES[1:], {WIRED_FOLDER_VARIABLE: str(self.wired)}, event_text), 0)
+                    self.assertEqual(SESSION_START.main((SESSION_START_HOOK.ORIENTATION_FEATURE,), {WIRED_FOLDER_VARIABLE: str(self.wired)}, event_text), 0)
                 self.assertEqual(printed.getvalue(), SESSION_START.failure_line("the event gives no cwd") + "\n")
 
 

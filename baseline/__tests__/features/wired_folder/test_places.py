@@ -8,10 +8,12 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Optional
 
-from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME, PLACES_PATH, STATE_FOLDER_NAME, WIRING_LOG_PATH
+from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME, PLACES_PATH, SESSIONS_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.wired_folder.places import Places, PlacesError, places_of, read_places, write_places
 from baseline.features.wired_folder.writer import Writer
+from lib.names.names import ENGINE_MODULE_PREFIX, path_key
 
 # CORE - PLACES TESTS ---------------------------------------------------------------- #
 
@@ -35,7 +37,7 @@ class PlacesTest(unittest.TestCase):
     def test_the_places_come_from_the_profile_folder_and_the_entries_names(self) -> None:
         places = places_of(self.profile, self.engine, {"recipes": self.root / "mods" / "recipes"}, self.root / "cakes" / ".profile")
         self.assertEqual(places.profile_folder, str(self.profile))
-        self.assertEqual(places.state_folder, str(self.profile / LOCAL_FOLDER_NAME / STATE_FOLDER_NAME))
+        self.assertEqual(places.sessions_folder, str(self.profile / LOCAL_FOLDER_NAME / SESSIONS_FOLDER_NAME))
         self.assertEqual(places.module_data_folder, str(self.profile / LOCAL_FOLDER_NAME / MODULE_DATA_FOLDER_NAME))
         self.assertEqual(places.project_profile_folder, str(self.root / "cakes" / ".profile"))
         self.assertEqual(places.engine_root, str(self.engine))
@@ -79,6 +81,86 @@ class PlacesTest(unittest.TestCase):
             target.write_text(text)
             with self.assertRaises(PlacesError, msg=text):
                 read_places(self.folder)
+        target.write_text(json.dumps({**places_of(self.profile, self.engine, {"a": self.root / "a"}).to_dict(), "module_data_folders": {}}))
+        with self.assertRaises(PlacesError):
+            read_places(self.folder)
+
+
+class ModuleNamesAndDataTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.profile = self.root / "bakery"
+        self.engine = self.root / "engine"
+        self.data = self.profile / LOCAL_FOLDER_NAME / MODULE_DATA_FOLDER_NAME
+        self.engine_till = self.folder("engine/modules/till")
+        self.baseline = self.folder("engine/baseline")
+
+    def folder(self, relative: str) -> Path:
+        """Make a module's folder under the root."""
+        folder = self.root / relative
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def places(self, *loaded: Path, launched: Optional[tuple] = None) -> Places:
+        """Give the places of the loaded modules, with the modules named that are not a project's own when they are not the loaded ones."""
+        return places_of(
+            self.profile,
+            self.engine,
+            {path_key(folder): folder for folder in loaded},
+            launched_folders=None if launched is None else {path_key(folder): folder for folder in launched},
+        )
+
+    def data_folder(self, places: Places, module: Path) -> Path:
+        """Give the data folder of a module."""
+        return places.data_folder(path_key(module))
+
+    def test_an_engine_module_stands_beside_an_architects_module_of_its_folder_name(self) -> None:
+        mine = self.folder("mine/till")
+        places = self.places(self.baseline, self.engine_till, mine)
+        names = [places.module_names[path_key(folder)] for folder in (self.baseline, self.engine_till, mine)]
+        self.assertEqual(names, [f"{ENGINE_MODULE_PREFIX}baseline", f"{ENGINE_MODULE_PREFIX}till", "till"])
+        self.assertEqual(self.data_folder(places, self.engine_till), self.data / f"{ENGINE_MODULE_PREFIX}till")
+        self.assertEqual(self.data_folder(places, mine), self.data / "till")
+
+    def test_an_engine_module_is_known_through_a_linked_modules_folder(self) -> None:
+        linked = self.root / "linked"
+        linked.mkdir()
+        (linked / "modules").symlink_to(self.engine / "modules", target_is_directory=True)
+        places = places_of(self.profile, linked, {path_key(self.engine_till): self.engine_till})
+        self.assertEqual(places.module_names[path_key(self.engine_till)], f"{ENGINE_MODULE_PREFIX}till")
+
+    def test_a_projects_module_has_its_key_as_its_data_folder(self) -> None:
+        own = self.folder("cakes/.module")
+        places = self.places(own, launched=())
+        self.assertEqual(self.data_folder(places, own), self.data / path_key(own))
+        self.assertEqual(places.module_names[path_key(own)], "module")
+
+    def test_an_engine_module_that_a_project_adds_keeps_the_engines_data_folder(self) -> None:
+        places = self.places(self.engine_till, launched=())
+        self.assertEqual(self.data_folder(places, self.engine_till), self.data / f"{ENGINE_MODULE_PREFIX}till")
+
+    def test_a_launched_module_keeps_its_data_folder_when_a_project_adds_one_of_its_folder_name(self) -> None:
+        mine, theirs = self.folder("mine/oven"), self.folder("theirs/oven")
+        places = self.places(mine, theirs, launched=(mine,))
+        self.assertEqual(self.data_folder(places, mine), self.data / "oven")
+        self.assertEqual(self.data_folder(places, theirs), self.data / path_key(theirs))
+
+    def test_a_launched_modules_data_folder_stays_when_a_project_leaves_out_one_of_its_folder_name(self) -> None:
+        mine, other = self.folder("mine/oven"), self.folder("other/oven")
+        every = self.places(mine, other, launched=(mine, other))
+        without = self.places(mine, launched=(mine, other))
+        self.assertEqual(self.data_folder(without, mine), self.data_folder(every, mine))
+        self.assertEqual(self.data_folder(without, mine), self.data / path_key(mine))
+
+    def test_an_engine_module_that_is_not_loaded_has_its_data_folder_and_another_has_none(self) -> None:
+        mine = self.folder("mine/engine-till")
+        places = self.places(mine)
+        self.assertEqual(self.data_folder(places, self.engine_till), self.data / f"{ENGINE_MODULE_PREFIX}till")
+        self.assertEqual(self.data_folder(places, mine), self.data / path_key(mine))
+        with self.assertRaises(PlacesError):
+            self.data_folder(places, self.folder("mine/unlisted"))
 
 
 if __name__ == "__main__":

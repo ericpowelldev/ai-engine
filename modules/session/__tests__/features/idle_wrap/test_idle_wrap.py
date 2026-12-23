@@ -9,7 +9,7 @@ from pathlib import Path
 
 from baseline.features.modules.module_code import import_module_file
 from baseline.__tests__.engine_test_helpers import FakeClock, write_test_places
-from lib.options.settings_file import render_settings
+from lib.options.settings_file import SESSIONS_FOLDER_KEY, render_settings
 from lib.sessions import watching
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
@@ -23,7 +23,6 @@ idle_wrap_settings = import_module_file(IDLE_WRAP_FOLDER / "idle_wrap_settings.p
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "idle_wrap"
 READER = FIXTURES / "reader.py"
 MODULE_KEY = "wrap-entry"
-WIRED_MODULE = f"engine/modules/{MODULE_KEY}"
 # The time of the latest entry of `wrote-a-file.jsonl`, and the time each watcher of a test starts at.
 LAST_ENTRY = 1020.0
 START = LAST_ENTRY + 40
@@ -40,19 +39,18 @@ class IdleWrapWatcherTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(os.path.realpath(temporary.name))
-        self.state, self.wired = root / "state", root / "wired"
+        self.sessions, self.wired = root / "sessions", root / "wired"
         self.transcript = root / "transcripts" / f"{SESSION}.jsonl"
         self.transcript.parent.mkdir(parents=True)
-        write_test_places(self.wired, [MODULE_KEY])
-        write_test_places(self.wired, [MODULE_KEY])
-        write_test_places(self.wired, [MODULE_KEY])
+        places = write_test_places(self.wired, [MODULE_KEY])
+        self.settings_file = self.wired / places.wired_module_file(MODULE_KEY, idle_wrap_settings.SETTINGS_FILE_NAME)
         self.write_settings()
         self.clock = FakeClock(START)
 
     def write_settings(self, idle: float = IDLE) -> None:
         """Write the settings file that the wiring would write, pointing to the fixture reader."""
-        values = {"give_up_seconds": GIVE_UP, "idle_seconds": idle, "state_folder": str(self.state), "transcript_reader": str(READER)}
-        path = self.wired / f"{WIRED_MODULE}/{idle_wrap_settings.SETTINGS_FILE_NAME}"
+        values = {"give_up_seconds": GIVE_UP, "idle_seconds": idle, SESSIONS_FOLDER_KEY: str(self.sessions), "transcript_reader": str(READER)}
+        path = self.settings_file
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_settings(values), encoding="utf-8")
 
@@ -75,7 +73,7 @@ class IdleWrapWatcherTest(unittest.TestCase):
 
     def files(self) -> tuple:
         """Give the newest-runner file and the progress file of the session."""
-        return idle_wrap.state_files(str(self.state), SESSION)
+        return idle_wrap.state_files(str(self.sessions), SESSION)
 
     def test_a_session_that_wrote_a_file_is_woken_once_it_has_been_idle_for_the_idle_time_from_the_start(self) -> None:
         self.use_transcript("wrote-a-file.jsonl")
@@ -129,11 +127,17 @@ class IdleWrapWatcherTest(unittest.TestCase):
         self.use_transcript("wrote-a-file.jsonl")
         self.write_settings(idle=0)
         self.assertIsNone(self.watch())
-        (self.wired / f"{WIRED_MODULE}/{idle_wrap_settings.SETTINGS_FILE_NAME}").unlink()
+        self.settings_file.unlink()
         self.assertIsNone(self.watch())
         self.write_settings()
         self.assertIsNone(self.watch(session="../escape"))
         self.assertIsNone(self.watch(transcript=""))
+        self.assertEqual(self.clock.now(), START)
+
+    def test_a_session_whose_folder_cannot_be_had_wakes_nobody_at_once(self) -> None:
+        self.use_transcript("wrote-a-file.jsonl")
+        self.sessions.write_text("a file where the folder belongs", encoding="utf-8")
+        self.assertIsNone(self.watch())
         self.assertEqual(self.clock.now(), START)
 
     def test_a_namespaced_name_of_a_wrap_skill_counts_as_a_wrap(self) -> None:

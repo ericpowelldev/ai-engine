@@ -18,9 +18,10 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_fo
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import find_module_file
 from baseline.features.wiring.wire_profile import WireProfileResult
-from baseline.file_names import LOCAL_FOLDER_NAME, STATE_FOLDER_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, SESSIONS_FOLDER_NAME
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from lib.names.names import path_key
+from lib.options.settings_file import SESSIONS_FOLDER_KEY
 from lib.sessions.watchers import read_watcher_settings
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
@@ -83,7 +84,7 @@ class HangCheckWiringTest(unittest.TestCase):
             self.assertGreater(handler["timeout"], DEFAULTS["give_up_seconds"])
         values = read_watcher_settings(find_module_file(wired, MODULE_NAME, hang_settings.SETTINGS_FILE_NAME), hang_settings.OPTION_CHECKS)
         self.assertEqual({key: values[key] for key in DEFAULTS}, DEFAULTS)
-        self.assertEqual(values["state_folder"], str(self.profile / LOCAL_FOLDER_NAME / STATE_FOLDER_NAME))
+        self.assertEqual(values[SESSIONS_FOLDER_KEY], str(self.profile / LOCAL_FOLDER_NAME / SESSIONS_FOLDER_NAME))
         self.assertTrue(Path(values["transcript_reader"]).is_file())
 
     def test_an_option_of_the_wrong_form_takes_its_default_with_one_issue_and_the_hang_check_is_wired(self) -> None:

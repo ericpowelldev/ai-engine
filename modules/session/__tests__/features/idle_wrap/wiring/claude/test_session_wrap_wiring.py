@@ -18,10 +18,12 @@ from baseline.features.modules.module_code import import_module_file
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, wire_temporary_profile
 from baseline.features.wired_folder.places import find_module_file
 from baseline.features.wiring.wire_profile import WireProfileResult
-from baseline.file_names import LOCAL_FOLDER_NAME, STATE_FOLDER_NAME
+from baseline.file_names import LOCAL_FOLDER_NAME, SESSIONS_FOLDER_NAME
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from lib.names.names import path_key
+from lib.options.settings_file import SESSIONS_FOLDER_KEY
 from lib.runs.runs import run_line
+from lib.sessions.folders import find_session_folder, make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE
 from lib.sessions.watchers import read_watcher_settings
 
@@ -71,7 +73,7 @@ class SessionWrapWiringTest(unittest.TestCase):
         modules = [LoadedModule(MODULE_FOLDER, options=settings or {}), LoadedModule(SKILL_HANDLER), LoadedModule(agent_module_folder(BRAND))]
         wiring = wire_temporary_profile(self.root, BRAND, modules)
         self.home, self.engine = wiring.home, wiring.engine
-        self.state = wiring.profile / LOCAL_FOLDER_NAME / STATE_FOLDER_NAME
+        self.sessions = wiring.profile / LOCAL_FOLDER_NAME / SESSIONS_FOLDER_NAME
         return wiring.result
 
     def environment(self, wired: Path) -> dict:
@@ -103,7 +105,7 @@ class SessionWrapWiringTest(unittest.TestCase):
         self.assertGreater(handler["timeout"], DEFAULTS["give_up_seconds"])
         values = read_watcher_settings(find_module_file(wired, MODULE_NAME, idle_wrap_settings.SETTINGS_FILE_NAME), idle_wrap_settings.OPTION_CHECKS)
         self.assertEqual({key: values[key] for key in idle_wrap_settings.OPTION_CHECKS}, {key: DEFAULTS[key] for key in idle_wrap_settings.OPTION_CHECKS})
-        self.assertEqual(values["state_folder"], str(self.state))
+        self.assertEqual(values[SESSIONS_FOLDER_KEY], str(self.sessions))
         self.assertTrue(Path(values["transcript_reader"]).is_file())
         written = files_under(wired)
         for skill in idle_wrap.WRAP_SKILLS:
@@ -112,7 +114,7 @@ class SessionWrapWiringTest(unittest.TestCase):
     def test_the_always_on_text_names_the_folder_for_temporary_files_of_the_profile(self) -> None:
         wired = self.wire().wired_folder
         text = (wired / INSTRUCTION_FILE).read_text(encoding="utf-8")
-        self.assertIn(f"`{(self.state.parent / '~tmp').as_posix()}`", text)
+        self.assertIn(f"`{(self.sessions.parent / '~tmp').as_posix()}`", text)
 
     def test_an_option_of_the_wrong_form_takes_its_default_with_one_issue_and_the_idle_wrap_is_wired(self) -> None:
         result = self.wire({"idle_wrap": {"idle_seconds": 0}})
@@ -150,10 +152,10 @@ class SessionWrapWiringTest(unittest.TestCase):
 
     def test_the_notes_and_the_state_of_the_session_run_through_the_entry_script(self) -> None:
         wired = self.wire().wired_folder
-        (self.state / SESSION_ID).mkdir(parents=True)
+        make_session_folder(self.sessions, SESSION_ID)
         appended = self.run_command(run_line(str(self.engine), wired, MODULE_FOLDER, "content/skills/idle-wrap/scripts/notes.py", ["append", "decided the layout"]), wired)
         self.assertEqual(appended.returncode, 0, appended.stderr)
-        self.assertIn("decided the layout", (self.state / SESSION_ID / "notes.md").read_text(encoding="utf-8"))
+        self.assertIn("decided the layout", (find_session_folder(self.sessions, SESSION_ID) / "notes.md").read_text(encoding="utf-8"))
         state = self.run_command(run_line(str(self.engine), wired, MODULE_FOLDER, "content/skills/wrap/scripts/wrap_state.py"), wired)
         self.assertEqual(state.returncode, 0, state.stderr)
         self.assertIn(f"Session: {SESSION_ID}", state.stdout)

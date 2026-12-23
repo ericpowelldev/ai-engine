@@ -4,7 +4,19 @@
 
 ## Where it is
 
-`wired_folder_of` of `baseline/features/wired_folder/location.py` gives the wired folder of a run: `.local/wired/<brand>/` of the launched profile, or `.local/projects/<project key>/wired/<brand>/` with a project's profile laid over it. `project_key` of the same file makes the project key from the project's folder with `path_key` of `lib/names/names.py`. No wired folder sits inside another. `wired_folders_in` lists the wired folders of a profile, its own and its projects', for one brand or all.
+`wired_folder_of` of `baseline/features/wired_folder/location.py` gives the wired folder of a run: `.local/ai/<brand>/` of the launched profile, or `.local/projects/<project key>/ai/<brand>/` with a project's profile laid over it. `project_key` of the same file makes the project key from the project's folder with `path_key` of `lib/names/names.py`. No wired folder sits inside another. `wired_folders_in` lists the wired folders of a profile, its own and its projects', for one brand or all.
+
+## The places file
+
+`places_of` of `baseline/features/wired_folder/places.py` gives the places of a run, which a script reads from the wired folder alone with `read_places`: the folders of the profile and of the project's profile, the engine's root, the sessions folder `.local/sessions/`, the folder of all module data `.local/modules/`, and for each loaded module, by its module key, its folder, its name, and its data folder.
+
+A module of the engine (`baseline/`, or a folder directly in the engine's `modules/`) is named `engine-` and the words of its folder's name. Any other module is named by those words, or by its module key when it has none or shares the name with another. In the wired folder, the name is judged among the loaded modules. `module_names` of `lib/names/names.py` gives the names.
+
+A module's data folder is `.local/modules/<module name>/` of the launched profile, and `Places.data_folder` gives it:
+
+- The name is judged among the engine's modules and every module that the launched profile's chain names, loaded or not, so that the folder is the same in every project.
+- A module that the project's profile is the first to name has its module key as its name there, unless it is the engine's or the launched profile's chain holds that profile, so that two projects never share its data.
+- A module of the engine that the places do not list has its folder too, so that its script runs in a session that does not load it. For any other module that they do not list, the method raises `PlacesError`.
 
 ## The writer
 
@@ -18,7 +30,7 @@
 
 A dry run writes nothing, not even a log, and still lists every change: `create`, `update`, or `remove`, with its path.
 
-The places file (`places_of` and `write_places` of `baseline/features/wired_folder/places.py`) and the launch facts go through the same writer, logged under the module name `baseline`. The writer writes the wiring's log itself, and the log lists no entry for itself.
+The places file (`write_places` of `baseline/features/wired_folder/places.py`) and the launch facts go through the same writer, logged under the module name `baseline`. The writer writes the wiring's log itself, and the log lists no entry for itself.
 
 ### The rules that protect
 

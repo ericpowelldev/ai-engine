@@ -10,10 +10,11 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_brand, wire_temporary_profile, wiring_file, write_json, write_text
+from baseline.features.wired_folder.places import read_places
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.modules.module_code import import_module_file
 from lib.options.caps import HARD_CAP, cut_size
-from lib.names.names import path_key, path_words
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -22,7 +23,6 @@ FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "budgets" / "wiri
 BRAND = stock_brand()
 # The key that the engine keys this module by: the one made from its folder's path.
 MODULE_KEY = path_key(MODULE_FOLDER)
-WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 SOURCE = module_source(MODULE_FOLDER)
 CUT_PERCENT = 30
 
@@ -41,7 +41,6 @@ FIELD_CAP = 200
 
 FIXTURE = import_module_file(FIXTURE_MODULE / "features" / "notes" / "wiring" / "shared" / "connectors.py")
 LOADS_FILE_FORM = import_module_file(MODULE_FOLDER / "features" / "budgets" / "loads_file.py")
-LOADS_FILE = f"{WIRED_MODULE}/{LOADS_FILE_FORM.LOADS_FILE_NAME}"
 LIMITS = wiring_file(MODULE_FOLDER, "budgets", "shared", "limits")
 
 # HELPERS ---------------------------------------------------------------- #
@@ -58,6 +57,11 @@ def path_of(loads: List[dict], content_type: str, part: str, name: str = "") -> 
     found = [load["path"] for load in loads if load["content_type"] == content_type and load["part"] == part and name in load["path"]]
     assert len(found) == 1, found
     return found[0]
+
+
+def loads_file(wired_folder: Path) -> Path:
+    """Give the loads file of a wired folder."""
+    return wired_folder / read_places(wired_folder).wired_module_file(MODULE_KEY, LOADS_FILE_FORM.LOADS_FILE_NAME)
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -107,7 +111,7 @@ class BudgetsWiringTest(unittest.TestCase):
 
     def test_the_loads_over_their_limits_are_the_listed_issues_and_the_loads_file_lists_every_load(self) -> None:
         result = self.wire(SETTINGS)
-        data = LOADS_FILE_FORM.read_loads(result.wired_folder / LOADS_FILE)
+        data = LOADS_FILE_FORM.read_loads(loads_file(result.wired_folder))
         loads = data["loads"]
         greeting_path = path_of(loads, "notes", "always_on")
         close_description_path = path_of(loads, "skills", "description", FIXTURE.CLOSE_TILL["name"])
@@ -128,7 +132,7 @@ class BudgetsWiringTest(unittest.TestCase):
 
     def test_a_wiring_with_no_load_to_judge_over_its_limit_still_writes_the_loads_file_with_the_loads_it_measured(self) -> None:
         result = self.wire(SETTINGS, with_fixture=False)
-        data = LOADS_FILE_FORM.read_loads(result.wired_folder / LOADS_FILE)
+        data = LOADS_FILE_FORM.read_loads(loads_file(result.wired_folder))
         self.assertIsNotNone(data)
         self.assertEqual(data["loads"], [])
 
@@ -138,7 +142,7 @@ class BudgetsWiringTest(unittest.TestCase):
         own = [issue["message"] for issue in result.issues.as_dicts() if issue["source"] == SOURCE and "budgets." in issue["message"]]
         self.assertEqual(len(own), 1)
         self.assertIn("budgets.load_limits.body_chars", own[0])
-        [total] = LOADS_FILE_FORM.read_loads(result.wired_folder / LOADS_FILE)["always_on_totals"]
+        [total] = LOADS_FILE_FORM.read_loads(loads_file(result.wired_folder))["always_on_totals"]
         self.assertEqual(total["limit"], load_limits["always_on_chars"])
 
     def test_an_option_with_a_wrong_part_takes_its_whole_default_with_one_issue_and_the_rest_is_judged(self) -> None:
@@ -148,7 +152,7 @@ class BudgetsWiringTest(unittest.TestCase):
         self.assertIn("budgets.content_type_limits", own[0])
         self.assertIn("so its default applies", own[0])
         self.assertEqual(len(own), 3)
-        self.assertTrue((result.wired_folder / LOADS_FILE).exists())
+        self.assertTrue((loads_file(result.wired_folder)).exists())
 
 
 if __name__ == "__main__":

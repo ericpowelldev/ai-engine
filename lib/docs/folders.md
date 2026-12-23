@@ -8,6 +8,16 @@ Each folder of the library's code holds the functions of one topic, imported as 
 - `patterns/` tells whether a relative path matches a file pattern.
 - `runs/` gives the path of the engine's entry script and builds the shell line that starts a module's script through it, and runs a bash script as the script of a check (`bash_check.py`).
 - `options/` checks option values, adds a headroom percent to a limit, holds the hard cap on content, the size to cut to, and the warnings for a size over a soft or the hard cap (`caps.py`), writes and reads the settings file that a wiring writes for its script, reads a connector's options, or those of one feature's group, and adds a wiring issue of its module (`read_options` and `add_issue` of `settings_file.py`), renders a module's options table, and renders the lines of a stack.
-- `names/` checks a name that builds a path and a launcher's name, and gives a path's real form, its hash, and its key.
+- `names/` checks a name that builds a path and a launcher's name, and gives a path's real form, its hash, and its key, and gives modules their names (`module_names`).
 - `transcripts/` defines the neutral model of a session's transcript, and loads the reader that fills it from one brand's transcripts.
-- `sessions/` reads a session's identifier, reads and sets a session's values, gives the session's flow (`flow.py`), runs a watcher, wires one (its settings file and its event handler, `watcher_handler_for`), reads its settings file (`read_watcher_settings`), and gives the parts that every watcher shares.
+- `sessions/` finds and makes a session's folder (*Session folders* below), reads a session's identifier, reads and sets a session's values, gives the session's flow (`flow.py`), runs a watcher, wires one (its settings file and its event handler, `watcher_handler_for`), reads its settings file (`read_watcher_settings`), and gives the parts that every watcher shares.
+
+## Session folders
+
+A session's folder is `<unix start>-<session id>` in the sessions folder: the time the folder was made, in seconds, which is the session's start unless the folder was made later, and the identifier that the agent gives the session. A caller knows only the identifier, so `lib/sessions/folders.py` finds the folder by it:
+
+- `find_session_folder` gives the folder, or None, and makes nothing. A reader uses it, and takes None as nothing kept.
+- `make_session_folder` gives the folder, and makes it when there is none, under a lock folder beside it, so that two callers at the same moment make one. A writer uses it.
+- `started_of` gives the start time in a folder's name, and `session_folders` lists the folders of this form.
+
+`is_valid_session_id` tells whether an identifier is safe in a folder's name.

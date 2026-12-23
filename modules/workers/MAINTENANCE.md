@@ -17,7 +17,7 @@ The table of options in `README.md` is generated from `module.json`. In a wired 
 - The settings file of the limits, at the path that `features/limits/limit_settings.py` names, which only the limit scripts read.
 - The settings file of the hang check, which only its watcher reads.
 
-In the session's folder of the state folder, the limits keep the highest step of the soft token limit noted for each worker, and the watcher keeps its state.
+In the session's folder, the limits keep the highest step of the soft token limit noted for each worker, and the watcher keeps its state.
 
 ## Forms that others rely on
 

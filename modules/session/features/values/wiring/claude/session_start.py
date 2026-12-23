@@ -1,8 +1,8 @@
 """session_start.py: the action at the start of a Claude session. Its arguments name the features it acts for.
 
-It reads the event's JSON on standard input: the folder the session works in (`cwd`) and the session's identifier. For `values`, a valid identifier is exported in the file that `CLAUDE_ENV_FILE` names, so every later command of the session has it, and the session's folder is made in the state folder. For `orientation`, the orientation report is printed into the session, cut to the most that Claude takes from one hook's output, or one line in its place when it cannot be made. It wires nothing and always exits 0.
+It reads the event's JSON on standard input: the folder the session works in (`cwd`) and the session's identifier. For `values`, a valid identifier is exported in the file that `CLAUDE_ENV_FILE` names, so every later command of the session has it, and the session's folder is made in the sessions folder. For `cleanup`, the unused session folders are removed, with the days that the argument `--unused-days=<days>` gives. For `orientation`, the orientation report is printed into the session, cut to the most that Claude takes from one hook's output, or one line in its place when it cannot be made. It wires nothing and always exits 0.
 
-Usage: engine.py run --wired <wired folder> <module path> session-start <feature>...
+Usage: engine.py run --wired <wired folder> <module path> session-start <feature>... [--unused-days=<days>]
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -15,13 +15,14 @@ import sys
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
-from baseline.features.entry.script_session import ScriptSessionError, session_places, session_state_folder
+from baseline.features.entry.script_session import ScriptSessionError, script_sessions_folder, session_places
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from lib.files.files import json_object_of
 from lib.forms.handed import text_of
-from lib.sessions.values import SESSION_ID_VARIABLE, is_valid_session_id, session_folder
+from lib.sessions.folders import is_valid_session_id, make_session_folder
+from lib.sessions.values import SESSION_ID_VARIABLE
 
-from .session_start_hook import ORIENTATION_FEATURE, VALUES_FEATURE
+from .session_start_hook import CLEANUP_FEATURE, ORIENTATION_FEATURE, UNUSED_DAYS_ARGUMENT, VALUES_FEATURE
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -52,18 +53,18 @@ def append_export(env_file: str, session_id: str) -> None:
         pass
 
 
-def make_session_folder(environ: Mapping[str, str], session_id: str) -> None:
-    """Make the session's folder in the state folder of the session's wired folder, leaving an existing one, or one that cannot be made, as it is."""
+def keep_session_folder(environ: Mapping[str, str], session_id: str) -> None:
+    """Make the session's folder in the sessions folder of the session's wired folder, leaving an existing one, or one that cannot be made, as it is."""
     try:
-        folder = session_folder(session_state_folder(environ), session_id)
-    except ScriptSessionError:
-        return
-    if folder is None:
-        return
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-    except OSError:
+        make_session_folder(script_sessions_folder(environ), session_id)
+    except (ScriptSessionError, OSError):
         pass
+
+
+def unused_days_of(arguments: Sequence[str]) -> Optional[int]:
+    """Give the days of the cleanup from the script's arguments, or None when none gives a whole number above zero."""
+    given = next((argument[len(UNUSED_DAYS_ARGUMENT) :] for argument in arguments if argument.startswith(UNUSED_DAYS_ARGUMENT)), "")
+    return int(given) if given.isdecimal() and int(given) > 0 else None
 
 
 def failure_line(reason: str) -> str:
@@ -89,7 +90,23 @@ def keep_identifier(event: Mapping[str, Any], environ: Mapping[str, str]) -> Non
     env_file = environ.get(ENV_FILE_VARIABLE, "")
     if env_file:
         append_export(env_file, session_id)
-    make_session_folder(environ, session_id)
+    keep_session_folder(environ, session_id)
+
+
+# CORE - CLEANUP ---------------------------------------------------------------- #
+
+
+def clean_up(event: Mapping[str, Any], environ: Mapping[str, str], unused_days: Optional[int]) -> None:
+    """Run the cleanup for the event's session, doing nothing more on any problem of it."""
+    if unused_days is None:
+        return
+    try:
+        # Imported here, so that a fault in the cleanup's code leaves the rest of this action.
+        from ....cleanup import cleanup
+
+        cleanup.clean_session_folders(script_sessions_folder(environ), text_of(event, SESSION_ID_KEY), unused_days)
+    except Exception:  # the session must start whatever the cleanup does
+        pass
 
 
 # CORE - ORIENTATION REPORT ---------------------------------------------------------------- #
@@ -128,13 +145,15 @@ def print_report(event: Mapping[str, Any], environ: Mapping[str, str]) -> None:
 
 
 def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, str]] = None, event_text: Optional[str] = None) -> int:
-    """Do the work of each feature named, and give 0 whatever happens."""
-    features = sys.argv[1:] if argv is None else argv
+    """Do the work of each feature that the arguments name, in the order of the hook's features, and give 0 whatever happens."""
+    arguments = sys.argv[1:] if argv is None else argv
     environ = os.environ if environ is None else environ
     event = json_object_of(sys.stdin.read() if event_text is None else event_text)
-    if VALUES_FEATURE in features:
+    if VALUES_FEATURE in arguments:
         keep_identifier(event, environ)
-    if ORIENTATION_FEATURE in features:
+    if CLEANUP_FEATURE in arguments:
+        clean_up(event, environ, unused_days_of(arguments))
+    if ORIENTATION_FEATURE in arguments:
         print_report(event, environ)
     return 0
 

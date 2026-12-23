@@ -1,4 +1,4 @@
-"""The place of a wired folder inside the launched profile's `.local/`: `wired/<brand>/` for the profile alone, and `projects/<project key>/wired/<brand>/` with a project's profile laid over it."""
+"""The place of a wired folder inside the launched profile's `.local/`: `ai/<brand>/` for the profile alone, and `projects/<project key>/ai/<brand>/` with a project's profile laid over it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import List, Optional
 
-from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_PATH
+from baseline.file_names import AI_FOLDER_NAME, LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRING_LOG_PATH
 from lib.names.names import path_key, real_path
 
 # CORE - WIRED FOLDER LOCATION ---------------------------------------------------------------- #
@@ -26,14 +26,14 @@ def wired_folder_of(profile_folder: Path, brand: str, project_profile_folder: Op
     """Give the wired folder of a run for a brand inside the launched profile's `.local/`: its own for the profile alone, and the project's with a project's profile laid over it."""
     local = Path(profile_folder) / LOCAL_FOLDER_NAME
     if project_profile_folder is None:
-        return local / WIRED_FOLDER_NAME / brand
-    return local / PROJECTS_FOLDER_NAME / project_key(project_profile_folder) / WIRED_FOLDER_NAME / brand
+        return local / AI_FOLDER_NAME / brand
+    return local / PROJECTS_FOLDER_NAME / project_key(project_profile_folder) / AI_FOLDER_NAME / brand
 
 
 def wired_folders_in(profile_folder: Path, brand: Optional[str] = None) -> List[Path]:
     """List each wired folder of a profile that holds a wiring's log: its own, then each project's, each group in path order, only those of one brand when it is named."""
     local = Path(profile_folder) / LOCAL_FOLDER_NAME
     brand_pattern = brand if brand is not None else "*"
-    own = sorted((local / WIRED_FOLDER_NAME).glob(brand_pattern))
-    projects = sorted((local / PROJECTS_FOLDER_NAME).glob(f"*/{WIRED_FOLDER_NAME}/{brand_pattern}"))
+    own = sorted((local / AI_FOLDER_NAME).glob(brand_pattern))
+    projects = sorted((local / PROJECTS_FOLDER_NAME).glob(f"*/{AI_FOLDER_NAME}/{brand_pattern}"))
     return [folder for folder in own + projects if (folder / WIRING_LOG_PATH).exists()]

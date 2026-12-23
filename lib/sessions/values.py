@@ -1,4 +1,4 @@
-"""A session's values: the name of the session's identifier variable, the session's folder in the state folder, and the file `values.json` in it, changed under the lock folder `values.lock` beside it."""
+"""A session's values: the name of the session's identifier variable, and the file `values.json` in the session's folder, changed under the lock folder `values.lock` beside it."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -12,6 +12,7 @@ from typing import Callable, Dict, Mapping, Optional
 
 from lib.files.files import write_whole
 from lib.files.lock_folder import acquire_lock, release_lock
+from lib.sessions import folders
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -31,7 +32,6 @@ VALUES_LOCK_NAME = "values.lock"
 # How long a writer waits for the lock, and the age after which a lock whose owner cannot be told is broken.
 VALUES_LOCK_WAIT_SECONDS = 2
 VALUES_STALE_LOCK_SECONDS = 30
-SESSION_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 VALUE_NAME_PATTERN = re.compile(r"^[a-z0-9_-]+$")
 
 # HELPERS ---------------------------------------------------------------- #
@@ -50,20 +50,14 @@ def _values_object(path: Path) -> Dict[str, object]:
     return data
 
 
-def _required_session_folder(state_folder: Path, session_id: str) -> Path:
-    """Give the session's folder, raising ValueError for an identifier that is not safe as a folder name."""
-    folder = session_folder(state_folder, session_id)
-    if folder is None:
+def _checked_session_id(session_id: str) -> str:
+    """Give the identifier, raising ValueError for one that is not safe as a folder name."""
+    if not folders.is_valid_session_id(session_id):
         raise ValueError(f"{session_id!r} is not a session identifier")
-    return folder
+    return session_id
 
 
 # CORE - SESSION VALUES ---------------------------------------------------------------- #
-
-
-def is_valid_session_id(session_id: object) -> bool:
-    """Tell whether a session identifier is letters, digits, hyphens, and underscores, so that it is safe as a folder name."""
-    return isinstance(session_id, str) and SESSION_ID_PATTERN.match(session_id) is not None
 
 
 def is_valid_value_name(name: object) -> bool:
@@ -74,7 +68,7 @@ def is_valid_value_name(name: object) -> bool:
 def session_id_of(environ: Mapping[str, str]) -> Optional[str]:
     """Give the session's identifier that an environment holds, or None when it holds none or one that is not valid."""
     session_id = environ.get(SESSION_ID_VARIABLE, "")
-    return session_id if is_valid_session_id(session_id) else None
+    return session_id if folders.is_valid_session_id(session_id) else None
 
 
 def given_session_id(given: Optional[str], environ: Mapping[str, str]) -> Optional[str]:
@@ -82,26 +76,20 @@ def given_session_id(given: Optional[str], environ: Mapping[str, str]) -> Option
     session_id = given or environ.get(SESSION_ID_VARIABLE, "")
     if not session_id:
         return None
-    if not is_valid_session_id(session_id):
+    if not folders.is_valid_session_id(session_id):
         raise ValueError(f"{session_id!r} is not a session identifier (letters, digits, hyphens, and underscores)")
     return session_id
 
 
-def session_folder(state_folder: Path, session_id: str) -> Optional[Path]:
-    """Give the folder of one session in the state folder, or None for an identifier that is not safe as a folder name."""
-    if not is_valid_session_id(session_id):
-        return None
-    return Path(state_folder) / session_id
-
-
-def read_values(state_folder: Path, session_id: str) -> Dict[str, str]:
+def read_values(sessions_folder: Path, session_id: str) -> Dict[str, str]:
     """Read a session's values whose value is text, empty when there is no file, raising ValueError for an invalid identifier and DamagedValuesError for a damaged file."""
-    data = _values_object(_required_session_folder(state_folder, session_id) / VALUES_FILE_NAME)
+    folder = folders.find_session_folder(sessions_folder, _checked_session_id(session_id))
+    data = _values_object(folder / VALUES_FILE_NAME) if folder is not None else {}
     return {name: value for name, value in data.items() if isinstance(value, str)}
 
 
 def set_value(
-    state_folder: Path,
+    sessions_folder: Path,
     session_id: str,
     name: str,
     value: str,
@@ -109,11 +97,10 @@ def set_value(
     clock: Callable[[], float] = time.time,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
-    """Keep one named value of a session, reading and writing the whole file under the values lock. Raises ValueError for an invalid identifier or name, DamagedValuesError for a damaged file, which is left as it is, and OSError when the folder cannot be made or the lock cannot be had in `wait_seconds`. A stale lock is broken."""
+    """Keep one named value of a session, reading and writing the whole file under the values lock. Raises ValueError for an invalid identifier or name, DamagedValuesError for a damaged file, which is left as it is, and OSError when the session's folder cannot be made or the values lock cannot be had in `wait_seconds`. A stale lock is broken."""
     if not is_valid_value_name(name):
         raise ValueError(f"{name!r} is not a value name")
-    folder = _required_session_folder(state_folder, session_id)
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = folders.make_session_folder(sessions_folder, _checked_session_id(session_id), clock=clock, sleep=sleep)
     lock = folder / VALUES_LOCK_NAME
     if not acquire_lock(lock, wait_seconds, VALUES_STALE_LOCK_SECONDS, clock, sleep):
         raise TimeoutError(f"the values of session {session_id} are locked by another writer: {lock}")

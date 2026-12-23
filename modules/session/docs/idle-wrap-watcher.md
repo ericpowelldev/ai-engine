@@ -18,7 +18,7 @@ A transcript that cannot be read at one look changes nothing, and the watcher lo
 
 ## The state of a session
 
-The state is in the folder `idle-wrap/` of the session's folder in the state folder, which is the folder named after the session's identifier.
+The state is in the folder `idle-wrap/` of the session's folder in the sessions folder (`values.md`, section *The session's folder*).
 
 - `newest` holds the name of the session's newest watcher.
 - `progress.json` holds what the watchers of the session know, written whole at each look:

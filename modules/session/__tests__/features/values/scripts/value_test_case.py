@@ -1,4 +1,4 @@
-"""The helpers of the value scripts' tests: the scripts `get` and `set` loaded, and a temporary wired folder whose places file names the state folder."""
+"""The helpers of the value scripts' tests: the scripts `get` and `set` loaded, and a temporary wired folder whose places file names the sessions folder."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -50,7 +50,7 @@ class ValueTestCase(unittest.TestCase):
         self.wired = root / "wired"
         places = places_of(root / "profile", root / "engine", {})
         write_json(self.wired / PLACES_PATH, places.to_dict())
-        self.state = Path(places.state_folder)
+        self.sessions = Path(places.sessions_folder)
         self.environ = {WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION_ID}
 
     def run_script(self, script, argv: Sequence[str], environ: Dict[str, str] = None) -> Tuple[int, str, str]:

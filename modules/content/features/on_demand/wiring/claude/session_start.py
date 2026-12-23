@@ -2,7 +2,7 @@
 
 It reads the hook's JSON on standard input. At a clear or a compaction, it removes the session's own loaded log, since the loaded skills are no longer in the context. At a new session's start, it removes every session's loaded log older than the days given. It prints nothing and always exits 0.
 
-Usage: engine.py run --wired <wired folder> <module path> session-start <state folder> <keep days>
+Usage: engine.py run --wired <wired folder> <module path> session-start <sessions folder> <keep days>
 """
 
 # IMPORTS ---------------------------------------------------------------- #

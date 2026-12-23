@@ -94,10 +94,11 @@ Everything the engine writes for a profile is in the profile's own `.local/`, wh
 
 | Place in a profile's `.local/` | What it is |
 |---|---|
-| `wired/<brand>/` | The profile's own wired folder for a brand: the folder the agent is pointed to (`wiring.md`) |
-| `projects/<project key>/wired/<brand>/` | The wired folder for a brand when the profile is launched in a project that has its own profile (`project-profiles.md`) |
-| `state/` | What each session leaves, one folder per session |
-| `modules/<module key>/` | A module's own data for the profile, such as its record of usage (`modules.md`, *A module's data*) |
+| `env.json` | This machine's envs and secrets (`load-order-and-settings.md`) |
+| `ai/<brand>/` | The profile's own wired folder for a brand: the folder the agent is pointed to (`wiring.md`) |
+| `sessions/<unix start>-<session id>/` | What the engine and its modules keep for one session while it can be resumed, such as its values. The name is the time the session's folder was made, in seconds, and the agent's own identifier of the session. `engine-session` removes the folders that have long been unused, by its feature `cleanup` |
+| `modules/<module name>/` | A module's own data for the profile, such as the record of usage of `engine-usage` (`modules.md`, *A module's data*) |
+| `projects/<project key>/ai/<brand>/` | The wired folder for a brand when the profile is launched in a project that has its own profile (`project-profiles.md`) |
 | `~tmp/` | The agent's temporary files, which the stock module `engine-session` tells it to put there. The engine writes nothing in it |
 
 The engine's own folder has a `.local/` too, with only what the engine needs on this machine:

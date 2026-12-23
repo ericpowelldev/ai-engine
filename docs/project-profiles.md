@@ -61,7 +61,7 @@ A project's profile gets no launcher of its own.
 Nothing is written into the project. The wired folder is in the launched profile's `.local/`, under a key made from the path of the folder that holds `.profile/`:
 
 ```
-<launched profile>/.local/projects/<project key>/wired/<brand>/
+<launched profile>/.local/projects/<project key>/ai/<brand>/
 ```
 
 So two projects never share a wired folder, even when their profiles have one name, and each pair of a launched profile and a project has a wired folder of its own. An agent that keeps its login in its configuration folder asks for a login once in each wired folder.

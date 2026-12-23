@@ -14,7 +14,7 @@ from baseline.features.issues.issues import Issues
 from baseline.features.launching.machine import home_folder_of, machine_platform
 from baseline.features.launching.variables import BRAND_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE
 from baseline.features.profiles.resolve import ResolvedProfile
-from baseline.features.wired_folder.places import Places
+from baseline.features.wired_folder.places import Places, PlacesError
 from baseline.file_names import MODULE_FILE_NAME
 from lib.options.options_table import option_rows
 from lib.names.names import path_key
@@ -58,8 +58,11 @@ def read_session(environ: Mapping[str, str]) -> Tuple[Optional[AuditSession], st
 
 
 def own_data_folder(places: Places) -> Path:
-    """Give this module's data folder in the profile of a session."""
-    return Path(places.module_data_folder) / path_key(OWN_MODULE_FOLDER)
+    """Give this module's data folder in the profile of a session, raising ScriptSessionError when the places give it none."""
+    try:
+        return places.data_folder(path_key(OWN_MODULE_FOLDER))
+    except PlacesError as error:
+        raise ScriptSessionError(str(error)) from error
 
 
 def settings_and_sources(environ: Mapping[str, str]) -> Tuple[Dict[str, Any], Dict[str, str]]:

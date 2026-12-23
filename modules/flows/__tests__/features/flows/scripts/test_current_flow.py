@@ -11,6 +11,7 @@ from baseline.__tests__.engine_test_helpers import write_json
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from lib.files.python_file import load_python_file
+from lib.sessions.folders import make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -45,7 +46,7 @@ class CurrentFlowTest(helpers.FlowScriptCase):
 
     def set_default_flow(self, flow: str) -> None:
         """Write this module's settings file in the temporary wired folder, with the default flow."""
-        write_json(self.wired / helpers.WIRED_MODULE / "flows.json", {"default_flow": flow})
+        write_json(self.wired / self.wired_module / "flows.json", {"default_flow": flow})
 
     def test_a_session_with_no_selection_gets_the_marked_default_flow_and_its_own_choice_wins(self) -> None:
         nothing = self.run_script(CURRENT_FLOW, [])
@@ -64,7 +65,7 @@ class CurrentFlowTest(helpers.FlowScriptCase):
         nothing = self.run_script(CURRENT_FLOW, [])
         self.set_default_flow("")
         self.assertEqual(self.run_script(CURRENT_FLOW, []), nothing)
-        (self.wired / helpers.WIRED_MODULE / "flows.json").write_text("not json", encoding="utf-8")
+        (self.wired / self.wired_module / "flows.json").write_text("not json", encoding="utf-8")
         self.assertEqual(self.run_script(CURRENT_FLOW, []), nothing)
 
     def test_without_the_session_or_its_wired_folder_no_flow_is_selected(self) -> None:
@@ -74,8 +75,7 @@ class CurrentFlowTest(helpers.FlowScriptCase):
                 self.assertEqual(self.run_script(CURRENT_FLOW, [], environ), nothing)
 
     def test_a_damaged_values_file_is_refused_by_both_scripts_and_kept(self) -> None:
-        path = self.state / SESSION_ID / VALUES_FILE_NAME
-        path.parent.mkdir(parents=True)
+        path = make_session_folder(self.sessions, SESSION_ID) / VALUES_FILE_NAME
         path.write_text("{broken", encoding="utf-8")
         for script, argv in ((CURRENT_FLOW, []), (SELECT_FLOW, ["order"])):
             code, output, messages = self.run_script(script, argv)

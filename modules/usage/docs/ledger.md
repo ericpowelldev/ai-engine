@@ -1,6 +1,6 @@
 # The ledger
 
-The ledger is a folder of files named by the run's local month, `<year-month>.jsonl` (the `time` of each line is in UTC), in the module's own folder of the profile's module data: `.local/modules/<module key>/` of the launched profile. Each line is one JSON object, for one prompt of a session or for one worker:
+The ledger is one file per session, `ledger.jsonl`, in the session's folder of the ledger's folder. The ledger's folder is the module's data folder of the launched profile, `.local/modules/engine-usage/`, and a session's folder in it is named `<unix start>-<session id>`, with the start time of the session's folder in the profile's sessions folder, or the time it was made when there is none. A ledger is only appended to. The `time` of each line is in UTC, and the reports pick lines by its date. Each line is one JSON object, for one prompt of a session or for one worker:
 
 | Key | Value |
 |---|---|

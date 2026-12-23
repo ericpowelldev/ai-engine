@@ -69,9 +69,9 @@ def script_allow_rule(context) -> str:
 
 
 def place_allow_rules(context, document_settings: Sequence[Any] = ()) -> List[str]:
-    """Build the rules for the engine's own places: reading each of them and each loaded module's folder, and writing only in the data folder of the modules, where a skill keeps the files of one run. A place that another of these rules or a rule of the settings documents covers gets none."""
+    """Build the rules for the engine's own places: reading each of them and each loaded module's folder, and writing only in the folder of all module data, where a skill keeps the files of one run. A place that another of these rules or a rule of the settings documents covers gets none."""
     places = context.places
-    readable = [places.engine_root, context.writer.wired_folder, places.profile_folder, places.project_profile_folder, places.state_folder, places.module_data_folder, *(module.folder for module in context.modules)]
+    readable = [places.engine_root, context.writer.wired_folder, places.profile_folder, places.project_profile_folder, places.sessions_folder, places.module_data_folder, *(module.folder for module in context.modules)]
     wanted = [*((READ_TOOL, folder) for folder in readable if folder), (EDIT_TOOL, places.module_data_folder)]
     folders = {(tool, folder_parts(folder)): str(folder) for tool, folder in wanted}
     documented = document_places(document_settings)

@@ -12,11 +12,12 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 ## Generated files
 
 - The usage settings file in each wired folder, at the path that `features/ledger/usage_settings.py` names.
-- The ledger, the read state, the lock, and the failure file, in the module's own folder of the profile's module data.
+- In the module's data folder: each session's ledger and read states, in the session's folder, and the lock and the failure file of them all.
 
 ## Forms that others rely on
 
 - The handed form `transcript_reader`, which this module reads.
+- The name of a session's folder, made and found through `lib/sessions/folders.py`.
 - The session value `flow`, which labels each line, read through `lib/sessions/flow.py`.
 - The settings entry that each brand's wiring hands to that brand's settings file.
 - The form of a ledger line (`docs/ledger.md`), which the reports and any outside reader rely on.

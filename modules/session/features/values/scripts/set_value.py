@@ -45,12 +45,12 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     environ = os.environ if environ is None else environ
     try:
         require_value_name(arguments.name)
-        state_folder, session_id = session_target(arguments.session, environ)
+        sessions_folder, session_id = session_target(arguments.session, environ)
     except TargetError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
     try:
-        set_value(state_folder, session_id, arguments.name, arguments.value)
+        set_value(sessions_folder, session_id, arguments.name, arguments.value)
     except (OSError, DamagedValuesError) as error:
         say(SCRIPT_NAME, f"the value could not be kept: {error}")
         return FAILURE_EXIT_CODE

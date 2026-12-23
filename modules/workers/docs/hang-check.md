@@ -38,7 +38,7 @@ A brand's watcher file turns each event of its agent into a `SessionEvent` of `f
 
 ### One call
 
-Each call reads the settings file, and ends when it is unusable, when the session's identifier is not safe as a folder name, or when there is no transcript path. It then stores what the event tells in the session's state, before anything else, so that no event is lost. It ends there when the transcript reader cannot be loaded, or when a live watcher already watches the session: one whose beat is no older than `BEAT_STEPS` steps. Otherwise it becomes the session's newest watcher (`lib/docs/watchers.md`).
+Each call reads the settings file, and ends when it is unusable, when the session's identifier is not safe as a folder name, when the session's folder cannot be had, or when there is no transcript path. It then stores what the event tells in the session's state, before anything else, so that no event is lost. It ends there when the transcript reader cannot be loaded, or when a live watcher already watches the session: one whose beat is no older than `BEAT_STEPS` steps. Otherwise it becomes the session's newest watcher (`lib/docs/watchers.md`).
 
 ### The looks
 
@@ -54,7 +54,7 @@ A worker's hang says what it was in the middle of: the tools of the calls that w
 
 ### The state of a session
 
-The state is in the folder `hang-check/` of the session's folder in the state folder, which is the folder named after the session's identifier. Every file is a JSON object written whole in one step, and a file that cannot be read reads as empty.
+The state is in the folder `hang-check/` of the session's folder in the sessions folder. `lib/sessions/folders.py` names and finds that folder, and a call makes it when there is none. Every file is a JSON object written whole in one step, and a file that cannot be read reads as empty.
 
 | File | What is in it | Written by |
 |---|---|---|

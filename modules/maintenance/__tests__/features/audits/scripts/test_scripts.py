@@ -14,7 +14,9 @@ from baseline.__tests__.engine_test_helpers import write_json, write_text
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.launching.variables import BRAND_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
-from baseline.file_names import MODULE_FILE_NAME, PROFILE_FILE_NAME
+from baseline.features.wired_folder.places import places_of, read_places
+from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, PLACES_PATH, PROFILE_FILE_NAME
+from lib.files.files import render_json_object
 from lib.names.names import path_key
 
 MODULE_FOLDER = Path(__file__).resolve().parents[4]
@@ -117,9 +119,26 @@ class ScriptsTest(unittest.TestCase):
     def test_each_run_folder_is_new_and_empty_in_the_data_folder_of_this_module(self) -> None:
         first, second = (Path(run(run_folder_script, [], self.environ)[1][0]) for _ in range(2))
         self.assertNotEqual(first, second)
+        data_folder = read_places(self.session.wired).data_folder(path_key(MODULE_FOLDER))
         for folder in (first, second):
-            self.assertEqual((folder.parent.name, list(folder.iterdir())), (path_key(MODULE_FOLDER), []))
+            self.assertEqual((folder.parent, list(folder.iterdir())), (data_folder, []))
         self.assertEqual(run(run_folder_script, [], self.no_session)[0], USAGE_EXIT_CODE)
+
+    def test_a_run_folder_is_made_in_a_session_that_does_not_load_this_module(self) -> None:
+        places = places_of(Path(self.environ[PROFILE_FOLDER_VARIABLE]), Path(ENGINE_ROOT), {})
+        wired = self.session.root / "wired-without-maintenance"
+        write_text(wired / PLACES_PATH, render_json_object(places.to_dict()))
+        code, lines, errors = run(run_folder_script, [], {**self.environ, WIRED_FOLDER_VARIABLE: str(wired)})
+        self.assertEqual((code, errors), (0, ""))
+        self.assertEqual(Path(lines[0]).parent, places.data_folder(path_key(MODULE_FOLDER)))
+
+    def test_a_run_folder_is_refused_when_the_places_name_another_engine_root(self) -> None:
+        places = places_of(Path(self.environ[PROFILE_FOLDER_VARIABLE]), self.session.root / "another-engine", {})
+        wired = self.session.root / "wired-for-another-engine"
+        write_text(wired / PLACES_PATH, render_json_object(places.to_dict()))
+        code, lines, errors = run(run_folder_script, [], {**self.environ, WIRED_FOLDER_VARIABLE: str(wired)})
+        self.assertEqual((code, lines), (USAGE_EXIT_CODE, []))
+        self.assertTrue(errors)
 
     # Items And Settings //
 

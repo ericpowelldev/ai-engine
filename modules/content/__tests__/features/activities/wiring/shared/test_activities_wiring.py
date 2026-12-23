@@ -11,17 +11,17 @@ from pathlib import Path
 from typing import List, Optional
 
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, LoadedModule, files_under, wire_temporary_profile, wired_skill_text, wiring_file, write_text
+from baseline.features.wired_folder.places import read_places
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.content.entry import Entry
 from baseline.file_names import MODULES_FOLDER_NAME
 from lib.forms.orientation_report_part import script_part_words
-from lib.names.names import path_key, path_words
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
 MODULE_NAME = path_key(MODULE_FOLDER)
-WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "activities" / "wiring" / "shared"
 CONTENT_MODULE = FIXTURES / "seed-catalogue"
 READER_MODULE = FIXTURES / "form-reader"
@@ -77,7 +77,7 @@ class ActivitiesWiringTest(unittest.TestCase):
         always_on = files_holding(wired, "## global-keep-it-short")
         self.assertEqual(len(always_on), 1)
         self.assertEqual(files_holding(wired, "global-report-changes"), [])
-        patterns = json.loads((wired / WIRED_MODULE / "activity-patterns.json").read_text(encoding="utf-8"))
+        patterns = json.loads((wired / read_places(wired).wired_module_file(path_key(MODULE_FOLDER), "activity-patterns.json")).read_text(encoding="utf-8"))
         self.assertEqual(patterns, {"patterns": {"activity-cataloguing": ["catalogue/**/*.csv"]}})
 
     def test_the_forms_for_other_modules_are_handed_and_the_predicted_activities_run_through_the_entry_script(self) -> None:

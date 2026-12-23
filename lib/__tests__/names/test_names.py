@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from lib.names.names import PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_names, path_hash, path_key, real_path, same_folder, stays_inside
+from lib.names.names import ENGINE_MODULE_PREFIX, PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_names, path_hash, path_key, real_path, same_folder, stays_inside
 
 # CORE - NAMES TESTS ---------------------------------------------------------------- #
 
@@ -222,6 +222,11 @@ class ModuleFilePathTest(unittest.TestCase):
     def test_a_module_is_named_by_the_words_of_its_folder_and_by_its_key_on_a_clash_or_with_no_words(self) -> None:
         folders = {"shop-1": "/a/Shop", "shop-2": "/b/shop", "oven-3": "/a/Oven Watch", "4": "/a/++"}
         self.assertEqual(module_names(folders), {"shop-1": "shop-1", "shop-2": "shop-2", "oven-3": "oven-watch", "4": "4"})
+
+    def test_a_module_of_the_engine_stands_beside_another_of_its_folder_name_or_of_its_name(self) -> None:
+        folders = {"own": "/e/modules/till", "plain": "/a/till", "taken": "/a/engine-till", "other": "/a/oven"}
+        names = module_names(folders, {"own"})
+        self.assertEqual(names, {"own": f"{ENGINE_MODULE_PREFIX}till", "plain": "till", "taken": "taken", "other": "oven"})
 
 
 # EXECUTE ---------------------------------------------------------------- #

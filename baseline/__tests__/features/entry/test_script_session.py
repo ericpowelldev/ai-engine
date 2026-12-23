@@ -1,4 +1,4 @@
-"""Tests of what the engine's scripts share in reading their session: the places file, the state folder, the profile of the run, the script's module folder and key, and its module's settings."""
+"""Tests of what the engine's scripts share in reading their session: the places file, the sessions folder, the profile of the run, the script's module folder and key, and its module's settings."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -24,8 +24,8 @@ from baseline.features.entry.script_session import (
     script_module_key,
     script_module_settings,
     script_profile,
+    script_sessions_folder,
     session_places,
-    session_state_folder,
 )
 from baseline.features.wired_folder.places import places_of
 from lib.files.files import render_json_object
@@ -47,14 +47,14 @@ class SessionPlacesTest(unittest.TestCase):
     def test_the_places_are_those_of_the_session_wired_folder(self) -> None:
         self.assertEqual(session_places({WIRED_FOLDER_VARIABLE: str(self.wired)}).to_dict(), self.places.to_dict())
 
-    def test_the_state_folder_is_the_one_the_places_name(self) -> None:
-        self.assertEqual(session_state_folder({WIRED_FOLDER_VARIABLE: str(self.wired)}), Path(self.places.state_folder))
+    def test_the_sessions_folder_is_the_one_the_places_name(self) -> None:
+        self.assertEqual(script_sessions_folder({WIRED_FOLDER_VARIABLE: str(self.wired)}), Path(self.places.sessions_folder))
 
     def test_no_wired_folder_or_one_without_places_is_refused(self) -> None:
         for environ in ({}, {WIRED_FOLDER_VARIABLE: ""}, {WIRED_FOLDER_VARIABLE: str(self.root)}):
             with self.subTest(environ=environ):
                 with self.assertRaises(ScriptSessionError):
-                    session_state_folder(environ)
+                    script_sessions_folder(environ)
 
 
 class RunProfileFoldersTest(unittest.TestCase):

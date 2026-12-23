@@ -9,6 +9,7 @@ from pathlib import Path
 
 from lib.files.python_file import load_python_file
 from lib.options.headroom import with_headroom
+from lib.sessions.folders import find_session_folder
 
 kit = load_python_file(Path(__file__).resolve().parent / "limits_test_case.py", once=True)
 
@@ -46,7 +47,7 @@ class ChecksTest(kit.LimitsTestCase):
         self.assertFalse(verdict.block)
         self.assertIn("120", verdict.text)
         self.assertIsNone(CHECKS.check_limits(self.worker_call(finished=True), self.wired, MODULE_KEY))
-        self.assertTrue((self.state / SESSION_ID / READING.STATE_SUBFOLDER / f"{WORKER_ID}{READING.MARKER_SUFFIX}").is_file())
+        self.assertTrue(READING.marker_in(find_session_folder(self.sessions, SESSION_ID), WORKER_ID).is_file())
 
     def test_the_turn_limit_of_the_workers_tier_blocks(self) -> None:
         self.write_settings(turn_limit=0, tier_limits={SMALLEST: {"turn_limit": 2}})
@@ -59,6 +60,7 @@ class ChecksTest(kit.LimitsTestCase):
         lowered = with_headroom(1000, 10)
         self.write_worker_transcript([lowered - 1])
         self.assertIsNone(CHECKS.check_limits(self.worker_call(finished=True), self.wired, MODULE_KEY))
+        self.assertIsNone(find_session_folder(self.sessions, SESSION_ID))
         self.write_worker_transcript([lowered - 1, lowered])
         self.assertFalse(CHECKS.check_limits(self.worker_call(finished=True), self.wired, MODULE_KEY).block)
 
@@ -74,7 +76,7 @@ class ChecksTest(kit.LimitsTestCase):
         self.write_settings(soft_token_limit=100, soft_token_step=50, turn_limit=1)
         self.write_worker_transcript([120])
         self.assertTrue(CHECKS.check_limits(self.worker_call(), self.wired, MODULE_KEY).block)
-        self.assertFalse((self.state / SESSION_ID / READING.STATE_SUBFOLDER / f"{WORKER_ID}{READING.MARKER_SUFFIX}").exists())
+        self.assertIsNone(find_session_folder(self.sessions, SESSION_ID))
         note = CHECKS.check_limits(self.worker_call(finished=True), self.wired, MODULE_KEY)
         self.assertFalse(note.block)
         self.assertIn("120", note.text)

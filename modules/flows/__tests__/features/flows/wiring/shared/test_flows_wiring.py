@@ -12,12 +12,13 @@ from typing import List, Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, amendment_added_text, files_under, stock_brand, wire_temporary_profile, wired_skill_text
 from baseline.features.modules.module_code import import_module_file
+from baseline.features.wired_folder.places import read_places
 from baseline.features.wired_folder.writer import PART_BODY
 from baseline.features.wiring.wire_profile import WireProfileResult
 from lib.documents.copies import DocumentCopy
 from lib.documents.documents import read_document
 from lib.forms.orientation_report_part import is_script_part
-from lib.names.names import path_words
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -31,7 +32,6 @@ NOTES_MODULE = FIXTURES / "shared" / "order-notes"
 ORDER_FLOW = FLOWS_MODULE / "content" / "flows" / "order"
 NOTES_AMENDMENTS = NOTES_MODULE / "content" / "amendments" / ORDER_FLOW.name
 MODULE_JSON = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))
-DOCUMENTS = f"engine/documents/{path_words(FLOWS_MODULE)}/flows/order"
 PARTS_FILE = "report-parts.json"
 
 # VARIABLES ---------------------------------------------------------------- #
@@ -40,6 +40,14 @@ WIRING_FOLDER = MODULE_FOLDER / "features" / "flows" / "wiring" / "shared"
 FLOW_SKILLS = import_module_file(WIRING_FOLDER / "flow_skills.py")
 FLOW_FILES = import_module_file(WIRING_FOLDER / "flow_files.py")
 FLOW_PARTS = import_module_file(WIRING_FOLDER / "flow_parts.py")
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def documents_of(result: WireProfileResult) -> str:
+    """Give the place of the copies of the fixture flow's documents in the wired folder."""
+    return f"{read_places(result.wired_folder).wired_documents_folder(path_key(FLOWS_MODULE))}/flows/order"
+
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -72,7 +80,7 @@ class FlowsWiringTest(unittest.TestCase):
     def test_a_flow_becomes_its_skill_its_skills_and_the_copies_of_its_documents(self) -> None:
         result = self.wire([FLOWS_MODULE])
         self.assertEqual(result.issues.as_dicts(), [])
-        copies = result.wired_folder / DOCUMENTS
+        copies = result.wired_folder / documents_of(result)
         notes, slip = copies / "pricing-notes.md", copies / "skills" / "take" / "slip.md"
         flow = wired_skill_text(result, "flow-order")
         for expected in (f"`{notes}`", f"]({notes}#bulk)", "`ledger.md`", f"`{copies}/start.md`", f"`{copies}/end.md`", self.keep_command(result, "order")):
@@ -115,7 +123,7 @@ class FlowsWiringTest(unittest.TestCase):
 
     def settings_of(self, result: WireProfileResult) -> dict:
         """Read the settings file that this module's folder of the wired folder holds."""
-        return json.loads((result.wired_folder / "engine" / "modules" / path_words(MODULE_FOLDER) / "flows.json").read_text(encoding="utf-8"))
+        return json.loads((result.wired_folder / read_places(result.wired_folder).wired_module_file(path_key(MODULE_FOLDER), "flows.json")).read_text(encoding="utf-8"))
 
     def test_a_default_flow_that_names_a_known_flow_is_kept_in_the_settings_file(self) -> None:
         result = self.wire([FLOWS_MODULE], {"default_flow": "order"})
@@ -133,13 +141,13 @@ class FlowsWiringTest(unittest.TestCase):
     def test_an_amendment_of_each_text_of_a_flow_changes_that_text_and_no_other(self) -> None:
         plain, amended = self.wire([FLOWS_MODULE]), self.wire([FLOWS_MODULE, NOTES_MODULE])
         self.assertEqual(amended.issues.as_dicts(), [])
-        slip = f"{amended.wired_folder}/{DOCUMENTS}/skills/take/slip.md"
+        slip = f"{amended.wired_folder}/{documents_of(amended)}/skills/take/slip.md"
         texts = {}
         for result in (plain, amended):
             texts[result.wired_folder] = {
                 "README": wired_skill_text(result, "flow-order"),
                 "take": wired_skill_text(result, "order-take"),
-                **{name: (result.wired_folder / DOCUMENTS / f"{name}.md").read_text(encoding="utf-8") for name in ("start", "end", "pricing-notes")},
+                **{name: (result.wired_folder / documents_of(result) / f"{name}.md").read_text(encoding="utf-8") for name in ("start", "end", "pricing-notes")},
             }
         for amendment in sorted(NOTES_AMENDMENTS.glob("*.md")):
             added = amendment_added_text(amendment).replace("`slip.md`", f"`{slip}`").replace("{{FILE:slip.md}}", slip)

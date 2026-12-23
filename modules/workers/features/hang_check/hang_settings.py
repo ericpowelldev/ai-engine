@@ -1,6 +1,6 @@
 """The settings file of the hang check's watcher: its name and the options that it carries, each with its check.
 
-The wiring writes the file into this module's folder of the wired folder, and the watcher reads only it, so the watcher needs no other source for its waits, the state folder, and the transcript reader.
+The wiring writes the file into this module's folder of the wired folder, and the watcher reads only it, so the watcher needs no other source for its waits, the sessions folder, and the transcript reader.
 """
 
 # IMPORTS ---------------------------------------------------------------- #

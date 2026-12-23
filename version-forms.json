@@ -127,6 +127,9 @@
         "place": "int"
       },
       "session": {
+        "cleanup": {
+          "unused_days": "int"
+        },
         "idle_wrap": {
           "give_up_seconds": "int",
           "idle_seconds": "int"
@@ -282,6 +285,7 @@
         "reminders": "bool"
       },
       "session": {
+        "cleanup": "bool",
         "idle_wrap": "bool",
         "orientation": "bool",
         "values": "bool",

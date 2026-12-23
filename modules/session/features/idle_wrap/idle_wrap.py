@@ -1,7 +1,7 @@
 """The idle wrap's watcher, which wakes an idle session that wrote a file since its last wrap, so that it captures what a compaction would lose.
 
 A brand's watcher file calls `watch_session` on each prompt of a session, with the session's identifier, the path of its transcript, and the wired folder. Each call becomes the session's newest watcher, so a new prompt ends the wait of the watcher before it.
-The watcher reads the settings file of `idle_wrap_settings.py`, keeps its state in the folder `idle-wrap/` of the session's folder in the state folder, and reads the session's transcript in increments from a saved place, through the transcript reader that the settings name.
+The watcher reads the settings file of `idle_wrap_settings.py`, keeps its state in the folder `idle-wrap/` of the session's folder in the sessions folder, and reads the session's transcript in increments from a saved place, through the transcript reader that the settings name.
 It wakes the session once the session has been idle for the idle time (no entry for that long, and no tool call waiting for its result) and wrote a file in a prompt after the prompt of its last wrap. Work that it has already named is never named again. It ends quietly at the give-up time.
 A prompt counts as a wrap when it uses a skill named in `WRAP_SKILLS`, and the writes of that same prompt belong to the wrap.
 """
@@ -18,9 +18,9 @@ from typing import Any, Dict, Optional, Tuple
 from baseline.features.wired_folder.places import find_module_file
 from lib.files.files import write_whole
 from lib.options.number_checks import is_number
-from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
+from lib.options.settings_file import SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY
 from lib.sessions import watching
-from lib.sessions.values import session_folder
+from lib.sessions.folders import make_session_folder
 from lib.sessions.watchers import GIVE_UP_SECONDS, read_watcher_settings
 from lib.sessions.watching import Clock
 from lib.transcripts.model import Cursor
@@ -67,9 +67,12 @@ def is_wrap_name(name: str) -> bool:
     return name.rsplit(":", 1)[-1] in WRAP_SKILLS
 
 
-def state_files(state_folder: str, session_id: str) -> Optional[Tuple[Path, Path]]:
-    """Give the newest-runner file and the progress file of a session, or None for an identifier that is not safe as a folder name."""
-    session = session_folder(Path(state_folder), session_id)
+def state_files(sessions_folder: str, session_id: str) -> Optional[Tuple[Path, Path]]:
+    """Give the newest-runner file and the progress file of a session, making the session's folder when there is none, or None for an identifier that is not valid or a folder that cannot be had."""
+    try:
+        session = make_session_folder(Path(sessions_folder), session_id)
+    except OSError:
+        return None
     if session is None:
         return None
     folder = session / STATE_SUBFOLDER
@@ -175,12 +178,14 @@ def watch_until_idle(settings: Dict[str, Any], reader, transcript: Path, files: 
 def watch_session(session_id: str, transcript: str, wired_folder: Path, module_key: str, clock: Clock) -> Optional[str]:
     """Become the session's newest watcher and watch the session, with the settings of the module in the wired folder. Give the wake message, or None when the settings, the session, the transcript, or the reader cannot be used."""
     settings = read_watcher_settings(find_module_file(wired_folder, module_key, idle_wrap_settings.SETTINGS_FILE_NAME), idle_wrap_settings.OPTION_CHECKS)
-    files = state_files(settings[STATE_FOLDER_KEY], session_id) if settings else None
-    if settings is None or files is None or not transcript:
+    if settings is None or not transcript:
         return None
     try:
         reader = load_reader(settings[TRANSCRIPT_READER_KEY])
     except ImportError:
+        return None
+    files = state_files(settings[SESSIONS_FOLDER_KEY], session_id)
+    if files is None:
         return None
     name = watching.take_over(files[0])
     return watch_until_idle(settings, reader, Path(transcript), files, name, clock)

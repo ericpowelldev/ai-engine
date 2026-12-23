@@ -1,4 +1,4 @@
-"""One wiring run for one profile and one brand, with a project's profile laid over it when given: it writes the wired folder `<launched profile>/.local/wired/<brand>/`, or `<launched profile>/.local/projects/<project key>/wired/<brand>/` with a project's profile, and nothing into a project."""
+"""One wiring run for one profile and one brand, with a project's profile laid over it when given: it writes the wired folder `<launched profile>/.local/ai/<brand>/`, or `<launched profile>/.local/projects/<project key>/ai/<brand>/` with a project's profile, and nothing into a project."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -49,6 +49,7 @@ from baseline.file_names import BASELINE_FOLDER_NAME, LAUNCH_FACTS_PATH
 from baseline.features.issues.issues import Issues, module_texts
 from baseline.features.launching.launch_facts import LAUNCH_FACTS_HANDOFF, LaunchFacts, read_launch_facts
 from baseline.features.modules.engine_version import read_engine_version
+from baseline.features.profiles.load_order import FIELD_PATH
 from baseline.features.profiles.resolve import ResolvedProfile, resolve_profile
 from baseline.features.wired_folder.location import wired_folder_of
 from baseline.features.wired_folder.places import Places, places_of, write_places
@@ -56,6 +57,7 @@ from baseline.features.wired_folder.writer import Change, Writer
 from lib.files.files import render_json_object
 from lib.forms.always_on_text import ALWAYS_ON_TEXT
 from lib.forms.skill import SKILL
+from lib.names.names import path_key
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -88,13 +90,16 @@ def known_brands_of(modules: Sequence[Any]) -> List[str]:
 
 
 def _places_of(resolved: ResolvedProfile, engine_root: str) -> Places:
-    """Give the places of the run: the launched profile, the project's profile when laid over, the engine, and each loaded module."""
+    """Give the places of the run: the launched profile, the project's profile when laid over, the engine, each loaded module, and the modules named that are not the project's own, which the project's profile was the first to name from outside the launched profile's chain."""
     project = resolved.project_profile
+    own_file = project.file if project is not None and project.file not in {profile.file for profile in resolved.chain} else None
+    launched_folders = {path_key(entry.path): Path(entry.path) for entry in resolved.named if own_file is None or entry.sources.get(FIELD_PATH) != own_file}
     return places_of(
         Path(resolved.profile.folder),
         Path(engine_root),
         {module.key: Path(module.folder) for module in resolved.modules},
         Path(project.folder) if project is not None else None,
+        launched_folders=launched_folders,
     )
 
 

@@ -53,5 +53,5 @@ def brands_of_profile(profile_folder: str, home_folder: str, engine_root: str, e
     environ = os.environ if environ is None else environ
     issues = Issues()
     layers = read_layers(folder, None, stock_profile_folder_of(engine_root), home_folder, engine_root, issues, environ)
-    entries, _skipped = resolve_load_order(layers.profiles, resolve_envs(layers.env_files, environ), home_folder, engine_root, issues)
+    entries, _skipped, _named = resolve_load_order(layers.profiles, resolve_envs(layers.env_files, environ), home_folder, engine_root, issues)
     return agent_brands(entry.path for entry in entries if entry.enabled)

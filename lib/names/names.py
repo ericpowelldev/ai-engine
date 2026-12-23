@@ -1,4 +1,4 @@
-"""Checks of names: a name that builds a path, the form of a variable's name, the name of a launcher, `<brand>-<profile name>`; the key made from a folder's path, and the plain names of modules."""
+"""Checks of names: a name that builds a path, the form of a variable's name, the name of a launcher, `<brand>-<profile name>`; the key made from a folder's path, and the names of modules."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -11,7 +11,7 @@ import shutil
 import unicodedata
 from collections import Counter
 from pathlib import Path, PurePosixPath
-from typing import Dict, Iterable, Mapping, Optional
+from typing import Collection, Dict, Iterable, Mapping, Optional
 
 try:
     import fcntl
@@ -24,6 +24,9 @@ PATH_NAME_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 # The start of the folder name of a brand's own module, `agent-<brand>`.
 BRAND_MODULE_PREFIX = "agent-"
+
+# The start of the name of a module of the engine.
+ENGINE_MODULE_PREFIX = "engine-"
 
 # The form of a variable's name, and so of an env's: letters, digits, and underscores, not starting with a digit.
 VARIABLE_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -139,8 +142,9 @@ def path_key(path) -> str:
     return f"{words}-{path_hash(path)}" if words else path_hash(path)
 
 
-def module_names(module_folders: Mapping[str, object]) -> Dict[str, str]:
-    """Give each module, by its key, the words of its folder's name, or its whole key when it has no words or shares them with another module."""
+def module_names(module_folders: Mapping[str, object], engine_keys: Collection[str] = ()) -> Dict[str, str]:
+    """Give each module, by its key, its name: `engine-` and the words of its folder's name for a module of the engine's, which always stands, and for another the words, or its whole key when it has none or shares its name with another module."""
     words = {key: path_words(folder) for key, folder in module_folders.items()}
-    counts = Counter(words.values())
-    return {key: name if name and counts[name] == 1 else key for key, name in words.items()}
+    names = {key: f"{ENGINE_MODULE_PREFIX}{name}" if key in engine_keys else name for key, name in words.items()}
+    counts = Counter(names.values())
+    return {key: name if key in engine_keys or (name and counts[name] == 1) else key for key, name in names.items()}

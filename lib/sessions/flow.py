@@ -20,9 +20,9 @@ FLOWS_CONTENT_TYPE = "flows"
 # CORE - SESSION FLOW ---------------------------------------------------------------- #
 
 
-def session_flow(state_folder: Path, session_id: str) -> str:
+def session_flow(sessions_folder: Path, session_id: str) -> str:
     """Give the session's flow, empty when it keeps none. Raises ValueError for an identifier that is not safe as a folder name or a damaged values file."""
-    return read_values(state_folder, session_id).get(FLOW_VALUE_NAME, "")
+    return read_values(sessions_folder, session_id).get(FLOW_VALUE_NAME, "")
 
 
 def flow_in_effect(session_flow: str, default_flow: str) -> Tuple[str, bool]:

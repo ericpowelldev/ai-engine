@@ -16,7 +16,7 @@ from lib.forms.handed import is_text
 from lib.forms.worker_tiers import WORKER_TIERS, worker_tier_problem
 from lib.options.headroom import HEADROOM_PERCENT_TEXT, is_headroom_percent
 from lib.options.number_checks import is_count
-from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY, OptionCheck, read_settings, render_settings
+from lib.options.settings_file import SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY, OptionCheck, read_settings, render_settings
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -92,13 +92,13 @@ def has_turn_limit(options: Mapping[str, Any]) -> bool:
 # CORE - SETTINGS FILE ---------------------------------------------------------------- #
 
 
-def render_limit_settings(options: Mapping[str, Any], state_folder: str, transcript_reader: str) -> str:
-    """Render the settings file's text: the limits of each tier, the headroom, the state folder, and the path of the transcript reader."""
+def render_limit_settings(options: Mapping[str, Any], sessions_folder: str, transcript_reader: str) -> str:
+    """Render the settings file's text: the limits of each tier, the headroom, the sessions folder, and the path of the transcript reader."""
     return render_settings(
         {
             TIER_LIMITS_OPTION: limits_by_tier(options),
             HEADROOM_PERCENT_OPTION: options[HEADROOM_PERCENT_OPTION],
-            STATE_FOLDER_KEY: state_folder,
+            SESSIONS_FOLDER_KEY: sessions_folder,
             TRANSCRIPT_READER_KEY: transcript_reader,
         }
     )
@@ -106,6 +106,6 @@ def render_limit_settings(options: Mapping[str, Any], state_folder: str, transcr
 
 def read_limit_settings(wired_folder: Path, module_key: str) -> Optional[Dict[str, Any]]:
     """Read the settings file of the module in a wired folder, or give None when it is missing or not of the form that `render_limit_settings` writes."""
-    checks = {TIER_LIMITS_OPTION: is_tier_limits, HEADROOM_PERCENT_OPTION: is_headroom_percent, STATE_FOLDER_KEY: is_text, TRANSCRIPT_READER_KEY: is_text}
+    checks = {TIER_LIMITS_OPTION: is_tier_limits, HEADROOM_PERCENT_OPTION: is_headroom_percent, SESSIONS_FOLDER_KEY: is_text, TRANSCRIPT_READER_KEY: is_text}
     path = find_module_file(wired_folder, module_key, SETTINGS_FILE_NAME)
     return read_settings(path, checks) if path is not None else None

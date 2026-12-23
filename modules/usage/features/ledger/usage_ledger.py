@@ -1,7 +1,7 @@
 """usage_ledger.py: the form of the usage ledger, and the functions that build, read, and join its lines.
 
 A ledger line is one JSON object for one prompt of a session or for one worker. Two lines with the same session and prompt, or the same session and worker, belong together: a transcript can gain entries after the line of its turn was written, and a reader joins them.
-It reads nothing but the ledger files it is given.
+It reads nothing but the ledger files in the sessions' folders of the folder it is given.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -10,16 +10,17 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from lib.options.number_checks import is_number
+from lib.sessions.folders import session_folders
 from lib.transcripts.model import Call, Thread, TokenWeights, add_up, peak_context
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-LEDGER_SUFFIX = ".jsonl"
+LEDGER_FILE_NAME = "ledger.jsonl"
 KIND_PROMPT = "prompt"
 KIND_WORKER = "worker"
 LABEL_KEYS = ("profile", "project", "flow")
@@ -47,7 +48,6 @@ LINE_KEYS = (
 )
 FIGURE_KEYS = LINE_KEYS[LINE_KEYS.index("model") :]
 TOKEN_KEYS = ("input", "cache_write", "cache_read", "output")
-MONTH_FORMAT = "%Y-%m"
 END_OF_TIME = "\uffff"
 
 # HELPERS - FIGURES ---------------------------------------------------------------- #
@@ -171,16 +171,6 @@ def figures_of(source: dict) -> dict:
 # HELPERS - READING ---------------------------------------------------------------- #
 
 
-def month_overlaps(path: Path, since: Optional[date], until: Optional[date]) -> bool:
-    """Say whether a month file can hold lines in the range. A line's date is in UTC and its file's month is local, so the range is widened by a day."""
-    try:
-        first = datetime.strptime(path.stem, MONTH_FORMAT).date()
-    except ValueError:
-        return True
-    last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
-    return (until is None or first - timedelta(days=1) <= until) and (since is None or last + timedelta(days=1) >= since)
-
-
 def is_file_entry(entry: object) -> bool:
     """Say whether a value is one `files_read` entry."""
     return isinstance(entry, dict) and isinstance(entry.get("path"), str) and is_number(entry.get("reads")) and is_number(entry.get("chars"))
@@ -217,11 +207,11 @@ def in_range(line: dict, since: Optional[date], until: Optional[date]) -> bool:
 
 
 def read_ledger(folder: Path, since: Optional[date] = None, until: Optional[date] = None) -> Tuple[List[dict], int]:
-    """Give the lines of a ledger folder in the date range, and the number of lines that are no ledger line, which are skipped."""
+    """Give the lines of every session's ledger in a ledger folder that are in the date range, and the number of lines that are no ledger line, which are skipped."""
     lines: List[dict] = []
     skipped = 0
-    for path in sorted(Path(folder).glob(f"*{LEDGER_SUFFIX}")):
-        if not month_overlaps(path, since, until):
+    for path in (session_folder / LEDGER_FILE_NAME for session_folder in session_folders(folder)):
+        if not path.is_file():
             continue
         for text in path.read_text(encoding="utf-8", errors="replace").splitlines():
             if not text.strip():

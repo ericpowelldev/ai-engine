@@ -1,10 +1,10 @@
 # The values of a session
 
-A session's values are named texts kept in a file of the session's own folder. The scripts `get` and `set` of the feature `values` read and write them, and any script or skill of a session can use them through those scripts. The form of the file, the session's folder, and the name of the identifier's variable are the engine's library's, in `lib/sessions/values.py`, so a module's code reads and writes the same values through the library.
+A session's values are named texts kept in a file of the session's own folder. The scripts `get` and `set` of the feature `values` read and write them, and any script or skill of a session can use them through those scripts. The engine's library has the form of the file and the name of the identifier's variable in `lib/sessions/values.py`, and the session's folder in `lib/sessions/folders.py`, so a module's code reads and writes the same values through the library.
 
 ## The session's folder
 
-A session is known by its identifier, which is letters, digits, hyphens, and underscores, so that it is safe as a folder name. Its folder is the folder named after the identifier in the profile's state folder, which the places file of the session's wired folder names. The action at the start of a session makes the folder, and the folder also holds the files that other modules keep for the session.
+A session is known by its identifier, which is letters, digits, hyphens, and underscores, so that it is safe as a folder name. Its folder is in the profile's sessions folder, which the places file of the session's wired folder names, and is named `<unix start>-<identifier>`: the time the folder was made, in seconds, which is the session's start unless the folder was made later. The library finds a folder by the identifier. The action at the start of a session makes the folder, as does a write of the session that finds none. The folder also holds the files that other modules keep for the session, and `cleanup.md` says when it is removed.
 
 ## The values file
 

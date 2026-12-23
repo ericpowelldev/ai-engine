@@ -21,7 +21,7 @@ RULES = wiring_file(MODULE_FOLDER, "settings", BRAND, "allow_rules")
 def context_of(*module_folders: str, engine_root: str = "/my engine", data_folder: str = "/my data") -> SimpleNamespace:
     """Build what the rules read of a context, with the given module folders."""
     return SimpleNamespace(
-        places=SimpleNamespace(engine_root=engine_root, profile_folder="/my profile", project_profile_folder=None, state_folder="/my state", module_data_folder=data_folder),
+        places=SimpleNamespace(engine_root=engine_root, profile_folder="/my profile", project_profile_folder=None, sessions_folder="/my sessions", module_data_folder=data_folder),
         writer=SimpleNamespace(wired_folder="/my wired"),
         modules=[SimpleNamespace(key=folder, folder=folder) for folder in module_folders],
         brand=BRAND,
@@ -53,7 +53,7 @@ class ScriptAllowRuleTest(unittest.TestCase):
 class PlaceAllowRulesTest(unittest.TestCase):
     def test_the_places_of_the_engine_are_readable_and_only_the_data_folder_of_the_modules_is_writable(self) -> None:
         rules = RULES.place_allow_rules(context_of("/a module"))
-        readable = ("my engine", "my wired", "my profile", "my state", "my data", "a module")
+        readable = ("my engine", "my wired", "my profile", "my sessions", "my data", "a module")
         self.assertEqual(rules, [*(f"Read(//{place}/**)" for place in readable), "Edit(//my data/**)"])
 
     def test_a_place_under_another_place_or_named_twice_gets_no_rule_of_its_own(self) -> None:

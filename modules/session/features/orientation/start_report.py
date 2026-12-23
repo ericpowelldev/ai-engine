@@ -17,7 +17,8 @@ from baseline.features.entry.script_session import ScriptSessionError, script_mo
 from baseline.features.wired_folder.log import WiringLog, read_log
 from baseline.features.wired_folder.places import Places, PlacesError, read_places
 from lib.forms.orientation_report_part import is_script_part, script_part_words
-from lib.sessions.values import SESSION_ID_VARIABLE, is_valid_session_id
+from lib.sessions.folders import is_valid_session_id
+from lib.sessions.values import SESSION_ID_VARIABLE
 
 from .parts_file import PARTS_FILE_NAME, PartsFileError, read_parts
 from .report_text import PART_NAME_ISSUES, issues_part_text, render_report

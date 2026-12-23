@@ -17,7 +17,7 @@ from baseline.file_names import PLACES_PATH
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
-from lib.names.names import path_key, path_words
+from lib.names.names import path_key
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -26,7 +26,6 @@ MODULE_FOLDER = Path(__file__).resolve().parents[4]
 SCRIPTS_FOLDER = MODULE_FOLDER / "features" / "flows" / "scripts"
 SESSION_ID = "session-1"
 MODULE_KEY = path_key(MODULE_FOLDER)
-WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 
 # VARIABLES ---------------------------------------------------------------- #
 
@@ -37,7 +36,7 @@ CURRENT_FLOW = import_module_file(SCRIPTS_FOLDER / "current_flow.py")
 
 
 class FlowScriptCase(unittest.TestCase):
-    """A test case with a temporary wired folder, its state folder, and the environment of a session in it."""
+    """A test case with a temporary wired folder, its sessions folder, and the environment of a session in it."""
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
@@ -46,7 +45,8 @@ class FlowScriptCase(unittest.TestCase):
         self.wired = root / "wired"
         places = places_of(root / "profile", root / "engine", {MODULE_KEY: MODULE_FOLDER})
         write_json(self.wired / PLACES_PATH, places.to_dict())
-        self.state = Path(places.state_folder)
+        self.wired_module = places.wired_module_folder(MODULE_KEY)
+        self.sessions = Path(places.sessions_folder)
         self.environ = {MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER), WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION_ID}
 
     def run_script(self, script, argv: Sequence[str], environ: Optional[Dict[str, str]] = None) -> Tuple[int, str, str]:

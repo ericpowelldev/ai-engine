@@ -1,4 +1,4 @@
-"""The places file of a wired folder: where the profile, its `.local/` folders, the project's profile, the engine, and each loaded module are, and the name that each loaded module has in the wired folder."""
+"""The places file of a wired folder: where the profile, its `.local/` folders, the project's profile, the engine, and each loaded module are, the name that each loaded module has in the wired folder, and the folder of each one's own data."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -8,10 +8,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Mapping, Optional
 
-from baseline.file_names import COPIES_FOLDER_NAME, LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME, MODULES_FOLDER_NAME, PLACES_PATH, STATE_FOLDER_NAME, WIRED_ENGINE_FOLDER_NAME
+from baseline.file_names import BASELINE_FOLDER_NAME, COPIES_FOLDER_NAME, LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME, MODULES_FOLDER_NAME, PLACES_PATH, SESSIONS_FOLDER_NAME, WIRED_ENGINE_FOLDER_NAME
 from baseline.features.wired_folder.writer import ConnectorWriter
 from lib.files.files import read_json_object_or_problem, render_json_object
-from lib.names.names import is_valid_path_name, module_names
+from lib.names.names import is_valid_path_name, module_names, path_key
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -22,15 +22,25 @@ class PlacesError(ValueError):
 
 @dataclass(frozen=True)
 class Places:
-    """The folders a script started in a session needs, as absolute paths. The project profile's folder is None when none is laid over."""
+    """The folders a script started in a session needs, as absolute paths. The project profile's folder is None when none is laid over. The module data folder holds the data of all modules, and the module data folders give each loaded module's own."""
 
     profile_folder: str
-    state_folder: str
+    sessions_folder: str
     module_data_folder: str
     project_profile_folder: Optional[str]
     engine_root: str
     module_folders: Dict[str, str] = field(default_factory=dict)
     module_names: Dict[str, str] = field(default_factory=dict)
+    module_data_folders: Dict[str, str] = field(default_factory=dict)
+
+    def data_folder(self, module_key: str) -> Path:
+        """Give the folder of a module's own data: a loaded module's, or that of a module of the engine's that the places do not list, raising PlacesError for any other."""
+        if module_key in self.module_data_folders:
+            return Path(self.module_data_folders[module_key])
+        engine_folders = _engine_module_folders(self.engine_root)
+        if module_key not in engine_folders:
+            raise PlacesError(f"the places list no module with the key {module_key!r}")
+        return Path(self.module_data_folder) / module_names(engine_folders, engine_folders)[module_key]
 
     def wired_module_folder(self, module_key: str) -> str:
         """Give the folder of a loaded module's files, as a path from the wired folder."""
@@ -54,20 +64,38 @@ class Places:
         """Return the places as plain data."""
         return {
             "profile_folder": self.profile_folder,
-            "state_folder": self.state_folder,
+            "sessions_folder": self.sessions_folder,
             "module_data_folder": self.module_data_folder,
             "project_profile_folder": self.project_profile_folder,
             "engine_root": self.engine_root,
             "module_folders": dict(self.module_folders),
             "module_names": dict(self.module_names),
+            "module_data_folders": dict(self.module_data_folders),
         }
 
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-TEXT_FIELDS = ("profile_folder", "state_folder", "module_data_folder", "engine_root")
+TEXT_FIELDS = ("profile_folder", "sessions_folder", "module_data_folder", "engine_root")
 
 # HELPERS ---------------------------------------------------------------- #
+
+
+def _engine_module_folders(engine_root) -> Dict[str, Path]:
+    """Give each module folder of the engine by its module key: its `baseline/` and each folder directly in its `modules/`."""
+    modules = Path(engine_root) / MODULES_FOLDER_NAME
+    children = sorted(item for item in modules.iterdir() if item.is_dir()) if modules.is_dir() else []
+    return {path_key(folder): folder for folder in (Path(engine_root) / BASELINE_FOLDER_NAME, *children)}
+
+
+def _module_data_names(
+    module_folders: Mapping[str, Path],
+    engine_folders: Mapping[str, Path],
+    launched_folders: Mapping[str, Path],
+) -> Dict[str, str]:
+    """Give each loaded module the name of its data folder, judged among the engine's modules and the launched profile's, so that it is the same in every project. Any other module gets its whole key, so that no two projects share its data."""
+    names = module_names({**engine_folders, **launched_folders}, engine_folders)
+    return {key: names.get(key, key) for key in module_folders}
 
 
 def _are_module_names(names: object, module_folders: Mapping[str, str]) -> bool:
@@ -85,17 +113,21 @@ def places_of(
     engine_root: Path,
     module_folders: Dict[str, Path],
     project_profile_folder: Optional[Path] = None,
+    launched_folders: Optional[Mapping[str, Path]] = None,
 ) -> Places:
-    """Give the places of a run: the `.local/` folders come from the profile's folder, each module's folder is kept by its module key, and its name in the wired folder comes from its folder."""
+    """Give the places of a run: the `.local/` folders come from the profile's folder, each loaded module's folder is kept by its module key, and its names come from its folder. The names of the data folders are judged with `launched_folders`, the modules named that are not the project's own, loaded or not; None means the loaded modules."""
     local = Path(profile_folder) / LOCAL_FOLDER_NAME
+    engine_folders = _engine_module_folders(engine_root)
+    data_names = _module_data_names(module_folders, engine_folders, module_folders if launched_folders is None else launched_folders)
     return Places(
         profile_folder=str(profile_folder),
-        state_folder=str(local / STATE_FOLDER_NAME),
+        sessions_folder=str(local / SESSIONS_FOLDER_NAME),
         module_data_folder=str(local / MODULE_DATA_FOLDER_NAME),
         project_profile_folder=str(project_profile_folder) if project_profile_folder is not None else None,
         engine_root=str(engine_root),
         module_folders={name: str(folder) for name, folder in module_folders.items()},
-        module_names=module_names(module_folders),
+        module_names=module_names(module_folders, engine_folders),
+        module_data_folders={key: str(local / MODULE_DATA_FOLDER_NAME / name) for key, name in data_names.items()},
     )
 
 
@@ -122,14 +154,18 @@ def read_places(wired_folder: Path) -> Places:
     names = data.get("module_names")
     if not _are_module_names(names, modules):
         raise PlacesError(f"{path} has no name of its own for each module in 'module_names'")
+    data_folders = data.get("module_data_folders")
+    if not isinstance(data_folders, dict) or set(data_folders) != set(modules) or not all(isinstance(value, str) for value in data_folders.values()):
+        raise PlacesError(f"{path} has no folder for each module in 'module_data_folders'")
     return Places(
         profile_folder=data["profile_folder"],
-        state_folder=data["state_folder"],
+        sessions_folder=data["sessions_folder"],
         module_data_folder=data["module_data_folder"],
         project_profile_folder=project,
         engine_root=data["engine_root"],
         module_folders=dict(modules),
         module_names=dict(names),
+        module_data_folders=dict(data_folders),
     )
 
 

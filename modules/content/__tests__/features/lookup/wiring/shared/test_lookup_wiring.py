@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from baseline.__tests__.engine_test_helpers import wiring_file
+from baseline.features.wired_folder.places import read_places
 from baseline.features.wiring.session_context import ModuleFacts
 from baseline.features.content.entry import Entry
 from baseline.features.content.collect import Skill
@@ -46,7 +47,7 @@ def skill(name: str, module: str, body: str, content_type: str = "skills", filet
 class LookupWiringTest(helpers.WiredGardenCase):
     def test_the_wiring_has_no_issue_and_places_the_definitions_file_by_the_module_key(self) -> None:
         self.assertEqual(self.result.issues.as_dicts(), [])
-        self.assertTrue((self.result.wired_folder / f"{helpers.WIRED_MODULE}/{lookup.DEFINITIONS_FILE_NAME}").is_file())
+        self.assertTrue((self.result.wired_folder / read_places(self.result.wired_folder).wired_module_file(helpers.MODULE_KEY, lookup.DEFINITIONS_FILE_NAME)).is_file())
 
 
 class AllDefinitionsTest(unittest.TestCase):

@@ -10,12 +10,13 @@ It gives the resolved profile:
 
 - the launched profile's `profile.json` as read, the chain with the engine's own profile first, and the project's profile laid over it, when there is one.
 - the load order, and the modules that load, in order, each with its settings, its features, and the file that each value comes from.
+- the entry of every module that the profiles name, loaded or not, with the file that names it first.
 - each module that does not load, with the file that decides it and the reason.
 - the envs, the file each value comes from, the names of the secret ones, and the env files that were read.
 
 The name and description of each profile it gives are filled. `read_named_profile` of the same file gives a launched profile under the name that resolving it gives. `baseline/features/profiles/named_envs.py` lists the envs that a resolved profile names, and those that are not set.
 
-A module's key is `path_key` of its folder (`lib/names/names.py`). It names the module everywhere in a wiring: its data folder, the wiring's log, the places file, and the import package of its code. Its folder in the wired folder has the module's name there (the engine's `docs/wiring.md`). The label is the `name` of its `module.json`, and keys nothing. A short name of a `profile.json` is turned into a folder when the profile is read, so nothing after that knows it.
+A module's key is `path_key` of its folder (`lib/names/names.py`). It names the module everywhere in a wiring: the wiring's log, the places file, and the import package of its code. Its folder in the wired folder and its data folder have the module's name (the engine's `docs/modules.md`). The label is the `name` of its `module.json`, and keys nothing. A short name of a `profile.json` is turned into a folder when the profile is read, so nothing after that knows it.
 
 ## The parts
 

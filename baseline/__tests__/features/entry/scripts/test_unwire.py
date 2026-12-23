@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import List
 
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, BRAND_WITHOUT_FACTS, TemporaryEngineTestCase
-from baseline.file_names import KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, PROJECTS_FOLDER_NAME, WIRED_FOLDER_NAME
+from baseline.file_names import KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, PROJECTS_FOLDER_NAME, AI_FOLDER_NAME
 from baseline.features.launching.machine import bin_folder_of
 from baseline.features.profiles.known import list_known_profiles
 from baseline.features.entry.scripts import unwire, wire
@@ -53,7 +53,7 @@ class UnwireScriptTest(TemporaryEngineTestCase):
     def wired_folders(self, profile: Path) -> List[Path]:
         """List every path left under the profile's own wired folders and its projects' folders."""
         local = profile / LOCAL_FOLDER_NAME
-        return sorted(path for root in (WIRED_FOLDER_NAME, PROJECTS_FOLDER_NAME) for path in (local / root).rglob("*"))
+        return sorted(path for root in (AI_FOLDER_NAME, PROJECTS_FOLDER_NAME) for path in (local / root).rglob("*"))
 
     def known_paths(self) -> List[str]:
         """List the paths of the known profiles."""

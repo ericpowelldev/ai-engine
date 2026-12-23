@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import List
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, wire_temporary_profile, wiring_file
+from baseline.features.wired_folder.places import read_places
 from baseline.features.wiring.wire_profile import WireProfileResult
-from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME
 from baseline.features.modules.declaration import FEATURES_FOLDER_NAME
 from baseline.features.modules.module_code import import_module_file
-from lib.names.names import path_key, path_words
+from lib.names.names import path_key
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -40,7 +40,6 @@ TIMEOUT_SECONDS = 30
 
 USAGE_HOOKS = wiring_file(MODULE_FOLDER, FEATURE, BRAND, "usage_hooks")
 USAGE_SETTINGS = import_module_file(MODULE_FOLDER / FEATURES_FOLDER_NAME / FEATURE / "usage_settings.py")
-USAGE_HOOKS_SETTINGS_PATH = f"engine/modules/{path_words(MODULE_FOLDER)}/{USAGE_SETTINGS.SETTINGS_FILE_NAME}"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -67,9 +66,13 @@ class UsageWiringTest(unittest.TestCase):
         self.home, self.engine, self.profile = wiring.home, wiring.engine, wiring.profile
         return wiring.result
 
-    def ledger_folder(self) -> Path:
-        """Give the ledger's folder in the temporary profile's module data."""
-        return self.profile / LOCAL_FOLDER_NAME / MODULE_DATA_FOLDER_NAME / MODULE_KEY
+    def usage_settings_file(self, result: WireProfileResult) -> Path:
+        """Give the place of the usage settings file in the wired folder."""
+        return result.wired_folder / read_places(result.wired_folder).wired_module_file(MODULE_KEY, USAGE_SETTINGS.SETTINGS_FILE_NAME)
+
+    def ledger_folder(self, result: WireProfileResult) -> Path:
+        """Give the ledger's folder: the module's data folder of the temporary profile."""
+        return read_places(result.wired_folder).data_folder(MODULE_KEY)
 
     def run_command(self, result: WireProfileResult, command: str, stdin: str) -> subprocess.CompletedProcess:
         """Run a command of the wired folder through the entry script of the temporary engine root, in a session with no session variable."""
@@ -82,9 +85,9 @@ class UsageWiringTest(unittest.TestCase):
         command = run_line(str(self.engine), wired, MODULE_FOLDER, USAGE_HOOKS.COLLECT_SCRIPT, [str(USAGE_HOOKS.LOCK_WAIT_SECONDS)])
         return self.run_command(result, command, json.dumps(event))
 
-    def ledger_lines(self) -> List[dict]:
+    def ledger_lines(self, result: WireProfileResult) -> List[dict]:
         """Give every line of the ledger in the temporary profile."""
-        return [json.loads(line) for path in sorted(self.ledger_folder().glob("*.jsonl")) for line in path.read_text(encoding="utf-8").splitlines()]
+        return [json.loads(line) for path in sorted(self.ledger_folder(result).glob("*/*.jsonl")) for line in path.read_text(encoding="utf-8").splitlines()]
 
     # The Wiring //
 
@@ -99,15 +102,15 @@ class UsageWiringTest(unittest.TestCase):
         (session_end,) = hook_groups(settings, USAGE_HOOKS.SESSION_END_EVENT)
         self.assertNotIn("async", session_end)
         self.assertLess(USAGE_HOOKS.SESSION_END_LOCK_WAIT_SECONDS, session_end["timeout"])
-        usage = json.loads((result.wired_folder / USAGE_HOOKS_SETTINGS_PATH).read_text(encoding="utf-8"))
-        self.assertEqual(Path(usage["ledger_folder"]), self.ledger_folder())
+        usage = json.loads(self.usage_settings_file(result).read_text(encoding="utf-8"))
+        self.assertEqual(Path(usage["ledger_folder"]), self.ledger_folder(result))
         self.assertEqual((usage["profile"], usage["project"]), (PROFILE_NAME, ""))
         self.assertTrue(Path(usage["transcript_reader"]).is_file())
 
     def test_without_a_transcript_reader_no_hook_and_no_settings_are_written(self) -> None:
         result = self.wire(with_agent_module=False)
         self.assertCountEqual([issue["source"] for issue in result.issues.as_dicts()], [module_source(MODULE_FOLDER)])
-        self.assertFalse((result.wired_folder / USAGE_HOOKS_SETTINGS_PATH).exists())
+        self.assertFalse(self.usage_settings_file(result).exists())
 
     # The Hooks And Reports Through The Entry Script //
 
@@ -127,12 +130,12 @@ class UsageWiringTest(unittest.TestCase):
         stop = {"hook_event_name": "Stop", "session_id": SESSION_ID, "transcript_path": str(SESSION_TRANSCRIPT)}
         ran = self.collect(result, stop)
         self.assertEqual((ran.returncode, ran.stdout, ran.stderr), (0, "", ""))
-        prompts = self.ledger_lines()
+        prompts = self.ledger_lines(result)
         self.assertTrue(prompts)
         self.assertEqual({(line["kind"], line["profile"]) for line in prompts}, {("prompt", PROFILE_NAME)})
         subagent_stop = dict(stop, hook_event_name="SubagentStop", agent_id="a1", agent_transcript_path=str(SUBAGENT_TRANSCRIPT))
         self.assertEqual(self.collect(result, subagent_stop).returncode, 0)
-        (worker,) = [line for line in self.ledger_lines() if line["kind"] == "worker"]
+        (worker,) = [line for line in self.ledger_lines(result) if line["kind"] == "worker"]
         self.assertEqual((worker["worker"], worker["worker_type"], worker["prompt"]), ("a1", SUBAGENT_META["agentType"], 1))
         self.assertEqual(self.collect(result, {"hook_event_name": "Stop"}).returncode, 0)
         report = self.run_command(result, run_line(str(self.engine), result.wired_folder, MODULE_FOLDER, "usage-report"), "")

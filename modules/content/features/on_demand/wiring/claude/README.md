@@ -9,10 +9,10 @@ In the hand phase, `loading_hooks.py` hands one value under the handoff `claude_
 | Event | Matcher | Script | Turned on by |
 |---|---|---|---|
 | `UserPromptSubmit` | none | `prompt-line`, with the file of the line | `on_demand.prompt_line` |
-| `SessionStart` | none | `session-start`, with the state folder and `loaded_log_keep_days` | `on_demand.loaded_log` |
-| `PostToolUse` | `Skill` | `loaded-log`, with the state folder | `on_demand.loaded_log` |
-| `UserPromptExpansion` | none | `loaded-log`, with the state folder | `on_demand.loaded_log` |
-| `PreToolUse` | `Write\|Edit\|MultiEdit\|NotebookEdit` | `guard`, with the state folder and the guard file | `on_demand.guard` |
+| `SessionStart` | none | `session-start`, with the sessions folder and `loaded_log_keep_days` | `on_demand.loaded_log` |
+| `PostToolUse` | `Skill` | `loaded-log`, with the sessions folder | `on_demand.loaded_log` |
+| `UserPromptExpansion` | none | `loaded-log`, with the sessions folder | `on_demand.loaded_log` |
+| `PreToolUse` | `Write\|Edit\|MultiEdit\|NotebookEdit` | `guard`, with the sessions folder and the guard file | `on_demand.guard` |
 
 What `prompt-line` prints at `UserPromptSubmit` is added to the prompt as context.
 

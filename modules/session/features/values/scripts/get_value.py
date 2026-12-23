@@ -52,12 +52,12 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     try:
         if arguments.name is not None:
             require_value_name(arguments.name)
-        state_folder, session_id = session_target(arguments.session, environ)
+        sessions_folder, session_id = session_target(arguments.session, environ)
     except TargetError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
     try:
-        values = read_values(state_folder, session_id)
+        values = read_values(sessions_folder, session_id)
     except DamagedValuesError as error:
         say(SCRIPT_NAME, str(error))
         return FAILURE_EXIT_CODE

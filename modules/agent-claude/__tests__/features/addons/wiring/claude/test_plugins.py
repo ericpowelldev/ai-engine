@@ -14,6 +14,7 @@ from typing import List, Optional, Tuple
 from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import wiring_file, write_program
+from baseline.features.wired_folder.places import places_of
 from baseline.features.wiring.session_context import Handoffs
 from baseline.features.wiring.wiring_load import PHASE_LAST, load_wiring
 from baseline.file_names import WIRING_LOG_PATH
@@ -23,7 +24,6 @@ from baseline.features.wired_folder.log import read_log
 from baseline.features.wired_folder.unwire import unwire_wired_folders
 from baseline.features.wired_folder.writer import ACTION_CREATE, ACTION_REMOVE, Change, Writer
 
-from lib.names.names import path_words
 
 from .....wiring_test_kit import BRAND, DECLARATION, MODULE_FOLDER, MODULE_KEY, PROFILE_NAME, connector_context
 
@@ -32,7 +32,6 @@ from .....wiring_test_kit import BRAND, DECLARATION, MODULE_FOLDER, MODULE_KEY, 
 DAY = datetime.date(2030, 6, 15)
 NEXT_DAY = DAY + datetime.timedelta(days=1)
 OPTIONS = {"addons": {"plugin_install_seconds": 30}}
-WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 DEFAULT_OPTIONS = DECLARATION["options"]
 
 # A fake of the agent's program: it logs its configuration folder and its arguments, sleeps when its arguments hold the slow text, and fails when they hold the failing text.
@@ -78,6 +77,7 @@ class PluginsTest(unittest.TestCase):
         self.root = Path(os.path.abspath(temp.name))
         self.profile = self.root / PROFILE_NAME
         self.wired = wired_folder_of(self.profile, BRAND)
+        self.failures_file = places_of(self.profile, self.root / "engine", {MODULE_KEY: MODULE_FOLDER}).wired_module_file(MODULE_KEY, self.plugins.FAILURES_FILE)
         self.home = self.root / "home"
         self.bin = self.root / "bin"
         self.wired.mkdir(parents=True)
@@ -128,7 +128,7 @@ class PluginsTest(unittest.TestCase):
 
     def recorded_failures(self) -> dict:
         """Give the failed attempts on file in the wired folder as plugin to date, or none when there is no file."""
-        path = self.wired / f"{WIRED_MODULE}/{self.plugins.FAILURES_FILE}"
+        path = self.wired / self.failures_file
         return json.loads(path.read_text())[self.plugins.FAILURES_KEY] if path.exists() else {}
 
     def mark_installed(self, plugins: list) -> None:
@@ -246,7 +246,7 @@ class PluginsTest(unittest.TestCase):
     def test_a_failed_install_is_recorded_in_the_wired_folder_and_listed_in_the_wiring_log(self) -> None:
         self.set_environment(FAKE_PROGRAM_FAIL="install a@m")
         _issues, changes = self.wire(written_settings({"a@m": True}))
-        path = f"{WIRED_MODULE}/{self.plugins.FAILURES_FILE}"
+        path = self.failures_file
         self.assertEqual(self.recorded_failures(), {"a@m": DAY.isoformat()})
         self.assertIn(Change(ACTION_CREATE, path), changes)
         self.assertIn(path, read_log(self.wired / WIRING_LOG_PATH).file_paths())
@@ -254,7 +254,7 @@ class PluginsTest(unittest.TestCase):
     def test_unwiring_removes_the_record_of_failed_installs(self) -> None:
         self.set_environment(FAKE_PROGRAM_FAIL="install a@m")
         self.wire(written_settings({"a@m": True}))
-        record = self.wired / f"{WIRED_MODULE}/{self.plugins.FAILURES_FILE}"
+        record = self.wired / self.failures_file
         self.assertTrue(record.exists())
         issues = Issues()
         unwire_wired_folders(self.profile, BRAND, issues)
@@ -268,7 +268,7 @@ class PluginsTest(unittest.TestCase):
         self.set_day(NEXT_DAY)
         _issues, changes = self.wire(written_settings({"a@m": True}), dry_run=True)
         self.assertEqual(self.recorded_calls(), [])
-        self.assertEqual([change for change in changes if change.path == f"{WIRED_MODULE}/{self.plugins.FAILURES_FILE}"], [])
+        self.assertEqual([change for change in changes if change.path == self.failures_file], [])
         self.assertEqual(self.recorded_failures(), {"a@m": DAY.isoformat()})
 
     def test_a_record_is_dropped_when_the_plugin_installs_is_installed_or_is_no_longer_enabled(self) -> None:
@@ -281,8 +281,8 @@ class PluginsTest(unittest.TestCase):
         issues, changes = self.wire(written_settings({"a@m": True, "b@m": True}))
         self.assertEqual(len(issues), 0)
         self.assertEqual(self.recorded_failures(), {})
-        self.assertFalse((self.wired / f"{WIRED_MODULE}/{self.plugins.FAILURES_FILE}").exists())
-        self.assertIn(Change(ACTION_REMOVE, f"{WIRED_MODULE}/{self.plugins.FAILURES_FILE}"), changes)
+        self.assertFalse((self.wired / self.failures_file).exists())
+        self.assertIn(Change(ACTION_REMOVE, self.failures_file), changes)
 
 
 if __name__ == "__main__":

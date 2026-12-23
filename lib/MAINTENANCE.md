@@ -17,7 +17,7 @@ The forms of `forms/` are the shapes that modules share, such as the values they
 Modules rely on these other shapes of the library too, each described in the docstring of its code:
 
 - The neutral model of a session's transcript in `transcripts/`, and the functions that a transcript reader's file has.
-- A session's identifier variable, its folder in the state folder, and its values file, in `sessions/`.
+- A session's identifier variable, the form of its folder's name, and its values file, in `sessions/`.
 - The shell line that starts a module's script, in `runs/`.
 - The settings file that a wiring writes for its script, in `options/`.
 

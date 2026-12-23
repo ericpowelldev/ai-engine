@@ -21,6 +21,7 @@ from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, profile_parts, session_env_file_variable, stock_brand, wiring_file, write_json, write_program, write_text
 from baseline.features.content.item_feature import is_item_on
 from baseline.file_names import (
+    AI_FOLDER_NAME,
     BASELINE_FOLDER_NAME,
     ENGINE_BIN_FOLDER_NAME,
     ENGINE_VERSION_FILE_NAME,
@@ -32,7 +33,6 @@ from baseline.file_names import (
     PROJECT_PROFILE_FOLDER_NAME,
     PROJECTS_FOLDER_NAME,
     TEMPLATES_FOLDER_NAME,
-    WIRED_FOLDER_NAME,
     WIRING_LOG_PATH,
 )
 from baseline.features.issues.issues import Issues
@@ -589,7 +589,7 @@ class StockSessionTest(unittest.TestCase):
         self.assertEqual(0, self.unwired.returncode, self.unwired.stdout + self.unwired.stderr)
         self.assertEqual(STARTUP_TEXT_BEFORE, self.startup_file.read_text(encoding="utf-8"))
         self.assertFalse(self.bin_folder.exists())
-        self.assertEqual([], files_under(self.profile / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME))
+        self.assertEqual([], files_under(self.profile / LOCAL_FOLDER_NAME / AI_FOLDER_NAME))
         self.assertEqual([], files_under(self.profile / LOCAL_FOLDER_NAME / PROJECTS_FOLDER_NAME))
 
 

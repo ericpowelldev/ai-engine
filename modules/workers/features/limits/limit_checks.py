@@ -11,7 +11,7 @@ from lib.options.headroom import with_headroom
 
 from .limit_rules import GUARD_TEXT, Verdict, tier_of_worker, token_verdict, turn_verdict
 from .limit_settings import HEADROOM_PERCENT_OPTION, SOFT_TOKEN_LIMIT, TIER_LIMITS_OPTION, TURN_LIMIT, read_limit_settings
-from .worker_reading import WorkerCall, marker_path, read_noted_step, worker_calls, write_noted_step
+from .worker_reading import WorkerCall, find_marker, make_marker, read_noted_step, worker_calls, write_noted_step
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -45,12 +45,12 @@ def check_guard(call: WorkerCall) -> Optional[Verdict]:
 
 def soft_token_note(settings: Mapping, call: WorkerCall, calls: List[Any], limits: Mapping[str, int]) -> Optional[Verdict]:
     """Note the newest step of the soft token limit that the worker's latest context has passed, once per step, keeping the step noted."""
-    marker = marker_path(settings, call) if calls else None
-    if marker is None:
+    if not calls:
         return None
-    noted = read_noted_step(marker)
+    noted = read_noted_step(find_marker(settings, call))
     verdict, step = token_verdict(calls[-1].context, limits, noted)
-    if step > noted:
+    marker = make_marker(settings, call) if step > noted else None
+    if marker is not None:
         write_noted_step(marker, step)
     return verdict
 

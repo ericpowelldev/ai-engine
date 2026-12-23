@@ -23,6 +23,7 @@ from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
 from lib.forms.settings_document import DOCUMENT_PATH
 from lib.sessions.flow import FLOW_VALUE_NAME, FLOWS_CONTENT_TYPE
+from lib.sessions.folders import make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME, set_value
 
 # HELPERS ---------------------------------------------------------------- #
@@ -146,7 +147,7 @@ class LoadOrderScriptTest(unittest.TestCase):
         wired = os.path.join(self.root, "wired")
         places = places_of(Path(profile), Path(self.engine), {})
         write_json(os.path.join(wired, PLACES_PATH), places.to_dict())
-        set_value(Path(places.state_folder), "session-1", FLOW_VALUE_NAME, "plant-sale")
+        set_value(Path(places.sessions_folder), "session-1", FLOW_VALUE_NAME, "plant-sale")
         session = {PROFILE_FOLDER_VARIABLE: profile, WIRED_FOLDER_VARIABLE: wired, SESSION_ID_VARIABLE: "session-1"}
         own = self.sections(self.printed([], session=session))[FLOW_TITLE]
         self.assertEqual(1, len(own))
@@ -155,7 +156,7 @@ class LoadOrderScriptTest(unittest.TestCase):
         self.assertEqual(1, len(given))
         self.assertTrue(given[0].startswith("swap-day "))
         self.assertIn(swap, given[0])
-        write_json(os.path.join(places.state_folder, "session-1", VALUES_FILE_NAME), ["damaged"])
+        write_json(make_session_folder(Path(places.sessions_folder), "session-1") / VALUES_FILE_NAME, ["damaged"])
         errors = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
             self.assertEqual(main([], {"HOME": self.home, **session}, self.engine), 0)

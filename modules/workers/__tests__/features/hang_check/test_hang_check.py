@@ -11,7 +11,7 @@ from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import FakeClock, write_test_places
 from baseline.features.modules.module_code import import_module_file
-from lib.options.settings_file import render_settings
+from lib.options.settings_file import SESSIONS_FOLDER_KEY, render_settings
 
 MODULE_FOLDER = Path(__file__).resolve().parents[3]
 HANG_FOLDER = MODULE_FOLDER / "features" / "hang_check"
@@ -25,7 +25,6 @@ SessionEvent = hang_check.SessionEvent
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "hang_check"
 READER_FILE = FIXTURES / "reader.py"
 MODULE_KEY = "hang-entry"
-WIRED_MODULE = f"engine/modules/{MODULE_KEY}"
 # The time each watcher of a test starts at, after the latest entry of every fixture transcript.
 START = 1100.0
 SESSION = "sess1"
@@ -41,19 +40,20 @@ class HangCheckTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(os.path.realpath(temporary.name))
-        self.state, self.wired = root / "state", root / "wired"
+        self.sessions, self.wired = root / "sessions", root / "wired"
         self.transcript = root / "transcripts" / f"{SESSION}.jsonl"
         self.transcript.parent.mkdir(parents=True)
         shutil.copy(FIXTURES / "session.jsonl", self.transcript)
-        write_test_places(self.wired, [MODULE_KEY])
+        places = write_test_places(self.wired, [MODULE_KEY])
+        self.settings_file = self.wired / places.wired_module_file(MODULE_KEY, hang_settings.SETTINGS_FILE_NAME)
         self.write_settings()
         self.clock = FakeClock(START)
-        self.files = hang_check.check_files(str(self.state), SESSION)
+        self.files = hang_check.check_files(str(self.sessions), SESSION)
 
     def write_settings(self, give_up: float = GIVE_UP, repeat: float = REPEAT) -> None:
         """Write the settings file that the wiring would write, pointing to the fixture reader."""
-        values = {"give_up_seconds": give_up, "hang_seconds": HANG, "repeat_seconds": repeat, "state_folder": str(self.state), "transcript_reader": str(READER_FILE)}
-        path = self.wired / f"{WIRED_MODULE}/{hang_settings.SETTINGS_FILE_NAME}"
+        values = {"give_up_seconds": give_up, "hang_seconds": HANG, "repeat_seconds": repeat, SESSIONS_FOLDER_KEY: str(self.sessions), "transcript_reader": str(READER_FILE)}
+        path = self.settings_file
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_settings(values), encoding="utf-8")
 
@@ -78,6 +78,15 @@ class HangCheckTest(unittest.TestCase):
     def open_workers(self) -> dict:
         """Give the open workers, which needs no reader."""
         return hang_check.SessionWatch(None, self.transcript, self.files).open_workers()
+
+    # The Session's Folder //
+
+    def test_an_event_with_no_transcript_makes_no_folder_and_a_folder_that_cannot_be_had_ends_quietly(self) -> None:
+        shutil.rmtree(self.sessions)
+        self.assertIsNone(self.watch(SessionEvent(session_id=SESSION, transcript="", worker_started="a1")))
+        self.assertFalse(self.sessions.exists())
+        self.sessions.write_text("", encoding="utf-8")
+        self.assertIsNone(self.watch(self.event(worker_started="a1")))
 
     # Workers //
 
@@ -169,7 +178,7 @@ class HangCheckTest(unittest.TestCase):
         self.assertEqual(json.loads(self.files.tasks.read_text(encoding="utf-8"))["running"], {})
 
     def test_a_missing_settings_file_an_unsafe_session_and_no_transcript_wake_nobody_at_once(self) -> None:
-        (self.wired / f"{WIRED_MODULE}/{hang_settings.SETTINGS_FILE_NAME}").unlink()
+        self.settings_file.unlink()
         self.assertIsNone(self.watch(self.event(worker_started="a1")))
         self.write_settings()
         self.assertIsNone(self.watch(SessionEvent(session_id="../escape", transcript=str(self.transcript), worker_started="a1")))

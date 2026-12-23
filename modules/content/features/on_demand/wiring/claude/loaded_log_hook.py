@@ -2,7 +2,7 @@
 
 It reads the hook's JSON on standard input. A worker's call, an input without a name, and an invalid session record nothing. It prints nothing and always exits 0.
 
-Usage: engine.py run --wired <wired folder> <module path> loaded-log <state folder>
+Usage: engine.py run --wired <wired folder> <module path> loaded-log <sessions folder>
 """
 
 # IMPORTS ---------------------------------------------------------------- #

@@ -42,7 +42,7 @@ Every connector receives one context:
 | `modules` | Each loaded module in load order: its key, folder, label, features with whether each is on, and the scripts that its `module.json` names |
 | `brand`, `platform` | The wired brand, and the machine's platform |
 | `envs` | The envs without the secret ones, in `values`, with `is_secret(name)` |
-| `places` | The places of the wiring (`places.json`, below). `wired_module_folder(<module key>)` and `wired_documents_folder(<module key>)` give a loaded module's folders in the wired folder, and `wired_module_file(<module key>, <file name>)` a file in the first, as paths from the wired folder |
+| `places` | The places of the wiring (`places.json`, below). `wired_module_folder(<module key>)` and `wired_documents_folder(<module key>)` give a loaded module's folders in the wired folder, and `wired_module_file(<module key>, <file name>)` a file in the first, as paths from the wired folder. `data_folder(<module key>)` gives the folder of a module's own data (`modules.md`) |
 | `content` | The routed content before the content steps, read-only: the entries of each content-type in load order, each with its `name`, its `module` (a module key), its `fields`, and the lists of its routing |
 | `handoffs`, `amender`, `writer`, `issues` | Handing, amending, writing, and reporting (below) |
 | `texts` | The texts of the session, in the write phase only, else None |
@@ -147,7 +147,7 @@ A wired folder is everything that a wiring writes for one profile and one brand.
     └── modules/<module name>/<file>
 ```
 
-A module's name there is the word part of its module key: its folder's name in lowercase with hyphens. The whole key is the name when two loaded modules have the same words, or a folder name has none.
+`modules.md`, *A module's name and key*, says how a module is named there.
 
 A connector writes only through `context.writer`:
 
@@ -187,7 +187,7 @@ The baseline's option `outside_changes` has two settings: `compare`, whether the
 | File | What it is |
 |---|---|
 | `engine/wiring-log.json` | The wiring's log: the brand, the profile and any project's profile, each wired file with the module and connector that wrote it, a fingerprint of its text, and any value kept with it, every wiring issue, and the amendments that changed no text |
-| `engine/places.json` | The places file, with absolute paths: `profile_folder`, `state_folder`, `module_data_folder`, `project_profile_folder` or `null`, `engine_root`, `module_folders`, each loaded module's folder by its module key, and `module_names`, each one's name in the wired folder by its key. A module's script finds its session's places through it (`modules.md`, *What a script gets*) |
+| `engine/places.json` | The places file, with absolute paths: `profile_folder`, `sessions_folder`, `module_data_folder`, `project_profile_folder` or `null`, `engine_root`, `module_folders`, each loaded module's folder by its module key, `module_names`, each one's name in the wired folder by its key, and `module_data_folders`, each one's folder of its own data by its key. A module's script finds its session's places through it (`modules.md`, *What a script gets*) |
 | `engine/launch-facts.json` | What launching needs of the brand, as its wiring handed it |
 
 ## Wiring issues

@@ -16,14 +16,14 @@ from typing import Dict, List, Optional
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, wire_temporary_profile, wiring_file
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.module_code import import_module_file
-from baseline.features.wired_folder.places import places_of
+from baseline.features.wired_folder.places import places_of, read_places
 from baseline.features.wired_folder.writer import PART_ALWAYS_ON, Writer
 from baseline.features.wiring.session_context import Amender, Handoffs, ModuleFacts, ProfileFacts, SessionEnvs, SessionFacts, context_for
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.wiring.wiring_load import PHASE_WRITE
 from lib.forms.worker_part import WORKER_PART
 from lib.forms.worker_tiers import WORKER_TIERS
-from lib.names.names import path_key, path_words
+from lib.names.names import path_key
 from lib.runs.runs import event_run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -34,7 +34,6 @@ DEFAULT_OPTIONS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding=
 OPTION_GROUPS = {name: group for group, options in DEFAULT_OPTIONS.items() for name in options}
 # The module key that the engine keys this module by.
 MODULE_KEY = path_key(MODULE_FOLDER)
-WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 BRAND = Path(__file__).resolve().parent.name
 FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "tiers" / "wiring" / BRAND
 FIXTURE_MODULE = FIXTURES / "packing-list"
@@ -300,7 +299,7 @@ class WorkersWiringTest(unittest.TestCase):
         result = self.wire({}, with_agent_module=False)
         sources = [issue["source"] for issue in result.issues.as_dicts()]
         self.assertEqual(set(sources), {module_source(MODULE_FOLDER)})
-        self.assertFalse((result.wired_folder / f"{WIRED_MODULE}/{LIMIT_SETTINGS.SETTINGS_FILE_NAME}").exists())
+        self.assertFalse((result.wired_folder / read_places(result.wired_folder).wired_module_file(MODULE_KEY, LIMIT_SETTINGS.SETTINGS_FILE_NAME)).exists())
 
     # The Hooks Through The Entry Script //
 

@@ -1,4 +1,4 @@
-"""The flow of a session: a value of the session, kept in the session's folder of the state folder that the places file of the session's wired folder names, else the default flow that the wiring kept."""
+"""The flow of a session: a value of the session, kept in the session's folder of the sessions folder that the places file of the session's wired folder names, else the default flow that the wiring kept."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Mapping, Optional, Tuple
 
-from baseline.features.entry.script_session import ScriptSessionError, session_state_folder
+from baseline.features.entry.script_session import ScriptSessionError, script_sessions_folder
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from lib.sessions.flow import FLOW_VALUE_NAME, flow_in_effect, session_flow
 from lib.sessions.values import DamagedValuesError, session_id_of, set_value
@@ -34,12 +34,12 @@ NOTHING_SELECTED_LINE = "Flow: no flow selected"
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _state_folder_of(environ: Mapping[str, str]) -> Optional[Path]:
-    """Give the state folder that the places file of the session's wired folder names, None when no wired folder is set, raising SessionFlowError for a places file that cannot be used."""
+def _sessions_folder_of(environ: Mapping[str, str]) -> Optional[Path]:
+    """Give the sessions folder that the places file of the session's wired folder names, None when no wired folder is set, raising SessionFlowError for a places file that cannot be used."""
     if not environ.get(WIRED_FOLDER_VARIABLE):
         return None
     try:
-        return session_state_folder(environ)
+        return script_sessions_folder(environ)
     except ScriptSessionError as error:
         raise SessionFlowError(str(error)) from error
 
@@ -50,11 +50,11 @@ def _state_folder_of(environ: Mapping[str, str]) -> Optional[Path]:
 def current_flow(environ: Mapping[str, str]) -> str:
     """Give the session's flow, empty when none is kept or no session identifier or wired folder is set. Raises SessionFlowError for a places file that cannot be used, even with no identifier, or a damaged values file."""
     session_id = session_id_of(environ)
-    state_folder = _state_folder_of(environ)
-    if session_id is None or state_folder is None:
+    sessions_folder = _sessions_folder_of(environ)
+    if session_id is None or sessions_folder is None:
         return ""
     try:
-        return session_flow(state_folder, session_id)
+        return session_flow(sessions_folder, session_id)
     except DamagedValuesError as error:
         raise SessionFlowError(str(error)) from error
 
@@ -74,11 +74,11 @@ def keep_flow(environ: Mapping[str, str], flow: str) -> None:
     session_id = session_id_of(environ)
     if session_id is None:
         raise SessionFlowError("no session: run the script in a session, where the session's identifier is set")
-    state_folder = _state_folder_of(environ)
-    if state_folder is None:
+    sessions_folder = _sessions_folder_of(environ)
+    if sessions_folder is None:
         raise SessionFlowError(f"no wired folder: run the script in a session, where {WIRED_FOLDER_VARIABLE} is set")
     try:
-        set_value(state_folder, session_id, FLOW_VALUE_NAME, flow)
+        set_value(sessions_folder, session_id, FLOW_VALUE_NAME, flow)
     except (OSError, DamagedValuesError) as error:
         raise FlowWriteError(f"the flow could not be kept: {error}") from error
 

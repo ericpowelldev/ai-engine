@@ -1,4 +1,4 @@
-"""Tests of the script `set`: the session's values kept in the state folder that the places file of a temporary wired folder names, and each refusal."""
+"""Tests of the script `set`: the session's values kept in the sessions folder that the places file of a temporary wired folder names, and each refusal."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from lib.files.python_file import load_python_file
+from lib.sessions.folders import make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME, read_values
 
 kit = load_python_file(Path(__file__).resolve().parent / "value_test_case.py", once=True)
@@ -31,12 +32,11 @@ class SetValueTest(kit.ValueTestCase):
 
     def test_a_session_given_works_on_that_session_alone(self) -> None:
         self.run_script(SET_VALUE, ["flow", "other", "--session", OTHER_SESSION_ID])
-        self.assertEqual(read_values(self.state, OTHER_SESSION_ID), {"flow": "other"})
-        self.assertEqual(read_values(self.state, SESSION_ID), {})
+        self.assertEqual(read_values(self.sessions, OTHER_SESSION_ID), {"flow": "other"})
+        self.assertEqual(read_values(self.sessions, SESSION_ID), {})
 
     def test_a_damaged_values_file_fails_a_set_and_a_get_with_a_message_and_is_kept(self) -> None:
-        path = self.state / SESSION_ID / VALUES_FILE_NAME
-        path.parent.mkdir(parents=True)
+        path = make_session_folder(self.sessions, SESSION_ID) / VALUES_FILE_NAME
         path.write_text("{broken", encoding="utf-8")
         for script, argv in ((SET_VALUE, ["flow", "value"]), (GET_VALUE, [])):
             code, output, messages = self.run_script(script, argv)
@@ -58,7 +58,7 @@ class SetValueTest(kit.ValueTestCase):
                 code, output, messages = self.run_script(SET_VALUE, argv, environ)
                 self.assertEqual((code, output), (USAGE_EXIT_CODE, ""))
                 self.assertTrue(messages.strip())
-        self.assertFalse(self.state.exists())
+        self.assertFalse(self.sessions.exists())
         self.assertEqual(self.run_script(GET_VALUE, ["Not A Name"])[0], USAGE_EXIT_CODE)
 
 

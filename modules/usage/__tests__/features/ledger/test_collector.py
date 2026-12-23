@@ -4,11 +4,14 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 from lib.files.python_file import load_python_file
+from lib.sessions.folders import find_session_folder, make_session_folder, started_of
 from lib.transcripts.model import add_up
 
 kit = load_python_file(Path(__file__).resolve().parent / "usage_test_case.py", once=True)
@@ -43,6 +46,22 @@ class CollectLinesTest(unittest.TestCase):
     def collect(self, run: collector.UsageRun) -> None:
         """Collect the usage of a run into the test's ledger."""
         collector.collect(run, READER.read_increment, self.folder, LOCK_WAIT)
+
+    def state_of(self, transcript: Path) -> usage_state.TranscriptState:
+        """Give the stored state of a transcript in the test's ledger."""
+        return usage_state.read_state(usage_state.sweep_states(self.folder), transcript)
+
+    def reads(self, session: str) -> dict:
+        """Give the transcript that each state file of a session names, by the file's name."""
+        files = usage_state.state_files(find_session_folder(self.folder, session))
+        return {path.name: usage_state.transcript_of(usage_state.stored_data(path)) for path in files}
+
+    def copy_of_transcript(self, place: str) -> Path:
+        """Write a copy of the fixture transcript at a place under the test's folder."""
+        copy = self.root / place
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(TRANSCRIPT, copy)
+        return copy
 
     def test_a_turn_end_gives_a_line_per_prompt_with_the_labels_in_key_order(self) -> None:
         self.collect(make_run())
@@ -82,7 +101,7 @@ class CollectLinesTest(unittest.TestCase):
         copy = self.root / "copy.jsonl"
         copy_lines(TRANSCRIPT, copy, 3)
         self.collect(make_run(transcript=copy, turn_end=False))
-        self.assertEqual(list(self.folder.glob(f"*{usage_ledger.LEDGER_SUFFIX}")), [])
+        self.assertEqual(list(self.folder.glob(f"*/{usage_ledger.LEDGER_FILE_NAME}")), [])
         copy.write_text(TRANSCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
         self.collect(make_run(transcript=copy))
         lines = ledger_lines(self.folder)
@@ -106,27 +125,72 @@ class CollectLinesTest(unittest.TestCase):
         copy = self.root / "copy.jsonl"
         copy_lines(TRANSCRIPT, copy, 10)
         self.collect(make_run(transcript=copy, turn_end=False))
-        self.assertIsNotNone(usage_state.read_state(self.folder, copy).open)
+        self.assertIsNotNone(self.state_of(copy).open)
         copy_lines(TRANSCRIPT, copy, 3)
         self.collect(make_run(transcript=copy, turn_end=False))
         copy_lines(TRANSCRIPT, copy, 10)
         self.collect(make_run(transcript=copy))
         self.assertFalse((self.folder / usage_state.FAILURE_FILE).exists())
-        self.assertIsNone(usage_state.read_state(self.folder, copy).open)
+        self.assertIsNone(self.state_of(copy).open)
 
     def test_a_run_whose_transcript_is_missing_adds_nothing_and_fails_nothing(self) -> None:
         self.collect(make_run(transcript=self.root / "missing.jsonl"))
-        self.assertEqual(list(self.folder.glob(f"*{usage_ledger.LEDGER_SUFFIX}")), [])
+        self.assertIsNone(find_session_folder(self.folder, "sess1"))
         self.assertFalse((self.folder / usage_state.FAILURE_FILE).exists())
 
-    def test_a_state_whose_transcript_is_gone_is_deleted(self) -> None:
+    def test_a_state_whose_transcript_is_gone_is_deleted_in_every_sessions_folder(self) -> None:
         copy = self.root / "copy.jsonl"
         copy.write_text(TRANSCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
         self.collect(make_run(transcript=copy))
         copy.unlink()
+        self.collect(make_run(session="sess2"))
+        self.assertEqual(self.reads("sess1"), {})
+        self.assertEqual(list(self.reads("sess2").values()), [TRANSCRIPT])
+
+    def test_two_transcripts_of_one_file_name_keep_a_state_each(self) -> None:
+        first, second = self.copy_of_transcript("a/same.jsonl"), self.copy_of_transcript("b/same.jsonl")
+        for transcript in (first, second):
+            self.collect(make_run(transcript=transcript))
+        before = ledger_lines(self.folder)
+        for transcript in (first, second):
+            self.collect(make_run(transcript=transcript))
+        self.assertEqual(ledger_lines(self.folder), before)
+        self.assertEqual(self.reads("sess1"), {"same.json": first, "same-2.json": second})
+
+    def test_a_transcript_under_another_session_is_not_read_again_and_its_state_moves(self) -> None:
         self.collect(make_run())
-        states = [usage_state.stored_transcript(path) for path in (self.folder / usage_state.OFFSETS_FOLDER).glob("*.json")]
-        self.assertEqual(states, [TRANSCRIPT])
+        before = ledger_lines(self.folder)
+        self.collect(make_run(session="sess2"))
+        self.assertEqual(ledger_lines(self.folder), before)
+        self.assertEqual(self.reads("sess1"), {})
+        self.assertEqual(list(self.reads("sess2").values()), [TRANSCRIPT])
+
+    def test_the_folder_takes_the_sessions_start_and_is_reused_when_the_sessions_folder_is_gone(self) -> None:
+        sessions = self.root / "sessions"
+        make_session_folder(sessions, "sess1", 100)
+        copy = self.root / "copy.jsonl"
+        copy_lines(TRANSCRIPT, copy, 3)
+        self.collect(make_run(transcript=copy, sessions_folder=sessions))
+        made = find_session_folder(self.folder, "sess1")
+        self.assertEqual(started_of(made), 100)
+        shutil.rmtree(sessions)
+        copy.write_text(TRANSCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
+        self.collect(make_run(transcript=copy, sessions_folder=sessions))
+        self.assertEqual([path for path in self.folder.iterdir() if path.is_dir()], [made])
+        self.assertEqual(sum(line["calls"] for line in ledger_lines(self.folder)), len(READER.read_thread(TRANSCRIPT).calls))
+
+    def test_a_session_with_no_folder_in_the_sessions_folder_starts_at_the_runs_time(self) -> None:
+        self.collect(make_run(sessions_folder=self.root / "sessions"))
+        self.assertEqual(started_of(find_session_folder(self.folder, "sess1")), int(NOW.timestamp()))
+
+    def test_of_several_main_transcripts_of_a_session_the_one_read_last_is_found(self) -> None:
+        first, second = self.copy_of_transcript("a.jsonl"), self.copy_of_transcript("b.jsonl")
+        for transcript in (first, second):
+            self.collect(make_run(transcript=transcript))
+        reads = find_session_folder(self.folder, "sess1") / usage_state.READS_FOLDER
+        os.utime(reads / "a.json", (200, 200))
+        os.utime(reads / "b.json", (100, 100))
+        self.assertEqual(usage_state.session_transcript(self.folder, "sess1"), first)
 
     def test_the_main_transcript_of_a_session_is_found_and_never_a_workers(self) -> None:
         self.collect(worker_run())

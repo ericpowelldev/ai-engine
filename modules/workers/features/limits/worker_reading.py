@@ -8,10 +8,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from lib.sessions.values import is_valid_session_id, session_folder
+from lib.sessions.folders import find_session_folder, is_valid_session_id, make_session_folder
 from lib.transcripts.readers import load_reader
 
-from .limit_settings import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
+from .limit_settings import SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -29,7 +29,7 @@ class WorkerCall:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The folder of the limits' own files in a session's folder of the state folder.
+# The folder of the limits' own files in a session's folder.
 STATE_SUBFOLDER = "workers"
 MARKER_SUFFIX = ".token-step"
 
@@ -55,14 +55,25 @@ def worker_calls(settings: Dict[str, Any], call: WorkerCall) -> Optional[List[An
 # CORE - NOTED STEPS ---------------------------------------------------------------- #
 
 
-def marker_path(settings: Dict[str, Any], call: WorkerCall) -> Optional[Path]:
-    """Give the file that keeps the highest step noted for a worker, in the session's folder of the state folder, or None for a session that has none."""
-    folder = session_folder(Path(settings[STATE_FOLDER_KEY]), call.session_id)
-    return None if folder is None else folder / STATE_SUBFOLDER / f"{call.worker_id}{MARKER_SUFFIX}"
+def marker_in(session_folder: Optional[Path], worker_id: str) -> Optional[Path]:
+    """Give the file in a session's folder that keeps the highest step noted for a worker, or None with no folder."""
+    return None if session_folder is None else session_folder / STATE_SUBFOLDER / f"{worker_id}{MARKER_SUFFIX}"
 
 
-def read_noted_step(path: Path) -> int:
-    """Give the highest step noted, or 0 when the file is missing or unreadable."""
+def find_marker(settings: Dict[str, Any], call: WorkerCall) -> Optional[Path]:
+    """Give the marker to read, or None when the session has no folder. It makes nothing."""
+    return marker_in(find_session_folder(Path(settings[SESSIONS_FOLDER_KEY]), call.session_id), call.worker_id)
+
+
+def make_marker(settings: Dict[str, Any], call: WorkerCall) -> Optional[Path]:
+    """Give the marker to write, making the session's folder when there is none. Raises OSError when the folder cannot be had."""
+    return marker_in(make_session_folder(Path(settings[SESSIONS_FOLDER_KEY]), call.session_id), call.worker_id)
+
+
+def read_noted_step(path: Optional[Path]) -> int:
+    """Give the highest step noted, or 0 when there is no file or it cannot be read."""
+    if path is None:
+        return 0
     try:
         return max(int(path.read_text(encoding="utf-8").strip()), 0)
     except (OSError, ValueError):

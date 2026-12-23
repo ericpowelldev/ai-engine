@@ -31,8 +31,8 @@ class CheckedOptions:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The keys that a watcher's settings file holds beside the options: the state folder, and the path of the transcript reader.
-STATE_FOLDER_KEY = "state_folder"
+# The keys that a watcher's settings file holds beside the options: the sessions folder, and the path of the transcript reader.
+SESSIONS_FOLDER_KEY = "sessions_folder"
 TRANSCRIPT_READER_KEY = "transcript_reader"
 
 # CORE - OPTION ISSUES ---------------------------------------------------------------- #

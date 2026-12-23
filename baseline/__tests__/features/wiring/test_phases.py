@@ -21,6 +21,7 @@ from baseline.features.profiles.load_order import LoadOrderEntry
 from baseline.features.profiles.resolve import LoadedModule
 from baseline.features.wired_folder.places import places_of
 from baseline.features.wired_folder.writer import PART_BODY, Load, Writer
+from baseline.file_names import AI_FOLDER_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -55,7 +56,7 @@ class PhasesTest(unittest.TestCase):
         self._temp = tempfile.TemporaryDirectory()
         self.addCleanup(self._temp.cleanup)
         self.root = os.path.abspath(self._temp.name)
-        self.wired_folder = Path(self.root, "profile", ".local", "wired", BRAND, "profile")
+        self.wired_folder = Path(self.root, "profile", ".local", AI_FOLDER_NAME, BRAND, "profile")
 
     def runner(self, wirings: Dict[str, StatedConnectors], amendments: Sequence[tuple] = (), failed: Sequence[str] = ()) -> Tuple[PhaseRunner, SessionFacts, Writer]:
         """Build a runner over modules named in load order, with a fresh writer of the wired folder."""

@@ -1,4 +1,4 @@
-"""Connectors file of the feature `orientation` for Claude: the hand connectors of the hook at the start of a session, while the feature `values` is off, and of the instruction file of a project."""
+"""Connectors file of the feature `orientation` for Claude: the hand connectors of the hook at the start of a session, while the features `values` and `cleanup` are off, and of the instruction file of a project."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -7,4 +7,4 @@ from . import instruction_file
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-HAND = [session_start_hook.hand_session_start_without_values, instruction_file.hand_instruction_files]
+HAND = [session_start_hook.hand_session_start_for_orientation, instruction_file.hand_instruction_files]

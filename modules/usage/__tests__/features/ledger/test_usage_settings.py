@@ -22,7 +22,7 @@ MODULE_KEY = kit.MODULE_KEY
 class UsageSettingsTest(kit.UsageSettingsTestCase):
     def test_a_settings_file_that_lacks_a_key_is_not_read(self) -> None:
         self.settings()
-        path = self.wired / f"{kit.WIRED_MODULE}/{usage_settings.SETTINGS_FILE_NAME}"
+        path = self.settings_file
         path.write_text(path.read_text(encoding="utf-8").replace(usage_settings.LEDGER_FOLDER_KEY, "other"), encoding="utf-8")
         self.assertIsNone(usage_settings.read_usage_settings(self.wired, MODULE_KEY))
 

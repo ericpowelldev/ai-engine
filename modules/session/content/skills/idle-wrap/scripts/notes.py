@@ -1,8 +1,8 @@
-"""notes.py: keep a session's notes, the file `notes.md` in the session's folder of the state folder.
+"""notes.py: keep a session's notes, the file `notes.md` in the session's folder of the sessions folder.
 
 Usage: engine.py run <module path> notes append [<text>] [--session <identifier>]
 `append` adds the text as a new dated entry at the end of `notes.md`, and takes the text from standard input when none is given.
-The session defaults to the session's identifier variable, and its state folder comes from the places file of the session's wired folder.
+The session defaults to the session's identifier variable, and its sessions folder comes from the places file of the session's wired folder.
 It exits 2 when there is no session to write to, and 1 when the text is empty.
 """
 

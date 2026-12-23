@@ -41,11 +41,11 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     """Print the path of a new run folder."""
     parse_arguments(sys.argv[1:] if argv is None else argv)
     try:
-        places = session_places(os.environ if environ is None else environ)
+        data_folder = own_data_folder(session_places(os.environ if environ is None else environ))
     except ScriptSessionError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
-    print(make_run_folder(own_data_folder(places)))
+    print(make_run_folder(data_folder))
     return 0
 
 

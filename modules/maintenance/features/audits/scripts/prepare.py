@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from baseline.features.entry.script_output import USAGE_EXIT_CODE, say
+from baseline.features.entry.script_session import ScriptSessionError
 
 from ..gate_run import ledger_file, pack_file
 from ..packs import write_packs
@@ -55,7 +56,12 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     session, _problem = read_session(environ)
     if inventory is None or session is None:
         return USAGE_EXIT_CODE
-    run_folder = make_run_folder(own_data_folder(session.places), Path(inventory["store"]).stem)
+    try:
+        data_folder = own_data_folder(session.places)
+    except ScriptSessionError as error:
+        say(SCRIPT_NAME, str(error))
+        return USAGE_EXIT_CODE
+    run_folder = make_run_folder(data_folder, Path(inventory["store"]).stem)
     write_inventory(inventory, run_folder / INVENTORY_FILE)
     write_packs(inventory, run_folder)
     print(f"run folder: {run_folder}")

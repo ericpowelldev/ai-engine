@@ -1,22 +1,23 @@
 """usage_state.py: what the collector keeps between runs: the read state of each transcript, the lock folder, and the failure file.
 
-The ledger's folder holds `offsets/` (one state file per transcript), `lock/` (only while a run is writing, with an `owner` file that holds the process id of the run), and the failure file (only after a failed run).
+The ledger's folder holds a folder per session, whose `reads/` holds one state file per transcript, `lock/` (only while a run is writing, with an `owner` file that holds the process id of the run), and the failure file (only after a failed run).
 """
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
-import hashlib
+import itertools
 import json
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, Iterator, List, Optional
 
 from lib.files import lock_folder
 from lib.files.files import write_whole
+from lib.sessions.folders import find_session_folder, session_folders
 from lib.transcripts.model import Cursor
 
 from .usage_ledger import FIGURE_KEYS
@@ -39,13 +40,25 @@ class TranscriptState:
     launches: Dict[str, int] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class StoredState:
+    """One state file as a run read it: its place, its content, and when it was last written."""
+
+    path: Path
+    data: dict
+    modified: int
+
+
+# The state files of every session by the transcript that each names.
+StoredStates = Dict[str, List[StoredState]]
+
+
 # CONSTANTS ---------------------------------------------------------------- #
 
-OFFSETS_FOLDER = "offsets"
+READS_FOLDER = "reads"
 LOCK_FOLDER = "lock"
 FAILURE_FILE = "collector-failure.txt"
 STATE_SUFFIX = ".json"
-STATE_KEY_LENGTH = 16
 PROMPT_KEY = "prompt"
 LAUNCHES_KEPT = 500
 # The age after which a lock whose owner cannot be told is broken.
@@ -55,10 +68,10 @@ FAILURE_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 # HELPERS - STATE ---------------------------------------------------------------- #
 
 
-def state_file(folder: Path, transcript: Path) -> Path:
-    """Give the file that holds the read state of one transcript."""
-    key = hashlib.sha1(transcript.as_posix().encode("utf-8")).hexdigest()[:STATE_KEY_LENGTH]
-    return folder / OFFSETS_FOLDER / f"{key}{STATE_SUFFIX}"
+def free_state_file(reads: Path, transcript: Path) -> Path:
+    """Give the first free state file of a transcript in a session's reads: named after the transcript's file, with a number from 2 when that is taken."""
+    names = itertools.chain([transcript.stem], (f"{transcript.stem}-{number}" for number in itertools.count(2)))
+    return next(path for path in (reads / f"{name}{STATE_SUFFIX}" for name in names) if not path.exists())
 
 
 def state_from(transcript: Path, data: object) -> TranscriptState:
@@ -86,25 +99,61 @@ def stored_data(path: Path) -> Optional[dict]:
     return data if isinstance(data, dict) else None
 
 
-def stored_transcript(path: Path) -> Optional[Path]:
-    """Give the transcript that a state file names, or None when the file is unreadable or malformed."""
-    transcript = (stored_data(path) or {}).get("transcript")
+def transcript_of(data: Optional[dict]) -> Optional[Path]:
+    """Give the transcript that a state's stored form names, or None when it names none."""
+    transcript = (data or {}).get("transcript")
     return Path(transcript) if isinstance(transcript, str) and transcript else None
+
+
+def state_files(session_folder: Path) -> Iterator[Path]:
+    """Give the state files of one session."""
+    return (session_folder / READS_FOLDER).glob(f"*{STATE_SUFFIX}")
+
+
+def modified_time(path: Path) -> int:
+    """Give when a file was last written, or 0 when that cannot be told."""
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+def remove_file(path: Path) -> None:
+    """Delete a file, leaving one that cannot be deleted."""
+    try:
+        path.unlink()
+    except OSError:
+        pass
 
 
 # CORE - STATE ---------------------------------------------------------------- #
 
 
-def read_state(folder: Path, transcript: Path) -> TranscriptState:
-    """Give the stored state of a transcript, or a fresh one for a missing or malformed file."""
+def sweep_states(folder: Path) -> StoredStates:
+    """Read every session's state files once, delete the ones whose transcript is gone and the ones that name none, and give the others by their transcript."""
+    stored: StoredStates = {}
+    for session_folder in session_folders(folder):
+        for path in state_files(session_folder):
+            data = stored_data(path)
+            transcript = transcript_of(data)
+            if transcript is None or not transcript.exists():
+                remove_file(path)
+                continue
+            stored.setdefault(transcript.as_posix(), []).append(StoredState(path, data, modified_time(path)))
+    return stored
+
+
+def read_state(stored: StoredStates, transcript: Path) -> TranscriptState:
+    """Give the newest stored state of a transcript, from any session, or a fresh one when there is none or it is malformed."""
+    newest = max(stored.get(transcript.as_posix(), []), key=lambda state: state.modified, default=None)
     try:
-        return state_from(transcript, stored_data(state_file(folder, transcript)))
+        return state_from(transcript, newest.data if newest else None)
     except (ValueError, KeyError, TypeError):
         return TranscriptState(transcript.as_posix(), Cursor())
 
 
-def write_state(folder: Path, state: TranscriptState) -> None:
-    """Write the read state of a transcript."""
+def write_state(session_folder: Path, state: TranscriptState, stored: StoredStates) -> None:
+    """Write the read state of a transcript in a session's folder, then delete every other state that names the transcript, so that a state of another session's folder moves here."""
     data = {
         "transcript": state.transcript,
         "session": state.session,
@@ -114,28 +163,25 @@ def write_state(folder: Path, state: TranscriptState) -> None:
         "open_time": state.open_time,
         "launches": state.launches,
     }
-    write_whole(state_file(folder, Path(state.transcript)), json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-
-
-def delete_orphan_states(folder: Path) -> None:
-    """Delete the state files whose transcript is gone, and the ones that name none."""
-    for path in (folder / OFFSETS_FOLDER).glob(f"*{STATE_SUFFIX}"):
-        transcript = stored_transcript(path)
-        if transcript is not None and transcript.exists():
-            continue
-        try:
-            path.unlink()
-        except OSError:
-            continue
+    reads = session_folder / READS_FOLDER
+    found = [one.path for one in stored.get(state.transcript, [])]
+    target = next((path for path in found if path.parent == reads), None) or free_state_file(reads, Path(state.transcript))
+    write_whole(target, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    for path in found:
+        if path != target:
+            remove_file(path)
 
 
 def session_transcript(folder: Path, session: str) -> Optional[Path]:
-    """Give the main transcript of a session that the collector has read, or None when it has read none."""
-    for path in sorted((Path(folder) / OFFSETS_FOLDER).glob(f"*{STATE_SUFFIX}")):
-        data = stored_data(path) or {}
-        transcript = data.get("transcript")
-        if data.get("session") == session and data.get("worker") is False and isinstance(transcript, str):
-            return Path(transcript)
+    """Give the main transcript of a session that the collector has read, the one read last of several, or None when it has read none."""
+    session_folder = find_session_folder(folder, session)
+    if session_folder is None:
+        return None
+    for path in sorted(state_files(session_folder), key=modified_time, reverse=True):
+        data = stored_data(path)
+        transcript = transcript_of(data)
+        if transcript is not None and data.get("worker") is False:
+            return transcript
     return None
 
 

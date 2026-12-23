@@ -19,6 +19,7 @@ from baseline.features.wiring.wire_profile import WireProfileResult, wire_profil
 from baseline.file_names import (
     ENGINE_VERSION_FILE_NAME,
     LAUNCH_FACTS_PATH,
+    MODULE_FILE_NAME,
     PLACES_PATH,
     PROFILE_FILE_NAME,
     WIRING_LOG_PATH,
@@ -145,6 +146,24 @@ class WireProfileTest(unittest.TestCase):
         self.assertEqual(read_log(folder / WIRING_LOG_PATH).project_profile, "shop")
         self.assertFalse(self.wired_folder().exists())
         self.assertEqual(files_under(self.project), before)
+
+    def test_a_module_keeps_its_data_folder_under_a_project_and_the_projects_module_gets_its_key(self) -> None:
+        mine = self.root / "mine" / "module"
+        write_json(mine / MODULE_FILE_NAME, {"name": "mine"})
+        self.write_profile(self.profile, "bakery", "../../mine/module")
+        alone = read_places(self.wire().wired_folder).data_folder(path_key(mine))
+        places = read_places(self.wire(project=self.project / ".profile").wired_folder)
+        own_key = path_key(self.project / ".module")
+        self.assertEqual(places.data_folder(path_key(mine)), alone)
+        self.assertEqual(alone.name, "module")
+        self.assertEqual(places.data_folder(own_key).name, own_key)
+
+    def test_a_module_of_a_projects_profile_that_the_launched_profile_extends_keeps_its_data_folder(self) -> None:
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", "extends": "../../projects/shop/.profile"})
+        own_key = path_key(self.project / ".module")
+        alone = read_places(self.wire().wired_folder).data_folder(own_key)
+        within = read_places(self.wire(project=self.project / ".profile").wired_folder).data_folder(own_key)
+        self.assertEqual(within, alone)
 
     def test_the_files_of_a_removed_module_are_removed(self) -> None:
         self.wire()

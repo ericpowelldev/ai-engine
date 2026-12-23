@@ -2,7 +2,7 @@
 
 It reads the hook's JSON on standard input. A write passes unless the file's path, relative to the project's folder, matches a skill of the guard file that the session's loaded log does not list: then it prints the denial of the call as JSON, with the skills in its reason. A worker's call, an input without a file or a session, and any problem of the script print nothing, so the write passes. The exit code is always 0.
 
-Usage: engine.py run --wired <wired folder> <module path> guard <state folder> <guard file>
+Usage: engine.py run --wired <wired folder> <module path> guard <sessions folder> <guard file>
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
 from lib.patterns.file_patterns import relative_path
-from lib.sessions.values import session_folder
+from lib.sessions.folders import find_session_folder, is_valid_session_id
 
 from ...guard_patterns import blocked_message, missing_skills
 from ...loaded_log import read_loaded
@@ -36,11 +36,14 @@ def block_message(arguments: Sequence[str], event: Mapping, environ: Mapping[str
     if len(arguments) != 2 or event_input.is_workers_call(event):
         return None
     file_path = event_input.written_file(event)
-    folder = session_folder(Path(arguments[0]), event_input.session_id(event))
-    if not file_path or folder is None:
+    session_id = event_input.session_id(event)
+    if not file_path or not is_valid_session_id(session_id):
         return None
+    folder = find_session_folder(Path(arguments[0]), session_id)
+    # A session with no folder has loaded no skill.
+    loaded = read_loaded(folder) if folder is not None else []
     path = relative_path(file_path, event_input.base_folder(event, environ))
-    missing = missing_skills(read_patterns(Path(arguments[1])), read_loaded(folder), path)
+    missing = missing_skills(read_patterns(Path(arguments[1])), loaded, path)
     return blocked_message(path, missing) if missing else None
 
 

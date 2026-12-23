@@ -22,7 +22,7 @@ class NotesTest(kit.WrapTestCase):
     def test_notes_append_dated_entries_from_the_argument_and_from_standard_input(self) -> None:
         self.assertEqual(self.run_script(notes, ["append", "decided the layout"])[0], 0)
         self.assertEqual(self.run_script(notes, ["append"], stdin_text="next: write the tests\n")[0], 0)
-        text = (self.state / SESSION / notes.NOTES_FILE_NAME).read_text(encoding="utf-8")
+        text = (self.session_folder / notes.NOTES_FILE_NAME).read_text(encoding="utf-8")
         self.assertEqual(text.count("## "), 2)
         self.assertLess(text.index("decided the layout"), text.index("next: write the tests"))
 
@@ -30,7 +30,7 @@ class NotesTest(kit.WrapTestCase):
         self.assertEqual(self.run_script(notes, ["append", "  "])[0], notes.EMPTY_TEXT_EXIT_CODE)
         self.assertEqual(self.run_script(notes, ["append", "text"], {WIRED_FOLDER_VARIABLE: str(self.wired)})[0], notes.NO_SESSION_EXIT_CODE)
         self.assertEqual(self.run_script(notes, ["append", "text", "--session", "unknown"])[0], notes.NO_SESSION_EXIT_CODE)
-        self.assertFalse((self.state / SESSION / notes.NOTES_FILE_NAME).exists())
+        self.assertFalse((self.session_folder / notes.NOTES_FILE_NAME).exists())
 
 
 # EXECUTE ---------------------------------------------------------------- #

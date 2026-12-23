@@ -1,7 +1,7 @@
 """The hang check's watcher, which wakes a session when a worker or a background task has hung.
 
 A brand's watcher file turns each event of the agent into a `SessionEvent` and calls `watch_session` with it and the wired folder. One watcher runs per session: a call that finds a live watcher of its session only keeps what the event tells, and any other call becomes the watcher.
-The watcher reads the settings file of `hang_settings.py`, keeps its state in the folder `hang-check/` of the session's folder in the state folder, and reads the workers' transcripts through the transcript reader that the settings name.
+The watcher reads the settings file of `hang_settings.py`, keeps its state in the folder `hang-check/` of the session's folder, and reads the workers' transcripts through the transcript reader that the settings name.
 What counts as hung, with every wait counted from no earlier than the watcher's start or the machine's last wake:
 - A worker that has started and not stopped, and whose transcript has had nothing new for the wait. A worker whose transcript shows a call that starts another worker, still waiting for its result, is not hung.
 - A background task that the session's latest list of running tasks still shows, and that has been listed for the wait.
@@ -20,9 +20,9 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from baseline.features.wired_folder.places import find_module_file
 from lib.files.files import write_whole
 from lib.options.number_checks import is_number
-from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
+from lib.options.settings_file import SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY
 from lib.sessions import watching
-from lib.sessions.values import is_valid_session_id, session_folder
+from lib.sessions.folders import is_valid_session_id, make_session_folder
 from lib.sessions.watchers import GIVE_UP_SECONDS, read_watcher_settings
 from lib.sessions.watching import Clock
 from lib.transcripts.model import Cursor
@@ -132,9 +132,12 @@ def read_seconds(path: Path, key: str) -> float:
     return float(value) if is_number(value) else 0.0
 
 
-def check_files(state_folder: str, session_id: str) -> Optional[HangFiles]:
-    """Give the check files of a session, or None for an identifier that is not safe as a folder name."""
-    session = session_folder(Path(state_folder), session_id)
+def check_files(sessions_folder: str, session_id: str) -> Optional[HangFiles]:
+    """Give the check files of a session, making its folder when there is none. None for an identifier that is not safe as a folder name, or when the folder cannot be had."""
+    try:
+        session = make_session_folder(Path(sessions_folder), session_id)
+    except OSError:
+        return None
     if session is None:
         return None
     folder = session / STATE_SUBFOLDER
@@ -308,10 +311,12 @@ def stop_beating(files: HangFiles, name: str) -> None:
 def watch_session(event: SessionEvent, wired_folder: Path, module_key: str, clock: Clock) -> Optional[str]:
     """Keep what the event tells, and watch the session unless a watcher already does, with the settings of the module in the wired folder. Give the wake message, or None."""
     settings = read_watcher_settings(find_module_file(wired_folder, module_key, hang_settings.SETTINGS_FILE_NAME), hang_settings.OPTION_CHECKS)
-    files = check_files(settings[STATE_FOLDER_KEY], event.session_id) if settings else None
-    if settings is None or files is None or not event.transcript:
+    if settings is None or not event.transcript:
         return None
     now = clock.now()
+    files = check_files(settings[SESSIONS_FOLDER_KEY], event.session_id)
+    if files is None:
+        return None
     note_event(files, event, now)
     try:
         reader = load_reader(settings[TRANSCRIPT_READER_KEY])

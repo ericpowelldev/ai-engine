@@ -15,14 +15,14 @@ from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, wire_temporary_profile, wiring_file
 from baseline.features.launching.machine import machine_platform
-from lib.names.names import path_key, path_words
+from baseline.features.wired_folder.places import read_places
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
 BRAND = "claude"
 MODULE_NAME = path_key(MODULE_FOLDER)
-WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 FIXTURE_NAME = "oven-gauge"
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "line" / "wiring" / BRAND / FIXTURE_NAME
 SETTINGS_FILE_NAME = "settings.json"
@@ -69,7 +69,7 @@ class StatuslineWiringTest(unittest.TestCase):
 
     def test_the_wiring_has_no_issue_and_hands_the_status_line_setting(self) -> None:
         self.assertEqual(self.result.issues.as_dicts(), [])
-        parts_file = self.result.wired_folder / f"{WIRED_MODULE}/{STATUS_LINE_SETTING.status_parts_file.PARTS_FILE_NAME}"
+        parts_file = self.result.wired_folder / read_places(self.result.wired_folder).wired_module_file(MODULE_NAME, STATUS_LINE_SETTING.status_parts_file.PARTS_FILE_NAME)
         command = STATUS_LINE_SETTING.status_line_command(str(self.engine), str(self.result.wired_folder), str(MODULE_FOLDER), str(parts_file))
         self.assertEqual(self.settings[STATUS_LINE_SETTING.STATUS_LINE_KEY], STATUS_LINE_SETTING.status_line_settings(command)[STATUS_LINE_SETTING.STATUS_LINE_KEY])
 

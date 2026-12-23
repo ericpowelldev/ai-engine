@@ -1,7 +1,7 @@
 """usage_report.py: report where the tokens of the sessions in the usage ledger went.
 
 Usage: engine.py run <module path> usage-report [--ledger <folder>] [--by session|prompt|skill|flow|file|worker|trend] [--session <id or its start>] [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--top <n>]
-The ledger is the folder given with `--ledger`, else the one that the usage settings file of the wired folder names: the session's.
+The ledger's folder, which holds the sessions' folders, is the one given with `--ledger`, else the one that the usage settings file of the session's wired folder names.
 It reads only the ledger, never a transcript, joins the lines of one prompt or one worker, and prints a header line and one table. It changes nothing. Weighted tokens are an estimate.
 Tables, chosen with `--by`: session (the default), prompt (of one session, so it needs `--session`), skill, flow (the flow each line was made under), file, worker, and trend (per week).
 Exit codes: 0 when it ran, also with no lines in the range, and 2 when it cannot run: an option that does not parse, `--by prompt` without `--session`, or no ledger known.
@@ -300,7 +300,7 @@ def header_lines(lines: List[dict], skipped: int) -> List[str]:
 def parse_arguments(argv: Optional[List[str]]) -> argparse.Namespace:
     """Read the command line."""
     parser = ReportParser(prog="usage-report", description="Report where the tokens of the sessions in the usage ledger went, from the ledger alone.")
-    parser.add_argument("--ledger", help="the ledger's folder, in place of the one the usage settings name")
+    parser.add_argument("--ledger", help="the folder that holds the sessions' folders, in place of the one the usage settings name")
     parser.add_argument("--by", choices=BY_CHOICES, default="session", help="the table to print")
     parser.add_argument("--session", help="one session, by its id or the start of it")
     parser.add_argument("--since", type=date.fromisoformat, help="the first day, as YYYY-MM-DD")

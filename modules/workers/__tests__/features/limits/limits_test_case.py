@@ -24,7 +24,6 @@ SMALLEST, LARGEST = WORKER_TIERS[0], WORKER_TIERS[-1]
 SESSION_ID = "session-1"
 WORKER_ID = "w1"
 MODULE_KEY = "limits-entry"
-WIRED_MODULE = f"engine/modules/{MODULE_KEY}"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -55,15 +54,16 @@ class LimitsTestCase(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(os.path.realpath(temporary.name))
         self.wired = self.root / "wired"
-        write_test_places(self.wired, [MODULE_KEY])
-        self.state = self.root / "state"
+        places = write_test_places(self.wired, [MODULE_KEY])
+        self.settings_file = self.wired / places.wired_module_file(MODULE_KEY, SETTINGS.SETTINGS_FILE_NAME)
+        self.sessions = self.root / "sessions"
         self.transcript = self.root / "transcripts" / f"{SESSION_ID}.jsonl"
 
     def write_settings(self, **changes) -> None:
         """Write the settings file of the temporary wired folder from the default options with some changed, no tier having limits of its own unless given."""
-        path = self.wired / f"{WIRED_MODULE}/{SETTINGS.SETTINGS_FILE_NAME}"
+        path = self.settings_file
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(SETTINGS.render_limit_settings(options_with(**{SETTINGS.TIER_LIMITS_OPTION: {}, **changes}), str(self.state), str(FIXTURE_READER)), encoding="utf-8")
+        path.write_text(SETTINGS.render_limit_settings(options_with(**{SETTINGS.TIER_LIMITS_OPTION: {}, **changes}), str(self.sessions), str(FIXTURE_READER)), encoding="utf-8")
 
     def write_worker_transcript(self, contexts) -> None:
         """Write the worker's transcript in the fixture reader's form."""

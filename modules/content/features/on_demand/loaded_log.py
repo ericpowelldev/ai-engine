@@ -12,7 +12,7 @@ from typing import Callable, List, Optional
 
 from lib.files.files import write_whole
 from lib.files.lock_folder import acquire_lock, release_lock
-from lib.sessions.values import session_folder
+from lib.sessions.folders import find_session_folder, make_session_folder, session_folders
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -55,14 +55,15 @@ def read_loaded(folder: Path) -> List[str]:
     return [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
 
 
-def add_loaded(state_folder: Path, session_id: str, name: str, wait_seconds: float = LOCK_WAIT_SECONDS, clock: Callable[[], float] = time.time) -> bool:
+def add_loaded(sessions_folder: Path, session_id: str, name: str, wait_seconds: float = LOCK_WAIT_SECONDS, clock: Callable[[], float] = time.time) -> bool:
     """Add a name to a session's loaded log under the lock, unless it is listed, and tell whether the log lists it now. A stale lock is broken. Nothing is written for an invalid session, an empty name, or a lock that cannot be had."""
-    folder = session_folder(Path(state_folder), session_id)
-    if folder is None or not name:
+    if not name:
         return False
     try:
-        folder.mkdir(parents=True, exist_ok=True)
+        folder = make_session_folder(Path(sessions_folder), session_id)
     except OSError:
+        return False
+    if folder is None:
         return False
     lock = folder / LOCK_FOLDER_NAME
     if not acquire_lock(lock, wait_seconds, STALE_LOCK_SECONDS, clock):
@@ -78,9 +79,9 @@ def add_loaded(state_folder: Path, session_id: str, name: str, wait_seconds: flo
         release_lock(lock)
 
 
-def clear_session_log(state_folder: Path, session_id: str) -> None:
+def clear_session_log(sessions_folder: Path, session_id: str) -> None:
     """Remove a session's loaded log and its lock, leaving a missing one, or one that cannot be removed, as it is."""
-    folder = session_folder(Path(state_folder), session_id)
+    folder = find_session_folder(Path(sessions_folder), session_id)
     if folder is None:
         return
     try:
@@ -90,10 +91,11 @@ def clear_session_log(state_folder: Path, session_id: str) -> None:
     release_lock(folder / LOCK_FOLDER_NAME)
 
 
-def clear_old_logs(state_folder: Path, keep_days: int, now: Optional[float] = None) -> None:
+def clear_old_logs(sessions_folder: Path, keep_days: int, now: Optional[float] = None) -> None:
     """Remove each session's loaded log that was last changed more than the given days ago."""
     oldest = (time.time() if now is None else now) - keep_days * SECONDS_PER_DAY
-    for path in Path(state_folder).glob(f"*/{LOADED_LOG_FILE_NAME}"):
+    for folder in session_folders(Path(sessions_folder)):
+        path = folder / LOADED_LOG_FILE_NAME
         try:
             if path.is_file() and path.stat().st_mtime < oldest:
                 path.unlink()

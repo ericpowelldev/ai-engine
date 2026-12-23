@@ -16,6 +16,7 @@ from baseline.file_names import PLACES_PATH
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import places_of
 from lib.files.files import render_json_object
+from lib.sessions.folders import make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
@@ -48,10 +49,10 @@ class WrapTestCase(unittest.TestCase):
         self.root = Path(os.path.realpath(temporary.name))
         profile = self.root / "profile"
         places = places_of(profile, self.root / "engine", {})
-        self.state = Path(places.state_folder)
+        self.sessions = Path(places.sessions_folder)
         self.wired = self.root / "wired"
         write(self.wired / PLACES_PATH, render_json_object(places.to_dict()))
-        (self.state / SESSION).mkdir(parents=True)
+        self.session_folder = make_session_folder(self.sessions, SESSION)
         self.work = self.root / "work"
         self.work.mkdir()
         self.environ = {WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION}

@@ -155,7 +155,7 @@ python3 "<engine>/engine.py" run --wired <wired folder> <module path> <script> [
 
 | Function | What it gives |
 |---|---|
-| `script_module_folder`, `script_module_key` | The real folder of the script's module, and its module key (below) |
+| `script_module_folder`, `script_module_key` | The real folder of the script's module, and its module key (*A module's name and key*) |
 | `script_wired_module_folder` | The module's folder in the session's wired folder (`wiring.md`) |
 | `script_engine_root` | The engine's root a script works on: the one given, else the session's, else the engine that runs the script |
 | `script_profile` | The profile that the script runs under: the engine's root, the home folder, the session's profile folder, and the module's folder |
@@ -163,13 +163,22 @@ python3 "<engine>/engine.py" run --wired <wired folder> <module path> <script> [
 | `resolve_script_profile` | The whole resolved profile: the one given, else the session's, with a project's profile laid over it |
 | `run_profile_folders` | The folders of that profile and of the project's profile |
 | `session_places` | The places file of the session's wired folder (`wiring.md`) |
-| `session_state_folder` | The profile's `.local/state/` |
+| `script_sessions_folder` | The profile's `.local/sessions/`, where `find_session_folder` and `make_session_folder` of `lib/sessions/folders.py` give a session's folder |
 
 **Its exit code** comes back as it is. When a script cannot be found or started, its feature is off, or the places file of the folder given with `--wired` does not list its module, the code is `START_FAILURE_EXIT_CODE` of `baseline/features/entry/script_output.py`. `USAGE_EXIT_CODE` of the same file always comes from the script itself, so a caller can read it as a deliberate answer, such as a block.
 
+### A module's name and key
+
+Both are made from the path of the module's folder, and never from the `name` of its `module.json`:
+
+- **The module key** is the folder's final name in lowercase with every run of other characters as one hyphen, then a hyphen and a hash of the folder's full path. So two modules whose folders share a final name never share a key.
+- **The module name** is the same words without the hash, with `engine-` before them for a module of the engine, such as `engine-usage` for the engine's `modules/usage/`. A module outside the engine has its whole key as its name when its folder's name has no such words, or gives a name that another module has. In a wired folder, only the loaded modules count. *A module's data*, below, says which count for the folder of its data, so a module can have the plain name in one and its key in the other.
+
 ### A module's data
 
-A module's data for a profile is in the profile's `.local/modules/<module key>/`. The module key is made from the path of the module's folder: the folder's final name in lowercase with every run of other characters as one hyphen, then a hyphen and a hash of the folder's full path. So two modules whose folders share a final name never share a key.
+A module's data for a profile is in the profile's `.local/modules/<module name>/`. `data_folder(<module key>)` of the places gives the folder, to a connector as `context.places` and to a script through `session_places`. The module makes the folder when it first writes there.
+
+The folder is the same in every project: whether another module has the name is judged among the engine's modules and all those that the launched profile and the ones it builds on name, loaded or not. A module that only a project's profile names has its module key as its folder's name, so that two projects never share data.
 
 ## How modules meet
 

@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from lib.files.python_file import load_python_file
 from lib.forms.transcript_reader import TRANSCRIPT_READER, build_transcript_reader
 from lib.options.number_checks import is_positive_number
-from lib.options.settings_file import STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
+from lib.options.settings_file import SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY
 from lib.sessions.watchers import (
     TIMEOUT_MARGIN_SECONDS,
     last_handed_wake,
@@ -74,7 +74,7 @@ def make_context(options: dict, handed: dict):
         handoffs=Handed(handed),
         brand=BRAND,
         module_key=MODULE_KEY,
-        places=SimpleNamespace(state_folder="/profile/state", wired_module_file=lambda module_key, file_name: f"engine/modules/{module_key}/{file_name}"),
+        places=SimpleNamespace(sessions_folder="/profile/sessions", wired_module_file=lambda module_key, file_name: f"engine/modules/{module_key}/{file_name}"),
         issues=Issues(),
         writer=Writer(),
     )
@@ -167,11 +167,11 @@ class WatcherWiringTest(unittest.TestCase):
         self.assertIs(handler["asyncRewake"], True)
         self.assertNotIn("command", wake["handler"])
 
-    def test_the_settings_are_written_with_the_options_the_state_folder_and_the_reader_path(self) -> None:
+    def test_the_settings_are_written_with_the_options_the_sessions_folder_and_the_reader_path(self) -> None:
         reader = build_transcript_reader(BRAND, "/reader.py")
         context = make_context({"wait_seconds": 5}, {TRANSCRIPT_READER: [reader]})
         values = write_watcher_settings(context, CHECKS, SETTINGS_FILE_NAME, WHAT)
-        expected = {"wait_seconds": 5, STATE_FOLDER_KEY: context.places.state_folder, TRANSCRIPT_READER_KEY: "/reader.py"}
+        expected = {"wait_seconds": 5, SESSIONS_FOLDER_KEY: context.places.sessions_folder, TRANSCRIPT_READER_KEY: "/reader.py"}
         self.assertEqual(values, expected)
         self.assertEqual(json.loads(context.writer.written[f"engine/modules/{MODULE_KEY}/{SETTINGS_FILE_NAME}"]), expected)
         self.assertEqual(context.issues.added, [])

@@ -12,9 +12,10 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, files_under, stock_brand, wire_temporary_profile, write_json, write_text
+from baseline.features.wired_folder.places import read_places
 from baseline.features.wiring.wire_profile import WireProfileResult
 from lib.documents.documents import read_document
-from lib.names.names import path_words
+from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -24,7 +25,6 @@ FIXTURES = MODULE_FOLDER / "__fixtures__" / "features" / "skills" / "wiring"
 SKILLS_MODULE = FIXTURES / BRAND / "catering-shop"
 AMENDMENTS_MODULE = FIXTURES / "shared" / "discounts"
 SKILLS_FOLDER = SKILLS_MODULE / "content" / "skills"
-COPIES = f"engine/documents/{path_words(SKILLS_MODULE)}/skills/catering-quote"
 FEATURE = "skills"
 OTHER_FEATURES = [name for name in json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["features"] if name != FEATURE]
 
@@ -34,6 +34,16 @@ OTHER_FEATURES = [name for name in json.loads((MODULE_FOLDER / "module.json").re
 def skill(body: str) -> str:
     """Give the `README.md` of a skill with a body."""
     return f"---\ndescription: Work in the shop.\n---\n\n{body}\n"
+
+
+def documents_of(result: WireProfileResult, module: Path) -> str:
+    """Give the place of a module's document copies in the wired folder."""
+    return read_places(result.wired_folder).wired_documents_folder(path_key(module))
+
+
+def copies_of(result: WireProfileResult) -> str:
+    """Give the place of the copies of the fixture skill's documents."""
+    return f"{documents_of(result, SKILLS_MODULE)}/skills/catering-quote"
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -50,13 +60,13 @@ class SkillsWiringTest(unittest.TestCase):
 
     def quote_text(self, result: WireProfileResult) -> str:
         """Read the one wired file of the skill `catering-quote`, beside the copies of its documents."""
-        [path] = [path for path in files_under(result.wired_folder) if "catering-quote" in path and not path.startswith(COPIES)]
+        [path] = [path for path in files_under(result.wired_folder) if "catering-quote" in path and not path.startswith(copies_of(result))]
         return (result.wired_folder / path).read_text(encoding="utf-8")
 
     def test_a_skill_is_wired_with_its_fields_and_each_pointer_to_a_document_as_the_path_of_its_copy(self) -> None:
         result = self.wire()
         self.assertEqual(result.issues.as_dicts(), [])
-        prices, form = (f"{result.wired_folder}/{COPIES}/{name}.md" for name in ("prices", "form"))
+        prices, form = (f"{result.wired_folder}/{copies_of(result)}/{name}.md" for name in ("prices", "form"))
         quote = self.quote_text(result)
         for expected in ("the customer's order", "allowed-tools", f"`{prices}`", f"]({prices}#bulk)", f"form of {form}.", "`notes.md`"):
             self.assertIn(expected, quote)
@@ -66,12 +76,12 @@ class SkillsWiringTest(unittest.TestCase):
     def test_another_text_reaches_the_copy_by_the_path_of_the_source_and_not_by_its_name(self) -> None:
         result = self.wire()
         written = "".join((result.wired_folder / path).read_text(encoding="utf-8") for path in files_under(result.wired_folder) if "till-closing" in Path(path).parts)
-        self.assertIn(f"The prices are in {result.wired_folder}/{COPIES}/prices.md, not in `prices.md`.", written)
+        self.assertIn(f"The prices are in {result.wired_folder}/{copies_of(result)}/prices.md, not in `prices.md`.", written)
 
     def test_an_amendment_changes_a_skill_or_a_document_and_its_pointers_lead_to_the_copies(self) -> None:
         result = self.wire(AMENDMENTS_MODULE)
         self.assertEqual(result.issues.as_dicts(), [])
-        prices = result.wired_folder / COPIES / "prices.md"
+        prices = result.wired_folder / copies_of(result) / "prices.md"
         self.assertIn(f"See {prices} and `{prices}` for the rest.", self.quote_text(result))
         self.assertIn("Round the discount down.", prices.read_text(encoding="utf-8"))
         for path in files_under(result.wired_folder):
@@ -127,7 +137,7 @@ class SharedDocumentsTest(unittest.TestCase):
         })
         result = self.wire(shop)
         self.assertEqual(result.issues.as_dicts(), [])
-        folder = f"engine/documents/{path_words(shop)}/skills/~shared"
+        folder = f"{documents_of(result, shop)}/skills/~shared"
         copies = self.copies(result)
         self.assertEqual(sorted(copies), [f"{folder}/prices.md", f"{folder}/taxes.md"])
         self.assertIn(f"Read {result.wired_folder}/{folder}/prices.md.", self.skill_text(result, "till"))
@@ -143,7 +153,7 @@ class SharedDocumentsTest(unittest.TestCase):
         discounts = self.module("discounts", {"amendments/~shared--prices.md": "## Discount (replaces)\n\nSee {{FILE:~shared/taxes.md}}.\n"})
         result = self.wire(shop, discounts)
         self.assertEqual((result.issues.as_dicts(), result.unapplied_amendments), ([], []))
-        folder = f"engine/documents/{path_words(shop)}/skills/~shared"
+        folder = f"{documents_of(result, shop)}/skills/~shared"
         copies = self.copies(result)
         self.assertIn(f"See {result.wired_folder}/{folder}/taxes.md.", copies[f"{folder}/prices.md"])
         self.assertNotIn("None.", copies[f"{folder}/prices.md"])
@@ -157,7 +167,7 @@ class SharedDocumentsTest(unittest.TestCase):
     def test_a_skill_that_replaces_another_reads_the_folder_of_its_own_module(self) -> None:
         shop, market = (self.module(name, {"skills/till/README.md": skill("Read {{FILE:~shared/prices.md}}."), "skills/~shared/prices.md": f"Prices of the {name}."}) for name in ("shop", "market"))
         result = self.wire(shop, market)
-        path = f"engine/documents/{path_words(market)}/skills/~shared/prices.md"
+        path = f"{documents_of(result, market)}/skills/~shared/prices.md"
         self.assertEqual(list(self.copies(result)), [path])
         self.assertIn("Prices of the market.", self.copies(result)[path])
         self.assertIn(f"{result.wired_folder}/{path}", self.skill_text(result, "till"))

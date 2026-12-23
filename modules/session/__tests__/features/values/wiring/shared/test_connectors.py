@@ -68,7 +68,7 @@ class ValuesPartTest(unittest.TestCase):
             platform=machine_platform(platform.system()),
         )
         cls.engine, cls.home, cls.result = wiring.engine, wiring.home, wiring.result
-        set_value(Path(read_places(cls.result.wired_folder).state_folder), SESSION_ID, "flow", FLOW)
+        set_value(Path(read_places(cls.result.wired_folder).sessions_folder), SESSION_ID, "flow", FLOW)
 
     def report(self, session_id: str) -> str:
         """Run the script `report` of the skill `orient` through the entry script of the temporary engine root for a session, and give its output."""

@@ -95,17 +95,32 @@ class UsageReportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary) / "ledger"
             write_ledger(folder)
-            ledger = next(folder.glob(f"*{usage_ledger.LEDGER_SUFFIX}"))
+            ledger = next(folder.glob(f"*/{usage_ledger.LEDGER_FILE_NAME}"))
             ledger.write_text(ledger.read_text(encoding="utf-8") + 'not json\n{"kind":"prompt"}\n', encoding="utf-8")
             code, out, _ = run_main(usage_report.main, ["--ledger", str(folder)], {})
             self.assertEqual(code, 0)
             self.assertIn("2 ledger lines did not parse and were skipped.", out)
 
+    def test_the_ledgers_of_several_sessions_are_reported_together_within_the_days_asked_for(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary) / "ledger"
+            write_ledger(folder)
+            first = next(folder.glob(f"*/{usage_ledger.LEDGER_FILE_NAME}"))
+            line = json.loads(first.read_text(encoding="utf-8").splitlines()[0])
+            line.update(session="other1", time="2025-06-01T09:00:00Z")
+            second = folder / "100-other1" / usage_ledger.LEDGER_FILE_NAME
+            second.parent.mkdir()
+            second.write_text(json.dumps(line) + "\n", encoding="utf-8")
+            everything = run_main(usage_report.main, ["--ledger", str(folder)], {})[1]
+            self.assertIn("2 sessions, 3 prompts, 1 worker runs", everything)
+            earlier = run_main(usage_report.main, ["--ledger", str(folder), "--until", "2025-12-31"], {})[1]
+            self.assertIn("1 sessions, 1 prompts, 0 worker runs", earlier)
+
     def test_two_sessions_with_one_start_are_refused(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary) / "ledger"
             write_ledger(folder)
-            ledger = next(folder.glob(f"*{usage_ledger.LEDGER_SUFFIX}"))
+            ledger = next(folder.glob(f"*/{usage_ledger.LEDGER_FILE_NAME}"))
             first = json.loads(ledger.read_text(encoding="utf-8").splitlines()[0])
             first["session"] = "sess2"
             ledger.write_text(ledger.read_text(encoding="utf-8") + json.dumps(first) + "\n", encoding="utf-8")

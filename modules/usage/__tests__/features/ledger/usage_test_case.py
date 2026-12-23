@@ -16,7 +16,7 @@ from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
-from lib.names.names import path_key, path_words
+from lib.names.names import path_key
 from lib.sessions.flow import FLOW_VALUE_NAME
 from lib.sessions.values import set_value
 from lib.transcripts.readers import load_reader, token_weights
@@ -45,7 +45,6 @@ REPORT_LABELS = {"profile": "orchard", "project": None, "flow": "build"}
 LOCK_WAIT = 5.0
 # The key that names the module's files in the wired folder.
 MODULE_KEY = path_key(MODULE_FOLDER)
-WIRED_MODULE = f"engine/modules/{path_words(MODULE_FOLDER)}"
 # The folder of the module that the scripts are started for, as `engine.py run` sets it.
 ENTRY = {MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER)}
 
@@ -113,13 +112,19 @@ def write_ledger(folder: Path) -> None:
         collector.collect(run, READER.read_increment, folder, LOCK_WAIT)
 
 
+def write_places_file(wired: Path, root: Path) -> Path:
+    """Write the places file of a wired folder that loads this module, and give the place of the module's usage settings file."""
+    places = places_of(root / "profile", root / "engine", {MODULE_KEY: MODULE_FOLDER})
+    write_json(wired / PLACES_PATH, places.to_dict())
+    return wired / places.wired_module_file(MODULE_KEY, usage_settings.SETTINGS_FILE_NAME)
+
+
 def write_wired_folder(root: Path, ledger: Path) -> Path:
     """Write a wired folder whose usage settings of the entry name the ledger and the fixture reader."""
     wired = root / "wired"
-    write_json(wired / PLACES_PATH, places_of(root / "profile", root / "engine", {MODULE_KEY: MODULE_FOLDER}).to_dict())
-    path = wired / f"{WIRED_MODULE}/{usage_settings.SETTINGS_FILE_NAME}"
+    path = write_places_file(wired, root)
     path.parent.mkdir(parents=True)
-    path.write_text(usage_settings.render_usage_settings(ledger, str(root / "state"), str(READER_FILE), "orchard", ""), encoding="utf-8")
+    path.write_text(usage_settings.render_usage_settings(ledger, str(root / "sessions"), str(READER_FILE), "orchard", ""), encoding="utf-8")
     return wired
 
 
@@ -132,16 +137,15 @@ class UsageSettingsTestCase(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.wired = self.root / "wired"
-        write_json(self.wired / PLACES_PATH, places_of(self.root / "profile", self.root / "engine", {MODULE_KEY: MODULE_FOLDER}).to_dict())
-        self.state_folder = self.root / "state"
-        set_value(self.state_folder, "sess1", FLOW_VALUE_NAME, "review")
+        self.settings_file = write_places_file(self.wired, self.root)
+        self.sessions_folder = self.root / "sessions"
+        set_value(self.sessions_folder, "sess1", FLOW_VALUE_NAME, "review")
 
     def settings(self, project: str = "harvest", reader: Path = READER_FILE) -> dict:
         """Write the settings file of the test's wired folder and give what a script reads of it."""
-        text = usage_settings.render_usage_settings(self.root / "ledger", str(self.state_folder), str(reader), "orchard", project)
-        path = self.wired / f"{WIRED_MODULE}/{usage_settings.SETTINGS_FILE_NAME}"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        text = usage_settings.render_usage_settings(self.root / "ledger", str(self.sessions_folder), str(reader), "orchard", project)
+        self.settings_file.parent.mkdir(parents=True, exist_ok=True)
+        self.settings_file.write_text(text, encoding="utf-8")
         return usage_settings.read_usage_settings(self.wired, MODULE_KEY)
 
     def ledger(self) -> Path:

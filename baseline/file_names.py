@@ -29,8 +29,8 @@ SECRETS_KEY = "secrets"
 
 # The folders inside a profile's `.local/`
 LOCAL_FOLDER_NAME = ".local"
-WIRED_FOLDER_NAME = "wired"
-STATE_FOLDER_NAME = "state"
+AI_FOLDER_NAME = "ai"
+SESSIONS_FOLDER_NAME = "sessions"
 MODULE_DATA_FOLDER_NAME = "modules"
 PROJECTS_FOLDER_NAME = "projects"
 

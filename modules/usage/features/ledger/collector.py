@@ -1,6 +1,6 @@
 """collector.py: add what a session's transcripts gained to the usage ledger, when a turn ends, when a worker ends, or when the session ends.
 
-An action at an event of the agent reads the agent's own event input into a `UsageEvent` and calls `collect_event` with the settings file of its wired folder. The collector appends one line per prompt and one per worker to `<ledger folder>/<year-month>.jsonl`, and keeps its read state per transcript, a lock folder, and a failure file in the ledger's folder. It never raises: a run that fails writes the failure file.
+An action at an event of the agent reads the agent's own event input into a `UsageEvent` and calls `collect_event` with the settings file of its wired folder. The collector appends one line per prompt and one per worker to the ledger in the session's folder of the ledger's folder, keeps there its read state per transcript, and keeps a lock folder and a failure file in the ledger's folder. It never raises: a run that fails writes the failure file.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -15,14 +15,14 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from lib.sessions.flow import session_flow
-from lib.sessions.values import is_valid_session_id
+from lib.sessions.folders import find_session_folder, is_valid_session_id, make_session_folder, started_of
 from lib.transcripts.model import Cursor, Thread, TokenWeights
 from lib.transcripts.readers import load_reader, token_weights
 
 from . import usage_state
-from .usage_ledger import KIND_PROMPT, KIND_WORKER, LABEL_KEYS, LEDGER_SUFFIX, LINE_KEYS, MONTH_FORMAT, figures, figures_of, has_content, merge_figures, subtract_call
-from .usage_settings import LEDGER_FOLDER_KEY, PROFILE_KEY, PROJECT_KEY, STATE_FOLDER_KEY, TRANSCRIPT_READER_KEY
-from .usage_state import PROMPT_KEY, TranscriptState
+from .usage_ledger import KIND_PROMPT, KIND_WORKER, LABEL_KEYS, LEDGER_FILE_NAME, LINE_KEYS, figures, figures_of, has_content, merge_figures, subtract_call
+from .usage_settings import LEDGER_FOLDER_KEY, PROFILE_KEY, PROJECT_KEY, SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY
+from .usage_state import PROMPT_KEY, StoredStates, TranscriptState
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -43,7 +43,7 @@ class UsageEvent:
 
 @dataclass
 class UsageRun:
-    """One run of the collector: the session, whether a turn ended, the transcripts to read, the worker's identity, the labels of every line, and the transcript reader's weights of the weighted figure."""
+    """One run of the collector: the session, whether a turn ended, the transcripts to read, the worker's identity, the labels of every line, and the transcript reader's weights of the weighted figure, and the profile's sessions folder, which gives the session's start."""
 
     session: str
     turn_end: bool
@@ -55,6 +55,7 @@ class UsageRun:
     worker_type: str = ""
     launch_id: str = ""
     now: Optional[datetime] = None
+    sessions_folder: Optional[Path] = None
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -74,10 +75,10 @@ def time_text(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime(TIME_FORMAT)
 
 
-def flow_of(state_folder: str, session: str) -> Optional[str]:
+def flow_of(sessions_folder: str, session: str) -> Optional[str]:
     """Give the flow that the session keeps in its values, or None when it keeps none or its values file is damaged."""
     try:
-        flow = session_flow(Path(state_folder), session)
+        flow = session_flow(Path(sessions_folder), session)
     except ValueError:
         return None
     return flow or None
@@ -199,29 +200,28 @@ def reset_if_shorter(state: TranscriptState, transcript: Path) -> None:
         state.launches = {}
 
 
-def read_transcript(folder: Path, transcript: Path, read_increment: ReadIncrement, run: UsageRun, worker: bool) -> Tuple[TranscriptState, Thread, Cursor]:
+def read_transcript(stored: StoredStates, transcript: Path, read_increment: ReadIncrement, run: UsageRun, worker: bool) -> Tuple[TranscriptState, Thread, Cursor]:
     """Give the stored state of a transcript, marked with its session and whether it is a worker's, and the thread and cursor of what it gained since."""
-    state = usage_state.read_state(folder, transcript)
+    state = usage_state.read_state(stored, transcript)
     state.session, state.worker = run.session, worker
     reset_if_shorter(state, transcript)
     thread, cursor = read_increment(transcript, state.cursor)
     return state, thread, cursor
 
 
-def collect_lines(run: UsageRun, read_increment: ReadIncrement, folder: Path) -> Tuple[List[dict], List[TranscriptState]]:
+def collect_lines(run: UsageRun, read_increment: ReadIncrement, stored: StoredStates) -> Tuple[List[dict], List[TranscriptState]]:
     """Read the transcripts of a run, and give the lines to append and the states to write."""
-    usage_state.delete_orphan_states(folder)
     lines: List[dict] = []
     states: List[TranscriptState] = []
     launches: Dict[str, int] = {}
     if run.transcript is not None and run.transcript.is_file():
-        state, thread, cursor = read_transcript(folder, run.transcript, read_increment, run, False)
+        state, thread, cursor = read_transcript(stored, run.transcript, read_increment, run, False)
         lines += prompt_lines(thread, cursor, state, run)
         state.cursor = cursor
         states.append(state)
         launches = state.launches
     if run.worker_transcript is not None and run.worker_transcript.is_file():
-        state, thread, cursor = read_transcript(folder, run.worker_transcript, read_increment, run, True)
+        state, thread, cursor = read_transcript(stored, run.worker_transcript, read_increment, run, True)
         line = worker_line(thread, run, launches.get(run.launch_id, 0))
         lines += [line] if line is not None else []
         state.cursor = cursor
@@ -229,14 +229,29 @@ def collect_lines(run: UsageRun, read_increment: ReadIncrement, folder: Path) ->
     return lines, states
 
 
-def append_lines(folder: Path, lines: List[dict], run: UsageRun) -> None:
-    """Append lines to the ledger of the run's month in one write."""
+def append_lines(session_folder: Path, lines: List[dict]) -> None:
+    """Append lines to a session's ledger in one write."""
     if not lines:
         return
-    path = folder / f"{collector_time(run).astimezone().strftime(MONTH_FORMAT)}{LEDGER_SUFFIX}"
     text = "".join(json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n" for line in lines)
-    with open(path, "a", encoding="utf-8", newline="\n") as handle:
+    with open(session_folder / LEDGER_FILE_NAME, "a", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
+
+
+def session_start(run: UsageRun) -> float:
+    """Give the start time of the run's session: that of its folder in the sessions folder, else the run's time."""
+    found = find_session_folder(run.sessions_folder, run.session) if run.sessions_folder is not None else None
+    return collector_time(run).timestamp() if found is None else started_of(found)
+
+
+def write_results(folder: Path, run: UsageRun, lines: List[dict], states: List[TranscriptState], stored: StoredStates) -> None:
+    """Write what a run gained into the session's folder, the lines before the states. A run that gained nothing makes no folder."""
+    if not (lines or states):
+        return
+    session_folder = make_session_folder(folder, run.session, session_start(run))
+    append_lines(session_folder, lines)
+    for state in states:
+        usage_state.write_state(session_folder, state, stored)
 
 
 def collect(run: UsageRun, read_increment: ReadIncrement, folder: Path, lock_wait_seconds: float) -> None:
@@ -247,10 +262,9 @@ def collect(run: UsageRun, read_increment: ReadIncrement, folder: Path, lock_wai
     except OSError:
         return
     try:
-        lines, states = collect_lines(run, read_increment, folder)
-        append_lines(folder, lines, run)
-        for state in states:
-            usage_state.write_state(folder, state)
+        stored = usage_state.sweep_states(folder)
+        lines, states = collect_lines(run, read_increment, stored)
+        write_results(folder, run, lines, states, stored)
         usage_state.clear_failure(folder)
     except Exception as error:  # noqa: BLE001
         usage_state.record_failure(folder, error, collector_time(run))
@@ -272,7 +286,7 @@ def run_of(event: UsageEvent, settings: Dict[str, Any], now: Optional[datetime] 
     if not is_valid_session_id(event.session) or transcript is None:
         return None
     worker = path_of(event.worker_transcript)
-    labels = labels_of(settings[PROFILE_KEY], settings[PROJECT_KEY], flow_of(settings[STATE_FOLDER_KEY], event.session))
+    labels = labels_of(settings[PROFILE_KEY], settings[PROJECT_KEY], flow_of(settings[SESSIONS_FOLDER_KEY], event.session))
     return UsageRun(
         session=event.session,
         turn_end=worker is None,
@@ -283,6 +297,7 @@ def run_of(event: UsageEvent, settings: Dict[str, Any], now: Optional[datetime] 
         worker_type=event.worker_type,
         launch_id=event.launch_id,
         now=now,
+        sessions_folder=Path(settings[SESSIONS_FOLDER_KEY]),
     )
 
 

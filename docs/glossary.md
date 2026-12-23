@@ -26,7 +26,7 @@ Terms the engine's documents use in one sense each.
 - **load**: a text that the agent carries, whose size is measured where it is written.
 - **load order**: the ordered list of modules that load, stated by name in `load_order` and laid over what a profile inherits.
 - **module key**: the key made from the path of a module's folder. A **project key** is made the same way from a project's folder.
-- **module name**: a module's name in a wired folder, taken from the module's folder and not from the `name` of its `module.json`: the word part of its key, or the whole key when that part is empty or another loaded module has it.
+- **module name**: a module's name in a wired folder and in the folder of module data, taken from the module's folder and not from the `name` of its `module.json`: the word part of its key, after `engine-` for a module of the engine. Another module has its whole key as its name when that part is empty or gives a name already taken (`modules.md`).
 - **module's short name**: the name that `modules` of a `profile.json` gives a module's folder, used in that profile's load order and configuration. It is only a label.
 - **option**: a value that a module declares, with its default, in `module.json`, under its feature's name where the module has several. A **setting** is an option's value in effect once the chain is merged.
 - **phase**: one of hand, read, write, last, and measure, the five steps in which connectors run.
@@ -35,6 +35,7 @@ Terms the engine's documents use in one sense each.
 - **request reminder**: a short line of the architect's that the agent gets again after each of their requests.
 - **script**: a Python file of a module that `engine.py run` starts.
 - **secret**: an env whose value only scripts get, because a `.local/env.json` names it under `secrets` or a loaded module declares it so.
+- **session folder**: the folder `<unix start>-<session id>` of one session in a profile's `.local/sessions/`.
 - **skill**: a text that an agent loads by its name.
 - **soft cap**: a size in characters that an option sets for a text, over which the text stays in with a warning.
 - **stock module**: a module in the engine's `modules/` that the engine's own profile lists.

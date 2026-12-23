@@ -1,9 +1,9 @@
 """wrap_state.py: print the state of a session for the wrap: when it began, the values it kept, and the files that changed since it began.
 
 Usage: engine.py run <module path> wrap-state [--folder <folder> ...] [--session <identifier>] [--hours <hours>]
-The session defaults to the session's identifier variable, and its state folder comes from the places file of the session's wired folder.
+The session defaults to the session's identifier variable, and its sessions folder comes from the places file of the session's wired folder.
 With no session, the script works without the session's values: it lists the files changed in the last `--hours` hours.
-The scan of a folder skips each folder whose name starts with a dot (a project's module folder excepted), each wired folder, the state folder, each link to a folder, and whatever it cannot read. Each list prints a fixed number of lines at most, then `and <n> more`.
+The scan of a folder skips each folder whose name starts with a dot (a project's module folder excepted), each wired folder, the sessions folder, each link to a folder, and whatever it cannot read. Each list prints a fixed number of lines at most, then `and <n> more`.
 It changes nothing, and exits 2 when the session that it names cannot be used.
 """
 
@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Iterator, List, Mapping, Optional, Tuple
 
 from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_PATH
-from baseline.features.entry.script_session import ScriptSessionError, session_state_folder
+from baseline.features.entry.script_session import ScriptSessionError, script_sessions_folder
+from lib.sessions.folders import started_of
 from lib.sessions.values import DamagedValuesError, given_session_id, read_values
 
 from .....features.wrap.session_folder import NO_SESSION_EXIT_CODE, SessionError, existing_session_folder
@@ -46,13 +47,6 @@ def parse_arguments(argv: Optional[List[str]] = None) -> argparse.Namespace:
 def stamp(seconds: float) -> str:
     """Write a time in local time to the second."""
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))
-
-
-def session_start(session_folder: Path) -> float:
-    """Give when a session's folder was created: its birth time where the system gives one, else the earliest of its times."""
-    status = session_folder.stat()
-    birth = getattr(status, "st_birthtime", None)
-    return birth if birth is not None else min(status.st_ctime, status.st_mtime, status.st_atime)
 
 
 def is_wired(folder: Path) -> bool:
@@ -105,24 +99,24 @@ def print_section(title: str, lines: List[str]) -> None:
 
 
 def print_session(arguments: argparse.Namespace, environ: Mapping[str, str]) -> Tuple[float, Optional[Path]]:
-    """Print the session's lines and give the time the scan starts from and the state folder to skip. Raises SessionError, ScriptSessionError, or ValueError for a session that cannot be used."""
+    """Print the session's lines and give the time the scan starts from and the sessions folder to skip. Raises SessionError, ScriptSessionError, or ValueError for a session that cannot be used."""
     session_id = given_session_id(arguments.session, environ)
     if session_id is None:
         since = time.time() - arguments.hours * SECONDS_PER_HOUR
         print("Session: none: no session's identifier is known, so the session's values are left out")
         print(f"Since: {stamp(since)}")
         return since, None
-    state_folder = session_state_folder(environ)
-    since = session_start(existing_session_folder(state_folder, session_id))
+    sessions_folder = script_sessions_folder(environ)
+    since = started_of(existing_session_folder(sessions_folder, session_id))
     print(f"Session: {session_id}")
     print(f"Began: {stamp(since)}")
     try:
-        values = read_values(state_folder, session_id)
+        values = read_values(sessions_folder, session_id)
         lines = [f"{name}: {value}" for name, value in sorted(values.items())]
     except DamagedValuesError as error:
         lines = [str(error)]
     print_section("Kept values", lines)
-    return since, state_folder.resolve()
+    return since, sessions_folder.resolve()
 
 
 def print_changed_files(scanned: Path, since: float, skipped: Optional[Path]) -> None:

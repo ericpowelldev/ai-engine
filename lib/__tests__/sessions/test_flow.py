@@ -18,17 +18,17 @@ class SessionFlowTest(unittest.TestCase):
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.state_folder = Path(temporary.name)
+        self.sessions_folder = Path(temporary.name)
 
     def test_the_session_value_is_the_flow_and_a_session_with_none_has_none(self) -> None:
-        self.assertEqual(session_flow(self.state_folder, "s1"), "")
-        set_value(self.state_folder, "s1", FLOW_VALUE_NAME, "review")
-        self.assertEqual(session_flow(self.state_folder, "s1"), "review")
-        self.assertEqual(session_flow(self.state_folder, "s2"), "")
+        self.assertEqual(session_flow(self.sessions_folder, "s1"), "")
+        set_value(self.sessions_folder, "s1", FLOW_VALUE_NAME, "review")
+        self.assertEqual(session_flow(self.sessions_folder, "s1"), "review")
+        self.assertEqual(session_flow(self.sessions_folder, "s2"), "")
 
     def test_an_identifier_that_is_not_safe_is_refused(self) -> None:
         with self.assertRaises(ValueError):
-            session_flow(self.state_folder, "../x")
+            session_flow(self.sessions_folder, "../x")
 
 
 class FlowInEffectTest(unittest.TestCase):

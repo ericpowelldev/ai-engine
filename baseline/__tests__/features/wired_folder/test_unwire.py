@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 from unittest import mock
 
-from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_PATH
+from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, AI_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.location import wired_folder_of
 from baseline.features.wired_folder.unwire import unwire_wired_folders
@@ -53,7 +53,7 @@ class UnwireTest(unittest.TestCase):
         self.assertEqual(len(issues), 0)
         self.assertEqual({Path(p).relative_to(folder.resolve()).as_posix() for p in removed}, logged | {WIRING_LOG_PATH})
         self.assertFalse(folder.exists())
-        self.assertFalse((self.local / WIRED_FOLDER_NAME).exists())
+        self.assertFalse((self.local / AI_FOLDER_NAME).exists())
         self.assertTrue(keep.exists() and other.exists())
 
     def test_a_file_that_is_not_logged_stays_and_keeps_its_folder(self) -> None:
@@ -68,7 +68,7 @@ class UnwireTest(unittest.TestCase):
         project = self.wire(project=self.root / "shop" / ".profile")
         unwire_wired_folders(self.profile, None, Issues())
         self.assertFalse(own.exists() or other_brand.exists() or project.exists())
-        self.assertFalse((self.local / WIRED_FOLDER_NAME).exists())
+        self.assertFalse((self.local / AI_FOLDER_NAME).exists())
         self.assertFalse((self.local / PROJECTS_FOLDER_NAME).exists())
 
     def test_a_named_brand_unwires_only_its_own_and_its_project_folders(self) -> None:
@@ -105,7 +105,7 @@ class UnwireTest(unittest.TestCase):
         log_path.write_text(json.dumps(data))
 
     def test_logs_are_searched_only_in_the_wired_folder_layout(self) -> None:
-        deep = self.write_folder(self.local / WIRED_FOLDER_NAME / "brandx" / "deeper")
+        deep = self.write_folder(self.local / AI_FOLDER_NAME / "brandx" / "deeper")
         unwire_wired_folders(self.profile, None, Issues())
         self.assertTrue((deep / WIRING_LOG_PATH).exists())
 

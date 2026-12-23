@@ -1,4 +1,4 @@
-"""Tests of select_flow.py: the script that stores the session's flow in the state folder that the places file of a temporary wired folder names, and each refusal."""
+"""Tests of select_flow.py: the script that stores the session's flow in the sessions folder that the places file of a temporary wired folder names, and each refusal."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class SelectFlowTest(helpers.FlowScriptCase):
     def test_a_selected_flow_is_a_value_of_the_session_and_the_line_names_it(self) -> None:
         code, output, _messages = self.run_script(SELECT_FLOW, ["order"])
         self.assertEqual(code, 0)
-        self.assertEqual(read_values(self.state, SESSION_ID), {"flow": "order"})
+        self.assertEqual(read_values(self.sessions, SESSION_ID), {"flow": "order"})
         self.assertEqual(self.run_script(CURRENT_FLOW, [])[:2], (0, output))
         self.assertIn("order", output)
 
@@ -45,7 +45,7 @@ class SelectFlowTest(helpers.FlowScriptCase):
                 code, output, messages = self.run_script(SELECT_FLOW, argv, environ)
                 self.assertEqual((code, output), (USAGE_EXIT_CODE, ""))
                 self.assertTrue(messages.strip())
-        self.assertFalse(self.state.exists())
+        self.assertFalse(self.sessions.exists())
 
     def test_the_option_default_is_refused_by_the_arguments_and_keeps_nothing(self) -> None:
         messages = io.StringIO()
@@ -53,7 +53,7 @@ class SelectFlowTest(helpers.FlowScriptCase):
             SELECT_FLOW.main(["--default"], self.environ)
         self.assertNotEqual(raised.exception.code, 0)
         self.assertIn("--default", messages.getvalue())
-        self.assertFalse(self.state.exists())
+        self.assertFalse(self.sessions.exists())
 
 
 if __name__ == "__main__":

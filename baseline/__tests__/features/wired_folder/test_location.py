@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, WIRED_FOLDER_NAME, WIRING_LOG_PATH
+from baseline.file_names import LOCAL_FOLDER_NAME, PROJECTS_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, AI_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.wired_folder.location import project_key, wired_folder_of, wired_folders_in
 from lib.names.names import path_key
 
@@ -27,13 +27,13 @@ class LocationTest(unittest.TestCase):
         return self.root.joinpath(*parts, PROJECT_PROFILE_FOLDER_NAME)
 
     def test_the_profiles_own_wired_folder_is_its_brand_folder_under_wired(self) -> None:
-        self.assertEqual(wired_folder_of(self.profile, "brandx"), self.profile / LOCAL_FOLDER_NAME / WIRED_FOLDER_NAME / "brandx")
+        self.assertEqual(wired_folder_of(self.profile, "brandx"), self.profile / LOCAL_FOLDER_NAME / AI_FOLDER_NAME / "brandx")
 
     def test_a_projects_wired_folder_is_under_the_key_of_the_folder_that_holds_its_profile(self) -> None:
         project_profile = self.project_profile("projects", "shop")
         key = path_key(project_profile.parent)
         self.assertEqual(project_key(str(project_profile)), key)
-        expected = self.profile / LOCAL_FOLDER_NAME / PROJECTS_FOLDER_NAME / key / WIRED_FOLDER_NAME / "brandx"
+        expected = self.profile / LOCAL_FOLDER_NAME / PROJECTS_FOLDER_NAME / key / AI_FOLDER_NAME / "brandx"
         self.assertEqual(wired_folder_of(self.profile, "brandx", str(project_profile)), expected)
 
     def test_two_projects_whose_folders_share_a_final_name_get_two_wired_folders(self) -> None:

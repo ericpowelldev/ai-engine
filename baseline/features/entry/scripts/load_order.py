@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Iterable, List, Mapping, Optional, Sequence
 
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, say
-from baseline.features.entry.script_session import ScriptSessionError, resolve_script_profile, script_engine_root, session_state_folder
+from baseline.features.entry.script_session import ScriptSessionError, resolve_script_profile, script_engine_root, script_sessions_folder
 from baseline.features.issues.issues import Issues, module_text
 from baseline.features.launching.variables import BRAND_VARIABLE
 from baseline.features.modules.declaration import FEATURES_KEY
@@ -103,7 +103,7 @@ def _session_flow_of(given_profile: Optional[str], environ: Mapping[str, str]) -
     if given_profile or session_id is None:
         return ""
     try:
-        return session_flow(session_state_folder(environ), session_id)
+        return session_flow(script_sessions_folder(environ), session_id)
     except DamagedValuesError as error:
         say(SCRIPT_NAME, str(error))
         return ""

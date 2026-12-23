@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.features.content.gather import handled_content_types
-from baseline.features.entry.script_session import script_engine_root
+from baseline.features.entry.script_session import ScriptSessionError, script_engine_root
 from lib.documents.documents import read_json_document
 from lib.files.files import render_json_object, write_whole
 from lib.forms.audit_items import TARGET_ENGINE, TARGET_FIELD, TARGET_MODULE, audit_items_of, read_audit_items
@@ -124,7 +124,11 @@ def make_pack_inventory(folder: Optional[str], root: Optional[str], items_file: 
     options = audit_options(settings)
     engine_root = target.folder if target.is_engine else Path(script_engine_root(environ, root)).resolve()
     modules = AuditContext(target, engine_root, session, options[TIMEOUT_OPTION]).known_modules
-    store = read_store(store_file(own_data_folder(session.places), target.folder, Path(items_file) if items_file else None))
+    try:
+        data_folder = own_data_folder(session.places)
+    except ScriptSessionError as error:
+        return None, [str(error)]
+    store = read_store(store_file(data_folder, target.folder, Path(items_file) if items_file else None))
     evidence = Evidence(target, engine_root, modules, session, store, options[PACK_CHARS_OPTION])
     inventory, more = make_inventory_of_packs(evidence, items, sources, tier or options[TIERS_OPTION][READER_ROLE], names, with_everything or EVERYTHING in (names or ()))
     notes = [set_aside_line(store.set_aside)] if store.set_aside else []

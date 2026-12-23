@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Optional
 
 from baseline.features.launching.variables import BRAND_VARIABLE, WIRED_FOLDER_VARIABLE
-from lib.sessions.values import SESSION_ID_VARIABLE, is_valid_session_id
+from lib.sessions.folders import is_valid_session_id
+from lib.sessions.values import SESSION_ID_VARIABLE
 
 from .status_parts_file import StatusParts
 

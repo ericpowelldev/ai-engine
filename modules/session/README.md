@@ -1,12 +1,13 @@
 # engine-session
 
-The life of one session: its values, the orientation report at its start, its wrap, and its idle wrap.
+The life of one session: its values, the orientation report at its start, its wrap, its idle wrap, and the cleanup of old session folders.
 
 ## Features
 
 | Feature | What it does |
 |---|---|
 | `values` | Named texts of a session, kept while it runs by the script `set`, repeated by the orientation report, and the identifier that every later command of the session has |
+| `cleanup` | The removal, at a session's start, of the session folders left unused |
 | `orientation` | The orientation report, printed at every start of a session and by the skill `orient` |
 | `wrap` | The skill `wrap`, which brings the records up to date and cleans up, and the text on where temporary files go |
 | `idle_wrap` | The skill `idle-wrap`, and the watcher that wakes an idle session to run it |
@@ -17,17 +18,20 @@ The life of one session: its values, the orientation report at its start, its wr
 
 | Option | Default |
 |---|---|
+| `cleanup.unused_days` | `90` |
 | `idle_wrap.give_up_seconds` | `21600` |
 | `idle_wrap.idle_seconds` | `3300` |
 | `orientation.part_chars` | `2400` |
 | `orientation.shown_parts` | `[]` |
 | `features.values` | `true` |
+| `features.cleanup` | `true` |
 | `features.orientation` | `true` |
 | `features.wrap` | `true` |
 | `features.idle_wrap` | `true` |
 
 <!-- /generated -->
 
+- `cleanup.unused_days`: how many days a session folder stays unused before it is removed, a whole number above zero (`docs/cleanup.md`).
 - `idle_wrap.give_up_seconds`: how long one watcher of the idle wrap lasts.
 - `idle_wrap.idle_seconds`: how long a session sits idle before the idle wrap wakes it.
 - `orientation.part_chars`: the size limit of a part of the report in characters, where zero cuts nothing (`docs/report.md`).

@@ -17,14 +17,14 @@ The wiring writes `<file>` in the module's folder of the wired folder, through `
 
 | Key | What it holds |
 |---|---|
-| `state_folder` | The profile's state folder |
+| `sessions_folder` | The folder of the profile's session folders |
 | `transcript_reader` | The absolute path of the transcript reader's file |
 
 The watcher reads only this file. A file that is missing or not of its form ends the watcher quietly.
 
 ## The newest watcher
 
-An event starts a watcher for its session. It first reads the settings file, and ends when the file is unusable, when the session's identifier is not safe as a folder name, when there is no transcript path, or when the transcript reader cannot be loaded. It then becomes the session's newest watcher by writing a fresh name of its own into the file `newest` of its state folder for the session. A watcher before it sees another name at its next look and ends. A watcher also ends when its `give_up_seconds` have passed since its start.
+An event starts a watcher for its session. It first reads the settings file, and ends when the file is unusable, when the session's identifier is not safe as a folder name, when there is no transcript path, or when the transcript reader cannot be loaded. It then becomes the session's newest watcher by writing a fresh name of its own into the file `newest` in the session's folder (`folders.md`, *Session folders*). A watcher before it sees another name at its next look and ends. A watcher also ends when its `give_up_seconds` have passed since its start.
 
 ## The step
 

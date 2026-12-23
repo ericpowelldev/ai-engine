@@ -42,13 +42,14 @@ class ProfileFolderError(Exception):
 
 @dataclass
 class ResolvedProfile(LaidProfiles):
-    """One launched profile resolved: its chain (base first), a project's profile laid over it, the load order, the loaded modules in order, the skipped entries, the envs, and the env files that were read."""
+    """One launched profile resolved: its chain (base first), a project's profile laid over it, the load order, the loaded modules in order, the entry of every module that the profiles name, the skipped entries, the envs, and the env files that were read."""
 
     profile: ProfileFile
     chain: List[ProfileFile]
     project_profile: Optional[ProfileFile] = None
     entries: List[LoadOrderEntry] = field(default_factory=list)
     modules: List[LoadedModule] = field(default_factory=list)
+    named: List[LoadOrderEntry] = field(default_factory=list)
     skipped: List[SkippedEntry] = field(default_factory=list)
     envs: ResolvedEnvs = field(default_factory=ResolvedEnvs)
     env_files: List[EnvFile] = field(default_factory=list)
@@ -88,11 +89,11 @@ def _lay_over_profiles(profiles: Sequence[ProfileFile], envs: ResolvedEnvs, home
 
 def resolve_load_order(
     profiles: Sequence[ProfileFile], envs: ResolvedEnvs, home_folder: str, engine_root: str, issues: Issues
-) -> Tuple[List[LoadOrderEntry], List[SkippedEntry]]:
-    """Give the load order of the profiles, each laid over those before it, which starts with the baseline, and the entries skipped by their place."""
+) -> Tuple[List[LoadOrderEntry], List[SkippedEntry], List[LoadOrderEntry]]:
+    """Give the load order of the profiles, each laid over those before it, which starts with the baseline, the entries skipped by their place, and the entry of every module that they name, the baseline's among them."""
     state = _lay_over_profiles(profiles, envs, home_folder, engine_root, issues)
     baseline = [entry for entry in state.entries.values() if entry.is_baseline]
-    return [*baseline, *(state.entries[real] for real in state.order)], _skipped_by_order(state)
+    return [*baseline, *(state.entries[real] for real in state.order)], _skipped_by_order(state), list(state.entries.values())
 
 
 # CORE - ENVS ---------------------------------------------------------------- #
@@ -171,7 +172,7 @@ def resolve_profile(
     # Load Order //
 
     file_envs = resolve_envs(layers.env_files, environ)
-    entries, order_skipped = resolve_load_order(layers.profiles, file_envs, home_folder, engine_root, issues)
+    entries, order_skipped, named = resolve_load_order(layers.profiles, file_envs, home_folder, engine_root, issues)
     modules, load_skipped = load_modules(entries, engine_version, issues)
 
     # Envs And Settings //
@@ -188,6 +189,7 @@ def resolve_profile(
         project_profile=project_profile,
         entries=entries,
         modules=modules,
+        named=named,
         skipped=order_skipped + load_skipped,
         envs=envs,
         env_files=layers.env_files,

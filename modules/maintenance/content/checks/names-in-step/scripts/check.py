@@ -16,10 +16,10 @@ import sys
 from pathlib import Path
 from typing import Mapping, Optional, Set, Tuple
 
+from baseline.features.entry.script_session import ScriptSessionError
 from baseline.features.issues.issues import module_text
 from baseline.features.modules.module_code import import_module_file
 from lib.files.files import write_whole
-from lib.names.names import path_key
 from lib.runs.bash_check import FILE_VARIABLE, FINDING_CODE
 
 # A check's script starts outside its module's package, so it imports the module's code by path.
@@ -38,10 +38,10 @@ RECORD_FOLDER_NAME = "names-in-step"
 # HELPERS ---------------------------------------------------------------- #
 
 
-def record_file(module_data_folder: str, module: Path) -> Path:
+def record_file(data_folder: Path, module: Path) -> Path:
     """Give the file that records the names of one module between runs, in this module's data folder."""
     key = hashlib.sha256(str(module).encode("utf-8")).hexdigest()
-    return Path(module_data_folder) / path_key(session_reading.OWN_MODULE_FOLDER) / RECORD_FOLDER_NAME / f"{key}.json"
+    return Path(data_folder) / RECORD_FOLDER_NAME / f"{key}.json"
 
 
 def read_record(path: Path) -> Optional[Set[str]]:
@@ -94,7 +94,11 @@ def main(environ: Optional[Mapping[str, str]] = None) -> int:
     shown, current, linked = defined_names(session, audited)
     if shown is None:
         return 0
-    record = record_file(session.places.module_data_folder, module)
+    try:
+        data_folder = session_reading.own_data_folder(session.places)
+    except ScriptSessionError:
+        return 0
+    record = record_file(data_folder, module)
     before = read_record(record)
     write_whole(record, json.dumps(sorted(current)) + "\n")
     removed = sorted((before or set()) - current - linked)

@@ -1,4 +1,4 @@
-# What the engine writes for one machine: launchers, known profiles, wired folders, and state
+# What the engine writes for one machine: launchers, known profiles, wired folders, sessions, and module data
 .local/
 
 # Python's caches
