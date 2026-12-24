@@ -9,10 +9,12 @@
     "entry": true,
     "issues": true,
     "launching": true,
+    "machines": true,
     "modules": true,
     "outside_changes": true,
     "placeholders": true,
     "profiles": true,
+    "setup": true,
     "wired_folder": true,
     "wiring": true
   },

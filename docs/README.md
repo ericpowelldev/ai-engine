@@ -6,10 +6,10 @@ In these documents, `<engine>` stands for the engine's folder, and a path to a p
 
 Using the engine:
 
-- `getting-started.md`: the shortest path from a clone to a session.
-- `profiles.md`: a profile and its files, its chain, launching, and what the engine writes for it.
+- `getting-started.md`: from a clone to a session, and what `setup` does.
+- `profiles.md`: a profile and its files, its chain, making it ready, launching, and what the engine writes and changes on a machine.
 - `project-profiles.md`: a project's profile and a project's own module, and an atlas.
-- `load-order-and-settings.md`: the profile's names, load order, limits, and configuration, the envs and secrets, and how all of them resolve and merge.
+- `load-order-and-settings.md`: the profile's names, load order, limits, and configuration, the envs and secrets, the machine files, and how all of them resolve and merge.
 - `stock-modules.md`: the modules that come with the engine, and what is lost without each.
 - `upkeep.md`: a later engine version, the doctor, unwiring, moving, and removing.
 

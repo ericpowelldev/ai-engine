@@ -16,7 +16,7 @@ The two modules that these profiles add, `seed-library` and `swap-organizer`, to
 ## Using it
 
 1. Copy the folder to where the architect keeps their own files.
-2. Run `python3 "<engine>/engine.py" register <the copied folder>`. It adds every profile under the folder to the known profiles, wires each for the brand of each agent module it loads, writes its launchers, and adds to each `.local/env.json` the names of the envs that are not stated, printing each one that is not set. When the folder of the launchers is not on `PATH` yet, it prints the line that puts it there, and the architect adds that line once to the shell's startup file.
+2. Run `python3 "<engine>/engine.py" setup <the copied folder>`. It fills in the values of this machine, makes every profile under the folder ready, and puts the launchers on the path (`<engine>/docs/getting-started.md`).
 3. Open a new terminal, and start the launcher `<brand>-<profile name>` in any folder.
 
-A new profile of the folder is created with `python3 "<engine>/engine.py" create-profile --folder <the copied folder>/profiles/<name> --name <name>`, and a new module with `python3 "<engine>/engine.py" create-module --folder <the copied folder>/modules/<name> --profile <profile folder> --name <name>`.
+A further profile of the folder is created with `python3 "<engine>/engine.py" create-profile --folder <the copied folder>/profiles/<name> --name <name>`, and a new module with `python3 "<engine>/engine.py" create-module --folder <the copied folder>/modules/<name> --profile <profile folder> --name <name>`.

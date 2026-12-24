@@ -31,7 +31,7 @@ def named_envs(
     for module in resolved.modules if modules is None else modules:
         for name, env in module.declaration.envs.items():
             known = named.get(name, DeclaredEnv())
-            named[name] = DeclaredEnv(known.description or env.description, known.secret or env.secret)
+            named[name] = DeclaredEnv(known.description or env.description, known.secret or env.secret, known.filled_with or env.filled_with)
     for profile in resolved.profiles if profiles is None else profiles:
         for name in env_names_of(profile, with_extends=profile is not resolved.project_profile):
             named.setdefault(name, DeclaredEnv())

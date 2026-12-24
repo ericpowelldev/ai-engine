@@ -23,14 +23,16 @@ Terms the engine's documents use in one sense each.
 - **known profiles**: the profiles this machine has registered.
 - **launch facts**: what a brand's wiring hands so the engine can launch its agent.
 - **launcher**: the script `<brand>-<profile name>` that starts an agent on a profile.
+- **launcher folder**: the folder `.local/bin/` of the engine, which holds the launchers and is put on the machine's path.
 - **load**: a text that the agent carries, whose size is measured where it is written.
 - **load order**: the ordered list of modules that load, stated by name in `load_order` and laid over what a profile inherits.
+- **machine file**: a file `machines/<machine name>.json` of a process folder, with the values of one machine, shared between machines and never holding a secret.
 - **module key**: the key made from the path of a module's folder. A **project key** is made the same way from a project's folder.
 - **module name**: a module's name in a wired folder and in the folder of module data, taken from the module's folder and not from the `name` of its `module.json`: the word part of its key, after `engine-` for a module of the engine. Another module has its whole key as its name when that part is empty or gives a name already taken (`modules.md`).
 - **module's short name**: the name that `modules` of a `profile.json` gives a module's folder, used in that profile's load order and configuration. It is only a label.
 - **option**: a value that a module declares, with its default, in `module.json`, under its feature's name where the module has several. A **setting** is an option's value in effect once the chain is merged.
 - **phase**: one of hand, read, write, last, and measure, the five steps in which connectors run.
-- **process folder**: the recommended single folder of an architect's own `profiles/` and `modules/`.
+- **process folder**: the recommended single folder of an architect's own `profiles/`, `modules/`, and `machines/`, which `setup` sets up on a machine.
 - **project's profile**: a `.profile/` in a project's folder, laid over the launched profile.
 - **request reminder**: a short line of the architect's that the agent gets again after each of their requests.
 - **script**: a Python file of a module that `engine.py run` starts.

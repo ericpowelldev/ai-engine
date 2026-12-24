@@ -1,12 +1,12 @@
 """unwire.py: take back what wiring wrote, for one profile or for everything this machine knows.
 
 With `--profile`, it removes that profile's wired folders, its own and each project's (only those of one brand when `--brand` names it), and its launchers.
-With `--all`, it removes the wired folders of every known profile and every launcher, so that the engine's `.local/` holds only the list of known profiles.
+With `--all`, it removes the wired folders of every known profile and every launcher, and takes back the change to the machine that the record notes, so that the engine's `.local/` holds only the list of known profiles. `--profile` leaves that change.
 
 Usage: engine.py unwire --profile <folder> [--brand <brand>]
        engine.py unwire --all
 
-It prints one line per removed path (`removed <path>`) and one line per wiring issue (`issue: <source>: <message>`). Other lines go to stderr. It exits 1 when the command is refused or a wiring issue is left.
+It prints one line per removed path or taken-back change (`removed <path>`) and one line per wiring issue (`issue: <source>: <message>`). Other lines go to stderr. It exits 1 when the command is refused or a wiring issue is left.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -15,15 +15,17 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence
 
 from baseline.features.wiring.wiring_load import brand_problem
 from baseline.file_names import ENGINE_ROOT, LOCAL_FOLDER_NAME, RECORD_FILE_NAME
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.launchers import load_record, remove_all_launchers, remove_profile_launchers
-from baseline.features.launching.machine import bin_folder_of
+from baseline.features.launching.machine import Machine, bin_folder_of, this_machine
+from baseline.features.launching.machine_changes import take_back_changes
 from baseline.features.profiles.known import list_known_profiles
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, say
 from baseline.features.wired_folder.unwire import unwire_wired_folders
@@ -90,13 +92,16 @@ def unwire_profile(engine_root: Path, profile_folder: str, brand: Optional[str])
     return unwiring
 
 
-def unwire_everything(engine_root: Path) -> Unwiring:
-    """Remove the wired folders of every known profile and every launcher, leaving only the list of known profiles."""
+def unwire_everything(engine_root: Path, machine: Machine, environ: Mapping[str, str]) -> Unwiring:
+    """Remove the wired folders of every known profile, every launcher, and the change to the machine, leaving only the list of known profiles."""
     unwiring = Unwiring()
     known, unwiring.lines = list_known_profiles(engine_root)
     for profile in known:
         unwiring.removed += unwire_wired_folders(Path(profile.path), None, unwiring.issues)
     unwiring.lines += remove_all_launchers(engine_root)
+    taken, left = take_back_changes(engine_root, machine, environ)
+    unwiring.removed += taken
+    unwiring.lines += left
     unwiring.lines += tidy_engine_local(engine_root)
     return unwiring
 
@@ -104,12 +109,18 @@ def unwire_everything(engine_root: Path) -> Unwiring:
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
-def main(argv: Optional[Sequence[str]] = None, engine_root: Optional[str] = None) -> int:
+def main(
+    argv: Optional[Sequence[str]] = None,
+    engine_root: Optional[str] = None,
+    machine: Optional[Machine] = None,
+    environ: Optional[Mapping[str, str]] = None,
+) -> int:
     """Unwire one profile or everything, and print what was removed and each issue."""
     arguments = parse_arguments(argv)
     root = Path(engine_root or ENGINE_ROOT)
     if arguments.all:
-        unwiring = unwire_everything(root)
+        environ = os.environ if environ is None else environ
+        unwiring = unwire_everything(root, machine or this_machine(environ, platform.system()), environ)
     else:
         folder = os.path.abspath(arguments.profile)
         problem = brand_problem(arguments.brand) if arguments.brand is not None else None

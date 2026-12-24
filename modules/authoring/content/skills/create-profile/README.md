@@ -9,6 +9,8 @@ feature: creation
 
 A profile says which modules load, in which order, and with which settings, and an agent is launched from it. Settle what the new profile is with the architect, then create it with the engine. Ask only for what the input and the session leave open, one question at a time. The architect gives the name and the folder of everything this skill creates: a suggestion is only a suggestion, and nothing is created until the architect confirms it.
 
+This skill creates a further profile. To set up a process folder on a machine, or to make its first profile, run `{{SCRIPT:engine-word}} setup <process folder>` instead.
+
 ## 1. The work
 
 Ask what work the profile is for, unless the input says it. The answer decides the modules and the settings below.

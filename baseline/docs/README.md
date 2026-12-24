@@ -9,7 +9,7 @@ The code sits in `baseline/features/`, one folder per mechanism:
 | Folder | What its code does | Document |
 |---|---|---|
 | `entry/` | The scripts that `engine.py` runs by their words, and the helpers they share | `scripts.md` |
-| `creating/` | Creates a profile or a module from the engine's templates, and writes a project's `.profile/` | `scripts.md` |
+| `creating/` | Creates a process folder, a profile, or a module from the engine's templates, and writes a project's `.profile/` | `scripts.md` |
 | `profiles/` | Reads a profile: its chain, its load order, its configuration, its envs, and the known profiles | `profiles.md` |
 | `modules/` | Reads a `module.json`, checks the engine version it was written for, and imports a module's code | `profiles.md`, `connectors.md` |
 | `wiring/` | Runs the loaded modules' connectors for one brand through the phases | `connectors.md` |
@@ -18,6 +18,8 @@ The code sits in `baseline/features/`, one folder per mechanism:
 | `amendments/`, `placeholders/` | The baseline's own content steps, and the content-type `amendments` | `content.md` |
 | `wired_folder/` | Places, writes, logs, and unwires a wired folder, with the places file | `wired-folder.md` |
 | `outside_changes/` | Reports the changes of a wired folder that the wiring did not make | `wired-folder.md` |
-| `launching/` | Makes a profile ready, writes the launchers, and sets the variables of a session | `launching.md` |
+| `launching/` | Makes a profile ready, writes the launchers, sets the variables of a session, and changes the machine | `launching.md` |
+| `machines/` | Reads, matches, and writes the machine files of a process folder | `scripts.md` |
+| `setup/` | The steps of `setup`: the first profile, this machine's file, the values, the desktop app, and the change to the machine | `scripts.md` |
 
 Beside them, `baseline/file_names.py` has the names of the files and folders of the engine, a profile, and a module, `baseline/module.json` the baseline's options and features, and `baseline/audit/items.json` the questions that an audit asks of the content that the baseline handles.

@@ -73,7 +73,9 @@ A module with several features has each option of one feature under that feature
 
 ## Envs
 
-Each name in `envs` is an object with a `description` and an optional `secret`, `true` or `false`. A module lists each env that its texts name (`content.md`): a text that names an env which no loaded module lists is a wiring issue. A declared `secret` makes the env a secret wherever its value comes from. `load-order-and-settings.md` says where a machine states the values.
+Each name in `envs` is an object with a `description`, an optional `secret`, `true` or `false`, and an optional `filled_with`. A module lists each env that its texts name (`content.md`): a text that names an env which no loaded module lists is a wiring issue. A declared `secret` makes the env a secret wherever its value comes from. `load-order-and-settings.md` says where a machine states the values.
+
+`"filled_with": "process_folder"` marks an env whose value is the process folder, so that setup fills it in with the folder it is given. Any other value is an issue and counts as not stated. A secret env cannot state the field: that is an issue too, and the field is ignored.
 
 ## Features
 
@@ -191,7 +193,7 @@ A module may name another module, such as to amend its skill, without depending 
 
 - A `module.json` that cannot be read or holds no object, a `name` that is no text, an `engine_version` that is not three numbers, or `options` that is no object or that lists `features`. The module does not load.
 - A module written for another breaking version of the engine (`upkeep.md`). It still loads.
-- A `description` that is no text, and an entry of `envs` of the wrong form. The part is left out.
+- A `description` that is no text, an entry of `envs` of the wrong form, and a `filled_with` that is unknown or stated for a secret. The part is left out.
 - A text that names an env which no loaded module lists in `envs`.
 - A feature whose name or switch is of the wrong form, and a folder of `features/` that `module.json` does not list. Neither loads.
 - A content-type declaration of the wrong form, with a path that leaves the module's folder, or with a feature that the module does not list. That declaration is left out.

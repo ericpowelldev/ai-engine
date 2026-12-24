@@ -261,9 +261,59 @@ Configuration, limits, and envs merge by one rule:
 
 ## A new machine
 
-`engine.py register` adds to each profile's `.local/env.json` every env that the profile's values or its loaded modules name and that no file of the chain states, as `null`, and a declared secret under `secrets`. It never changes a value that is there, and it prints each name that is not set, with its description. A project's profile gets its own names only. The names are added before the profile is wired.
+`engine.py setup <process folder>` fills in each env that the profiles of the folder name, and writes it to their `.local/env.json`. A value comes from the first of these that has it:
 
-A module whose path is not set does not load, so the envs that it declares are not known yet. Fill in the values and run `register` again, as its output says.
+1. The process folder itself, for an env that a module declares with `"filled_with": "process_folder"` (`modules.md`, *Envs*). `--set` does not change it.
+2. `--set <NAME>=<value>` for every profile, or `--set <profile name>:<NAME>=<value>` for one. A value for every profile replaces those of single profiles.
+3. The machine file (*Machine files*, below).
+4. The `.local/env.json` files.
+5. The real environment variable of the env's name. Such a value is copied into no file.
+6. Your answer to a question, in a terminal.
+
+A secret comes only from the last three, and is written only to `.local/env.json`, under `secrets`. A secret that stands under `envs` there is moved to `secrets`.
+
+- **A question** names the profiles that use the env, and is asked once. When more than one profile lacks a value, `setup` then asks whether the answer holds for all of them, and if not, asks for each.
+- **A thing that the machine lacks:** press Enter, or pass `<NAME>=` with no value. The env is then empty (*Not set and empty*, above), and is not asked for again.
+- **`~/`** at the start of a value that is given with `--set` or typed as an answer becomes the home folder. A value written in a file is used as written.
+- **An env file that differs from the machine file:** `setup` shows both and asks which holds. Without a terminal, it keeps the machine file's and prints the other.
+- **A profile that extends another** gets in its own `.local/env.json` only what no file of its chain states, or what the machine file gives under its own name.
+- **A value can bring new envs,** such as the path of a module that declares its own, so `setup` reads the profiles again until no new env appears. It first settles the envs that an `extends` or the path of a module uses, since only then every declared secret is known.
+- **While a part cannot be read,** such as a module whose `module.json` is broken or whose path is not set, an env that only a profile's value uses can still be a secret. `setup` then does not add its value to the machine file, does not show or change a value of it that differs, and leaves the unread part to correct. A module whose path uses an empty env is one that the machine lacks: the env stays out in the same way, and nothing is left to do for the module.
+- **Two profiles with one name:** only the first gets its values filled in, and the other is reported.
+
+`engine.py register` asks nothing and reads no machine file. It adds to each profile's `.local/env.json` every env that the profile's values or its loaded modules name and that no file of the chain states, as `null`, and a declared secret under `secrets`. It never changes a value that is there, and it prints each name that is not set, with its description. A project's profile gets its own names only. A module whose path is not set does not load, so the envs that it declares are not known until the path is filled in and `register` runs again.
+
+### Machine files
+
+A machine file, `machines/<machine name>.json` in the process folder, states the values of one machine. It is shared between machines like the rest of the folder, so that every machine can read what the others have.
+
+```json
+{
+  "host": "SEED-LAPTOP",
+  "description": "The library's laptop.",
+  "ssh": "seed-laptop",
+  "cloud_profile": "seed-swap",
+  "desktop_app_profile": "seed-swap",
+  "envs": { "SEED_LIBRARY_SITE": "https://seed-library.example" },
+  "profiles": { "spring-swap": { "SEED_LIBRARY_SITE": "https://spring.seed-library.example" } }
+}
+```
+
+| Field | What it is |
+|---|---|
+| `host` | The machine's host name, by which `setup` finds the file, ignoring case and everything after the first dot |
+| `description` | What the machine is, shown when `setup` asks which machine this is |
+| `ssh` | The name by which other machines reach it over SSH. `setup` does not use it |
+| `cloud_profile` | The profile for the agent's cloud sessions. It has no effect yet: `setup` keeps it, and reports a name that no profile has |
+| `desktop_app_profile` | The profile that the agent's desktop app uses on this machine (`profiles.md`, *A desktop app*) |
+| `envs` | Values that hold for every profile |
+| `profiles` | By profile name, values that win over `envs`. They hold also for each profile that extends the named one, the nearest winning |
+
+- **Finding the file:** `--machine <name>` picks or creates a file, and writes this machine's host name into it. Without it, `setup` takes the file with this host name. When none has it, `setup` asks which machine this is, and without a terminal stops and lists the choices. In a process folder with no machine file, it asks for a name, and without a terminal takes it from the host name.
+- **What `setup` writes:** the values from `--set`, the process folder, the `.local/env.json` files, and your answers, only for names that a profile uses and that cannot be a secret. It removes nothing that you wrote, except that a value for every profile replaces those of single profiles. For a new machine file, it also asks which profile the desktop app uses.
+- **Never a secret:** one that you write into a machine file is not used, and is reported.
+- **An edit takes effect at the next `setup`** on that machine, since a profile is resolved from its `.local/env.json` alone.
+- **Sharing:** when the file changed, `setup` says so, for you to share it with your other machines.
 
 ## Seeing the result
 

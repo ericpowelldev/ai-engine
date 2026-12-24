@@ -112,6 +112,14 @@ class RegisterTest(TemporaryEngineTestCase):
         file = self.project_profile / LOCAL_FOLDER_NAME / "env.json"
         self.assertEqual(json.loads(file.read_text(encoding="utf-8")), {"envs": {"OWNER": None, "SHOP": None}})
 
+    def test_the_engines_own_profiles_are_left_out_unless_the_folder_given_is_inside_the_engine(self) -> None:
+        example = self.make_profile(self.engine / "examples" / "stall", {"name": "stall"})
+        code, _lines, stderr = self.register(self.base)
+        self.assertEqual((code, stderr), (0, ""))
+        self.assertEqual(sorted(self.known()), sorted([str(self.bakery), str(self.project_profile)]))
+        self.register(example.parent)
+        self.assertIn(str(example), self.known())
+
     def test_a_folder_without_a_profile_registers_nothing(self) -> None:
         empty = self.base / "empty"
         empty.mkdir()

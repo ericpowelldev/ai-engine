@@ -28,6 +28,9 @@ ENV_FILE_NAME = "env.json"
 ENVS_KEY = "envs"
 SECRETS_KEY = "secrets"
 
+# The folder of a process folder that holds one file per machine
+MACHINES_FOLDER_NAME = "machines"
+
 # The folders inside a profile's `.local/`
 LOCAL_FOLDER_NAME = ".local"
 AI_FOLDER_NAME = "ai"

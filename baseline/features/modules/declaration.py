@@ -23,10 +23,11 @@ from lib.names.names import VARIABLE_NAME_PATTERN, is_inside, real_path, stays_i
 
 @dataclass(frozen=True)
 class DeclaredEnv:
-    """One env that a module needs: what it is, and whether its value is a secret."""
+    """One env that a module needs: what it is, whether its value is a secret, and what setup fills it with, or an empty text."""
 
     description: str = ""
     secret: bool = False
+    filled_with: str = ""
 
 
 @dataclass
@@ -69,6 +70,9 @@ DEFAULT_VALIDATOR_PATH = FEATURES_FOLDER_NAME + "/{feature}/validate.py"
 
 # The key of a module's features in its `module.json`, and of the switches that a profile lays over them.
 FEATURES_KEY = "features"
+
+# The value of an env's `filled_with` for the process folder that setup is given.
+FILLED_WITH_PROCESS_FOLDER = "process_folder"
 
 # The key that names the feature a content-type or an item belongs to.
 FEATURE_KEY = "feature"
@@ -151,6 +155,19 @@ def _read_description(data: dict, source: str, issues: Issues) -> str:
     return ""
 
 
+def _read_filled_with(stated: dict, secret: bool, place: str, issues: Issues) -> str:
+    """Read an env's `filled_with`, which is empty when it is missing, unknown, or stated for a secret (the last two are reported)."""
+    if "filled_with" not in stated:
+        return ""
+    if stated["filled_with"] != FILLED_WITH_PROCESS_FOLDER:
+        issues.add(place, f"filled_with must be {FILLED_WITH_PROCESS_FOLDER}, so it is ignored")
+        return ""
+    if secret:
+        issues.add(place, "a secret is never filled in, so filled_with is ignored")
+        return ""
+    return FILLED_WITH_PROCESS_FOLDER
+
+
 def _read_envs(data: dict, source: str, issues: Issues) -> Dict[str, DeclaredEnv]:
     """Keep the envs that are objects with a usable name, and report each other one. An env whose `secret` is not true or false counts as a secret, with an issue."""
     declared = data.get("envs", {})
@@ -168,7 +185,9 @@ def _read_envs(data: dict, source: str, issues: Issues) -> Dict[str, DeclaredEnv
             secret = stated.get("secret", False)
             if not isinstance(secret, bool):
                 issues.add(place, "secret must be true or false, so the env counts as a secret")
-            kept[name] = DeclaredEnv(_read_description(stated, place, issues), secret is not False)
+            is_secret = secret is not False
+            description = _read_description(stated, place, issues)
+            kept[name] = DeclaredEnv(description, is_secret, _read_filled_with(stated, is_secret, place, issues))
     return kept
 
 

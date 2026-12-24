@@ -25,10 +25,11 @@ A script that Python's argument parser refuses exits as that parser does on unus
 
 ## The words
 
-The engine's `docs/` say what each word is for: `docs/profiles.md` for `wire`, `register`, `launch`, and `desktop`, `docs/getting-started.md` for `create-profile`, `docs/writing-a-module.md` for `create-module`, `docs/load-order-and-settings.md` for `load-order`, `docs/upkeep.md` for `unwire`, and `docs/modules.md` for `run`. This is what the code adds.
+The engine's `docs/` say what each word is for: `docs/profiles.md` for `wire`, `register`, `launch`, and `desktop`, `docs/getting-started.md` for `setup` and `create-profile`, `docs/writing-a-module.md` for `create-module`, `docs/load-order-and-settings.md` for `load-order`, `docs/upkeep.md` for `unwire`, and `docs/modules.md` for `run`. This is what the code adds.
 
 | Word | What it prints on standard output | When it exits with `FAILURE_EXIT_CODE` |
 |---|---|---|
+| `setup` | Its questions, the change to the machine, one line per profile, and what is left to do | Anything is left but a new terminal, the logins, and sharing the machine file, or it cannot go on or is stopped |
 | `wire` | `wired folder: <folder>`, `<action> <path>` per change, `issue: <source>: <message>` per wiring issue, in a dry run `amends nothing: <file>: <part>` per amendment that changed no text, and `launcher for <brand>: <name>` per launcher | No home folder is known, the profile cannot be read, or the wiring raises. Wiring issues never change its exit code |
 | `unwire` | `removed <path>` per path, and `issue: <source>: <message>` per wiring issue | The folder is no folder, the brand is no brand's name, or a wiring issue is left |
 | `launch` | What the agent prints | The folder is no profile, or the program cannot be started |
@@ -42,6 +43,15 @@ The engine's `docs/` say what each word is for: `docs/profiles.md` for `wire`, `
 - **`unwire --all`** removes the record when nothing is left in it, and the launcher folder when it is empty.
 - **`load-order`** takes the session's project profile only when the profile is the session's too. The flow is the session value `flow`, else the option `default_flow` of each loaded module that handles the content-type `flows`. The agent settings are those of the brand in the session's variables, and a group that is out of form is passed over.
 
+## `setup`
+
+`setup` runs the steps of `set_up` in `baseline/features/entry/scripts/setup.py`, with one `SetupRun` of `baseline/features/setup/`, which gathers what is left to do.
+
+- **The terminal.** A person is asked only when standard input and standard output both are a terminal (`terminal_questions`).
+- **The values.** `ValueFiller` settles one env after the other and writes each to the env files at once, so an interrupted run keeps them. The envs that an `extends` or the path of a module uses come first, since they decide which declarations are read. It reads the profiles again until no new env appears, up to `MAX_PASSES`. When an env turns out to be a secret after it was settled, the machine file starts again from what was read, and a value of it under `envs` of an env file moves to `secrets`, or is dropped when this run wrote it.
+- **The parts that cannot be read** are found by `unread_parts.py`: a module, a profile that is extended, or an env file. While there is one, an env that no declaration covers stays out of the machine file.
+- **The machine files** are read, matched, and written by `baseline/features/machines/machine_files.py`. A field that the file does not have is reported, and stays in the file.
+
 ## `run`
 
 - **The session.** With `--wired`, the brand is the one that the folder's wiring's log names, and the session's variables are set from the folder's places file, as a launch sets them, and a module that the places file does not list is refused. Otherwise, `--profile` and `--project-profile` set the profile variables, and with neither the session's own stay.
@@ -52,7 +62,7 @@ The engine's `docs/` say what each word is for: `docs/profiles.md` for `wire`, `
 
 ## Creating
 
-`baseline/features/creating/` copies `templates/profile/` or `templates/module/` into the folder given. Every problem is found before anything is written, and each comes back as a text. When writing fails part of the way, what was written is taken back: the folder when the call created it, else only what it wrote inside it. No call refuses a name that another profile or module has.
+`baseline/features/creating/` copies `templates/profile/` or `templates/module/` into the folder given. `create_process_folder` of `process_folder.py` gives a process folder its `profiles/`, its `modules/`, and the ignore file of `templates/process-folder/`, each only where it is missing, and adds the engine's folder to the ignore file when it lies inside. Every problem is found before anything is written, and each comes back as a text. When writing fails part of the way, what was written is taken back: the folder when the call created it, else only what it wrote inside it. No call refuses a name that another profile or module has.
 
 - **`create_profile`** of `baseline/features/creating/profile.py` writes the `profile.json` from the template's, with `extends` written by `path_text` (`profiles.md`), then makes the profile ready (`launching.md`). The folder that `--extends` names must hold a `profile.json`. Without `--description`, the template's description stays. A profile whose launcher name is taken is still created.
 - **`create_module`** of `baseline/features/creating/module.py` writes the `module.json` from the template's, with `name` and `engine_version` filled in, the fields in the order of the engine's `docs/modules.md`, and empty ones left out. With `--profile`, it makes a short name from the module's folder, adds it with the path to `modules` of that profile's `profile.json`, and appends it to `load_order`, or writes `["...", <name>]` when there is none. It refuses a name that is taken.

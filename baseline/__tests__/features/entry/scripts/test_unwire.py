@@ -14,6 +14,7 @@ from typing import List
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, BRAND_WITHOUT_FACTS, TemporaryEngineTestCase
 from baseline.file_names import KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME, PROJECTS_FOLDER_NAME, AI_FOLDER_NAME
 from baseline.features.launching.machine import bin_folder_of
+from baseline.features.launching.machine_changes import make_change, planned_change
 from baseline.features.profiles.known import list_known_profiles
 from baseline.features.entry.scripts import unwire, wire
 from lib.names.names import launcher_name
@@ -85,6 +86,28 @@ class UnwireScriptTest(TemporaryEngineTestCase):
         self.assertFalse(self.wired_folder(self.bakery, project_profile=self.project).exists())
         self.assertFalse((self.bakery / LOCAL_FOLDER_NAME / PROJECTS_FOLDER_NAME).exists())
         self.assertEqual({path: path.read_bytes() for path in project_folder.rglob("*") if path.is_file()}, snapshot)
+
+    def put_on_path(self) -> Path:
+        """Make the change to the temporary machine in a startup file that holds a line already, and give the file."""
+        startup_file = self.home / "startup"
+        startup_file.write_bytes(b"greet")
+        planned = planned_change(self.engine, self.machine(), dict(os.environ), startup_file=startup_file)
+        self.assertEqual(make_change(self.engine, planned), [])
+        return startup_file
+
+    def test_one_profile_leaves_the_change_to_the_machine(self) -> None:
+        startup_file = self.put_on_path()
+        changed = startup_file.read_bytes()
+        self.assertEqual(self.unwire("--profile", str(self.bakery))[0], 0)
+        self.assertEqual(startup_file.read_bytes(), changed)
+
+    def test_everything_takes_back_the_change_to_the_machine(self) -> None:
+        startup_file = self.put_on_path()
+        code, lines, _stderr = self.unwire("--all")
+        self.assertEqual(code, 0)
+        self.assertTrue(any(line.startswith("removed ") and str(startup_file) in line for line in lines))
+        self.assertEqual(startup_file.read_bytes(), b"greet")
+        self.assertEqual(os.listdir(self.engine / LOCAL_FOLDER_NAME), [KNOWN_PROFILES_FILE_NAME])
 
     def test_everything_leaves_only_the_known_profiles(self) -> None:
         code, _lines, _stderr = self.unwire("--all")

@@ -34,7 +34,7 @@ Only `profile.json` is required. `load-order-and-settings.md` shows a full one, 
 
 ## The process folder
 
-One folder for all of an architect's own profiles and modules is recommended, with the same structure on every machine: `profiles/` with one folder per profile, and `modules/` with one folder per module. `modules` in `profiles/seed-swap/profile.json` then names a module as `../../modules/seed-library`, `extends` names a sibling profile as `../seed-swap`, and both paths work on every machine. A folder whose place differs between machines is named by an env (`load-order-and-settings.md`, *Envs in a profile*). The engine requires no such folder and never looks for one. `examples/process-folder/` is a filled-in one.
+One folder for all of an architect's own profiles and modules is recommended, with the same structure on every machine: `profiles/` with one folder per profile, `modules/` with one folder per module, and `machines/` with one file per machine (`load-order-and-settings.md`, *Machine files*). `modules` in `profiles/seed-swap/profile.json` then names a module as `../../modules/seed-library`, `extends` names a sibling profile as `../seed-swap`, and both paths work on every machine. A folder whose place differs between machines is named by an env (`load-order-and-settings.md`, *Envs in a profile*). The engine requires no such folder and never looks for one. `examples/process-folder/` is a filled-in one.
 
 ## The chain
 
@@ -50,15 +50,16 @@ When `extends` leads to a folder with no usable `profile.json`, or back to a pro
 
 ## Making a profile ready
 
-A profile is ready to launch when this machine knows it, it is wired for each of its brands (`brands.md`), and it has its launchers. Three calls of `<engine>/engine.py`, started with Python, make a profile ready:
+A profile is ready to launch when this machine knows it, it is wired for each of its brands (`brands.md`), and it has its launchers. These calls of `<engine>/engine.py`, started with Python, make a profile ready:
 
 | Call | What it does |
 |---|---|
-| `engine.py create-profile --folder <folder> --name <name>` | Creates a profile from the template and makes it ready (`getting-started.md`) |
-| `engine.py register <folder>` | Makes every profile under a folder ready, the folder itself included. It enters no `.local/` folder and follows no link to a folder. A project's `.profile/`, and a profile that loads no brand's module, is only added to the known profiles |
+| `engine.py setup <process folder>` | Sets up a process folder on this machine: fills in the values, makes every profile under the folder ready but a project's `.profile/`, and puts the launchers on the path (`getting-started.md`). It is the way to set up |
+| `engine.py create-profile --folder <folder> --name <name>` | Creates a further profile from the template and makes it ready (`getting-started.md`) |
+| `engine.py register <folder>` | Makes every profile under a folder ready, the folder itself included, with no question and no change to the machine. It enters no `.local/` folder and follows no link to a folder. A project's `.profile/`, and a profile that loads no brand's module, is only added to the known profiles |
 | `engine.py wire --profile <folder> --brand <brand> [--project-profile <folder>] [--dry-run]` | Wires one profile for one brand, with a project's profile laid over it when given, then adds the profile to the known profiles and writes its launchers. It prints the wired folder, each change, and each wiring issue. With `--dry-run`, it writes nothing and lists the changes it would make |
 
-`register` is the call for a process folder copied to a new machine. It also adds to each profile's `.local/env.json` the names of the envs that are not stated there yet, and prints each name that is not set (`load-order-and-settings.md`, *A new machine*). A launcher holds the paths of the engine and of its profile, so after either moves, `register` writes the launchers again (`upkeep.md`).
+`setup` and `register` leave out the engine's own folder when it sits below the folder given, so its profile and its examples are not added. `register` also adds to each profile's `.local/env.json` the names of the envs that are not stated there yet, prints each name that is not set, and prints the line that puts the launchers on the path while they are not on it. A launcher holds the paths of the engine and of its profile, so after either moves, the launchers are written again (`upkeep.md`).
 
 A profile gets no launcher for a brand, with a line that says so, in these cases:
 
@@ -77,7 +78,7 @@ A launcher is a small script named `<brand>-<profile name>` in the engine's laun
 
 When the wiring fails, one line says why, and the agent starts with nothing wired.
 
-Launching writes nothing outside the engine's folder and the profile's `.local/` folder: it sets none of the profile's envs into the agent's environment, and adds nothing to the machine's path.
+A launch writes nothing outside the engine's folder and the profile's `.local/` folder: it sets none of the profile's envs into the agent's environment, and does not change the machine's path.
 
 ### A desktop app
 
@@ -87,7 +88,16 @@ When a brand's agent has a desktop app, its launch facts can name the variable t
 python3 "<engine>/engine.py" desktop --profile <profile folder> --brand <brand>
 ```
 
-The profile must be wired for the brand first. The call writes nothing and records nothing. The architect adds the printed line: on macOS and Linux to the shell's startup file, and on Windows by running it, which sets a variable of the user. To undo it, the architect removes that line or that variable. After either change, quit the app completely and open it again.
+The profile must be wired for the brand first. The call `desktop` writes nothing and records nothing: you add the printed line, on macOS and Linux to the shell's startup file, and on Windows by running it, which sets a variable of the user, and you remove it to undo it. `setup` makes the same change itself, and records it, for the profile that the machine file names in `desktop_app_profile` or that `--desktop-app-profile <profile name>` gives. After any change of the variable, quit the app completely and open it again.
+
+## The change to the machine
+
+The launcher folder has to be on the machine's path for a launcher to start in any folder. `setup` shows the exact lines that do it, with those for the desktop app, and asks before it writes them. `--yes` accepts them. When the answer is no, or there is no terminal and no `--yes`, the lines are left for you to add.
+
+- **macOS and Linux:** `setup` keeps one block between two marker lines in the shell's startup file: `.zshrc` for zsh, in `ZDOTDIR` when set, and for bash `.bashrc` on Linux, and on macOS the first of `.bash_profile`, `.bash_login`, and `.profile` that exists, else a new `.bash_profile`. `--startup-file <file>` names another file. For any other shell, `setup` shows the lines for you to add. A block that is there is updated in place, and no other line changes. With marker lines that do not frame exactly one block, the file is left as it is.
+- **Windows:** `setup` writes the account's `Path` and the desktop app's variable among the account's environment variables, keeping every other entry.
+
+The engine records the change, with the startup file it wrote to, so a later run uses that file unless `--startup-file` names another, which moves the block. A launcher folder that is already on the path by another line or entry is not added again. `unwire --all` takes the change back (`upkeep.md`).
 
 ## What the engine writes
 
@@ -108,7 +118,7 @@ The engine's own folder has a `.local/` too, with only what the engine needs on 
 |---|---|
 | `bin/` | The launchers, one per profile and brand |
 | `profiles.json` | The known profiles: the folder of each profile that this machine has wired or registered. An entry whose folder is gone is removed, with one line that says so |
-| `record.json` | The record of each launcher written, so that unwiring can take each back |
+| `record.json` | The record of each launcher written and of the change to the machine, so that unwiring can take each back |
 
 ## Wiring issues of a profile
 
