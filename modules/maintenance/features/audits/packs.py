@@ -123,7 +123,7 @@ def make_inventory_of_packs(evidence: Evidence, items: Sequence[dict], sources: 
         for source, group in groups.items():
             asked = [item for item in items_of_pack(items, name, source) if any(evidence.store.verdict(piece.hash, item, tier, opened[piece.hash].get(item["id"], "")) is None for piece in group)]
             still_open.extend(one for piece in group for one in _open_breaks(evidence, name, piece, [item for item in items_of_pack(items, name, source) if item not in asked], tier, opened[piece.hash]))
-            made = packs_of(name, source, group, asked, planted, evidence.pack_chars, number, opened)
+            made = packs_of(name, source, group, asked, planted, evidence.limits.pack, number, opened)
             packs.extend(made)
             number += len(made)
     is_complete = names is None
@@ -134,7 +134,10 @@ def make_inventory_of_packs(evidence: Evidence, items: Sequence[dict], sources: 
         "roots": evidence.roots,
         "homes": planted.homes,
         "tier": tier,
-        "pack_chars": evidence.pack_chars,
+        "pack": evidence.limits.pack,
+        "mark": evidence.limits.mark,
+        "shown_piece": evidence.limits.shown_piece,
+        "shown_problems": evidence.limits.shown_problems,
         "is_complete": is_complete,
         "sources": {key: str(folder) for key, folder in sources.items()},
         "packs": packs,
@@ -159,6 +162,6 @@ def write_packs(inventory: Mapping[str, Any], folder: Path) -> List[Path]:
     files = []
     for pack in inventory["packs"]:
         file = Path(folder) / f"{pack['id']}{PACK_FILE_SUFFIX}"
-        write_whole(file, pack_text(pack["items"], pack["pieces"], inventory["roots"]))
+        write_whole(file, pack_text(pack["items"], pack["pieces"], inventory["mark"], inventory["roots"]))
         files.append(file)
     return files

@@ -1,6 +1,7 @@
 """Loading a transcript reader from the path of its Python file, as the place of a transcript reader gives it.
 
 A reader fills the neutral model of a session's transcript and has each function of `READER_FUNCTIONS`:
+- `latest_prompt(path)` gives the text of the newest message of the architect, read from the transcript's end, or None when there is none or the file cannot be read.
 - `read_increment(path, cursor)` gives the thread of what a read from a cursor added, and the new cursor.
 - `read_session(path)` gives the session with its workers' threads, and raises `ValueError` when the session made no model call.
 - `read_thread(path)` gives one whole transcript as a thread.
@@ -24,7 +25,7 @@ from lib.transcripts.model import TokenWeights
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-READER_FUNCTIONS = ("read_increment", "read_session", "read_thread", "read_worker_meta", "worker_transcript")
+READER_FUNCTIONS = ("latest_prompt", "read_increment", "read_session", "read_thread", "read_worker_meta", "worker_transcript")
 READER_WEIGHTS = "TOKEN_WEIGHTS"
 READER_MODULE_PREFIX = "lib_transcript_reader_"
 

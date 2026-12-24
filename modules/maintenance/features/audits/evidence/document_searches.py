@@ -100,14 +100,14 @@ def sections_of(document: Document) -> List[Place]:
 class NamedCode:
     """The search for the part of the code that a document names: a file by its path or by the name of its script, and a function, a class, or a constant by its name."""
 
-    def __init__(self, index: CodeIndex, folders: Sequence[Path], scripts: Mapping[str, Sequence[Path]]) -> None:
+    def __init__(self, index: CodeIndex, folders: Sequence[Path], scripts: Mapping[str, Sequence[Path]], whole_chars: int) -> None:
         self.index = index
         self.folders = [Path(folder) for folder in folders]
         self.scripts = {name: [Path(path).resolve() for path in paths] for name, paths in scripts.items()}
         self.definitions: Dict[str, List[Tuple[CodeFile, Place]]] = {}
         for file in index.files.values():
             if not file.is_test:
-                for name, place in _definitions_in(file):
+                for name, place in _definitions_in(file, whole_chars):
                     self.definitions.setdefault(name, []).append((file, place))
 
     def file_named(self, stated: str, document: Document) -> Optional[CodeFile]:
@@ -136,9 +136,9 @@ class NamedCode:
         return list(found)
 
 
-def _definitions_in(file: CodeFile) -> List[Tuple[str, Place]]:
+def _definitions_in(file: CodeFile, whole_chars: int) -> List[Tuple[str, Place]]:
     """List each function, class, and constant that a file defines, as a place."""
-    found = [(unit.short_name, excerpt(unit)) for unit in file.functions]
+    found = [(unit.short_name, excerpt(unit, whole_chars=whole_chars)) for unit in file.functions]
     found.extend((node.name, outline(file, node)) for node in ast.walk(file.tree) if isinstance(node, ast.ClassDef))
     found.extend((name, Place(file.label, min(lines), max(lines), file.text_of_lines(lines))) for name, lines in file.assigned.items())
     return found

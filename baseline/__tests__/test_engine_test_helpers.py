@@ -23,11 +23,13 @@ from baseline.__tests__.engine_test_helpers import (
     link_engine_parts,
     module_source,
     stock_brand,
+    stock_limits,
     wire_temporary_profile,
     wired_skill_text,
     wiring_file,
     write_json,
     write_skill_module,
+    write_stock_profile,
     write_temporary_profile,
     write_text,
 )
@@ -168,6 +170,21 @@ class EngineTestHelpersTest(unittest.TestCase):
     def test_the_key_of_a_loaded_module_is_made_from_its_folder_path(self) -> None:
         self.assertEqual(LoadedModule(self.root / "first").key, path_key(self.root / "first"))
         self.assertEqual(module_source(self.root / "first"), f"module {os.path.abspath(self.root / 'first')}")
+
+    # Limits //
+
+    def test_a_temporary_engine_states_the_limits_of_the_real_one_with_a_tests_changes_over_them(self) -> None:
+        own = read_json(ENGINE_SOURCE_ROOT / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME / PROFILE_FILE_NAME)["limits"]
+        body = own["general"]["body"] + 1
+        for changes, general in ((None, own["general"]), ({"general": {"body": body}}, {**own["general"], "body": body})):
+            with self.subTest(changes=changes):
+                stock = write_stock_profile(self.root / "engine", limits=changes)
+                self.assertEqual(read_json(stock / PROFILE_FILE_NAME)["limits"], {**own, "general": general})
+
+    def test_the_limits_of_a_wiring_run_are_stated_by_its_profile(self) -> None:
+        body = stock_limits()["general"]["body"] + 1
+        resolved = wire_temporary_profile(self.root, BRAND, [], limits={"general": {"body": body}}).result.resolved
+        self.assertEqual((resolved.limits["general"]["body"], resolved.limit_defaults), (body, stock_limits()))
 
     # Wiring Run //
 

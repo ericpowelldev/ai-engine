@@ -10,7 +10,6 @@
   "options": {
     "audits": {
       "kept_runs": 5,
-      "pack_chars": 48000,
       "scripted_audits": {},
       "test_timeout_seconds": 120,
       "tiers": { "reader": "md", "verifier": "xl" }

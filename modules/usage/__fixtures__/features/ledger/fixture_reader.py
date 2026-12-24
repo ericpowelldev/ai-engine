@@ -1,6 +1,6 @@
 """A transcript reader of a fixture format, one JSON object per line, each with a `kind`.
 
-The kinds: `prompt` (with its `time`), `call` (`id`, `model`, `input`, `cache_write`, `cache_read`, `output`), `read` (`path`, `chars`), `tool` (`tool`, `chars`), `skill` (`name`), `launch` (`id`), and in a worker's transcript `meta` (`worker_type`, `launch_id`).
+The kinds: `prompt` (with its `time` and `text`), `call` (`id`, `model`, `input`, `cache_write`, `cache_read`, `output`), `read` (`path`, `chars`), `tool` (`tool`, `chars`), `skill` (`name`), `launch` (`id`), and in a worker's transcript `meta` (`worker_type`, `launch_id`).
 A worker's transcript is `<session transcript without its suffix>/workers/<worker id>.jsonl`. Two calls with one id are one call, and the later one counts.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 from lib.transcripts.model import Call, Cursor, FileRead, Prompt, Session, SkillUse, Thread, TokenWeights, ToolResult, WorkerLaunch
 
@@ -48,6 +48,16 @@ def add_item(thread: Thread, calls: Dict[str, Call], item: dict, prompts: int) -
 
 
 # CORE - READER ---------------------------------------------------------------- #
+
+
+def latest_prompt(path: Path) -> Optional[str]:
+    """Give the `text` of the last prompt, or None when there is none or the file cannot be read."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    items = [json.loads(line) for line in lines if line.strip()]
+    return next((item.get("text", "") for item in reversed(items) if item.get("kind") == "prompt"), None)
 
 
 def read_increment(path: Path, cursor: Cursor) -> Tuple[Thread, Cursor]:

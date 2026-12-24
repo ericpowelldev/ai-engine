@@ -25,23 +25,19 @@ def _comment_form(file_name: str) -> str:
     return ""
 
 
-def _mark_position(file_name: str, lines: list) -> int:
-    """Return the line index where the mark goes: first, after a `#!` line, or after frontmatter."""
-    if lines and lines[0].startswith("#!"):
-        return 1
-    if file_name.lower().endswith(".md"):
-        return frontmatter_line_count(lines)
-    return 0
+def _has_frontmatter(file_name: str, lines: list) -> bool:
+    """Tell whether the file is markdown that opens with a closed frontmatter."""
+    return _comment_form(file_name) == "html" and frontmatter_line_count(lines) > 0
 
 
 # CORE - FILE MARKS ---------------------------------------------------------------- #
 
 
-def mark_text(file_name: str, module: str, connector: str) -> str:
-    """Return the mark line for a file name, or an empty text when its format allows no comment. The `module` is the module as messages show it."""
+def mark_text(file_name: str, module: str, connector: str, in_frontmatter: bool = False) -> str:
+    """Return the mark line for a file name, as a `#` comment when it goes in a frontmatter, or an empty text when its format allows no comment. The `module` is the module as messages show it."""
     sentence = f"{MARK_OPENING}{module}, connector {connector}. Do not edit."
     form = _comment_form(file_name)
-    if form == "hash":
+    if form == "hash" or (form == "html" and in_frontmatter):
         return f"# {sentence}"
     if form == "html":
         return f"<!-- {sentence} -->"
@@ -55,12 +51,14 @@ def has_mark(text: str) -> bool:
 
 def add_mark(file_name: str, content: str, module: str, connector: str) -> str:
     """Return the content with the mark inserted where the format puts it, or unchanged when it allows none. The `module` is the module as messages show it."""
-    mark = mark_text(file_name, module, connector)
+    lines = content.splitlines(keepends=True)
+    in_frontmatter = _has_frontmatter(file_name, lines)
+    mark = mark_text(file_name, module, connector, in_frontmatter)
     if not mark:
         return content
-    lines = content.splitlines(keepends=True)
-    position = _mark_position(file_name, lines)
-    if position and lines and not lines[position - 1].endswith("\n"):
+    # Right after the opening fence or a `#!` line, else first.
+    position = 1 if in_frontmatter or (lines and lines[0].startswith("#!")) else 0
+    if position and not lines[position - 1].endswith("\n"):
         lines[position - 1] += "\n"
     lines.insert(position, mark + "\n")
     return "".join(lines)

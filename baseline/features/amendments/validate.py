@@ -23,7 +23,7 @@ ACTION_ADDS = "adds"
 ACTION_REMOVES = "removes"
 ACTION_REPLACES = "replaces"
 ACTIONS = (ACTION_ADDS, ACTION_REMOVES, ACTION_REPLACES)
-PART_LIMIT = "part_chars"
+PART_LIMIT = "part"
 SECTION_PREFIX = "## "
 TITLE_PREFIX = "# "
 
@@ -92,7 +92,7 @@ def _file_problems(frontmatter: dict, sections: List[dict]) -> List[str]:
 
 
 def validate(path, limits) -> Tuple[List[dict], List[str]]:
-    """Give the entry of an amendment file, named by its absolute path, and the problems found. A file with a fault in its form gives no entry. A section over the cap `part_chars` is reported, and stays."""
+    """Give the entry of an amendment file, named by its absolute path, and the problems found. A file with a fault in its form gives no entry. A section over the cap `part` is reported, and stays."""
     path = Path(path)
     if path.suffix != MARKDOWN_SUFFIX or path.is_dir():
         return [], ["only a markdown file is an amendment"]

@@ -1,4 +1,4 @@
-"""The small settings file that a wiring writes for its script and the script reads: a JSON object whose keys each pass their check, and the checking of the options that it carries."""
+"""The small settings file that a wiring writes for its script and the script reads: a JSON object whose keys each pass their check, and the checking of the options that it carries. The check of one value holds for a limit too."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -15,7 +15,7 @@ from lib.files.files import read_json_object, render_json_object
 
 
 class OptionCheck(NamedTuple):
-    """The check of one option, with the text of what a usable value is, as in "a number of seconds above zero"."""
+    """The check of one option or limit, with the text of what a usable value is, as in "a number of seconds above zero"."""
 
     passes: Callable[[Any], bool]
     wanted: str

@@ -11,15 +11,16 @@ from types import SimpleNamespace
 from typing import List, Optional
 
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, amendment_added_text, files_under, stock_brand, wire_temporary_profile, wired_skill_text
+from baseline.features.content.entry import Entry
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import read_places
 from baseline.features.wired_folder.writer import PART_BODY
 from baseline.features.wiring.wire_profile import WireProfileResult
 from lib.documents.copies import DocumentCopy
-from lib.documents.documents import read_document
 from lib.forms.orientation_report_part import is_script_part
 from lib.names.names import path_key
 from lib.runs.runs import run_line
+from lib.sessions.flow import FLOWS_CONTENT_TYPE
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -40,6 +41,7 @@ WIRING_FOLDER = MODULE_FOLDER / "features" / "flows" / "wiring" / "shared"
 FLOW_SKILLS = import_module_file(WIRING_FOLDER / "flow_skills.py")
 FLOW_FILES = import_module_file(WIRING_FOLDER / "flow_files.py")
 FLOW_PARTS = import_module_file(WIRING_FOLDER / "flow_parts.py")
+VALIDATE = import_module_file(MODULE_FOLDER / "features" / "flows" / "validate.py")
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -55,8 +57,39 @@ def documents_of(result: WireProfileResult) -> str:
 class DocumentLoadTest(unittest.TestCase):
     def test_every_document_of_a_flow_is_measured_as_a_body_of_its_module(self) -> None:
         for name in ("start", "end", "pricing-notes"):
-            load = FLOW_FILES.document_load(SimpleNamespace(module="bakery"), DocumentCopy(f"{name}.md", f"{name}.md", "\n Text of a document. \n"))
+            load = FLOW_FILES.document_load(SimpleNamespace(module="bakery", folder="order"), DocumentCopy(f"{name}.md", f"{name}.md", "\n Text of a document. \n"))
             self.assertEqual((load.part, load.module, load.text), (PART_BODY, "bakery", "Text of a document."))
+
+    def test_only_the_start_and_end_documents_of_the_flow_itself_state_a_kind(self) -> None:
+        entry = SimpleNamespace(module="bakery", folder="order")
+        step = os.path.join(entry.folder, "skills", "take")
+        cases = ((entry.folder, "start", FLOW_SKILLS.START_KIND), (entry.folder, "end", FLOW_SKILLS.END_KIND), (entry.folder, "pricing-notes", ""), (step, "start", ""), (step, "slip", ""))
+        for folder, name, kind in cases:
+            with self.subTest(folder=folder, name=name):
+                source = os.path.join(folder, f"{name}.md")
+                self.assertEqual(FLOW_FILES.document_load(entry, DocumentCopy(source, source, "Text.")).kind, kind)
+
+    def test_the_load_of_an_amended_start_text_carries_its_added_characters(self) -> None:
+        entry = SimpleNamespace(module="bakery", folder="order")
+        source = os.path.join(entry.folder, "start.md")
+        load = FLOW_FILES.document_load(entry, DocumentCopy(source, source, "Text.\n\nMore.", added_chars=7))
+        self.assertEqual((load.kind, load.added_chars), (FLOW_SKILLS.START_KIND, 7))
+
+
+class SkillKindTest(unittest.TestCase):
+    def test_the_skill_of_a_flow_and_each_of_its_skills_state_their_kind(self) -> None:
+        [fields], _problems = VALIDATE.validate(ORDER_FLOW, {})
+        entry = Entry(fields["name"], "bakery", fields["fields"], str(ORDER_FLOW))
+        context = SimpleNamespace(
+            brand=BRAND,
+            platform="linux",
+            module_folder=str(MODULE_FOLDER),
+            places=SimpleNamespace(engine_root="engine", module_folders={"bakery": str(FLOWS_MODULE)}),
+            writer=SimpleNamespace(wired_folder=Path("wired")),
+        )
+        self.assertEqual(FLOW_SKILLS.flow_skill(context, entry)["kind"], FLOW_SKILLS.MAIN_KIND)
+        steps = FLOW_SKILLS.skills_of_flow(context, entry)
+        self.assertEqual({skill["kind"] for skill in steps}, {FLOW_SKILLS.STEP_KIND})
 
 
 class FlowsWiringTest(unittest.TestCase):
@@ -113,13 +146,19 @@ class FlowsWiringTest(unittest.TestCase):
         self.assertEqual([(part["module_folder"], part["script"]) for part in script_parts], [(str(MODULE_FOLDER), "current")])
         self.assertIn(script_parts[0]["script"], MODULE_JSON["scripts"])
 
-    def test_the_flows_part_lists_each_routed_flow_with_its_skill_and_asks_nothing(self) -> None:
+    def test_the_flows_part_names_each_routed_flow_and_the_form_of_its_skill(self) -> None:
         result = self.wire([FLOWS_MODULE, READER_MODULE])
         handed = json.loads((result.wired_folder / PARTS_FILE).read_text(encoding="utf-8"))
         [flows_part] = [part for part in handed["parts"] if not is_script_part(part)]
-        description = read_document(ORDER_FLOW / "README.md")[0]["description"]
-        skill = FLOW_SKILLS.flow_skill_name(ORDER_FLOW.name)
-        self.assertEqual(flows_part["text"], FLOW_PARTS.FLOW_LIST_LINE.format(flow=ORDER_FLOW.name, description=description, skill=skill))
+        self.assertEqual(flows_part["text"], FLOW_PARTS.FLOW_LIST_LINE.format(flows=ORDER_FLOW.name, skill=FLOW_SKILLS.flow_skill_name("<name>")))
+
+    def test_the_flows_part_names_several_flows_in_one_line_in_name_order(self) -> None:
+        handed = []
+        entries = [Entry(name, "bakery", {}, str(ORDER_FLOW)) for name in ("stock", "bake")]
+        context = SimpleNamespace(texts=SimpleNamespace(content={FLOWS_CONTENT_TYPE: entries}), module_folder=str(MODULE_FOLDER), handoffs=SimpleNamespace(hand=lambda name, value: handed.append(value)))
+        FLOW_PARTS.hand_orientation_parts(context)
+        [text] = [part["text"] for part in handed if not is_script_part(part)]
+        self.assertEqual(text, FLOW_PARTS.FLOW_LIST_LINE.format(flows="bake, stock", skill=FLOW_SKILLS.flow_skill_name("<name>")))
 
     def settings_of(self, result: WireProfileResult) -> dict:
         """Read the settings file that this module's folder of the wired folder holds."""

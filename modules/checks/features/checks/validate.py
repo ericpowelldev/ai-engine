@@ -6,18 +6,20 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from lib.documents.item import README_FILE, Item, read_item
 from lib.documents.metadata import metadata_problem
 from lib.documents.routing import FILETYPES_KEY, SESSION_ROUTING_LISTS, WIRING_KEY, filetypes_problem, wiring_problem
 from lib.forms.handed import is_text
 
+from .facts import FACTS, NEEDS_FIELD
+from .outcomes import ON_FINDING_VALUES
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 NAME_FORM = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-ON_FINDING_VALUES = ("blocks", "warns")
-OPTIONAL_FIELDS = ("enabled", FILETYPES_KEY, "rule", WIRING_KEY)
+OPTIONAL_FIELDS = ("enabled", FILETYPES_KEY, NEEDS_FIELD, "rule", WIRING_KEY)
 REQUIRED_FIELDS = ("when", "on_finding")
 SCRIPT = "scripts/check.py"
 
@@ -33,6 +35,11 @@ def _script_problem(item: Item) -> Optional[str]:
     return None
 
 
+def _are_facts(needs: Any) -> bool:
+    """Tell whether a value is a list of names of facts."""
+    return isinstance(needs, list) and all(name in FACTS for name in needs)
+
+
 def _field_problem(frontmatter: dict) -> Optional[str]:
     """Return the first thing wrong with a field of the frontmatter, or None."""
     for field in REQUIRED_FIELDS:
@@ -44,6 +51,8 @@ def _field_problem(frontmatter: dict) -> Optional[str]:
         return "rule must be a text with something in it"
     if "enabled" in frontmatter and not isinstance(frontmatter["enabled"], bool):
         return "enabled must be true or false"
+    if NEEDS_FIELD in frontmatter and not _are_facts(frontmatter[NEEDS_FIELD]):
+        return f"{NEEDS_FIELD} must be a list of facts, each one of {', '.join(FACTS)}"
     if WIRING_KEY in frontmatter:
         problem = wiring_problem(frontmatter[WIRING_KEY], SESSION_ROUTING_LISTS)
         if problem:

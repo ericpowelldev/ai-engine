@@ -105,7 +105,7 @@ def main(environ: Optional[Mapping[str, str]] = None) -> int:
     places = places_naming(session.module_folders, removed)
     if not places:
         return 0
-    print(f"These names are no longer defined by {shown}, and these places still name them:", file=sys.stderr)
+    print(f"These names are no longer defined by {shown}, and these places still name them. Correct each place now:", file=sys.stderr)
     print("\n".join(places), file=sys.stderr)
     return FINDING_CODE
 

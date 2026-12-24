@@ -37,10 +37,10 @@ class ReminderTextsTest(unittest.TestCase):
 
     def wire(self, fixtures: List[Path], brand: str = BRAND, total: Optional[int] = None) -> WireProfileResult:
         """Wire the profile with the fixture modules, with the given cap on the number of reminders."""
-        options = None if total is None else {"limits": {TEXTS.CONTENT_TYPE: {TEXTS.TOTAL_LIMIT: total}}}
+        limits = None if total is None else {TEXTS.CONTENT_TYPE: {TEXTS.TOTAL_LIMIT: total}}
         agent = agent_module_folder(brand) if brand == BRAND else write_agent_module(self.root / "agents", brand)
-        modules = [LoadedModule(MODULE_FOLDER, options=options), *(LoadedModule(folder) for folder in fixtures), LoadedModule(agent)]
-        return wire_temporary_profile(self.root, brand, modules, profile_name="garden").result
+        modules = [LoadedModule(MODULE_FOLDER), *(LoadedModule(folder) for folder in fixtures), LoadedModule(agent)]
+        return wire_temporary_profile(self.root, brand, modules, profile_name="garden", limits=limits).result
 
     def note_files(self, result: WireProfileResult) -> List[str]:
         """List the written note files."""

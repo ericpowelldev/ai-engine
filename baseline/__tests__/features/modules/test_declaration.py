@@ -12,7 +12,7 @@ from typing import Optional
 
 from baseline.file_names import MODULE_FILE_NAME
 from baseline.features.issues.issues import Issues
-from baseline.features.modules.declaration import BRAND_PLACEHOLDER, DeclaredEnv, ModuleDeclaration, is_startable_path, read_declaration
+from baseline.features.modules.declaration import BRAND_PLACEHOLDER, FILLED_WITH_PROCESS_FOLDER, DeclaredEnv, ModuleDeclaration, is_startable_path, read_declaration
 from baseline.features.modules.engine_version import Version, parse_version, same_breaking
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -154,6 +154,17 @@ class TestProblems(DeclarationTestCase):
         self.assertEqual((declaration.description, declaration.envs), ("", {"KEY": DeclaredEnv("", True)}))
         self.assertEqual(len(self.issues), 5)
         self.assertEqual(self.read({"envs": ["KEY"]}).envs, {})
+
+    def test_an_env_may_be_filled_with_the_process_folder(self) -> None:
+        declaration = self.read({"envs": {"BAKERY": {"filled_with": FILLED_WITH_PROCESS_FOLDER}}})
+        self.assertEqual(declaration.envs, {"BAKERY": DeclaredEnv(filled_with=FILLED_WITH_PROCESS_FOLDER)})
+        self.assertEqual(len(self.issues), 0)
+
+    def test_an_unknown_filled_with_or_one_of_a_secret_is_an_issue_and_ignored(self) -> None:
+        declared = {"OVEN": {"filled_with": "till"}, "TILL": {"filled_with": None}, "KEY": {"secret": True, "filled_with": FILLED_WITH_PROCESS_FOLDER}}
+        declaration = self.read({"envs": declared})
+        self.assertEqual(declaration.envs, {"OVEN": DeclaredEnv(), "TILL": DeclaredEnv(), "KEY": DeclaredEnv(secret=True)})
+        self.assertEqual(len(self.issues), 3)
 
     def test_the_features_keep_their_order_and_each_bad_one_is_skipped(self) -> None:
         declaration = self.read({"options": {"size": 1}, "features": {"till": True, "oven": False, "hang-check": True, "Bread": True, "open": "yes"}})

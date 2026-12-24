@@ -20,7 +20,7 @@ def env_names_of(profile: ProfileFile, *, with_extends: bool = True) -> List[str
     """List the envs that the values of a profile name, its name and description as stated too. `with_extends` is false for a project's profile, whose `extends` is never followed."""
     texts = profile.stated_texts or {PROFILE_NAME_KEY: profile.name, PROFILE_DESCRIPTION_KEY: profile.description}
     extends = profile.extends if with_extends else None
-    return env_names_in([*texts.values(), extends, profile.modules, profile.load_order, profile.configuration])
+    return env_names_in([*texts.values(), extends, profile.modules, profile.load_order, profile.configuration, profile.limits])
 
 
 def named_envs(
@@ -31,7 +31,7 @@ def named_envs(
     for module in resolved.modules if modules is None else modules:
         for name, env in module.declaration.envs.items():
             known = named.get(name, DeclaredEnv())
-            named[name] = DeclaredEnv(known.description or env.description, known.secret or env.secret)
+            named[name] = DeclaredEnv(known.description or env.description, known.secret or env.secret, known.filled_with or env.filled_with)
     for profile in resolved.profiles if profiles is None else profiles:
         for name in env_names_of(profile, with_extends=profile is not resolved.project_profile):
             named.setdefault(name, DeclaredEnv())

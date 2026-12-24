@@ -1,4 +1,4 @@
-"""Tests of the context a connector receives: its facts, the routed content, its options, the envs without secrets, its writer, the handoffs, the amender, and what each phase adds."""
+"""Tests of the context a connector receives: its facts, the routed content, its options, the limits, the envs without secrets, its writer, the handoffs, the amender, and what each phase adds."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -39,12 +39,12 @@ class SessionContextTest(unittest.TestCase):
         cls.home = os.path.join(cls.root, "home")
         os.makedirs(cls.home)
         cls.stock = cls.folder("engine/profiles/stock")
-        write_json(os.path.join(cls.stock, "profile.json"), {"name": "stock"})
+        write_json(os.path.join(cls.stock, "profile.json"), {"name": "stock", "limits": {"general": {"cut_percent": 20, "exempt_skills": ["knead"]}}})
         cls.launched = cls.folder("profiles/bakery")
         for name in ("first", "second"):
             write_json(os.path.join(cls.folder(f"modules/{name}"), "module.json"), {"name": name, "options": {"rounding": {"to": 5}}})
         listed = [{"path": "../../modules/first"}, {"path": "../../modules/second", "options": {"rounding": {"to": 10}}}]
-        write_json(os.path.join(cls.launched, "profile.json"), profile_parts(listed))
+        write_json(os.path.join(cls.launched, "profile.json"), {**profile_parts(listed), "limits": {"general": {"cut_percent": 30}}})
         write_json(os.path.join(cls.launched, ".local", "env.json"), {"envs": {"REGION": "south"}, "secrets": {"KEY": "abc"}})
         cls.project = cls.folder("projects/shop/.profile")
         cls.first_key = path_key(os.path.join(cls.root, "modules", "first"))
@@ -136,6 +136,19 @@ class SessionContextTest(unittest.TestCase):
         second.option_defaults["rounding"]["to"] = 0
         again = context_for(facts, resolved.modules[1], "a-connector", PHASE_HAND, self.writer)
         self.assertEqual(resolved.modules[1].declaration.options, again.option_defaults)
+
+    def test_the_limits_and_those_of_the_engines_own_profile_are_there_and_cannot_be_changed(self) -> None:
+        resolved = self.resolved()
+        context = context_for(self.facts(resolved), resolved.modules[0], "a-connector", PHASE_HAND, self.writer)
+        own, stated = resolved.limit_defaults["general"]["cut_percent"], resolved.limits["general"]["cut_percent"]
+        self.assertNotEqual(own, stated)
+        self.assertEqual((context.limits["general"]["cut_percent"], context.limit_defaults["general"]["cut_percent"]), (stated, own))
+        self.assertEqual(list(context.limits["general"]["exempt_skills"]), resolved.limits["general"]["exempt_skills"])
+        for limits in (context.limits, context.limit_defaults):
+            with self.assertRaises(TypeError):
+                limits["general"]["cut_percent"] = 1  # type: ignore[index]
+            with self.assertRaises(AttributeError):
+                limits["general"]["exempt_skills"].append("fold")
 
     def test_the_envs_hold_no_secret_value_and_name_the_secrets(self) -> None:
         resolved = self.resolved()

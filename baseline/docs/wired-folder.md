@@ -39,11 +39,16 @@ The places file (`write_places` of `baseline/features/wired_folder/places.py`) a
 
 ### The mark
 
-`baseline/features/wired_folder/mark.py` adds the mark: a sentence that starts with `MARK_OPENING`, names the module and the connector, and asks that the file not be edited. It is a `#` comment in a file whose suffix is in `HASH_COMMENT_SUFFIXES`, and an HTML comment in a file whose suffix is in `HTML_COMMENT_SUFFIXES`. It goes first, after a `#!` line, or after the frontmatter of a markdown file. A file of another format gets no mark. `has_mark` tells whether a text carries it.
+`baseline/features/wired_folder/mark.py` adds the mark: a sentence that starts with `MARK_OPENING`, names the module and the connector, and asks that the file not be edited. A file whose suffix is in `HASH_COMMENT_SUFFIXES` gets it as a `#` comment. A file whose suffix is in `HTML_COMMENT_SUFFIXES` gets it as a `#` comment right after the line that opens its frontmatter, or as an HTML comment where it has no frontmatter or one that is never closed. Outside a frontmatter it goes first, or after a `#!` line. A file of another format gets no mark. `has_mark` tells whether a text carries it.
 
 ### Measured loads
 
 A wrong `Load` raises `ValueError`. `measured_loads` gives one `MeasuredLoad` per stated load of the kept files, in path order and then in the order each write states them.
+
+Two fields of a `Load` are optional, and its `MeasuredLoad` has them as they were stated:
+
+- **`kind`** is a word that the content-type chose for the kind of the text, such as one step of a longer item. It is for the load of a body or of an always-on text, and never for that of a description.
+- **`added_chars`** is how many characters of the text the amendments added (`content.md`, *Running the content steps*). The size of the load counts them too.
 
 ## Changes from outside
 

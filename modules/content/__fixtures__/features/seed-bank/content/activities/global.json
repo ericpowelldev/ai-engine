@@ -1,5 +1,5 @@
 {
   "name": "global",
   "always_on": true,
-  "rules": [{ "name": "global-keep-it-short", "statement": "Keep each answer short." }]
+  "rules": [{ "name": "global-keep-it-short", "do": "Keep each answer short." }]
 }

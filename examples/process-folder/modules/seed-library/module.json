@@ -7,8 +7,7 @@
     "status": true
   },
   "options": {
-    "label_style": "plain",
-    "limits": { "varieties": {} }
+    "label_style": "plain"
   },
   "envs": {
     "SEED_LIBRARY_SITE": { "description": "The library's public page" },

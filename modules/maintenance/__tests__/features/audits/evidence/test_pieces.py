@@ -13,6 +13,11 @@ EVIDENCE_FOLDER = Path(__file__).resolve().parents[4] / "features" / "audits" / 
 
 pieces_rules = import_module_file(EVIDENCE_FOLDER / "pieces.py")
 
+# CONSTANTS ---------------------------------------------------------------- #
+
+# The characters of a stretch that a mark closes.
+MARK = 200
+
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -63,20 +68,20 @@ class PiecesTest(unittest.TestCase):
 
     def test_a_pack_gives_its_questions_first_and_each_piece_as_raw_text(self) -> None:
         shown = [{"id": 1, "hash": "a", "path": "a.py", "first_line": 5, "last_line": 6, "text": 'say("hi")\nsay("bye")\n'}]
-        text = pieces_rules.pack_text([{"question": "Is it kind?", "evidence": "The words"}], shown)
+        text = pieces_rules.pack_text([{"question": "Is it kind?", "evidence": "The words"}], shown, MARK)
         self.assertLess(text.index("Is it kind?"), text.index("a.py, lines 5 to 6"))
         self.assertIn('say("hi")\nsay("bye")\n', text)
 
     def test_a_piece_is_shown_with_its_marks_and_a_long_one_has_one_in_each_stretch(self) -> None:
-        short, long = ({"id": number, "hash": "a", "path": "a.md", "first_line": 1, "last_line": 9, "text": text} for number, text in ((1, "One line.\n"), (2, "One line of many.\n" * (pieces_rules.MARK_CHARS // 8))))
-        self.assertEqual(len(pieces_rules.piece_marks(short)), 1)
-        self.assertGreater(len(pieces_rules.piece_marks(long)), 1)
-        marks = [*pieces_rules.piece_marks(short), *pieces_rules.piece_marks(long)]
+        short, long = ({"id": number, "hash": "a", "path": "a.md", "first_line": 1, "last_line": 9, "text": text} for number, text in ((1, "One line.\n"), (2, "One line of many.\n" * (MARK // 8))))
+        self.assertEqual(len(pieces_rules.piece_marks(short, MARK)), 1)
+        self.assertGreater(len(pieces_rules.piece_marks(long, MARK)), 1)
+        marks = [*pieces_rules.piece_marks(short, MARK), *pieces_rules.piece_marks(long, MARK)]
         self.assertEqual(len(set(marks)), len(marks))
-        text = pieces_rules.pack_text([], [short, long], ["/jam"])
+        text = pieces_rules.pack_text([], [short, long], MARK, ["/jam"])
         places = [text.index(f"{mark} ===") for mark in marks]
         self.assertEqual(places, sorted(places))
-        self.assertLess(text.index(marks[1]) - text.index("piece 2: a.md"), 2 * pieces_rules.MARK_CHARS)
+        self.assertLess(text.index(marks[1]) - text.index("piece 2: a.md"), 2 * MARK)
         self.assertIn("- /jam\n", text)
 
     def test_a_text_with_place_lines_is_read_back_as_its_places(self) -> None:

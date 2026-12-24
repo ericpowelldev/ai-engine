@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 
-from lib.documents.item import DOCUMENTS_FIELD, MARKDOWN_SUFFIX, SHARED_FIELD, SHARED_FOLDER, SKILLS_FIELD, shared_folder_of
+from lib.documents.item import DOCUMENTS_FIELD, MARKDOWN_SUFFIX, SHARED_FIELD, SHARED_FOLDER, SKILLS_FIELD, part_name, shared_folder_of
 from lib.documents.markers import map_texts
 from lib.documents.pointers import rewrite_pointers
 
@@ -20,21 +21,31 @@ from lib.documents.pointers import rewrite_pointers
 
 @dataclass(frozen=True)
 class DocumentCopy:
-    """One background document: the absolute path of its source, the path of its copy in the wired folder, and its text."""
+    """One background document: the absolute path of its source, the path of its copy in the wired folder, its text, and how many characters the amendments added to it."""
 
     source: str
     path: str
     text: str
+    added_chars: int = 0
+
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+# The numbers of added characters where none are given.
+no_added_chars: Mapping[str, int] = MappingProxyType({})
 
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _copies_in(fields: Mapping[str, Any], source: str, target: str) -> List[DocumentCopy]:
-    """Give the copies of the documents in an item's fields, then those of its skills, from the item's folder and the folder of its copies."""
-    copies = [DocumentCopy(os.path.join(source, name + MARKDOWN_SUFFIX), f"{target}/{name}{MARKDOWN_SUFFIX}", text) for name, text in fields[DOCUMENTS_FIELD].items()]
+def _copies_in(fields: Mapping[str, Any], source: str, target: str, text_name: str, added_chars: Mapping[str, int]) -> List[DocumentCopy]:
+    """Give the copies of the documents in an item's fields, then those of its skills, from the item's folder, the folder of its copies, the name that the names of its texts start with, and the numbers of added characters by text name."""
+    copies = [
+        DocumentCopy(os.path.join(source, name + MARKDOWN_SUFFIX), f"{target}/{name}{MARKDOWN_SUFFIX}", text, added_chars.get(part_name(text_name, name), 0))
+        for name, text in fields[DOCUMENTS_FIELD].items()
+    ]
     for name, skill in fields.get(SKILLS_FIELD, {}).items():
-        copies.extend(_copies_in(skill, os.path.join(source, SKILLS_FIELD, name), f"{target}/{SKILLS_FIELD}/{name}"))
+        copies.extend(_copies_in(skill, os.path.join(source, SKILLS_FIELD, name), f"{target}/{SKILLS_FIELD}/{name}", part_name(text_name, name), added_chars))
     return copies
 
 
@@ -77,15 +88,15 @@ def _copies_in_use(copies: Iterable[DocumentCopy], texts: Iterable[str], wired_f
 # CORE - DOCUMENT COPIES ---------------------------------------------------------------- #
 
 
-def copies_of(entry: Any, content_type: str, places: Any) -> List[DocumentCopy]:
-    """Give the copy of each background document of an entry, at `<content-type>/<item>/<document>.md` in its module's folder of copies, which the places give."""
-    return _copies_in(entry.fields, entry.folder, f"{places.wired_documents_folder(entry.module)}/{content_type}/{entry.name}")
+def copies_of(entry: Any, content_type: str, places: Any, added_chars: Mapping[str, int] = no_added_chars) -> List[DocumentCopy]:
+    """Give the copy of each background document of an entry, at `<content-type>/<item>/<document>.md` in its module's folder of copies, which the places give, with its number of added characters by text name."""
+    return _copies_in(entry.fields, entry.folder, f"{places.wired_documents_folder(entry.module)}/{content_type}/{entry.name}", entry.name, added_chars)
 
 
-def shared_copies_of(entry: Any, content_type: str, places: Any) -> List[DocumentCopy]:
-    """Give the copy of each document that an entry's module shares among its items, at `<content-type>/~shared/<document>.md` in the module's folder of copies."""
+def shared_copies_of(entry: Any, content_type: str, places: Any, added_chars: Mapping[str, int] = no_added_chars) -> List[DocumentCopy]:
+    """Give the copy of each document that an entry's module shares among its items, at `<content-type>/~shared/<document>.md` in the module's folder of copies, with its number of added characters by text name."""
     documents = {DOCUMENTS_FIELD: entry.fields.get(SHARED_FIELD, {})}
-    return _copies_in(documents, shared_folder_of(entry.folder), f"{places.wired_documents_folder(entry.module)}/{content_type}/{SHARED_FOLDER}")
+    return _copies_in(documents, shared_folder_of(entry.folder), f"{places.wired_documents_folder(entry.module)}/{content_type}/{SHARED_FOLDER}", SHARED_FOLDER, added_chars)
 
 
 def point_to_copies(text: str, folder: Optional[str], context: Any, content_type: str) -> str:
@@ -106,8 +117,9 @@ def point_to_copies(text: str, folder: Optional[str], context: Any, content_type
 def write_copies(context: Any, content_type: str, load_of: Callable[[Any, DocumentCopy], Any]) -> None:
     """Write the copy of each background document of a content-type's items, from their texts after the content steps, and of each shared document in use, each once. `load_of` gives the measured load of a copy, from an entry whose module brings it."""
     entries = context.texts.content.get(content_type, ())
-    owned = [(entry, copy) for entry in entries for copy in copies_of(entry, content_type, context.places)]
-    shared = {copy.path: (entry, copy) for entry in entries for copy in shared_copies_of(entry, content_type, context.places)}
+    added_chars = context.texts.added_chars
+    owned = [(entry, copy) for entry in entries for copy in copies_of(entry, content_type, context.places, added_chars)]
+    shared = {copy.path: (entry, copy) for entry in entries for copy in shared_copies_of(entry, content_type, context.places, added_chars)}
     texts = _texts_of_session(context.texts) if shared else ()
     used = _copies_in_use([copy for _, copy in shared.values()], texts, str(context.writer.wired_folder))
     for entry, copy in (*owned, *(shared[copy.path] for copy in used)):

@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, module_text_of, profile_parts, write_json, write_stock_profile, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, module_text_of, profile_parts, stock_limits, write_json, write_stock_profile, write_text
 from baseline.file_names import ENGINE_VERSION_FILE_NAME, MODULES_FOLDER_NAME, PLACES_PATH, PROFILE_FILE_NAME
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
@@ -95,11 +95,31 @@ class EntryContextTest(unittest.TestCase):
         ])
         self.assertEqual(self.written_files(), before)
 
-    def test_the_limits_in_effect_are_the_option_of_the_module_that_handles_the_content_type(self) -> None:
-        self.assertEqual(self.section(self.run_script(CONTENT_TYPE)[1], "Limits"), ["(none)"])
-        entries = [{"path": str(folder), **({"options": {"limits": {CONTENT_TYPE: {"text_chars": 77}}}} if name == HANDLER else {})} for name, folder in self.folders.items()]
-        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts(entries)})
-        self.assertEqual(self.section(self.run_script(CONTENT_TYPE)[1], "Limits"), ["- text_chars: 77"])
+    def test_the_limits_in_effect_are_those_of_the_content_type_and_the_general_ones_that_apply(self) -> None:
+        general = stock_limits()["general"]
+        shown = {name: f"- general.{name}: {general[name] or CONTEXT.NO_LIMIT} ({holds})" for name, holds in CONTEXT.GENERAL_HOLDS.items()}
+        self.assertEqual(self.section(self.run_script(CONTENT_TYPE)[1], "Limits"), list(shown.values()))
+        entries = [{"path": str(folder)} for folder in self.folders.values()]
+        limits = {CONTENT_TYPE: {"body": 88}, "general": {"description": 0}}
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", **profile_parts(entries), "limits": limits})
+        self.assertEqual(
+            self.section(self.run_script(CONTENT_TYPE)[1], "Limits"),
+            [
+                f"- {CONTENT_TYPE}.body: 88",
+                f"- general.description: {CONTEXT.NO_LIMIT} ({CONTEXT.GENERAL_HOLDS['description']})",
+                shown["always_on_total"],
+                shown["hard_cap"],
+                shown["cut_percent"],
+            ],
+        )
+
+    def test_a_nested_limit_is_named_in_full_and_a_stated_body_replaces_the_general_one(self) -> None:
+        limits = {"activities": {"rule": {"entry": 5}}, "general": {"body": 6, "hard_cap": 7}}
+        self.assertEqual([row[:2] for row in CONTEXT.limit_rows(limits, "activities")], [("activities.rule.entry", 5), ("general.body", 6), ("general.hard_cap", 7)])
+        limits = {"notes": {"body": 3}, "general": {"body": 6, "body_amended": 8, "hard_cap": 7}}
+        self.assertEqual([row[:2] for row in CONTEXT.limit_rows(limits, "notes")], [("notes.body", 3), ("general.hard_cap", 7)])
+        limits["notes"] = {"body_amended": 9}
+        self.assertEqual([row[:2] for row in CONTEXT.limit_rows(limits, "notes")], [("notes.body_amended", 9), ("general.body", 6), ("general.hard_cap", 7)])
 
     def test_the_entries_that_hold_every_word_of_the_keyword_show_whether_each_is_in_effect(self) -> None:
         self.assertEqual(self.section(self.run_script(CONTENT_TYPE, "dough")[1], "Entries that hold"), [f"- Proofing: module {self.handler_text}, in effect"])

@@ -1,4 +1,4 @@
-"""worker_reading.py: what a limit reads of one worker: the worker's model calls from its transcript, through the transcript reader that the settings file names, and the step of the soft token limit noted for it in the session's folder."""
+"""worker_reading.py: what a limit reads of one worker: the call that it makes or the launch that starts it, the worker's model calls from its transcript, through the transcript reader that the settings file names, and the step of the soft token limit noted for it in the session's folder."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -25,6 +25,15 @@ class WorkerCall:
     worker_type: str
     session_transcript: str
     finished: bool = False
+
+
+@dataclass(frozen=True)
+class WorkerLaunch:
+    """One launch of a worker as the check of a brief sees it: the worker that makes the launch, empty for the main agent, and the type and the brief of the worker that it starts."""
+
+    launcher_id: str
+    worker_type: str
+    brief: str
 
 
 # CONSTANTS ---------------------------------------------------------------- #

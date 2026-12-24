@@ -3,12 +3,6 @@
   "forms": {
     "options": {
       "baseline": {
-        "caps": {
-          "cut_percent": "int"
-        },
-        "limits": {
-          "amendments": {}
-        },
         "outside_changes": {
           "compare": "bool",
           "ignore": "list"
@@ -20,6 +14,9 @@
         },
         "settings": {
           "model": "null"
+        },
+        "skills": {
+          "hidden": "list"
         }
       },
       "atlas": {
@@ -61,30 +58,6 @@
         "timeout_seconds": "int"
       },
       "content": {
-        "budgets": {
-          "content_type_limits": {},
-          "exempt_skills": "list",
-          "load_limits": {
-            "always_on_chars": "int",
-            "body_chars": "int",
-            "description_chars": "int"
-          }
-        },
-        "limits": {
-          "activities": {
-            "gotcha": {
-              "entry_chars": "int"
-            },
-            "rule": {
-              "entry_chars": "int"
-            }
-          },
-          "glossary": {
-            "meaning_chars": "int"
-          },
-          "instructions": {},
-          "skills": {}
-        },
         "on_demand": {
           "file_pointers": "bool",
           "guard": "bool",
@@ -100,15 +73,11 @@
         }
       },
       "flows": {
-        "default_flow": "str",
-        "limits": {
-          "flows": {}
-        }
+        "default_flow": "str"
       },
       "maintenance": {
         "audits": {
           "kept_runs": "int",
-          "pack_chars": "int",
           "scripted_audits": {},
           "test_timeout_seconds": "int",
           "tiers": {
@@ -118,12 +87,6 @@
         }
       },
       "request-reminders": {
-        "limits": {
-          "request-reminders": {
-            "text_chars": "int",
-            "total_reminders": "int"
-          }
-        },
         "place": "int"
       },
       "session": {
@@ -135,7 +98,6 @@
           "idle_seconds": "int"
         },
         "orientation": {
-          "part_chars": "int",
           "shown_parts": "list"
         }
       },
@@ -151,30 +113,8 @@
           "repeat_seconds": "int"
         },
         "limits": {
-          "guard": "bool",
-          "headroom_percent": "int",
-          "soft_token_limit": "int",
-          "soft_token_step": "int",
-          "tier_limits": {
-            "lg": {
-              "soft_token_limit": "int",
-              "turn_limit": "int"
-            },
-            "sm": {
-              "soft_token_limit": "int",
-              "turn_limit": "int"
-            },
-            "xl": {
-              "soft_token_limit": "int",
-              "turn_limit": "int"
-            },
-            "xs": {
-              "soft_token_limit": "int",
-              "soft_token_step": "int",
-              "turn_limit": "int"
-            }
-          },
-          "turn_limit": "int"
+          "check_briefs": "bool",
+          "guard": "bool"
         },
         "tiers": {
           "brand_tiers": {},
@@ -304,6 +244,122 @@
         "tiers": "bool"
       }
     },
+    "limits": {
+      "activities": {
+        "body": "int",
+        "gotcha": {
+          "cause": "int",
+          "do": "int",
+          "entry": "int",
+          "trap": "int"
+        },
+        "load_when": "int",
+        "rule": {
+          "do": "int",
+          "entry": "int",
+          "except": "int",
+          "never": "int",
+          "when": "int",
+          "why": "int"
+        }
+      },
+      "always_on": {
+        "always_on": "int"
+      },
+      "amendments": {
+        "part": "int"
+      },
+      "audits": {
+        "mark": "int",
+        "option_document_lines": "int",
+        "option_readers": "int",
+        "option_tests": "int",
+        "pack": "int",
+        "shown_piece": "int",
+        "shown_problems": "int",
+        "whole_function": "int"
+      },
+      "checks": {
+        "message": "int"
+      },
+      "flows": {
+        "end": "int",
+        "main": "int",
+        "main_amended": "int",
+        "start": "int",
+        "step": "int",
+        "step_amended": "int"
+      },
+      "general": {
+        "always_on_total": "int",
+        "body": "int",
+        "body_amended": "int",
+        "chars_per_token": "int",
+        "cut_percent": "int",
+        "description": "int",
+        "exempt_skills": "list",
+        "hard_cap": "int",
+        "shell_output": "int"
+      },
+      "glossary": {
+        "meaning": "int",
+        "total": "int"
+      },
+      "instructions": {
+        "always_on": "int"
+      },
+      "request-reminders": {
+        "reminders": "int",
+        "text": "int"
+      },
+      "script_output": {
+        "mention_line_chars": "int",
+        "mention_lines": "int",
+        "usage_rereads": "int",
+        "usage_rows": "int",
+        "usage_tools": "int",
+        "usage_workers": "int",
+        "wrap_lines": "int"
+      },
+      "session_report": {
+        "part": "int",
+        "total": "int"
+      },
+      "skills": {},
+      "workers": {
+        "brief": "int",
+        "definition": "int",
+        "headroom_percent": "int",
+        "report": "int",
+        "tiers": {
+          "lg": {
+            "soft_tokens": "int",
+            "token_step": "int",
+            "turns": "int"
+          },
+          "md": {
+            "soft_tokens": "int",
+            "token_step": "int",
+            "turns": "int"
+          },
+          "sm": {
+            "soft_tokens": "int",
+            "token_step": "int",
+            "turns": "int"
+          },
+          "xl": {
+            "soft_tokens": "int",
+            "token_step": "int",
+            "turns": "int"
+          },
+          "xs": {
+            "soft_tokens": "int",
+            "token_step": "int",
+            "turns": "int"
+          }
+        }
+      }
+    },
     "configuration": {
       "enabled": "text",
       "features": "text",
@@ -314,10 +370,11 @@
       "brand": "str",
       "connector": "str",
       "content": "RoutedContent",
-      "cut_percent": "Optional[int]",
       "envs": "SessionEnvs",
       "handoffs": "ModuleHandoffs",
       "issues": "Issues",
+      "limit_defaults": "Mapping[str, Any]",
+      "limits": "Mapping[str, Any]",
       "measured_loads": "Optional[Tuple[MeasuredLoad, ...]]",
       "module_folder": "str",
       "module_key": "str",
@@ -353,11 +410,13 @@
       "configuration": "text",
       "description": "text",
       "extends": "text",
+      "limits": "text",
       "load_order": "text",
       "modules": "text",
       "name": "text"
     },
     "skill": {
+      "added_chars": "int",
       "body": "str",
       "brand_keys": "Mapping[str, Mapping[str, Any]]",
       "content_type": "str",
@@ -365,6 +424,7 @@
       "filetypes": "Tuple[str, ...]",
       "folder": "Optional[str]",
       "input": "Optional[str]",
+      "kind": "str",
       "module": "str",
       "name": "str",
       "text_name": "Optional[str]",

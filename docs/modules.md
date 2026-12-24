@@ -37,8 +37,7 @@ Only `module.json` is required, and a module has only the folders it uses. Nothi
   },
   "options": {
     "label_style": "plain",
-    "status": { "show_count": true },
-    "limits": { "varieties": {} }
+    "status": { "show_count": true }
   },
   "envs": {
     "SEED_LIBRARY_SITE": { "description": "The library's public page" },
@@ -70,11 +69,13 @@ A module has no type, no version of its own, no list of dependencies, no `enable
 
 ## Options
 
-A module with several features has each option of one feature under that feature's name in `options`, as `options.<feature>.<option>`. An option of no single feature, and `limits` by content-type, stay at the top. A module with one feature has its options flat. A profile states a value in the same shape, in `configuration.<name>.options` (`load-order-and-settings.md`), and an option in a condition of a text takes its dotted name (`content.md`).
+A module with several features has each option of one feature under that feature's name in `options`, as `options.<feature>.<option>`. An option of no single feature stays at the top. A module with one feature has its options flat. A profile states a value in the same shape, in `configuration.<name>.options` (`load-order-and-settings.md`), and an option in a condition of a text takes its dotted name (`content.md`). A limit on content is no option: no `module.json` states one, and a profile states it in its section `limits` (`load-order-and-settings.md`, *Limits*).
 
 ## Envs
 
-Each name in `envs` is an object with a `description` and an optional `secret`, `true` or `false`. A module lists each env that its texts name (`content.md`): a text that names an env which no loaded module lists is a wiring issue. A declared `secret` makes the env a secret wherever its value comes from. `load-order-and-settings.md` says where a machine states the values.
+Each name in `envs` is an object with a `description`, an optional `secret`, `true` or `false`, and an optional `filled_with`. A module lists each env that its texts name (`content.md`): a text that names an env which no loaded module lists is a wiring issue. A declared `secret` makes the env a secret wherever its value comes from. `load-order-and-settings.md` says where a machine states the values.
+
+`"filled_with": "process_folder"` marks an env whose value is the process folder, so that setup fills it in with the folder it is given. Any other value is an issue and counts as not stated. A secret env cannot state the field: that is an issue too, and the field is ignored.
 
 ## Features
 
@@ -118,7 +119,7 @@ def validate(path, limits):
 ```
 
 - **`path`** is one item.
-- **`limits`** is the handler's option `limits.<type>` as the profile's settings resolve it, empty when there is none, with `cut_percent` added: the baseline's option `caps.cut_percent` (`cut_percent_in` of `lib/options/caps.py` reads it, and the warnings of that file take it). So a profile sets the limits of a content-type in the configuration of the module that handles it.
+- **`limits`** is a copy of the content-type's group of the profile's limits (`load-order-and-settings.md`, *Limits*), with `cut_percent` added: the limit `general.cut_percent` (`cut_percent_in` of `lib/options/caps.py` reads it, and the warnings of that file take it).
 - **`entries`** is a list, each entry an object with `name`, a text, and `fields`, an object.
 - **`problems`** is a list of texts, each a wiring issue of that item.
 
@@ -192,7 +193,7 @@ A module may name another module, such as to amend its skill, without depending 
 
 - A `module.json` that cannot be read or holds no object, a `name` that is no text, an `engine_version` that is not three numbers, or `options` that is no object or that lists `features`. The module does not load.
 - A module written for another breaking version of the engine (`upkeep.md`). It still loads.
-- A `description` that is no text, and an entry of `envs` of the wrong form. The part is left out.
+- A `description` that is no text, an entry of `envs` of the wrong form, and a `filled_with` that is unknown or stated for a secret. The part is left out.
 - A text that names an env which no loaded module lists in `envs`.
 - A feature whose name or switch is of the wrong form, and a folder of `features/` that `module.json` does not list. Neither loads.
 - A content-type declaration of the wrong form, with a path that leaves the module's folder, or with a feature that the module does not list. That declaration is left out.

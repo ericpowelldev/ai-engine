@@ -1,4 +1,4 @@
-"""The audit `typed_caps`: each place in code that types the number of a cap on content, where it asks for one or holds a size to one. A soft cap is an option, and the hard cap has one constant."""
+"""The audit `typed_caps`: each place in code that types the number of a cap on content, where it asks for one or holds a size to one. A cap is a limit of a profile."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -26,23 +26,20 @@ AUDIT_NAME = "typed_caps"
 
 # The parameter of a cap, whatever the function does with it.
 CAP_PARAMETER = re.compile(r"(?:^|_)caps?$", re.IGNORECASE)
-# The one cap that code may state, and the file that states it.
-HARD_CAP_NAME = "HARD_CAP"
-HARD_CAP_FILE = ("options", "caps.py")
 # A number below this one turns a cap off or is a step, and is no size.
 SMALLEST_CAP = 2
 LOOKUP_METHOD = "get"
 CHOOSING_CALLS = frozenset({"int", "max", "min"})
 
-GIVEN_MESSAGE = "gives {callee} the typed number {number} as its {parameter}, and a soft cap is an option"
-DEFAULT_MESSAGE = "types the number {number} as the default of the cap {parameter}, and a soft cap is an option"
-HELD_MESSAGE = "holds a size of content to the typed number {number}, and a soft cap is an option"
+GIVEN_MESSAGE = "gives {callee} the typed number {number} as its {parameter}, and a cap is a limit of a profile"
+DEFAULT_MESSAGE = "types the number {number} as the default of the cap {parameter}, and a cap is a limit of a profile"
+HELD_MESSAGE = "holds a size of content to the typed number {number}, and a cap is a limit of a profile"
 
 # HELPERS ---------------------------------------------------------------- #
 
 
 def typed_number(node: Optional[ast.AST], constants: Mapping[str, Any], assigned: Mapping[str, ast.AST]) -> Optional[int]:
-    """Give the typed number that an expression can be: one of its choices, a constant, or what a name of the file was given, or None. The hard cap counts as none."""
+    """Give the typed number that an expression can be: one of its choices, a constant, or what a name of the file was given, or None."""
     if isinstance(node, ast.Constant):
         return node.value if isinstance(node.value, int) and not isinstance(node.value, bool) and node.value >= SMALLEST_CAP else None
     parts: List[Optional[ast.AST]] = []
@@ -127,9 +124,9 @@ def problems_of(nodes: Sequence[ast.AST], assigned: Mapping[str, ast.AST], const
 
 def typed_cap_findings(files: Sequence[Path], library: Sequence[Path], folder: Path) -> List[Finding]:
     """Report each line of the Python files that types the number of a cap on content, with the functions of the files and of the engine's library that take one, and each path relative to the folder."""
-    judged = [path for path in map(Path, files) if path.parts[-2:] != HARD_CAP_FILE]
+    judged = [Path(path) for path in files]
     known = list(dict.fromkeys([*judged, *map(Path, library)]))
-    constants = {name: value for name, value in shared_constants(known).items() if name != HARD_CAP_NAME}
+    constants = shared_constants(known)
     taking = cap_parameters([parse_python(path) for path in known])
     findings: List[Finding] = []
     for path in judged:

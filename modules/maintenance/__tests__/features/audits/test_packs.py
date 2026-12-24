@@ -11,7 +11,7 @@ from typing import Dict, List, Optional, Sequence
 
 from baseline.__tests__.engine_test_helpers import write_json, write_text
 from baseline.features.modules.module_code import import_module_file
-from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME
+from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, MODULE_FILE_NAME, PROFILE_FILE_NAME, PROFILE_LIMITS_KEY
 from baseline.features.launching.variables import PROFILE_FOLDER_VARIABLE
 from lib.forms.audit_items import AUDIT_ITEMS_FILE
 from lib.forms.audit_planted import AUDIT_PLANTED_FILE
@@ -27,7 +27,6 @@ ledgers = import_module_file(AUDITS_FOLDER / "evidence" / "ledgers.py")
 packs = import_module_file(AUDITS_FOLDER / "packs.py")
 planted_pieces = import_module_file(AUDITS_FOLDER / "planted_pieces.py")
 reading_inventory = import_module_file(AUDITS_FOLDER / "reading_inventory.py")
-runner_settings = import_module_file(AUDITS_FOLDER / "runner_settings.py")
 verdict_store = import_module_file(AUDITS_FOLDER / "verdict_store.py")
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -156,6 +155,26 @@ class PacksTest(unittest.TestCase):
         self.keep(self.prepare())
         self.assertLess(len(verdict_store.read_store(store_file).verdicts), before)
 
+    # The Sizes Of What Is Shown //
+
+    def test_an_option_is_shown_with_as_much_of_its_code_tests_and_documents_as_the_limits_allow(self) -> None:
+        sizes = {"option_readers": 1, "option_tests": 2, "option_document_lines": 3, "whole_function": 40}
+        written = max(sizes["option_readers"], sizes["option_tests"], sizes["option_document_lines"]) + 1
+        reader = 'def read_{number}(options):\n    """Read the lid."""\n    unrelated = {number}\n    return options["lid"]\n'
+        test = 'def test_{number}():\n    unrelated = {number}\n    assert "lid"\n'
+        write_text(self.module / "features/jars/jars.py", "\n\n".join(reader.format(number=number) for number in range(written)))
+        write_text(self.module / "__tests__/features/jars/test_jars.py", "\n\n".join(test.format(number=number) for number in range(written)))
+        write_text(self.module / "README.md", "# Jars\n\n" + "".join(f"Line {number}: the `lid` is the color of each jar.\n\n" for number in range(written)))
+        profile_file = Path(self.session.environ[PROFILE_FOLDER_VARIABLE]) / PROFILE_FILE_NAME
+        profile = json.loads(profile_file.read_text(encoding="utf-8"))
+        write_json(profile_file, {**profile, PROFILE_LIMITS_KEY: {"audits": sizes}})
+        self.ask(["options"])
+        text = next(piece["text"] for pack in self.prepare()["packs"] for piece in pack["pieces"] if "options.lid" in piece["text"])
+        self.assertEqual(text.count('return options["lid"]'), sizes["option_readers"])
+        self.assertEqual(text.count('assert "lid"'), sizes["option_tests"])
+        self.assertEqual(text.count("is the color of each jar"), sizes["option_document_lines"])
+        self.assertNotIn("unrelated", text)
+
     # Planted Pieces //
 
     def test_planted_pieces_look_like_the_others_and_are_told_from_the_source_files(self) -> None:
@@ -229,7 +248,8 @@ class PacksTest(unittest.TestCase):
     def test_every_pack_has_a_planted_pair_also_in_the_full_read(self) -> None:
         self.ask(["writes", "failures", "texts"], planted=["writes", "failures", "texts"])
         profile_file = Path(self.session.environ[PROFILE_FOLDER_VARIABLE]) / PROFILE_FILE_NAME
-        audit_session_case.configure(profile_file, MODULE_FOLDER, {"options": {"audits": {runner_settings.PACK_CHARS_OPTION: 200}}})
+        profile = json.loads(profile_file.read_text(encoding="utf-8"))
+        write_json(profile_file, {**profile, PROFILE_LIMITS_KEY: {"audits": {"pack": 200}}})
         inventory = self.prepare(with_everything=True)
         self.assertGreater(sum(pack["name"] == collectors.EVERYTHING for pack in inventory["packs"]), 1)
         proven = set()

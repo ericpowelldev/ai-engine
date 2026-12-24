@@ -38,9 +38,9 @@ python3 "<engine>/engine.py" unwire --profile <profile folder> [--brand <brand>]
 python3 "<engine>/engine.py" unwire --all
 ```
 
-It removes the files that the wiring's log of each wired folder names, those of the profile's projects included, and the launchers. A file in a wired folder that the wiring did not write stays, and so does a launcher that changed since it was written, with a line that says so. After `--all`, the engine's `.local/` holds only the list of known profiles. `register` makes the profiles ready again (`profiles.md`).
+It removes the files that the wiring's log of each wired folder names, those of the profile's projects included, and the launchers. A file in a wired folder that the wiring did not write stays, and so does a launcher that changed since it was written, with a line that says so. `--all` also takes back the change to the machine that `setup` made (`profiles.md`, *The change to the machine*): the block in the startup file, and the file itself when `setup` created it and nothing else is in it, or on Windows the path entry and each variable that still holds what was written. A value that a variable had before is not restored. After `--all`, the engine's `.local/` holds only the list of known profiles. `setup` or `register` makes the profiles ready again (`profiles.md`).
 
-A line that the architect added for a desktop app (`profiles.md`, *A desktop app*) is the architect's to remove.
+A line that you added by hand, for the path or for a desktop app, is yours to remove.
 
 `unwire` prints one line per removed path, and exits with `FAILURE_EXIT_CODE` of `baseline/features/entry/script_output.py` when the call is refused or a wiring issue is left.
 
@@ -48,4 +48,4 @@ A line that the architect added for a desktop app (`profiles.md`, *A desktop app
 
 - **Removing a profile:** unwire it, then delete its folder, with the `.local/env.json` in it. Its entry in the known profiles is removed at the next read of the list, and so are the launchers of a profile whose folder is gone.
 - **Moving a profile:** unwire it, move its folder, then run `register` on the new folder. Its launchers hold the profile's path, so they are written again.
-- **Moving the engine:** run `unwire --all`, move the engine's folder, then run `register` on each folder of profiles from the engine's new place. `register` also prints the line that puts the launcher folder's new place on the machine's path, which replaces the line added for the old place.
+- **Moving the engine or the process folder:** move it, then run `setup` on the process folder again, from the new place. It writes the launchers and the wired folders with the new paths, updates the change to the machine, and fills in anew each env that stands for the process folder. Then open a new terminal. With several process folders, run it on each. A value that names a moved folder by its old path, in a machine file or an env file, is yours to change. A project's `.profile/` that moved, and a profile outside every process folder, is made known again with `register`.

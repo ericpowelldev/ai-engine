@@ -73,7 +73,7 @@ def skill_loads(skill: Skill) -> List[Load]:
     """Give the two measured loads of a skill, each counted to the module that brought it: its description and its body."""
     return [
         Load(skill.content_type, PART_DESCRIPTION, skill.module, text=written_description(skill), name=skill.name),
-        Load(skill.content_type, PART_BODY, skill.module, text=skill.body.strip(), name=skill.name),
+        Load(skill.content_type, PART_BODY, skill.module, text=skill.body.strip(), name=skill.name, kind=skill.kind, added_chars=skill.added_chars),
     ]
 
 

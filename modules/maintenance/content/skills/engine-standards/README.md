@@ -23,7 +23,7 @@ How the engine's own files are written. The scripted audits of the skill `audit-
 ## Modules
 
 - **The shape of a module.** A module is a folder with a `module.json`, with its content in `content/<type>/`, its code in `features/<topic>/`, and a switch for each feature in `features` of `module.json`.
-- **One place for a default.** A default value is stated once, in the `module.json` of its module, and code reads it from there.
+- **One place for a default.** A default value is stated once, in the `module.json` of its module, and code reads it from there. A limit is stated in the section `limits` of the engine's own profile, and nowhere else.
 - **Options and envs are declared.** A module with several features holds each option under the feature that owns it, as `options.<feature>.<option>`, and `envs` lists each env that a text of the module names.
 - **Only a profile loads a module.** Whether a module loads is said only by a profile, in `load_order` and `configuration`.
 - **Naming a module without depending on it.** A module may name another module, for example to amend its skill or carry a marker for it, without depending on it; it imports no other module's code.

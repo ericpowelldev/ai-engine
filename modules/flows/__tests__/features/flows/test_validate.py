@@ -126,23 +126,6 @@ class InvalidFlowTest(unittest.TestCase):
             self.write("README.md", text)
             self.assertEqual(run_on(self.flow), ([], [f"README.md: {expected}"]), text)
 
-    def test_a_description_over_the_cap_keeps_the_flow_and_the_skill_with_one_warning_each(self) -> None:
-        long_text = "---\ndescription: " + "x" * 20 + "\n---\n"
-        self.write("skills/take/README.md", long_text)
-        entries, problems = run_on(self.flow, {"description_chars": len("x" * 19)})
-        self.assertEqual(list(entries[0]["fields"][SKILLS_FIELD]), ["take"])
-        self.assertEqual(len(problems), 1)
-        self.assertTrue(problems[0].startswith("skills/take: README.md: "), problems)
-        self.write("README.md", long_text)
-        entries, problems = run_on(self.flow, {"description_chars": 10})
-        self.assertEqual((len(entries), len(problems)), (1, 2), problems)
-        self.assertEqual((len(run_on(self.flow)[0]), run_on(self.flow)[1]), (1, []))
-
-    def test_a_flow_with_a_fault_of_form_and_a_cap_is_left_out_and_reports_both(self) -> None:
-        self.write("README.md", "---\ndescription: A flow.\nwiring:\n  platforms: mac\n---\n")
-        entries, problems = run_on(self.flow, {"description_chars": 3})
-        self.assertEqual((entries, len(problems)), ([], 2), problems)
-
     def test_a_start_or_end_that_cannot_be_read_leaves_out_the_flow_with_its_problem(self) -> None:
         for name, other in (("start.md", "end.md"), ("end.md", "start.md")):
             self.write(name, SKILL_TEXT)

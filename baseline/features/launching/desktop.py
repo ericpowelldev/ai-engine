@@ -1,4 +1,4 @@
-"""The desktop-app setting: the line that points the desktop app of a brand of agent at one wired folder, which the architect adds. The engine writes it nowhere."""
+"""The desktop-app setting: the line that points the desktop app of a brand of agent at one wired folder, for the architect to add by hand. The word `setup` makes this change itself."""
 
 # IMPORTS ---------------------------------------------------------------- #
 

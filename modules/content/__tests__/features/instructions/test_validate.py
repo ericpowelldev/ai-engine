@@ -34,28 +34,26 @@ class ValidateTest(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return run_validator(self.function, path, limits or {})
 
-    def test_a_body_over_the_cap_body_chars_keeps_the_entry_with_one_warning(self) -> None:
-        text = "---\ndescription: Opens a session.\n---\n\nText.\n"
-        body_length = len("Text.")
-        for limit, count in ((body_length - 1, 1), (body_length, 0), ("short", 0)):
-            with self.subTest(limit=limit):
-                entries, problems = self.run_on_text(text, limits={"body_chars": limit})
-                self.assertEqual((len(entries), len(problems)), (1, count))
-
-    def test_a_document_with_a_fault_of_form_and_a_body_over_its_cap_reports_both(self) -> None:
-        entries, problems = self.run_on_text("---\ntitle: Opening\n---\n\nText.\n", limits={"body_chars": 1})
-        self.assertEqual((entries, len(problems)), ([], 2))
+    def test_a_body_is_not_judged_by_its_size_here(self) -> None:
+        entries, problems = self.run_on_text("---\ndescription: Opens a session.\n---\n\nText.\n", limits={"always_on": 1})
+        self.assertEqual((len(entries), problems), (1, []))
 
     def test_a_document_gives_one_entry_named_by_its_file_with_its_description_and_body(self) -> None:
         entries, problems = self.run_on_text("---\ndescription: Opens a session.\n---\n\n# Title\n\nText.\n")
         self.assertEqual(problems, [])
-        self.assertEqual(entries, [{"name": "opening", "fields": {"description": "Opens a session.", "body": "# Title\n\nText."}}])
+        self.assertEqual(entries, [{"name": "opening", "fields": {"description": "Opens a session.", "wiring": {}, "body": "# Title\n\nText."}}])
+
+    def test_the_routing_of_a_document_is_kept_in_its_entry(self) -> None:
+        entries, problems = self.run_on_text('---\ndescription: Opens a session.\nwiring:\n  agent_roles: ["main"]\n---\n\nText.\n')
+        self.assertEqual(problems, [])
+        self.assertEqual(entries[0]["fields"]["wiring"], {"agent_roles": ["main"]})
 
     def test_a_document_that_is_not_whole_gives_no_entry_and_its_problems(self) -> None:
         cases = {
             "no frontmatter": "# Title\n\nText.\n",
             "no description": "---\ntitle: Opening\n---\n\nText.\n",
             "an empty body": "---\ndescription: Opens a session.\n---\n\n",
+            "a routing list that is no list": "---\ndescription: Opens a session.\nwiring:\n  agent_roles: main\n---\n\nText.\n",
             "an unclosed frontmatter": "---\ndescription: Opens a session.\n\nText.\n",
         }
         for case, text in cases.items():

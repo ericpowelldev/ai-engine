@@ -1,11 +1,14 @@
-"""Tests of the reader of Claude's transcripts: it loads as a transcript reader, fills the neutral model, reads from a cursor, finds a session, and its place is handed in the form of a transcript reader."""
+"""Tests of the reader of Claude's transcripts: it loads as a transcript reader, fills the neutral model, reads from a cursor, finds a session, reads the skills that an agent sees, and its place is handed in the form of a transcript reader."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
+import json
+import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import wiring_file
 from baseline.features.wiring.wiring_load import PHASE_HAND
@@ -163,6 +166,128 @@ class FindTranscriptTest(unittest.TestCase):
     def test_a_text_that_is_no_time_gives_none(self) -> None:
         self.assertIsNone(self.reader.seconds_of("not a time"))
         self.assertIsNone(self.reader.seconds_of(5))
+
+
+# CORE - LATEST PROMPT TESTS ---------------------------------------------------------------- #
+
+
+def user_line(content: object, kind: str = "human", **fields: object) -> str:
+    """Give the line of a user entry, with no origin when the kind is empty."""
+    origin = {"origin": {"kind": kind}} if kind else {}
+    return json.dumps({"type": "user", "message": {"content": content}, **origin, **fields}) + "\n"
+
+
+def queued_line(prompt: object, kind: str = "human") -> str:
+    """Give the line of a message queued while the agent worked."""
+    attachment = {"type": "queued_command", "prompt": prompt, "origin": {"kind": kind}}
+    return json.dumps({"type": "attachment", "attachment": attachment}) + "\n"
+
+
+class LatestPromptTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.reader = load_reader(READER_FILE)
+
+    def setUp(self) -> None:
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+
+    def latest(self, *lines: str):
+        """Give the latest prompt of a transcript with these lines."""
+        path = self.folder / "session.jsonl"
+        path.write_bytes("".join(lines).encode("utf-8"))
+        return self.reader.latest_prompt(path)
+
+    def test_a_typed_message_is_the_newest_one(self) -> None:
+        self.assertEqual(self.latest(user_line("older"), user_line([{"type": "text", "text": "newer"}])), "newer")
+
+    def test_a_queued_message_counts_as_a_text_and_as_blocks(self) -> None:
+        self.assertEqual(self.latest(user_line("older"), queued_line("queued")), "queued")
+        self.assertEqual(self.latest(queued_line([{"type": "text", "text": "in blocks"}])), "in blocks")
+
+    def test_what_no_person_wrote_is_passed_over(self) -> None:
+        later = {
+            "a task notice": user_line("notice", "task-notification"),
+            "a queued notice": queued_line("notice", "task-notification"),
+            "another agent's message": user_line("from a peer", "peer"),
+            "the output of a command": user_line("output human", ""),
+            "a meta entry": user_line("meta", isMeta=True),
+            "a compact summary": user_line("summary", isCompactSummary=True),
+            "a sidechain entry": user_line("side", isSidechain=True),
+            "a tool result": user_line([{"type": "tool_result", "content": "human"}]),
+        }
+        for name, line in later.items():
+            self.assertEqual(self.latest(user_line("mine"), line), "mine", name)
+
+    def test_a_typed_command_is_given_as_typed(self) -> None:
+        command = "<command-message>bake</command-message>\n<command-name>/bake</command-name>"
+        self.assertEqual(self.latest(user_line(command)), "/bake")
+        self.assertEqual(self.latest(user_line(command + "\n<command-args>two loaves</command-args>")), "/bake two loaves")
+
+    def test_a_message_and_lines_that_span_blocks_are_read_whole(self) -> None:
+        long = "rye " * 50
+        lines = (user_line(long), user_line("notice " * 20, "task-notification"))
+        for size in (1, 7, len(lines[1]), len(lines[1]) + 1):
+            with mock.patch.object(self.reader, "TAIL_BLOCK_BYTES", size):
+                self.assertEqual(self.latest(*lines), long, size)
+
+    def test_a_half_written_last_line_is_skipped(self) -> None:
+        self.assertEqual(self.latest(user_line("whole"), user_line("cut off")[:-10]), "whole")
+
+    def test_no_message_and_no_file_give_none(self) -> None:
+        self.assertIsNone(self.latest())
+        self.assertIsNone(self.latest(user_line("output", "")))
+        self.assertIsNone(self.reader.latest_prompt(self.folder / "missing.jsonl"))
+
+
+# CORE - SKILL LISTING TESTS ---------------------------------------------------------------- #
+
+
+class SkillListingTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.reader = load_reader(READER_FILE)
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.config = Path(temporary.name)
+
+    def listing(self, names: object, content: object, initial: bool = False, **fields: object) -> dict:
+        """Give an entry that lists skills, with more fields of the entry."""
+        return {"type": "attachment", "attachment": {"type": self.reader.SKILL_LISTING, "names": names, "content": content, "isInitial": initial}, **fields}
+
+    def write(self, *entries: dict, name: str = "sess1", project: str = "-shop") -> Path:
+        """Write a transcript of the entries, after a line that is not JSON."""
+        path = self.config / self.reader.PROJECTS_FOLDER / project / f"{name}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{line}\n" for line in (f'broken "{self.reader.SKILL_LISTING}"', *map(json.dumps, entries))), encoding="utf-8")
+        return path
+
+    def test_an_entry_runs_to_the_next_name_also_over_lines_and_with_another_name_beside_its_own(self) -> None:
+        entries = {"bake": "- bake: Bakes.\n- not a skill: a line of its own\n\nMore.", "ring-local": "- ring-local (ring): Rings.", "lock": "- lock"}
+        listing = self.reader.read_skill_listing(self.write(self.listing([*entries, "gone"], "\n".join(entries.values()), initial=True)))
+        self.assertEqual(listing.sizes, {**{name: len(text) for name, text in entries.items()}, "gone": 0})
+
+    def test_a_later_listing_adds_and_an_initial_one_replaces_what_came_before(self) -> None:
+        first = [self.listing(["bake", "lock"], "- bake: B\n- lock: L", initial=True, cwd="/shop"), self.listing(["ring"], "- ring: R", cwd="/shop/till")]
+        joined = self.reader.read_skill_listing(self.write(*first))
+        self.assertEqual((sorted(joined.sizes), joined.folders), (["bake", "lock", "ring"], ["/shop", "/shop/till"]))
+        whole = self.reader.read_skill_listing(self.write(*first, self.listing(["bake"], "- bake: B", initial=True, cwd="/yard")))
+        self.assertEqual((list(whole.sizes), whole.folders), (["bake"], ["/yard"]))
+
+    def test_a_listing_of_a_side_task_or_out_of_form_counts_as_none(self) -> None:
+        entries = [self.listing(["bake"], "- bake: B", isSidechain=True), self.listing("bake", "- bake: B"), self.listing(["bake"], None), {"type": "user", "message": {"content": self.reader.SKILL_LISTING}}]
+        self.assertEqual(self.reader.read_skill_listing(self.write(*entries)), self.reader.SkillListing())
+
+    def test_the_sessions_are_given_by_their_last_write_without_their_workers(self) -> None:
+        self.assertEqual(self.reader.session_transcripts(self.config), [])
+        older, newer = self.write(name="a"), self.write(name="b", project="-yard")
+        self.write(name="agent-1", project="-shop/a/subagents")
+        (older.parent / "c.jsonl").mkdir()
+        os.utime(older, (100, 100))
+        os.utime(newer, (200, 200))
+        self.assertEqual(self.reader.session_transcripts(self.config), [newer, older])
 
 
 # CORE - HANDED PLACE TESTS ---------------------------------------------------------------- #

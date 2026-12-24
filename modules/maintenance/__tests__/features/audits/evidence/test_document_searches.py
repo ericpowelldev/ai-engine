@@ -21,6 +21,8 @@ BOIL_CODE = '"""Boil jam."""\n\nMOST_MINUTES = 5\n\n\ndef boil_jam(pot, minutes)
 STIR_CODE = '"""Stir."""\n\nfrom kitchen.boil import boil_jam\n\n\ndef boil_the_jam(pot):\n    """Boil the jam in a copper pot."""\n    return boil_jam(pot, 1)\n'
 GUIDE = "# Guide\n\nHow to cook.\n\n## Boiling\n\n`boil_jam` of `kitchen/boil.py` boils at most `MOST_MINUTES`.\n\n## Serving\n\nPut it on bread, with a `spoon`.\n\n## Commands\n\nRun `{{SCRIPT:stir}}` first.\n"
 README = "# Kitchen\n\nRead the guide in `docs/guide.md` first.\n"
+# Enough characters that each made-up function is shown whole.
+WHOLE_CHARS = len(BOIL_CODE) + len(STIR_CODE)
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -57,14 +59,14 @@ class DocumentSearchesTest(unittest.TestCase):
         self.assertEqual([section.text.splitlines()[0] for section in sections], ["# Guide", "## Boiling", "## Serving", "## Commands"])
 
     def test_a_section_comes_with_the_code_it_names_and_one_that_names_none_does_not_come(self) -> None:
-        code = document_searches.NamedCode(self.index, [self.root], {"stir": [self.root / "kitchen/stir.py"]})
+        code = document_searches.NamedCode(self.index, [self.root], {"stir": [self.root / "kitchen/stir.py"]}, WHOLE_CHARS)
         groups = document_searches.claim_groups([self.guide], code)
         self.assertEqual([[place.path for place in group] for group in groups], [["docs/guide.md", *["kitchen/boil.py"] * 3], ["docs/guide.md", "kitchen/stir.py"]])
         self.assertEqual([place.text.splitlines()[0] for place in groups[0][1:]], ["Description: Boil jam.", "def boil_jam(pot, minutes):", "MOST_MINUTES = 5"])
 
     def test_a_name_without_its_file_brings_only_its_own_lines(self) -> None:
         document = document_searches.Document(self.root / "note.md", "note.md", "`boil_jam` is quick.\n")
-        (group,) = document_searches.claim_groups([document], document_searches.NamedCode(self.index, [self.root], {}))
+        (group,) = document_searches.claim_groups([document], document_searches.NamedCode(self.index, [self.root], {}, WHOLE_CHARS))
         self.assertIn("def boil_jam", group[1].text)
         self.assertNotIn("def unrelated", group[1].text)
 

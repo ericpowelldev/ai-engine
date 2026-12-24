@@ -18,12 +18,20 @@ class MarkTest(unittest.TestCase):
             self.assertTrue(text.startswith("# "), name)
             self.assertTrue(text.endswith("body\n"), name)
 
-    def test_markdown_gets_a_comment_after_frontmatter(self) -> None:
-        text = add_mark("a.md", "---\nk: v\n---\n# Title\n", "m", "c")
-        lines = text.splitlines()
-        self.assertEqual(lines[:3], ["---", "k: v", "---"])
-        self.assertTrue(lines[3].startswith("<!--") and lines[3].endswith("-->"))
-        self.assertEqual(lines[4], "# Title")
+    def test_markdown_with_frontmatter_gets_a_hash_comment_right_after_it_opens(self) -> None:
+        for content in ("---\nk: v\n---\n# Title\n", "---\n---\n# Title\n"):
+            with self.subTest(content=content):
+                lines = add_mark("a.md", content, "m", "c").splitlines()
+                self.assertEqual(lines[1], mark_text("a.md", "m", "c", in_frontmatter=True))
+                self.assertTrue(lines[1].startswith("# "))
+                self.assertEqual([lines[0], *lines[2:]], content.splitlines())
+
+    def test_markdown_without_a_closed_frontmatter_gets_an_html_comment_first(self) -> None:
+        for content in ("# Title\n", "---\nk: v\n"):
+            with self.subTest(content=content):
+                lines = add_mark("a.md", content, "m", "c").splitlines()
+                self.assertTrue(lines[0].startswith("<!--") and lines[0].endswith("-->"))
+                self.assertEqual(lines[1:], content.splitlines())
 
     def test_a_shebang_stays_first(self) -> None:
         lines = add_mark("start.sh", "#!/bin/bash\necho\n", "m", "c").splitlines()
@@ -36,8 +44,8 @@ class MarkTest(unittest.TestCase):
         self.assertIn("my_connector", text)
 
     def test_a_text_carries_the_mark_only_when_a_line_holds_it(self) -> None:
-        for name in ("a.py", "a.md"):
-            self.assertTrue(has_mark(add_mark(name, "body\n", "m", "c")), name)
+        for name, content in (("a.py", "body\n"), ("a.md", "body\n"), ("a.md", "---\nk: v\n---\n")):
+            self.assertTrue(has_mark(add_mark(name, content, "m", "c")), name)
         self.assertFalse(has_mark("body\n# my own comment\n"))
 
     def test_a_format_without_comments_is_unchanged(self) -> None:

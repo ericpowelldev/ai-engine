@@ -69,14 +69,16 @@ class SkillFilesTest(unittest.TestCase):
         return text.splitlines()
 
     def frontmatter(self, name: str = "close-till") -> list:
-        """Give the lines of a written skill's frontmatter."""
+        """Give the lines of a written skill's frontmatter below the mark, which is its first line."""
         lines = self.lines(f"skills/{name}/SKILL.md")
-        return lines[1 : lines.index("---", 1)]
+        self.assertTrue(has_mark(lines[1]))
+        return lines[2 : lines.index("---", 1)]
 
     def rule(self, name: str = "close-till") -> list:
         """Give the last line of a skill's rule file, its pointer line, after checking that the file lists the patterns."""
         lines = self.lines(f"rules/{name}.md")
-        self.assertEqual(lines[:4], ["---", "paths:", '  - "till/*.md"', "---"])
+        self.assertTrue(has_mark(lines[1]))
+        self.assertEqual([lines[0], *lines[2:5]], ["---", "paths:", '  - "till/*.md"', "---"])
         return lines[-1]
 
     def test_a_skill_of_any_has_no_key_for_who_starts_it(self) -> None:
@@ -143,6 +145,11 @@ class SkillFilesTest(unittest.TestCase):
                 ("skills/close-till/SKILL.md", "kitchen", "notes", PART_BODY, len(BODY)),
             ],
         )
+
+    def test_only_the_load_of_a_body_states_the_kind_and_the_added_characters_of_its_skill(self) -> None:
+        self.write(skill(filetypes=("till/*.md",), kind="opening", added_chars=7))
+        stated = [(load.part, load.kind, load.added_chars) for load in self.writer.measured_loads()]
+        self.assertEqual(stated, [(PART_DESCRIPTION, "", 0), (PART_DESCRIPTION, "", 0), (PART_BODY, "opening", 7)])
 
 
 if __name__ == "__main__":

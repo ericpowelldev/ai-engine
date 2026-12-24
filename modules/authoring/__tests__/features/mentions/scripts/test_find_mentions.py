@@ -97,11 +97,34 @@ class FindMentionsTest(unittest.TestCase):
         self.assertIn(f"{self.profile / 'note.md'}: 2", lines)
         self.assertTrue(lines[-1].startswith("Left out: 3 "))
 
-    def test_a_long_line_is_cut_around_the_name(self) -> None:
+    def set_limits(self, limits: Dict[str, int]) -> None:
+        """State the script's limits in the session's profile."""
+        parts = profile_parts([{"path": str(self.bread)}])
+        write_json(self.profile / PROFILE_FILE_NAME, {"name": "bakery", **parts, "limits": {MENTIONS.LIMITS_GROUP: limits}})
+
+    def test_the_profile_limits_the_lines_of_a_name_unless_the_argument_does(self) -> None:
+        write_text(self.bread_note, "rye\n" * 3)
+        self.set_limits({MENTIONS.LINES_LIMIT: 1})
+        self.assertEqual(self.numbers(self.run_script("rye")[1], self.bread_note), [1])
+        self.assertEqual(self.numbers(self.run_script("--limit", "2", "rye")[1], self.bread_note), [1, 2])
+        self.assertEqual(self.numbers(self.run_script("--limit", "0", "rye")[1], self.bread_note), [])
+
+    def test_a_long_line_is_cut_around_the_name_to_the_profile_width(self) -> None:
+        width = 40
+        self.set_limits({MENTIONS.LINE_CHARS_LIMIT: width})
         write_text(self.bread_note, f"{'flour ' * 100}rye {'water ' * 100}\n")
-        shown = next(line for line in self.run_script("rye")[1] if line.startswith(f"{self.bread_note}:1:"))
+        prefix = f"{self.bread_note}:1: "
+        shown = next(line for line in self.run_script("rye")[1] if line.startswith(prefix))
         self.assertIn(" rye ", shown)
-        self.assertLess(len(shown), len(str(self.bread_note)) + MENTIONS.LINE_WIDTH + 20)
+        self.assertLessEqual(len(shown) - len(prefix), width + 2 * len(MENTIONS.CUT_MARK))
+
+    def test_a_limit_of_zero_takes_the_engine_own_value_and_says_so(self) -> None:
+        write_text(self.bread_note, "rye\n")
+        self.set_limits({MENTIONS.LINES_LIMIT: 0, MENTIONS.LINE_CHARS_LIMIT: 0})
+        code, lines, messages = self.run_script("rye")
+        self.assertEqual((code, self.numbers(lines, self.bread_note)), (0, [1]))
+        for name in (MENTIONS.LINES_LIMIT, MENTIONS.LINE_CHARS_LIMIT):
+            self.assertIn(f"{MENTIONS.LIMITS_GROUP}.{name}", messages)
 
     def test_no_session_is_refused(self) -> None:
         code, lines, messages = self.run_script("rye", environ={"HOME": self.environ["HOME"]})

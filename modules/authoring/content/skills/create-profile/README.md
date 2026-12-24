@@ -9,6 +9,8 @@ feature: creation
 
 A profile says which modules load, in which order, and with which settings, and an agent is launched from it. Settle what the new profile is with the architect, then create it with the engine. Ask only for what the input and the session leave open, one question at a time. The architect gives the name and the folder of everything this skill creates: a suggestion is only a suggestion, and nothing is created until the architect confirms it.
 
+This skill creates a further profile. To set up a process folder on a machine, or to make its first profile, run `{{SCRIPT:engine-word}} setup <process folder>` instead.
+
 ## 1. The work
 
 Ask what work the profile is for, unless the input says it. The answer decides the modules and the settings below.
@@ -40,7 +42,7 @@ From the work, propose what the profile adds to the engine's own load order and 
 
 1. **The modules:** under `modules`, a short name for each module the profile adds, in lowercase letters and digits joined by single hyphens, with its path: relative to the profile's folder for a module outside the engine, or `engine:modules/<module>` for a module of the engine. In `load_order`, list the names, with `"..."` standing for the inherited modules: `["...", "<name>"]` adds one after them. An inherited module keeps its name, and `"enabled": false` under its name in `configuration` turns it off. A path that differs per machine is stated with `{{ENV:<name>}}`. Each module's README says what it brings and which features and options it has.
 2. **The configuration:** under `configuration.<name>`, only what differs from the module's defaults: `options`, and `features` with `false` for each feature that the work does not need. A value that differs per machine is stated as `{{ENV:<name>}}`, and the value of each env goes in `.local/env.json`, under `envs`, or under `secrets` for a secret one. That file is never shared. A secret is never filled into `profile.json`.
-3. Check the result with `{{SCRIPT:engine-word}} load-order --profile <folder>`, which prints each module in load order with its features and its settings and the file that sets each, then the entries that do not load, the envs, and the issues. Fix what it reports.
+3. Check the result with `{{SCRIPT:engine-word}} load-order --profile <folder>`, which prints the issues, then each module in load order with its features and its settings and the file that sets each, the entries that do not load, and the envs. Fix what it reports.
 4. Wire again for each brand with `{{SCRIPT:engine-word}} wire --profile <folder> --brand <brand>`, and fix each wiring issue it prints that the new settings cause.
 
 ## 6. Examples

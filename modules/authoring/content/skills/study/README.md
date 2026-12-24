@@ -1,5 +1,5 @@
 ---
-description: Study how the engine and its modules work before judging them or proposing a change to them, in lite mode (everything around one place) or in full mode (the whole engine as the profile loads it).
+description: "Study how the engine and its modules work before judging them or proposing a change: lite for everything around one place, full for the whole engine."
 input: lite or full
 feature: study
 ---

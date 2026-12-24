@@ -39,10 +39,10 @@ class ValidAmendmentTest(unittest.TestCase):
     def test_a_section_over_the_cap_is_kept_with_one_warning(self) -> None:
         parts = validate(FILES / "wrap.md", {})[0][0]["fields"]["parts"]
         longest = max(len(part["text"]) for part in parts)
-        entries, problems = validate(FILES / "wrap.md", {"part_chars": longest - 1})
+        entries, problems = validate(FILES / "wrap.md", {"part": longest - 1})
         over = [part for part in parts if len(part["text"]) == longest]
         self.assertEqual((entries[0]["fields"]["parts"], len(problems)), (parts, len(over)))
-        entries, problems = validate(FILES / "order" / "take.md", {"part_chars": 0})
+        entries, problems = validate(FILES / "order" / "take.md", {"part": 1})
         self.assertEqual((len(entries), len(problems)), (1, 1))
 
 
@@ -55,7 +55,7 @@ class InvalidAmendmentTest(unittest.TestCase):
             self.assertIn(expected, problem)
 
     def test_a_file_with_a_fault_of_form_and_a_section_over_the_cap_reports_both(self) -> None:
-        entries, problems = validate(FILES / "wrong-field.md", {"part_chars": 0})
+        entries, problems = validate(FILES / "wrong-field.md", {"part": 1})
         self.assertEqual((entries, len(problems)), ([], 2), problems)
 
     def test_a_file_out_of_the_form_gives_its_problems_and_no_entry(self) -> None:

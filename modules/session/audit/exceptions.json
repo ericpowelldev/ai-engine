@@ -14,7 +14,7 @@
   {
     "audit": "typed_caps",
     "path": "features/values/wiring/claude/session_start.py",
-    "text": "holds a size of content to the typed number 10000, and a soft cap is an option",
+    "text": "holds a size of content to the typed number 10000, and a cap is a limit of a profile",
     "reason": "The number is the most that the agent takes from one hook's output, a limit of the agent and no soft cap that the architect could set."
   },
   {

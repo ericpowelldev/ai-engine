@@ -6,8 +6,7 @@
     "flows": true
   },
   "options": {
-    "default_flow": "",
-    "limits": { "flows": {} }
+    "default_flow": ""
   },
   "content_types": {
     "flows": { "feature": "flows" }

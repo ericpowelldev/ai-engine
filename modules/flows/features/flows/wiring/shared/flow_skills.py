@@ -24,6 +24,12 @@ FLOW_SKILL_NAME = "flow-{flow}"
 # The name of each skill of a flow.
 OWN_SKILL_NAME = "{flow}-{skill}"
 
+# The kinds that the flows state, by which their limits are named: the skill of a flow, each skill of a flow, and the copies of its start and end documents.
+MAIN_KIND = "main"
+STEP_KIND = "step"
+START_KIND = START_DOCUMENT
+END_KIND = END_DOCUMENT
+
 # The part of the name `<flow>--README` that the content steps know the texts of a flow's skill by.
 README_DOCUMENT = "README"
 # The script of this module that keeps a flow.
@@ -85,6 +91,7 @@ def flow_skill(context, entry: Entry) -> dict:
         content_type=FLOWS_CONTENT_TYPE,
         module_folder=context.places.module_folders[entry.module],
         folder=entry.folder,
+        kind=MAIN_KIND,
     )
 
 
@@ -96,7 +103,7 @@ def skills_of_flow(context, entry: Entry) -> List[dict]:
     for skill in for_role(skills, MAIN_ROLE):
         if is_routed(skill, context.brand, context.platform):
             fields = {**skill.fields, "body": f"{skill.fields['body'].strip()}\n\n{keep_line(context, entry)}"}
-            handed.append(handed_skill(names[skill.name], fields, context.places.module_folders[skill.module], skill.folder, FLOWS_CONTENT_TYPE, skill.name))
+            handed.append(handed_skill(names[skill.name], fields, context.places.module_folders[skill.module], skill.folder, FLOWS_CONTENT_TYPE, skill.name, STEP_KIND))
     return handed
 
 

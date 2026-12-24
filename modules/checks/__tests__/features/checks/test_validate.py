@@ -2,11 +2,13 @@
 
 # IMPORTS ---------------------------------------------------------------- #
 
-import tempfile
 import unittest
 from pathlib import Path
 
 from baseline.features.content.validator import load_validator, run_validator
+from lib.files.python_file import load_python_file
+
+kit = load_python_file(Path(__file__).resolve().parent / "checks_test_case.py", once=True)
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -18,17 +20,12 @@ REQUIRED = "when: before_write\non_finding: warns\n"
 # CORE - TESTS ---------------------------------------------------------------- #
 
 
-class ValidatorTest(unittest.TestCase):
+class ValidatorTest(kit.ChecksTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.validate, problem = load_validator(VALIDATOR)
         assert problem is None, problem
         cls.validate = staticmethod(cls.validate)
-
-    def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
 
     def make(self, name: str = "a-check", frontmatter: str = REQUIRED, script: str = "scripts/check.py") -> Path:
         """Write the folder of a check with the given frontmatter and script."""
@@ -64,6 +61,16 @@ class ValidatorTest(unittest.TestCase):
         [entry], problems = run_validator(self.validate, self.make(frontmatter=REQUIRED + "rule: preheat-first\n"), {})
         self.assertEqual((problems, entry["fields"]["rule"]), ([], "preheat-first"))
 
+    def test_the_facts_that_a_check_needs_are_a_field_of_the_entry(self) -> None:
+        [entry], problems = run_validator(self.validate, self.make(frontmatter=REQUIRED + "needs: [\"new_text\", \"prompt\"]\n"), {})
+        self.assertEqual((problems, entry["fields"]["needs"]), ([], ["new_text", "prompt"]))
+
+    def test_each_result_is_a_value_of_on_finding(self) -> None:
+        for on_finding in ("warns", "pauses", "corrects", "blocks"):
+            with self.subTest(on_finding=on_finding):
+                [entry], problems = run_validator(self.validate, self.make(on_finding, f"when: before_write\non_finding: {on_finding}\n"), {})
+                self.assertEqual((problems, entry["fields"]["on_finding"]), ([], on_finding))
+
     def test_a_problem_of_the_metadata_keeps_the_check_and_the_metadata_never_reaches_the_entry(self) -> None:
         dated = "metadata:\n  date_created: 2026-01-02\n  date_modified: 2026-01-02\n"
         for name, metadata, count in (("dated", dated, 0), ("undated", "metadata:\n  background: Why.\n", 1)):
@@ -88,6 +95,8 @@ class ValidatorTest(unittest.TestCase):
             (REQUIRED + "enabled: perhaps\n", "enabled"),
             (REQUIRED + 'rule: ""\n', "rule"),
             (REQUIRED + "filetypes: notes\n", "filetypes"),
+            (REQUIRED + "needs: prompt\n", "needs"),
+            (REQUIRED + 'needs: ["prompt", "weather"]\n', "needs"),
             (REQUIRED + 'filetypes: ["./a"]\n', "./"),
             (REQUIRED + "wiring:\n  platforms: mac\n", "platforms"),
         )

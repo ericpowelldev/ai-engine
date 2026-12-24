@@ -45,7 +45,7 @@ class ReadProfileFileTest(unittest.TestCase):
         return read_profile_file(folder, self.issues)
 
     def test_reads_every_part_as_stated(self) -> None:
-        parts = {"name": "shop", "description": "Daily.", "extends": "../base", "modules": {"till": "../till"}, "load_order": ["till"], "configuration": {"till": {"enabled": False}}}
+        parts = {"name": "shop", "description": "Daily.", "extends": "../base", "modules": {"till": "../till"}, "load_order": ["till"], "limits": {"general": {"body": 5}}, "configuration": {"till": {"enabled": False}}}
         folder = self.make("bakery", json.dumps(parts))
         profile = self.read(folder)
         self.assertEqual({key: getattr(profile, key) for key in parts}, parts)
@@ -61,7 +61,7 @@ class ReadProfileFileTest(unittest.TestCase):
 
     def test_missing_parts_take_their_defaults(self) -> None:
         profile = self.read(self.make("bakery", "{}"))
-        self.assertEqual((profile.description, profile.extends, profile.modules, profile.load_order, profile.configuration), ("", None, {}, [], {}))
+        self.assertEqual((profile.description, profile.extends, profile.modules, profile.load_order, profile.limits, profile.configuration), ("", None, {}, [], {}, {}))
 
     def test_a_missing_file_is_an_issue(self) -> None:
         self.assertIsNone(self.read(self.make("bare", None)))
@@ -73,11 +73,11 @@ class ReadProfileFileTest(unittest.TestCase):
         self.assertEqual(len(self.issues), 2)
 
     def test_wrongly_typed_parts_and_unknown_fields_are_reported_and_ignored(self) -> None:
-        folder = self.make("a", json.dumps({"name": 3, "description": [], "extends": 5, "modules": [], "load_order": {}, "configuration": "x", "inherits": True}))
+        folder = self.make("a", json.dumps({"name": 3, "description": [], "extends": 5, "modules": [], "load_order": {}, "limits": [], "configuration": "x", "inherits": True}))
         profile = self.read(folder)
         self.assertEqual((profile.name, profile.description, profile.extends), ("a", "", None))
-        self.assertEqual((profile.modules, profile.load_order, profile.configuration), ({}, [], {}))
-        self.assertEqual(len(self.issues), 7)
+        self.assertEqual((profile.modules, profile.load_order, profile.limits, profile.configuration), ({}, [], {}, {}))
+        self.assertEqual(len(self.issues), 8)
 
 
 class ProfileOrderTest(unittest.TestCase):

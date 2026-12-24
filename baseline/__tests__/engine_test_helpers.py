@@ -28,6 +28,7 @@ from baseline.file_names import (
     PLACES_PATH,
     PROFILE_CONFIGURATION_KEY,
     PROFILE_FILE_NAME,
+    PROFILE_LIMITS_KEY,
     PROFILE_LOAD_ORDER_KEY,
     PROFILE_MODULES_KEY,
     PROFILES_FOLDER_NAME,
@@ -36,6 +37,7 @@ from baseline.file_names import (
 from baseline.features.issues.issues import module_text
 from baseline.features.modules.declaration import FEATURES_FOLDER_NAME, FEATURES_KEY
 from baseline.features.modules.module_code import import_module_file
+from baseline.features.profiles.merge import lay_over
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.features.wired_folder.places import Places, places_of
 from lib.names.names import BRAND_MODULE_PREFIX, path_key, path_words
@@ -191,15 +193,23 @@ def profile_parts(entries: Sequence[Mapping[str, Any]], inherited: bool = True) 
     return {PROFILE_MODULES_KEY: modules, PROFILE_LOAD_ORDER_KEY: order, PROFILE_CONFIGURATION_KEY: configuration}
 
 
-def write_stock_profile(engine: Path, modules: Optional[Sequence[str]] = None) -> Path:
-    """Write the engine's own profile of a temporary engine root, which names the baseline and loads each module by its path when modules are given, and give its folder. A root without a baseline gets one with no feature, since every profile loads it."""
+def stock_limits(changes: Optional[Mapping[str, Any]] = None) -> dict:
+    """Read the limits that the engine's own profile states on disk, by group, with a test's changes laid over them value by value."""
+    stock = ENGINE_SOURCE_ROOT / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME / PROFILE_FILE_NAME
+    limits = json.loads(stock.read_text(encoding="utf-8"))[PROFILE_LIMITS_KEY]
+    lay_over(limits, {}, dict(changes or {}), source="")
+    return limits
+
+
+def write_stock_profile(engine: Path, modules: Optional[Sequence[str]] = None, limits: Optional[Mapping[str, Any]] = None) -> Path:
+    """Write the engine's own profile of a temporary engine root, which states the real one's limits with the changes given, names the baseline, and loads each module by its path when modules are given, and give its folder. A root without a baseline gets one with no feature, since every profile loads it."""
     baseline = Path(engine) / BASELINE_FOLDER_NAME
     if not baseline.exists():
         write_json(baseline / MODULE_FILE_NAME, {"name": BASELINE_FOLDER_NAME})
     stock = Path(engine) / PROFILES_FOLDER_NAME / STOCK_PROFILE_FOLDER_NAME
     parts = profile_parts([{"path": path} for path in modules or ()], inherited=False)
     parts[PROFILE_MODULES_KEY][BASELINE_FOLDER_NAME] = f"{ENGINE_PATH_PREFIX}{BASELINE_FOLDER_NAME}"
-    write_json(stock / PROFILE_FILE_NAME, {"name": STOCK_PROFILE_FOLDER_NAME, **parts})
+    write_json(stock / PROFILE_FILE_NAME, {"name": STOCK_PROFILE_FOLDER_NAME, **parts, PROFILE_LIMITS_KEY: stock_limits(limits)})
     return stock
 
 
@@ -275,9 +285,10 @@ def _load_order_entry(module: LoadedModule, brand: str) -> dict:
     return entry
 
 
-def write_temporary_profile(profile: Path, brand: str, modules: Sequence[LoadedModule]) -> None:
-    """Write a profile that loads the modules with their options."""
-    write_json(profile / PROFILE_FILE_NAME, {"name": profile.name, **profile_parts([_load_order_entry(module, brand) for module in modules])})
+def write_temporary_profile(profile: Path, brand: str, modules: Sequence[LoadedModule], limits: Optional[Mapping[str, Any]] = None) -> None:
+    """Write a profile that loads the modules with their options, and states the limits given."""
+    parts = profile_parts([_load_order_entry(module, brand) for module in modules])
+    write_json(profile / PROFILE_FILE_NAME, {"name": profile.name, **parts, PROFILE_LIMITS_KEY: dict(limits or {})})
 
 
 def wire_temporary_profile(
@@ -288,8 +299,9 @@ def wire_temporary_profile(
     profile_name: str = DEFAULT_PROFILE_NAME,
     platform: str = DEFAULT_PLATFORM,
     engine_parts: Sequence[str] = WIRING_ENGINE_PARTS,
+    limits: Optional[Mapping[str, Any]] = None,
 ) -> TemporaryWiring:
-    """Wire, for a brand, a profile under a temporary folder that loads the given modules, on an engine root and a home under the same folder, with `HOME` naming that home and `PATH` naming an empty folder of programs during the run, so wiring starts no program. A second call on the same folder keeps its engine root and rewrites the profile."""
+    """Wire, for a brand, a profile under a temporary folder that loads the given modules and states the limits given, on an engine root and a home under the same folder, with `HOME` naming that home and `PATH` naming an empty folder of programs during the run, so wiring starts no program. A second call on the same folder keeps its engine root and rewrites the profile."""
     home = root / "home"
     home.mkdir(parents=True, exist_ok=True)
     engine = root / "engine"
@@ -297,7 +309,7 @@ def wire_temporary_profile(
         link_engine_parts(engine, engine_parts)
     stock = write_stock_profile(engine)
     profile = root / "profiles" / profile_name
-    write_temporary_profile(profile, brand, modules)
+    write_temporary_profile(profile, brand, modules, limits)
     programs = root / "programs"
     programs.mkdir(exist_ok=True)
     with mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home), "PATH": str(programs)}):

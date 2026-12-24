@@ -47,7 +47,7 @@ Every connector receives one context:
 | `handoffs`, `amender`, `writer`, `issues` | Handing, amending, writing, and reporting (below) |
 | `texts` | The texts of the session, in the write phase only, else None |
 | `measured_loads` | The measured loads, in the measure phase only, else None |
-| `cut_percent` | How far below a cap a cut goes, from the baseline's option `caps.cut_percent` |
+| `limits`, `limit_defaults` | The limits in effect by group, and those of the engine's own profile, both read-only at every depth (`load-order-and-settings.md`, *Limits*) |
 
 A connector reads the settings of its own module only.
 
@@ -69,13 +69,14 @@ In the write phase, `texts` has them after the content steps. A brand's wiring w
 | `skills` | The skills by name |
 | `always_on`, `always_on_pieces` | The always-on text joined, and its pieces in order, each with its module and its content-type |
 | `content` | The routed content by content-type |
+| `added_chars` | The characters that amendments added to each text that they changed, by text name, read-only |
 | `replaced_skills`, `replaced_content` | What later modules replaced, as it was before the steps, so that a connector can list every definition of a name |
 
 ## Handed forms
 
 Modules hand each other values under the names of forms. A connector hands one with `context.handoffs.hand(<name>, <value>)`. `context.handoffs.get(<name>)` gives every value handed under a name, in the order handed, and `get_with_modules(<name>)` gives each with the module key of its module. Hand in the hand phase, and read in the read phase or later.
 
-A form that carries text of the content, `worker_part` or a text part of `orientation_report_part`, is different, since the content steps run after the hand phase. Hand it in the write phase from `context.texts.content`, so that its placeholders are filled and its amendments applied, and read it in the last phase. A skill or a piece of the always-on text handed after the hand phase is not collected, with a warning.
+A `worker_part` or a text part of `orientation_report_part` that carries text of the content is different, since the content steps run after the hand phase. Hand it in the write phase from `context.texts.content`, so that its placeholders are filled and its amendments applied, and read it in the last phase. A skill or a piece of the always-on text handed after the hand phase is not collected, with a warning.
 
 `lib/forms/forms.md` describes each form, and its file in `lib/forms/` has a function that builds a value and one that gives what is wrong with a value:
 
@@ -86,7 +87,7 @@ A form that carries text of the content, `worker_part` or a text part of `orient
 | `worker_part` | A text that a worker carries, with its content-type | `engine-workers` |
 | `status_line_part` | A group of the status line, shown from a shell command | `engine-statusline` |
 | `orientation_report_part` | A part of the report printed at the start of a session: a text, or a module's script run in the folder the session started in | `engine-session` |
-| `transcript_reader` | The place of the reader of one brand's transcripts | `engine-session`, `engine-usage`, and `engine-workers`, whose scripts read a session's transcript |
+| `transcript_reader` | The place of the reader of one brand's transcripts | `engine-checks`, `engine-session`, `engine-usage`, and `engine-workers`, whose scripts read a session's transcript |
 | `on_demand_pointers` | Whether the files that point to skills are written, and their line | A brand's wiring |
 | `outside_changes_claim` | A place of the wired folder whose outside changes a module leaves to itself | The baseline |
 
@@ -173,6 +174,8 @@ A load is a text that the agent carries. A write states each load in its file as
 | `module` | Optional: the module key of the module that brought the text. Without it, the writing module |
 | `text` or `size` | Optional, one or neither: the text to measure, or the size in characters. With neither, the whole file is measured. A write with several loads states one for each |
 | `name` | Optional: the name of the item it measures, such as a skill's name, or the content-type of a piece of the always-on text |
+| `kind` | Optional: a word that the content-type chose for a body or an always-on text, by which a measure connector may judge it |
+| `added_chars` | Optional: how many characters of the text amendments added |
 
 A wrong load raises an error in the connector.
 

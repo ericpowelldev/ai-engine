@@ -148,4 +148,4 @@ def start_report(start: SessionStart, environ: Mapping[str, str]) -> str:
         raise ReportError(str(error)) from error
     environment = script_environment(environ, start.wired_folder, log.brand, start.session_id)
     parts = [{"name": PART_NAME_ISSUES, "text": issues_part_text(_logged_issues(log.issues))}] + part_texts(report_parts.parts, places, start, environment)
-    return render_report(parts, report_parts.shown_parts, report_parts.part_chars, WIRING_LOG_PATH, start.start_folder)
+    return render_report(parts, report_parts.shown_parts, report_parts.part_chars, WIRING_LOG_PATH, start.start_folder, report_parts.total_chars)

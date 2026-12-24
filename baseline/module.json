@@ -9,16 +9,16 @@
     "entry": true,
     "issues": true,
     "launching": true,
+    "machines": true,
     "modules": true,
     "outside_changes": true,
     "placeholders": true,
     "profiles": true,
+    "setup": true,
     "wired_folder": true,
     "wiring": true
   },
   "options": {
-    "caps": { "cut_percent": 10 },
-    "limits": { "amendments": {} },
     "outside_changes": { "compare": true, "ignore": [] }
   },
   "content_types": {

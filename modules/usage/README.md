@@ -18,4 +18,6 @@ The usage ledger of a profile and its reports: each turn, each worker, and the e
 
 <!-- /generated -->
 
+The module's limits are in the group `script_output` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*), for what the two reports list.
+
 `docs/` holds one document per concept.

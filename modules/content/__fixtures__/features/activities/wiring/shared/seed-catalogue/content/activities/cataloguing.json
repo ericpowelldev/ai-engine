@@ -5,7 +5,7 @@
   "rules": [
     {
       "name": "cataloguing-label-packets",
-      "statement": "Write the variety and the harvest year on every packet.",
+      "do": "Write the variety and the harvest year on every packet.",
       "why": "An unlabelled packet cannot be lent again."
     }
   ],

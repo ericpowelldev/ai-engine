@@ -109,7 +109,7 @@ class NamesInStepTest(unittest.TestCase):
         self.session = audit_session_case.make_audit_session(["notes-handler", "clean-module"], others=[CONTENT_MODULE])
         self.addCleanup(self.session.temporary.cleanup)
         handler, other = self.session.modules["notes-handler"], self.session.modules["clean-module"]
-        activity = '{"name": "sowing", "load_when": "Load when sowing.", "rules": [{"name": "%s", "statement": "Sow."}]}'
+        activity = '{"name": "sowing", "load_when": "Load when sowing.", "rules": [{"name": "%s", "do": "Sow."}]}'
         written = handler / "content" / "activities" / "sowing.json"
         write_text(written, activity % "sowing-space")
         with (other / "content" / "skills" / "bake" / "README.md").open("a", encoding="utf-8") as readme:

@@ -15,12 +15,19 @@ A flow is a way of working, such as preparing a seed swap day, that a session wo
 | Option | Default |
 |---|---|
 | `default_flow` | `""` |
-| `limits.flows` | `{}` |
 | `features.flows` | `true` |
 
 <!-- /generated -->
 
 - `default_flow`: the flow of a session that has selected none, empty for no flow. A name that is no routed flow takes the default, with a wiring issue.
-- `limits`: `limits.flows` holds one limit, `description_chars`, the most characters of the description of a flow or of one of its skills. It is a soft cap: what is over it stays in, with a wiring issue. Without a whole number, there is no limit.
+
+The module's limits are the group `flows` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
+
+- `flows.main`: a flow's own text, in the skill `flow-<flow>`. `flows.main_amended`: that text with its amendments.
+- `flows.step`: the text of one skill of a flow. `flows.step_amended`: that text with its amendments.
+- `flows.start`: a flow's `start.md`, with its amendments.
+- `flows.end`: a flow's `end.md`, with its amendments.
+
+Every other background document falls under `general.body`.
 
 `docs/` holds one document per concept.

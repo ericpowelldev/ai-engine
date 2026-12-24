@@ -1,9 +1,10 @@
-"""Connectors file of the skills for Claude: their files, their names in a text, and the claims of the places in the skills folder where Claude writes files by itself."""
+"""Connectors file of the skills for Claude: their files, their names in a text, the skills hidden from the agent, and the claims of the places in the skills folder where Claude writes files by itself."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from lib.forms.outside_changes_claim import OUTSIDE_CHANGES_CLAIM, build_pattern_claim
 
+from .hidden_skills import hand_hidden_skills
 from .skill_files import write_skills
 from .skill_references import fill_skill_names
 
@@ -21,6 +22,6 @@ def hand_claimed_places(context) -> None:
         context.handoffs.hand(OUTSIDE_CHANGES_CLAIM, build_pattern_claim(pattern))
 
 
-HAND = [hand_claimed_places]
+HAND = [hand_claimed_places, hand_hidden_skills]
 WRITE = [write_skills]
 CONTENT_STEPS = [fill_skill_names]

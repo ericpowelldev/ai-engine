@@ -19,7 +19,7 @@ from . import hook_answer
 
 def main() -> None:
     """Run the guard on the hook's input."""
-    hook_answer.run_hook(check_guard, sys.stdin, sys.stdout)
+    hook_answer.run_hook(hook_answer.worker_call_of, check_guard, sys.stdin, sys.stdout)
 
 
 # EXECUTE ---------------------------------------------------------------- #

@@ -15,6 +15,7 @@ from baseline.file_names import (
     PROFILE_DESCRIPTION_KEY,
     PROFILE_EXTENDS_KEY,
     PROFILE_FILE_NAME,
+    PROFILE_LIMITS_KEY,
     PROFILE_LOAD_ORDER_KEY,
     PROFILE_MODULES_KEY,
     PROFILE_NAME_KEY,
@@ -36,6 +37,7 @@ class ProfileFile:
     extends: Optional[str] = None
     modules: Dict[str, Any] = field(default_factory=dict)
     load_order: List[Any] = field(default_factory=list)
+    limits: Dict[str, Any] = field(default_factory=dict)
     configuration: Dict[str, Any] = field(default_factory=dict)
     stated_texts: Dict[str, str] = field(default_factory=dict)
 
@@ -57,6 +59,7 @@ PROFILE_FIELDS = (
     PROFILE_EXTENDS_KEY,
     PROFILE_MODULES_KEY,
     PROFILE_LOAD_ORDER_KEY,
+    PROFILE_LIMITS_KEY,
     PROFILE_CONFIGURATION_KEY,
 )
 
@@ -140,5 +143,6 @@ def read_profile_file(folder: str, issues: Issues) -> Optional[ProfileFile]:
         extends=_typed_part(data, PROFILE_EXTENDS_KEY, str, "text", path, issues).strip() or None,
         modules=_typed_part(data, PROFILE_MODULES_KEY, dict, "an object", path, issues),
         load_order=_typed_part(data, PROFILE_LOAD_ORDER_KEY, list, "a list", path, issues),
+        limits=_typed_part(data, PROFILE_LIMITS_KEY, dict, "an object", path, issues),
         configuration=_typed_part(data, PROFILE_CONFIGURATION_KEY, dict, "an object", path, issues),
     )

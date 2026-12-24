@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from baseline.__tests__.engine_test_helpers import module_text_of, write_json, write_text
+from baseline.__tests__.engine_test_helpers import module_text_of, stock_limits, write_json, write_stock_profile, write_text
 from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
@@ -148,6 +148,21 @@ def tearDownModule() -> None:
 class ModuleAuditsTest(unittest.TestCase):
     def test_a_module_with_nothing_wrong_gives_nothing(self) -> None:
         self.assertEqual(lines_of(session.modules[CLEAN]), {})
+
+    def test_a_document_of_a_module_that_restates_a_limit_of_the_engine_is_found(self) -> None:
+        own = audit_session_case.make_audit_session([CLEAN])
+        self.addCleanup(own.temporary.cleanup)
+        value = stock_limits()["general"]["body"]
+        write_text(own.modules[CLEAN] / "docs" / "sizes.md", f"# Sizes\n\nThe limit `general.body` is {value} unless set.\n")
+        found = lines_of(own.modules[CLEAN], "restated_defaults", environ=own.environ)
+        self.assertIn("general.body", "\n".join(found.get("restated_defaults", [])), found)
+
+    def test_a_limit_of_zero_is_no_value_that_a_document_could_restate(self) -> None:
+        own = audit_session_case.make_audit_session([CLEAN])
+        self.addCleanup(own.temporary.cleanup)
+        write_stock_profile(Path(own.environ[ENGINE_ROOT_VARIABLE]), limits={"general": {"body": 0}})
+        write_text(own.modules[CLEAN] / "docs" / "sizes.md", "# Sizes\n\nThe limit `general.body` is 0 unless set.\n")
+        self.assertEqual(lines_of(own.modules[CLEAN], "restated_defaults", environ=own.environ), {})
 
     def test_every_audit_finds_its_fault_and_none_breaks(self) -> None:
         self.assertEqual(set(faulty_lines), set(runner.audits_of(target.resolve_target(session.modules[FAULTY])[0])))

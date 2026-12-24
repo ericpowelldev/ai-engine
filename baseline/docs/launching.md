@@ -4,7 +4,7 @@
 
 ## Making a profile ready
 
-`ready_profile` of `baseline/features/launching/ready.py` adds a profile to the known profiles, wires it for each of its brands, and writes its launchers. `register` and `create-profile` call it. `register` first adds to the profile's `.local/env.json` the envs that are not stated (the engine's `docs/load-order-and-settings.md`, *A new machine*). `brands_of_profile` of `baseline/features/profiles/brands.py` gives the brands, resolved in the same order as the rest of the profile, with the real environment, and none for a project's `.profile/` and for the engine's own profile. A brand whose wiring fails, or hands no launch facts, gets a line and no launcher, and the other brands still get theirs.
+`ready_profile` of `baseline/features/launching/ready.py` adds a profile to the known profiles, wires it for each of its brands, and writes its launchers. `setup`, `register`, and `create-profile` call it. `register` first adds to the profile's `.local/env.json` the envs that are not stated (the engine's `docs/load-order-and-settings.md`, *A new machine*). `brands_of_profile` of `baseline/features/profiles/brands.py` gives the brands, resolved in the same order as the rest of the profile, with the real environment, and none for a project's `.profile/` and for the engine's own profile. A brand whose wiring fails, or hands no launch facts, gets a line and no launcher, and the other brands still get theirs.
 
 ## Launchers
 
@@ -17,9 +17,18 @@
 
 Each launcher is recorded under `launchers` in the engine's `.local/record.json` (`RECORD_FILE_NAME` of `baseline/file_names.py`) with its profile's folder, its brand, and the fingerprint of its text, so that unwiring takes it back. `read_record` and `write_record` of `baseline/features/launching/launchers.py` read and write the record. A record that cannot be read stops every change that it lists, with a line that says so.
 
+## The change to the machine
+
+`setup` changes the machine through `baseline/features/launching/machine_changes.py`, which the engine's `docs/profiles.md` describes from an architect's side:
+
+- **Planned, then made.** `planned_change` writes nothing and gives the lines to show. `make_change` works from what is on the machine at that moment.
+- **The startup file** is read and written by `startup_file.py`, which keeps every byte outside the block, between `BEGIN_MARKER` and `END_MARKER`.
+- **The account's values on Windows** are read and written by `windows_user_values.py`, through an object that a test replaces.
+- **The record.** The note under `MACHINE_KEY` of `.local/record.json` is written before the change, so that no change goes unnoted. `take_back_changes`, which `unwire --all` calls, takes back what it notes.
+
 ## The lines that the architect adds
 
-The engine changes nothing of the machine, and prints a line for the architect to add:
+`create-profile`, `register`, and `desktop` change nothing of the machine, and print a line for the architect to add:
 
 - **The path line,** by `path_lines` of `baseline/features/launching/launchers.py`: `create-profile` and `register` print it when the path value does not hold the launcher folder (`on_path`, which compares real paths).
 - **The desktop line,** by `desktop_lines` of `baseline/features/launching/desktop.py`, for the desktop variable of the brand's launch facts. Without one, it gives a `DesktopRefusal`, whose reason the command `desktop` prints.

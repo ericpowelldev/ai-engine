@@ -6,16 +6,17 @@ from __future__ import annotations
 
 import contextlib
 import io
+import shutil
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from baseline.__tests__.engine_test_helpers import write_json
-from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, profile_parts, write_json, write_stock_profile
+from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
-from baseline.file_names import PLACES_PATH
+from baseline.file_names import ENGINE_VERSION_FILE_NAME, PLACES_PATH, PROFILE_FILE_NAME
 from lib.names.names import path_key
 from lib.sessions.flow import FLOW_VALUE_NAME
 from lib.sessions.values import set_value
@@ -110,6 +111,17 @@ def write_ledger(folder: Path) -> None:
         ),
     ):
         collector.collect(run, READER.read_increment, folder, LOCK_WAIT)
+
+
+def write_run_profile(root: Path, limits: dict = None) -> dict:
+    """Write a temporary engine root and a profile that states the limits given, and give the variables under which a script runs with that profile."""
+    engine, profile, home = root / "engine", root / "profile", root / "home"
+    engine.mkdir(exist_ok=True)
+    home.mkdir(exist_ok=True)
+    shutil.copy(ENGINE_SOURCE_ROOT / ENGINE_VERSION_FILE_NAME, engine / ENGINE_VERSION_FILE_NAME)
+    write_stock_profile(engine)
+    write_json(profile / PROFILE_FILE_NAME, {"name": "orchard", **profile_parts([]), "limits": limits or {}})
+    return {ENGINE_ROOT_VARIABLE: str(engine), PROFILE_FOLDER_VARIABLE: str(profile), "HOME": str(home)}
 
 
 def write_places_file(wired: Path, root: Path) -> Path:

@@ -1,4 +1,4 @@
-"""Tests of wiring a temporary profile that loads workers, a fixture module that hands parts for a worker, and the agent module of the brand Claude, on a temporary engine root and a temporary home: the workers' definition files, the parts each tier carries, the model and effort of each tier, the guidance in the always-on text, the handed hooks in the settings file, the settings file of the limits, the load that each definition states, the issues of each wiring, and the hooks run through the entry script on a fixture transcript."""
+"""Tests of wiring a temporary profile that loads workers, a fixture module that hands parts for a worker, and the agent module of the brand Claude, on a temporary engine root and a temporary home: the workers' definition files, the parts each tier carries, the model and effort of each tier, the guidance in the always-on text, what each definition leaves out of a worker, the handed hooks in the settings file, the settings file of the limits, the load that each definition states, the issues of each wiring, and the hooks run through the entry script on a fixture transcript."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Dict, List, Optional
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, wire_temporary_profile, wiring_file
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, module_source, stock_limits, wire_temporary_profile, wiring_file
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of, read_places
@@ -55,6 +55,7 @@ MIDDLE = WORKER_TIERS[len(WORKER_TIERS) // 2]
 # VARIABLES ---------------------------------------------------------------- #
 
 DEFINITIONS = wiring_file(MODULE_FOLDER, "tiers", BRAND, "worker_definitions")
+WORKER_LEADS = wiring_file(MODULE_FOLDER, "tiers", "shared", "worker_leads")
 TIER_MODELS = wiring_file(MODULE_FOLDER, "tiers", BRAND, "tier_models")
 TIER_GUIDANCE = wiring_file(MODULE_FOLDER, "tiers", "shared", "tier_guidance")
 LIMIT_HOOKS = wiring_file(MODULE_FOLDER, "limits", BRAND, "limit_hooks")
@@ -88,8 +89,8 @@ def group_of_command(settings: dict, event: str, command: str) -> Optional[dict]
 
 
 def every_tier(**limits: int) -> dict:
-    """Give the option `tier_limits` that states the same limits for every tier, since a profile's entry merges over the defaults tier by tier."""
-    return {tier: dict(limits) for tier in WORKER_TIERS}
+    """Give the profile's limits of the workers that state the same limits for every tier, since a profile's limits merge over the engine's own tier by tier."""
+    return {"workers": {"tiers": {tier: dict(limits) for tier in WORKER_TIERS}}}
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -101,15 +102,17 @@ class WorkersWiringTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(os.path.realpath(temporary.name))
 
-    def wire(self, options: dict, fixture_options: Optional[dict] = None, with_agent_module: bool = True) -> WireProfileResult:
-        """Wire a profile that loads the fixture module, this module with the given options, and the agent module unless told not to, which installs no plugin."""
+    def wire(self, options: dict, fixture_options: Optional[dict] = None, with_agent_module: bool = True, limits: Optional[dict] = None, features: Optional[dict] = None) -> WireProfileResult:
+        """Wire a profile that loads the fixture module, this module with the given options and switches of its features, and the agent module unless told not to, which installs no plugin."""
         grouped: dict = {}
         for name, value in options.items():
             grouped.setdefault(OPTION_GROUPS[name], {})[name] = value
+        if features:
+            grouped["features"] = features
         modules = [LoadedModule(FIXTURE_MODULE, options=fixture_options or {}), LoadedModule(MODULE_FOLDER, options=grouped)]
         if with_agent_module:
             modules.append(LoadedModule(agent_module_folder(BRAND)))
-        wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="camping")
+        wiring = wire_temporary_profile(self.root, BRAND, modules, profile_name="camping", limits=limits)
         self.home, self.engine = wiring.home, wiring.engine
         return wiring.result
 
@@ -150,15 +153,43 @@ class WorkersWiringTest(unittest.TestCase):
             self.assertEqual(front_value(text, "name"), DEFINITIONS.WORKER_NAME.format(tier=tier))
             self.assertEqual(front_value(text, "model"), TIER_MODELS.DEFAULT_TIER_MODELS[tier]["model"])
             self.assertEqual(front_value(text, "effort"), TIER_MODELS.DEFAULT_TIER_MODELS[tier]["effort"] or None)
+            for part in (f" {tier} tier", TIER_GUIDANCE.TIER_PURPOSES[tier]):
+                self.assertIn(part, front_value(text, "description"))
         explorer = files[DEFINITIONS.EXPLORER_FILE]
         self.assertEqual(front_value(explorer, "name"), DEFINITIONS.EXPLORER_NAME)
         self.assertEqual(front_value(explorer, "model"), TIER_MODELS.DEFAULT_TIER_MODELS[TIER_GUIDANCE.EXPLORER_TIER]["model"])
 
-    def test_a_worker_definition_lists_no_disallowed_tool_and_the_explorer_lists_the_tools_that_write(self) -> None:
-        files = self.definitions(self.wire({}))
+    def assert_disallowed(self, files: Dict[str, str], tools: set) -> None:
+        """Check the tools that each tier's worker may not use, and that the explorer may use none that writes either."""
         for tier in WORKER_TIERS:
-            self.assertIsNone(front_value(files[WORKER_FILES[tier]], "disallowedTools"))
-        self.assertEqual(set(front_value(files[DEFINITIONS.EXPLORER_FILE], "disallowedTools").split(", ")), set(DEFINITIONS.EXPLORER_DISALLOWED_TOOLS))
+            self.assertEqual(set(front_value(files[WORKER_FILES[tier]], "disallowedTools").split(", ")), tools)
+        self.assertEqual(set(front_value(files[DEFINITIONS.EXPLORER_FILE], "disallowedTools").split(", ")), tools | set(DEFINITIONS.EXPLORER_DISALLOWED_TOOLS))
+
+    def test_with_the_guard_no_definition_leaves_a_tool_that_a_worker_can_never_use(self) -> None:
+        self.assert_disallowed(self.definitions(self.wire({})), {LIMIT_HOOKS.LAUNCH_TOOL, DEFINITIONS.FINDINGS_TOOL})
+
+    def test_without_the_guard_or_its_feature_a_worker_keeps_the_tool_that_starts_a_worker(self) -> None:
+        for options, features in (({"guard": False}, None), ({}, {"limits": False})):
+            with self.subTest(options=options, features=features):
+                self.assert_disallowed(self.definitions(self.wire(options, features=features)), {DEFINITIONS.FINDINGS_TOOL})
+
+    def test_each_definition_leaves_out_the_main_agents_always_on_text(self) -> None:
+        files = self.definitions(self.wire({}))
+        self.assertTrue(files)
+        for path, text in files.items():
+            with self.subTest(path=path):
+                self.assertEqual(front_value(text, "omitClaudeMd"), "true")
+                self.assertNotIn(WEATHER_TEXT, text)
+
+    def test_a_definition_opens_with_its_lead_and_states_the_size_of_a_report_only_above_zero(self) -> None:
+        for limit in (1234, 0):
+            with self.subTest(limit=limit):
+                files = self.definitions(self.wire({}, limits={"workers": {"report": limit}}))
+                leads = {WORKER_FILES[MIDDLE]: WORKER_LEADS.worker_lead(limit), DEFINITIONS.EXPLORER_FILE: WORKER_LEADS.explorer_lead(limit)}
+                for path, lead in leads.items():
+                    self.assertTrue(files[path].split("---\n", 2)[2].strip().startswith(lead))
+                    self.assertEqual("characters" in lead, limit > 0)
+                    self.assertEqual(str(limit) in lead, limit > 0)
 
     def test_each_tier_carries_the_parts_of_its_content_types_in_the_order_handed(self) -> None:
         result = self.wire({"tier_content_types": {SMALLEST: ["notes"], LARGEST: ["terms", "notes"]}})
@@ -249,11 +280,25 @@ class WorkersWiringTest(unittest.TestCase):
 
     # The Guidance //
 
-    def test_the_guidance_reaches_the_always_on_text_with_each_tier(self) -> None:
-        text = (self.wire({}).wired_folder / INSTRUCTION_FILE).read_text(encoding="utf-8")
-        self.assertIn(TIER_GUIDANCE.GUIDANCE_HEADING, text)
-        for tier in WORKER_TIERS:
-            self.assertIn(f"- `{tier}`: {TIER_GUIDANCE.TIER_PURPOSES[tier]}.", text)
+    def test_the_guidance_reaches_the_always_on_text_and_the_explorer_names_its_tier(self) -> None:
+        result = self.wire({})
+        text = (result.wired_folder / INSTRUCTION_FILE).read_text(encoding="utf-8")
+        self.assertIn(f"{TIER_GUIDANCE.GUIDANCE_HEADING}\n\n{TIER_GUIDANCE.GUIDANCE_TEXT}\n\n{TIER_GUIDANCE.brief_text(stock_limits()['workers']['brief'])}", text)
+        description = front_value(self.definitions(result)[DEFINITIONS.EXPLORER_FILE], "description")
+        self.assertIn(f"the {TIER_GUIDANCE.EXPLORER_TIER} tier", description)
+
+    def test_the_guidance_names_each_part_of_a_brief_and_its_size_only_above_zero(self) -> None:
+        for limit in (1234, 0):
+            with self.subTest(limit=limit):
+                text = (self.wire({}, limits={"workers": {"brief": limit}}).wired_folder / INSTRUCTION_FILE).read_text(encoding="utf-8")
+                self.assertIn(", ".join(LIMIT_RULES.BRIEF_PARTS), text)
+                self.assertEqual(TIER_GUIDANCE.BRIEF_SIZE_TEXT.format(limit=limit) in text, limit > 0)
+
+    def test_a_brand_whose_wiring_defines_no_workers_is_handed_no_guidance(self) -> None:
+        handed = []
+        context = SimpleNamespace(brand="other-brand", module_folder=str(MODULE_FOLDER), handoffs=SimpleNamespace(hand=lambda name, value: handed.append(name)))
+        TIER_GUIDANCE.hand_tier_guidance(context)
+        self.assertEqual(handed, [])
 
     def test_the_guidance_stands_at_the_place_that_is_set(self) -> None:
         for place, comes_first in ((WEATHER_PLACE - 1, True), (WEATHER_PLACE + 1, False)):
@@ -274,39 +319,58 @@ class WorkersWiringTest(unittest.TestCase):
         settings = self.written_settings(result)
         guard = group_of_command(settings, LIMIT_HOOKS.BEFORE_TOOL_EVENT, self.command(result, LIMIT_HOOKS.GUARD_SCRIPT))
         self.assertEqual(guard["matcher"], LIMIT_HOOKS.LAUNCH_MATCHER)
+        brief = group_of_command(settings, LIMIT_HOOKS.TOOL_RAN_EVENT, self.command(result, LIMIT_HOOKS.BRIEF_SCRIPT))
+        self.assertEqual(brief["matcher"], LIMIT_HOOKS.LAUNCH_MATCHER)
         for event in (LIMIT_HOOKS.BEFORE_TOOL_EVENT, *LIMIT_HOOKS.AFTER_TOOL_EVENTS):
             self.assertNotIn("matcher", group_of_command(settings, event, self.command(result, LIMIT_HOOKS.LIMITS_SCRIPT)))
         limits = LIMIT_SETTINGS.read_limit_settings(result.wired_folder, MODULE_KEY)
         self.assertTrue(Path(limits[LIMIT_SETTINGS.TRANSCRIPT_READER_KEY]).is_file())
 
     def test_a_guard_turned_off_and_no_turn_limit_leave_no_hook_before_a_call(self) -> None:
-        result = self.wire({"guard": False, "turn_limit": 0, "tier_limits": every_tier(turn_limit=0)})
+        result = self.wire({"guard": False}, limits=every_tier(turns=0))
         self.assertEqual(result.issues.as_dicts(), [])
         settings = self.written_settings(result)
         self.assertEqual([command for command in commands_of(settings, LIMIT_HOOKS.BEFORE_TOOL_EVENT) if str(MODULE_FOLDER) in command], [])
         for event in LIMIT_HOOKS.AFTER_TOOL_EVENTS:
             self.assertIn(self.command(result, LIMIT_HOOKS.LIMITS_SCRIPT), commands_of(settings, event))
 
-    def test_an_unusable_limit_option_takes_its_default_with_one_issue(self) -> None:
-        result = self.wire({"tier_limits": {"huge": {"turn_limit": 3}}})
+    def test_the_check_of_a_brief_has_no_hook_while_its_option_or_its_feature_is_off(self) -> None:
+        for options, features in (({LIMIT_SETTINGS.BRIEF_OPTION: False}, None), ({}, {"limits": False})):
+            with self.subTest(options=options, features=features):
+                result = self.wire(options, features=features)
+                self.assertEqual(result.issues.as_dicts(), [])
+                self.assertNotIn(self.command(result, LIMIT_HOOKS.BRIEF_SCRIPT), commands_of(self.written_settings(result), LIMIT_HOOKS.TOOL_RAN_EVENT))
+
+    def test_an_unusable_limit_takes_the_engines_own_value_with_one_issue(self) -> None:
+        result = self.wire({}, limits={"workers": {"tiers": {MIDDLE: {"token_step": 0}}}})
         self.assertEqual(len(result.issues.as_dicts()), 1)
         limits = LIMIT_SETTINGS.read_limit_settings(result.wired_folder, MODULE_KEY)
-        self.assertEqual(limits[LIMIT_SETTINGS.TIER_LIMITS_OPTION], LIMIT_SETTINGS.limits_by_tier(DEFAULT_OPTIONS["limits"]))
+        self.assertEqual(limits[LIMIT_SETTINGS.TIERS], stock_limits()["workers"]["tiers"])
         settings = self.written_settings(result)
         self.assertIn(self.command(result, LIMIT_HOOKS.LIMITS_SCRIPT), commands_of(settings, LIMIT_HOOKS.BEFORE_TOOL_EVENT))
 
-    def test_without_a_transcript_reader_only_the_guard_is_handed(self) -> None:
-        result = self.wire({}, with_agent_module=False)
-        sources = [issue["source"] for issue in result.issues.as_dicts()]
-        self.assertEqual(set(sources), {module_source(MODULE_FOLDER)})
-        self.assertFalse((result.wired_folder / read_places(result.wired_folder).wired_module_file(MODULE_KEY, LIMIT_SETTINGS.SETTINGS_FILE_NAME)).exists())
+    def test_without_a_transcript_reader_the_settings_file_is_written_only_for_the_check_of_a_brief(self) -> None:
+        for brief in (True, False):
+            with self.subTest(brief=brief):
+                result = self.wire({LIMIT_SETTINGS.BRIEF_OPTION: brief}, with_agent_module=False)
+                sources = [issue["source"] for issue in result.issues.as_dicts()]
+                self.assertEqual(set(sources), {module_source(MODULE_FOLDER)})
+                path = result.wired_folder / read_places(result.wired_folder).wired_module_file(MODULE_KEY, LIMIT_SETTINGS.SETTINGS_FILE_NAME)
+                self.assertEqual(path.exists(), brief)
+                self.assertEqual(LIMIT_SETTINGS.read_brief_limit(result.wired_folder, MODULE_KEY), stock_limits()["workers"]["brief"] if brief else None)
+
+    def test_without_a_transcript_reader_only_the_guard_and_the_check_of_a_brief_have_a_hook(self) -> None:
+        context = SimpleNamespace(places=SimpleNamespace(engine_root="/srv/engine"), module_folder=str(MODULE_FOLDER), writer=SimpleNamespace(wired_folder=Path("/srv/wired")))
+        options = {LIMIT_SETTINGS.BRIEF_OPTION: True, LIMIT_SETTINGS.GUARD_OPTION: True}
+        hooks = LIMIT_HOOKS.limit_hooks(context, options, stock_limits()["workers"]["tiers"], with_reader=False)
+        self.assertEqual({event: [group["matcher"] for group in groups] for event, groups in hooks.items()}, {event: [LIMIT_HOOKS.LAUNCH_MATCHER] for event in (LIMIT_HOOKS.BEFORE_TOOL_EVENT, LIMIT_HOOKS.TOOL_RAN_EVENT)})
 
     # The Hooks Through The Entry Script //
 
     def test_the_hooks_block_a_worker_and_note_a_step_once_on_a_fixture_transcript(self) -> None:
-        tier_limits = every_tier(soft_token_limit=300, soft_token_step=1000, turn_limit=0)
-        tier_limits[MIDDLE]["turn_limit"] = 2
-        result = self.wire({"tier_limits": tier_limits})
+        limits_stated = every_tier(soft_tokens=300, token_step=1000, turns=0)
+        limits_stated["workers"]["tiers"][MIDDLE]["turns"] = 2
+        result = self.wire({}, limits=limits_stated)
         worker_event = {"session_id": SESSION_ID, "agent_id": WORKER_ID, "agent_type": f"worker-{MIDDLE}", "transcript_path": str(SESSION_TRANSCRIPT), "hook_event_name": LIMIT_HOOKS.BEFORE_TOOL_EVENT}
         guard = self.command(result, LIMIT_HOOKS.GUARD_SCRIPT)
         blocked = self.run_hook(result, guard, worker_event)
@@ -325,20 +389,33 @@ class WorkersWiringTest(unittest.TestCase):
         self.assertIn("305", output["additionalContext"])
         self.assertEqual(self.run_hook(result, limits, finished_event).stdout, "")
 
+    def test_the_hook_of_a_brief_notes_a_missing_part_to_the_main_agent_and_passes_a_whole_brief(self) -> None:
+        result = self.wire({})
+        worker = f"worker-{MIDDLE}"
+        lines = [f"{name}: pack the tent." for name in LIMIT_RULES.BRIEF_PARTS]
+        event = {"session_id": SESSION_ID, "transcript_path": str(SESSION_TRANSCRIPT), "hook_event_name": LIMIT_HOOKS.TOOL_RAN_EVENT, "tool_name": LIMIT_HOOKS.LAUNCH_TOOL}
+        command = self.command(result, LIMIT_HOOKS.BRIEF_SCRIPT)
+        noted = self.run_hook(result, command, {**event, "tool_input": {"subagent_type": worker, "prompt": "\n".join(lines[1:])}})
+        self.assertEqual((noted.returncode, noted.stderr), (0, ""))
+        self.assertEqual(json.loads(noted.stdout)["hookSpecificOutput"]["additionalContext"], LIMIT_RULES.MISSING_PARTS_NOTE.format(worker=worker, parts=LIMIT_RULES.BRIEF_PARTS[0]))
+        passed = self.run_hook(result, command, {**event, "tool_input": {"subagent_type": worker, "prompt": "\n".join(lines)}})
+        self.assertEqual((passed.returncode, passed.stdout, passed.stderr), (0, "", ""))
+
     def test_no_hook_of_the_limits_stops_a_call_when_the_engine_is_gone(self) -> None:
-        result = self.wire({"turn_limit": 2})
+        result = self.wire({}, limits=every_tier(turns=2))
         self.engine.rename(self.root / "moved-engine")
-        for script in (LIMIT_HOOKS.GUARD_SCRIPT, LIMIT_HOOKS.LIMITS_SCRIPT):
+        scripts = {LIMIT_HOOKS.BRIEF_SCRIPT: LIMIT_HOOKS.TOOL_RAN_EVENT, LIMIT_HOOKS.GUARD_SCRIPT: LIMIT_HOOKS.BEFORE_TOOL_EVENT, LIMIT_HOOKS.LIMITS_SCRIPT: LIMIT_HOOKS.BEFORE_TOOL_EVENT}
+        for script, event in scripts.items():
             with self.subTest(script=script):
                 command = self.command(result, script)
-                self.assertIn(command, commands_of(self.written_settings(result), LIMIT_HOOKS.BEFORE_TOOL_EVENT))
+                self.assertIn(command, commands_of(self.written_settings(result), event))
                 done = self.run_hook(result, command, {})
                 self.assertEqual((done.returncode, done.stdout), (0, ""))
                 self.assertEqual(done.stderr, "")
 
 
 class DefinitionLoadsTest(unittest.TestCase):
-    def test_each_definition_states_its_body_as_one_load_of_always_on_text(self) -> None:
+    def test_each_definition_states_its_body_as_one_load_of_a_definition(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(os.path.realpath(temporary.name))
@@ -357,6 +434,7 @@ class DefinitionLoadsTest(unittest.TestCase):
             issues=issues,
             handoffs=handoffs,
             amender=Amender([], [MODULE_KEY], issues),
+            limits=stock_limits(),
         )
         options = {**DEFAULT_OPTIONS, "tiers": {**DEFAULT_OPTIONS["tiers"], "tier_content_types": {tier: ["notes"] for tier in WORKER_TIERS}}}
         module = SimpleNamespace(key=MODULE_KEY, folder=str(MODULE_FOLDER), settings=options, declaration=SimpleNamespace(default_settings=DEFAULT_OPTIONS))
@@ -364,10 +442,12 @@ class DefinitionLoadsTest(unittest.TestCase):
         loads = {load.path: load for load in writer.measured_loads()}
         self.assertEqual(set(loads), set(WORKER_FILES.values()) | {DEFINITIONS.EXPLORER_FILE})
         self.assertEqual(len(loads), len(writer.measured_loads()))
-        leads = {**{path: DEFINITIONS.WORKER_LEAD for path in WORKER_FILES.values()}, DEFINITIONS.EXPLORER_FILE: DEFINITIONS.EXPLORER_LEAD}
+        report_limit = stock_limits()["workers"]["report"]
+        leads = {**{path: WORKER_LEADS.worker_lead(report_limit) for path in WORKER_FILES.values()}, DEFINITIONS.EXPLORER_FILE: WORKER_LEADS.explorer_lead(report_limit)}
         for path, lead in leads.items():
             with self.subTest(path=path):
                 self.assertEqual((loads[path].part, loads[path].size), (PART_ALWAYS_ON, len(f"{lead}\n\n{NOTES_TEXT}")))
+                self.assertEqual((loads[path].content_type, loads[path].kind), (DEFINITIONS.DEFINITION_CONTENT_TYPE, DEFINITIONS.DEFINITION_KIND))
 
 
 class TierNamesTest(unittest.TestCase):

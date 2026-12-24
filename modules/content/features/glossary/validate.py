@@ -16,7 +16,7 @@ from lib.options.caps import cut_percent_in, soft_cap_warning
 # CONSTANTS ---------------------------------------------------------------- #
 
 DOCUMENT_SUFFIX = ".json"
-MEANING_LIMIT = "meaning_chars"
+MEANING_LIMIT = "meaning"
 TERMS_KEY = "terms"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -40,7 +40,7 @@ def _term_problem(term: Any) -> Optional[str]:
 
 
 def _meaning_warning(term: Any, limits: dict) -> Optional[str]:
-    """Return the warning for a meaning over the cap `meaning_chars`, or None."""
+    """Return the warning for a meaning over the cap `meaning`, or None."""
     meaning = term.get("meaning") if isinstance(term, dict) else None
     return soft_cap_warning("meaning", len(meaning), count_limit(limits, MEANING_LIMIT), cut_percent_in(limits)) if isinstance(meaning, str) else None
 

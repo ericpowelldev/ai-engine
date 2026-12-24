@@ -30,4 +30,6 @@ What an architect uses to write and care for profiles, modules, and content.
 
 <!-- /generated -->
 
+The module's limits are in the group `script_output` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*), for what `find-mentions` prints.
+
 `docs/` holds one document per concept.

@@ -13,14 +13,23 @@ from lib.options.settings_file import OptionCheck, read_options
 from lib.sessions.flow import DEFAULT_FLOW_OPTION, FLOWS_CONTENT_TYPE
 
 from ...flow_settings import SETTINGS_FILE_NAME, render_flow_settings
-from .flow_skills import flows_in_name_order
+from ...validate import END_DOCUMENT, START_DOCUMENT
+from .flow_skills import END_KIND, START_KIND, document_source, flows_in_name_order
 
 # HELPERS ---------------------------------------------------------------- #
 
 
+def document_kind(entry: Entry, copy: DocumentCopy) -> str:
+    """Give the kind of a background document of a flow: of its own start or end document, else none."""
+    for document, kind in ((START_DOCUMENT, START_KIND), (END_DOCUMENT, END_KIND)):
+        if copy.source == document_source(entry, document):
+            return kind
+    return ""
+
+
 def document_load(entry: Entry, copy: DocumentCopy) -> Load:
     """Give the load of a background document of the flows, a body counted to the module of its flow."""
-    return Load(FLOWS_CONTENT_TYPE, PART_BODY, entry.module, text=copy.text.strip())
+    return Load(FLOWS_CONTENT_TYPE, PART_BODY, entry.module, text=copy.text.strip(), kind=document_kind(entry, copy), added_chars=copy.added_chars)
 
 
 def checked_default_flow(context, known_flows: Collection[str]) -> str:

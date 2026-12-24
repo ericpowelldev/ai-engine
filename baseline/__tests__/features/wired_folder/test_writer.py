@@ -373,12 +373,14 @@ class WriterUsersFilesTest(unittest.TestCase):
         self.assertIn("NOTES.md", messages[0])
 
     def test_a_file_that_carries_the_mark_counts_as_the_engines_when_the_log_is_lost(self) -> None:
-        self.wire({"one.md": "first\n"}, Issues())
-        (self.folder / WIRING_LOG_PATH).unlink()
-        issues = Issues()
-        self.assertEqual([(c.action, c.path) for c in self.wire({"one.md": "second\n"}, issues)], [("update", "one.md")])
-        self.assertEqual(len(issues), 0)
-        self.assertIn("second", (self.folder / "one.md").read_text())
+        for name, opening in (("one.md", ""), ("two.md", "---\nk: v\n---\n"), ("three.sh", "#!/bin/sh\n")):
+            with self.subTest(name=name):
+                self.wire({name: opening + "first\n"}, Issues())
+                (self.folder / WIRING_LOG_PATH).unlink()
+                issues = Issues()
+                self.assertEqual([(c.action, c.path) for c in self.wire({name: opening + "second\n"}, issues)], [("update", name)])
+                self.assertEqual(len(issues), 0)
+                self.assertIn("second", (self.folder / name).read_text())
 
     def test_a_user_link_is_left_as_it_is(self) -> None:
         victim = self.root / "victim.txt"
@@ -473,6 +475,10 @@ class MeasuredPartsTest(unittest.TestCase):
         self.bound.write("a.md", "ab", [Load("skills", PART_BODY, text="a", name="close-till"), Load("skills", PART_DESCRIPTION, size=1)])
         self.assertEqual([load.name for load in self.writer.measured_loads()], ["close-till", ""])
 
+    def test_a_load_carries_its_kind_and_its_added_characters_or_neither(self) -> None:
+        self.bound.write("a.md", "ab", [Load("notes", PART_BODY, text="a", kind="step", added_chars=4), Load("notes", PART_BODY, size=1)])
+        self.assertEqual([(load.kind, load.added_chars, load.size) for load in self.writer.measured_loads()], [("step", 4, 1), ("", 0, 1)])
+
     def test_a_load_without_a_module_counts_to_the_writing_module(self) -> None:
         self.bound.write("a.md", "ab", [Load("notes", PART_BODY, text="a"), Load("notes", PART_DESCRIPTION, size=1)])
         self.assertEqual({load.module for load in self.writer.measured_loads()}, {"writing-module"})
@@ -504,6 +510,7 @@ class MeasuredPartsTest(unittest.TestCase):
             "both a text and a size": Load("notes", PART_BODY, text="a", size=1),
             "a negative size": Load("notes", PART_BODY, size=-1),
             "a size that is no number": Load("notes", PART_BODY, size="3"),
+            "a negative number of added characters": Load("notes", PART_BODY, added_chars=-1),
             "a size that is true or false": Load("notes", PART_BODY, size=True),
             "an item that is no load": [Load("notes", PART_BODY, size=1), ("notes", PART_BODY)],
             "several loads where one measures the whole text": [Load("notes", PART_BODY, size=1), Load("notes", PART_DESCRIPTION)],

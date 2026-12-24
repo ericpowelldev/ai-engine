@@ -17,6 +17,7 @@ PROFILE_DESCRIPTION_KEY = "description"
 PROFILE_EXTENDS_KEY = "extends"
 PROFILE_MODULES_KEY = "modules"
 PROFILE_LOAD_ORDER_KEY = "load_order"
+PROFILE_LIMITS_KEY = "limits"
 PROFILE_CONFIGURATION_KEY = "configuration"
 
 # The mark in a load order that stands for every inherited module that the list does not name
@@ -26,6 +27,9 @@ INHERITED_MODULES_MARK = "..."
 ENV_FILE_NAME = "env.json"
 ENVS_KEY = "envs"
 SECRETS_KEY = "secrets"
+
+# The folder of a process folder that holds one file per machine
+MACHINES_FOLDER_NAME = "machines"
 
 # The folders inside a profile's `.local/`
 LOCAL_FOLDER_NAME = ".local"

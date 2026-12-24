@@ -37,7 +37,7 @@ A `metadata` of another form, or with another field, is a wiring issue, and the 
 
 ## The frontmatter
 
-A document opens with it between two lines of `---`. Each line is `key: value`. A value is a plain text, a quoted text, a list in brackets in JSON's form, or a list of `- item` lines indented below its key. A key with no value opens a group, whose keys are indented by two spaces more.
+A document opens with it between two lines of `---`. Each line is `key: value`. A value is a plain text, a quoted text, a list in brackets in JSON's form, or a list of `- item` lines indented below its key. A key with no value opens a group, whose keys are indented by two spaces more. A line whose first character after its indent is `#` is a comment and is skipped, at any depth. A `#` inside a value is part of the value.
 
 ## A skill
 
@@ -167,7 +167,7 @@ Then make the table sign for the swap.
 - **`adds`** puts the section's text after the part's text, **`replaces`** puts it in its place, and **`removes`**, whose section has no text, empties the part.
 - **Headings:** a line that starts with `## ` always opens a section, so a heading inside a section's text starts with `###` or more.
 - **A frontmatter,** when the file has one, states `feature` and nothing else.
-- **The limit:** the baseline's option `limits.amendments.part_chars` is the soft cap on one section's characters. A section over it still applies, and the warning names the size to cut to: the cap less the baseline's option `caps.cut_percent`, as for every cap. Each validator receives that percentage with its limits (`modules.md`). Any other fault of a file leaves the whole file out. Both are wiring issues.
+- **The limit:** `amendments.part` is the soft cap on one section's characters (`load-order-and-settings.md`, *Limits*). A section over it still applies, and the warning names the size to cut to, as for every cap. Any other fault of a file leaves the whole file out. Both are wiring issues.
 - **Order:** every amendment of a part applies, in load order, starting from the part's own text. When a text marks one part several times, the text of the first stretch counts, and the result goes into each.
 - **Whose script:** the placeholders and `when` markers in an amendment follow the item, the module, and the settings of the text it changes. So an amendment names a script of its own module in plain words, never by a placeholder.
 

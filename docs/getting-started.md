@@ -1,70 +1,64 @@
 # Getting started
 
-The shortest path from nothing to a session of an agent. In the calls, each `<placeholder>` is a value you fill in.
+The way from nothing to a session of an agent. `README.md` at the engine's root has the commands to copy, what a machine needs, and how an agent runs them without a terminal. This document says what each step does. In the calls, each `<placeholder>` is a value you fill in, and on Windows a call starts with `py` in place of `python3`. The engine runs on a Python at or above the version that `baseline/features/entry/python_version.py` states.
 
-## What a machine needs
+## The process folder
 
-- **Python,** at or above the version that `baseline/features/entry/python_version.py` states. The engine's entry script, `<engine>/engine.py`, and the launchers run on it.
-- **git,** to clone the engine and to pull a later version of it (`upkeep.md`).
-- **The agent** of the brand you use, installed and on the machine's path.
-
-## 1. Clone the engine
-
-```
-git clone <engine repository> <engine>
-```
-
-The engine works from any folder. Your own profiles and modules stay outside it.
-
-## 2. Make the process folder
-
-One folder for all of your own profiles and modules, the process folder, is recommended (`profiles.md`), and any place works:
+One folder for all of your own profiles and modules, the process folder, with the engine in it:
 
 ```
 seed-work/
+├── engine/        the engine, a git repository of its own
 ├── profiles/      one folder per profile
-└── modules/       one folder per module
+├── modules/       one folder per module
+├── machines/      one file per machine, with that machine's values
+└── .gitignore     leaves out `.local/` and `engine/`
 ```
 
-Each profile gets a `.local/` folder for what belongs to one machine only, so a process folder under version control ignores it with one line, `.local/`, in its `.gitignore`.
+The engine works from any folder, so it can also sit outside the process folder. You need not make any of this by hand: in a folder that holds no profile, `setup` makes `profiles/`, `modules/`, and `.gitignore`, and a folder with other files gets only what it lacks. `machines/` comes with the first machine file.
 
-## 3. Know the brands
-
-The engine wires for each brand of agent that has a module `agent-<brand>` in `<engine>/modules/`. The README of that module's feature `launching`, `<engine>/modules/agent-<brand>/features/launching/wiring/<brand>/README.md`, shows the exact call below and the name of the launcher it writes. A profile gets a launcher for each of these brands, unless it turns the brand's module off or leaves it out of its load order.
-
-## 4. Create a profile
+## What `setup` does
 
 ```
-python3 "<engine>/engine.py" create-profile --folder <process folder>/profiles/<name> --name <name>
+python3 "<engine>/engine.py" setup <process folder>
 ```
 
-On Windows, the call starts with `py` in place of `python3`.
+1. **Makes a first profile** when the folder has none. It takes the name from `--name`, or asks for it: lowercase letters and digits joined by single hyphens.
+2. **Finds this machine's file** in `machines/`, or starts a new one (`load-order-and-settings.md`, *Machine files*).
+3. **Fills in the values** that the profiles need on this machine, and asks for each one that nothing states (`load-order-and-settings.md`, *A new machine*).
+4. **Makes each profile ready:** known to this machine, wired, and with its launchers (`profiles.md`, *Making a profile ready*). A project's `.profile/` is left out.
+5. **Puts the launchers on the path,** after showing the change and asking (`profiles.md`, *The change to the machine*).
+6. **Reports** each profile as ready or not, then what is left to do.
 
-The folder must be missing or empty, and the folder above it must exist. The name is the second word of the profile's launchers: lowercase letters and digits joined by single hyphens. `--description <text>` says what the profile is for, and `--extends <profile folder>` names another profile that this one builds on.
+Run it again at any time. It asks only for what is still open, and an interrupted run keeps what was answered. `python3 "<engine>/engine.py" setup --help` lists its arguments.
 
-The call creates the profile from the engine's template, adds it to the list of known profiles, wires it for each brand, and writes a launcher for each into the engine's launcher folder. It prints each launcher's name and how to start it. A profile that extends no other loads the stock modules with their default settings.
+## The brands
 
-## 5. Put the launcher folder on the path
+The engine wires for each brand of agent that has a module `agent-<brand>` in `<engine>/modules/`. The README of that module's feature `launching`, `<engine>/modules/agent-<brand>/features/launching/wiring/<brand>/README.md`, says what a launcher of the brand starts and what it is named. A profile gets a launcher for each of these brands, unless it turns the brand's module off or leaves it out of its load order.
 
-The engine never changes the machine's path. While the launcher folder is not on it, the call prints the one line that puts it there. Add that line once per machine: on macOS and Linux to the shell's startup file, on Windows by running it in PowerShell. Then open a new terminal, since one that was open before does not see the change.
+## Start the launcher
 
-## 6. Start the launcher
-
-In any folder:
+Open a new terminal, since one that was open before does not see a change of the path. Then, in any folder:
 
 ```
 <brand>-<profile name>
 ```
 
-The launcher wires the profile again, so every change to the profile or to its modules is in effect, then starts the agent on the wired folder (`profiles.md`, *Launching*).
+The first start of each launcher is where you log in to the agent. The launcher wires the profile again, so every change to the profile or to its modules is in effect, then starts the agent on the wired folder (`profiles.md`, *Launching*).
 
-## Another machine
+## A further profile
 
-A profile is the same on every machine. Copy the process folder and run `engine.py register <process folder>`: it adds to each profile's `.local/env.json` the name of each env that is not stated yet, and prints each one that is not set, with its description. Fill in the values and run it again (`load-order-and-settings.md`, *A new machine*).
+```
+python3 "<engine>/engine.py" create-profile --folder <process folder>/profiles/<name> --name <name>
+```
+
+The folder must be missing or empty, and the folder above it must exist. `--description <text>` says what the profile is for, and `--extends <profile folder>` names another profile that this one builds on.
+
+The call creates the profile from the engine's template, adds it to the list of known profiles, wires it for each brand, and writes its launchers. A profile that extends no other loads the stock modules with their default settings. Run `setup` again when the new profile needs values of the machine.
 
 ## Next steps
 
 - **A module of your own:** `writing-a-module.md`.
 - **Settings and a module for one project:** `project-profiles.md`.
 - **What comes with the engine,** and how to turn a module or a feature off: `stock-modules.md` and `load-order-and-settings.md`.
-- **A later engine version, the doctor, and undoing what the engine wrote:** `upkeep.md`.
+- **A later engine version, the doctor, moving, and undoing what the engine wrote:** `upkeep.md`.

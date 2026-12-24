@@ -23,11 +23,6 @@ class Step:
     leading: FrozenSet[int]
 
 
-# CONSTANTS ---------------------------------------------------------------- #
-
-# A function of at most so many characters is shown whole.
-SHORT_FUNCTION_CHARS = 500
-
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -78,7 +73,7 @@ def head_lines(node: ast.AST) -> Set[int]:
     return set(range(first_line_of(node), first.end_lineno + 1 if is_docstring(first) else max(first_line_of(first), node.lineno + 1)))
 
 
-def excerpt(unit: CodeUnit, hits: Iterable[ast.AST] = (), with_bindings: bool = True, whole_chars: int = SHORT_FUNCTION_CHARS) -> Place:
+def excerpt(unit: CodeUnit, hits: Iterable[ast.AST] = (), with_bindings: bool = True, *, whole_chars: int) -> Place:
     """Give a unit as a place: whole when it is no function or has at most `whole_chars` characters, else its signature and its docstring with each statement that holds a hit, the conditions around it, and what the names in them are bound to."""
     whole = unit.place
     if not unit.is_function or len(whole.text) <= whole_chars:

@@ -5,3 +5,5 @@ The always-on text of every session names one folder for temporary files, `~tmp/
 - The agent creates the folder when it is missing, and removes each file once it has served. The skill `wrap` removes the ones that a session left.
 - The engine writes the rest of `.local/`, so no file of the agent's own goes there.
 - For a file that is kept and whose place nothing says, the text has the agent ask where to put it.
+
+A worker gets the same text as a part of the content-type `temporary-files`, with other words for a file that is kept: it goes where the brief says, or else stays in the folder for temporary files, and the worker names it in its report.

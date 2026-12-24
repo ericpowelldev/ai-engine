@@ -1,6 +1,6 @@
 """forms.py: compute the forms of the engine, and compare them with the forms recorded with the engine's version.
 
-The form of a value is its type name, and the form of an object is the form of each of its keys. The computed forms are the `options`, the `features`, and the `content_types` of the baseline and of each module in the engine's `modules/`, and each code form of `CODE_FORMS`: the fields of a class of the engine's code, each with the text of its type, or the texts that a constant of the engine's code is built from. The code is read as text and never run. The file `version-forms.json` at the engine's root records the forms with the version.
+The form of a value is its type name, and the form of an object is the form of each of its keys. The computed forms are the `options`, the `features`, and the `content_types` of the baseline and of each module in the engine's `modules/`, the `limits` of the engine's own profile, and each code form of `CODE_FORMS`: the fields of a class of the engine's code, each with the text of its type, or the texts that a constant of the engine's code is built from. The code is read as text and never run. The file `version-forms.json` at the engine's root records the forms with the version.
 Without `--write` it prints one line for each difference, as `added <path>: <type>`, `removed <path>`, or `changed <path>: <old type> to <new type>`, and exits 1 when the forms differ while the breaking and added numbers of the version are the recorded ones, and 0 otherwise. With `--write` it records the computed forms with the current version. The engine is the folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script. Exit 2 when a file cannot be read, or when a code form is not in its file in the form that `CODE_FORMS` names.
 
 Usage: engine.py run <module path> forms [--root <engine folder>] [--write]
@@ -21,8 +21,10 @@ from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_
 from baseline.features.entry.script_session import script_engine_root
 from baseline.features.modules.declaration import FEATURES_KEY
 from baseline.features.modules.engine_version import parse_version, read_engine_version
-from baseline.file_names import BASELINE_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME
+from baseline.file_names import BASELINE_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME, PROFILE_LIMITS_KEY
 from lib.files.files import read_json_object, render_json_object, write_whole
+
+from ...audits.declared import stock_limits_of
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -161,7 +163,7 @@ def engine_root_of(given: Optional[str], environ: Mapping[str, str]) -> Path:
 
 
 def compute_forms(root: Path) -> Dict[str, Any]:
-    """Compute the forms of the options, the features, and the content-types of each module, leaving out a module with none, and each code form whose file is there."""
+    """Compute the forms of the options, the features, and the content-types of each module, leaving out a module with none, of the limits of the engine's own profile when it states some, and of each code form whose file is there."""
     declarations = module_declarations(root)
     options = {name: describe(declaration.get(OPTIONS_KEY, {})) for name, declaration in declarations.items()}
     features = {name: describe(declaration.get(FEATURES_KEY, {})) for name, declaration in declarations.items()}
@@ -171,6 +173,9 @@ def compute_forms(root: Path) -> Dict[str, Any]:
         CONTENT_TYPES_KEY: {name: form for name, form in content_types.items() if form},
         FEATURES_KEY: {name: form for name, form in features.items() if form},
     }
+    limits = stock_limits_of(root)
+    if limits:
+        computed[PROFILE_LIMITS_KEY] = describe(limits)
     for name, relative_path, kind, symbol in CODE_FORMS:
         form = code_form(root, relative_path, kind, symbol)
         if form is not None:

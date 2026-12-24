@@ -51,7 +51,7 @@ A project's profile gets no launcher of its own.
 ## Laid over a launched profile
 
 - The launched profile is its base, and any `extends` in it is ignored.
-- Its names, load order, configuration, and envs are laid over those of the launched profile's whole chain, last (`load-order-and-settings.md`, *The order of merging*).
+- Its names, load order, limits, configuration, and envs are laid over those of the launched profile's whole chain, last (`load-order-and-settings.md`, *The order of merging*).
 - The session's variable `ENGINE_PROJECT_PROFILE_FOLDER` names its folder.
 
 `engine.py load-order --profile <profile folder> --project-profile <project folder>/.profile` shows the result.

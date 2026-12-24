@@ -11,7 +11,6 @@ from typing import Collection, Dict, Iterator, List, Optional, Tuple
 
 from lib.documents.documents import read_document
 from lib.forms.handed import is_text
-from lib.options.caps import soft_cap_warning
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -51,8 +50,6 @@ SHARED_FIELD = "shared_documents"
 # Joins an item's name with the name of a part of it, a document or a skill, into the name of the part's text.
 PART_NAME_SEPARATOR = "--"
 
-DESCRIPTION_LIMIT = "description_chars"
-
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -85,12 +82,6 @@ def description_problem(frontmatter: dict) -> Optional[str]:
     if not is_text(frontmatter.get("description")):
         return "description must be a text with something in it"
     return None
-
-
-def description_warning(frontmatter: dict, cap: Optional[int], cut_percent: Optional[int]) -> Optional[str]:
-    """Return the warning for a description over its cap, or None, also when there is no cap or no text."""
-    description = frontmatter.get("description")
-    return soft_cap_warning("the description", len(description), cap, cut_percent) if is_text(description) else None
 
 
 def _read_readme(folder: Path) -> Tuple[dict, str, Optional[str]]:

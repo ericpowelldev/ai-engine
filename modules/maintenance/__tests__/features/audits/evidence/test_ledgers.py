@@ -23,6 +23,9 @@ GUIDE = "# The till\n\nCount the till at opening.\nCompare it with\nthe day's sa
 SHOWN = "Compare it with\nthe day's sales.\n"
 JOINED = "--- code.py, lines 4 to 5 ---\ndef count():\n    ...\n\n--- guide.md, lines 1 to 3 ---\n(as in piece 1)\n"
 
+# The characters of a stretch that a mark closes.
+MARK = 200
+
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -55,12 +58,12 @@ class LedgerTest(unittest.TestCase):
                 {"id": 3, "hash": "c", "text": "def pour():\n    pass\n", **place("gone.py", 7, 8), "places": [place("gone.py", 7, 8)]},
             ],
         }
-        self.marks = {str(piece["id"]): " ".join(pieces_rules.piece_marks(piece)) for piece in self.pack["pieces"]}
+        self.marks = {str(piece["id"]): " ".join(pieces_rules.piece_marks(piece, MARK)) for piece in self.pack["pieces"]}
 
     def problems(self, *breaks: dict, pieces: Any = None, questions: Any = None) -> List[str]:
         """Check a ledger with some breaks of the first question, or with other pieces or questions."""
         ledger = {"pieces": self.marks if pieces is None else pieces, "questions": {"1": list(breaks), "2": []} if questions is None else questions}
-        return ledgers.ledger_problems(self.pack, ledger, [str(self.folder)])
+        return ledgers.ledger_problems(self.pack, ledger, [str(self.folder)], MARK)
 
     def test_a_ledger_with_every_piece_and_question_has_no_problem_with_breaks_or_without(self) -> None:
         self.assertEqual(self.problems(), [])

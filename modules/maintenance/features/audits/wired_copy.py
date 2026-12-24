@@ -183,9 +183,9 @@ def find_name_clashes(context: AuditContext) -> List[Finding]:
     own = context.target.key
     session = context.session
     with copy_profile(session, context.engine_root, context.target.folder, every_feature_configuration(context.target)) as folder:
-        modules = resolve_copy(folder, session, context.engine_root, session.places.project_profile_folder).modules
-        defined = defining_modules(modules)
-    texts = module_texts(modules)
+        resolved = resolve_copy(folder, session, context.engine_root, session.places.project_profile_folder)
+        defined = defining_modules(resolved)
+    texts = module_texts(resolved.modules)
     return [
         Finding(NAME_CLASHES, "", 0, f"the {kind} entry {name} is also defined by {', '.join(texts[key] for key in sorted(keys - {own}))}")
         for (kind, name), keys in sorted(defined.items())

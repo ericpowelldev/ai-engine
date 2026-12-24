@@ -4,13 +4,14 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 from baseline.__tests__.engine_test_helpers import write_json, write_text
 from baseline.features.modules.module_code import import_module_file
-from baseline.file_names import MODULE_FILE_NAME
+from baseline.file_names import MODULE_FILE_NAME, PROFILE_FILE_NAME, PROFILE_LIMITS_KEY, stock_profile_folder_of
 from lib.forms.audit_items import AUDIT_ITEMS_FILE, OPENS_VALUES
 
 TESTS_FOLDER = Path(__file__).resolve().parent
@@ -20,6 +21,7 @@ audit_session_case = import_module_file(TESTS_FOLDER.parent / "audit_session_cas
 collectors = import_module_file(AUDITS_FOLDER / "collectors.py")
 openings = import_module_file(AUDITS_FOLDER / "evidence" / "openings.py")
 reading_inventory = import_module_file(AUDITS_FOLDER / "reading_inventory.py")
+runner_settings = import_module_file(AUDITS_FOLDER / "runner_settings.py")
 target_of = import_module_file(AUDITS_FOLDER / "target.py")
 verdict_store = import_module_file(AUDITS_FOLDER / "verdict_store.py")
 
@@ -29,6 +31,9 @@ RAISING = 'def fill(jar):\n    """Fill a jar."""\n    if not jar:\n        raise
 # The caller of the caller is the one that catches.
 CALLERS = 'from .jars import fill\n\n\ndef pour(jar):\n    """Pour."""\n    fill(jar)\n\n\ndef serve(jar):\n    """Serve."""\n    try:\n        pour(jar)\n    except ValueError:\n        return None\n'
 UNCAUGHT = CALLERS.replace("    try:\n        pour(jar)\n    except ValueError:\n        return None\n", "    pour(jar)\n")
+
+# The sizes of the audits, each large enough to leave nothing out of a made-up module.
+LIMITS = runner_settings.AuditLimits(*(1000 for _ in runner_settings.AuditLimits._fields))
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
@@ -87,6 +92,16 @@ class KeptVerdictTest(unittest.TestCase):
         write_text(self.engine / "docs/principles.md", "# Principles\n\nBe brief.\n")
         self.assertEqual(self.asked(), [("documents", ["agrees"])])
 
+    def test_a_changed_limit_of_the_engine_asks_again_the_question_that_opens_the_options(self) -> None:
+        self.ask("documents", {"numbers": "options", "plain": ""})
+        self.keep()
+        self.assertEqual(self.asked(), [])
+        file = Path(stock_profile_folder_of(str(self.engine))) / PROFILE_FILE_NAME
+        profile = json.loads(file.read_text(encoding="utf-8"))
+        profile[PROFILE_LIMITS_KEY]["general"]["body"] += 1
+        write_json(file, profile)
+        self.assertEqual(self.asked(), [("documents", ["numbers"])])
+
 
 class OpeningsTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -105,7 +120,7 @@ class OpeningsTest(unittest.TestCase):
             write_text(self.module / path, text)
         target, _problem = target_of.choose_target(str(self.module), None, self.session.environ)
         engine = self.session.root / "engine"
-        self.evidence = collectors.Evidence(target, engine, [], None, verdict_store.VerdictStore(engine / "none.json"), 1000)
+        self.evidence = collectors.Evidence(target, engine, [], None, verdict_store.VerdictStore(engine / "none.json"), LIMITS)
 
     def states(self, value: str, path: str, text: str = "", first_line: int = 1) -> List[str]:
         """Give what a value leads to from a piece of one place."""

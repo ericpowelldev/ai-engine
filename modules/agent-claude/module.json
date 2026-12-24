@@ -17,9 +17,13 @@
     },
     "settings": {
       "model": null
+    },
+    "skills": {
+      "hidden": []
     }
   },
   "scripts": {
+    "agent-skills": "features/skills/wiring/{brand}/agent_skills.py",
     "wake": "features/waking/wiring/{brand}/wake.py"
   }
 }

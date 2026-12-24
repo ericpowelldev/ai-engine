@@ -18,7 +18,7 @@ from lib.options.caps import cut_percent_in, soft_cap_warning
 
 DOCUMENT_SUFFIX = ".json"
 REMINDERS_KEY = "reminders"
-TEXT_LIMIT = "text_chars"
+TEXT_LIMIT = "text"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -41,7 +41,7 @@ def _reminder_problem(reminder: Any) -> Optional[str]:
 
 
 def _text_warning(reminder: Any, limits: dict) -> Optional[str]:
-    """Return the warning for a text over the cap `text_chars`, or None."""
+    """Return the warning for a text over the cap `text`, or None."""
     text = reminder.get("text") if isinstance(reminder, dict) else None
     return soft_cap_warning("text", len(text), count_limit(limits, TEXT_LIMIT), cut_percent_in(limits)) if isinstance(text, str) else None
 

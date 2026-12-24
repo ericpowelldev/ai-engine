@@ -33,7 +33,7 @@ Everything is handed as brought by the module of the flow, so a later module win
 | A skill | The skill `<flow>-<skill>`, ending with the command that keeps the flow, when it goes to the main session, the brand, and the platform |
 | `start.md`, `end.md`, a background document, a document of a skill | A copy in the wired folder, to which every pointer leads (`lib/docs/items.md`, section *The copies of background documents*). Each is measured as a body of the flow's module |
 
-While at least one flow is routed, the module hands two parts of the orientation report, `flows` with one line per flow and `flow` with the line of the script `current`, and the part `flow` of the status line, which runs `current --name`.
+While at least one flow is routed, the module hands two parts of the orientation report, `flows` with one line that names the flows and the form of their skills' names and `flow` with the line of the script `current`, and the part `flow` of the status line, which runs `current --name`.
 
 ## Amending a flow
 

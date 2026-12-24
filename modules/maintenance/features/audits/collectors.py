@@ -35,6 +35,7 @@ from .evidence.write_searches import state_path_nodes, write_deciders, writing_u
 from .rules.files import CODE_SUFFIXES, DOCS_FOLDER, FIXTURES_FOLDER, TESTS_FOLDER, list_audited_files, list_text_files, read_audited_files, relative_name
 from .rules.neutral_parts import SHARED_WIRING_FOLDER, WIRING_FOLDER
 from .rules.python_code import FILE_LOADERS, PYTHON_SUFFIX, last_name, named_constants, names_used
+from .runner_settings import AuditLimits
 from .session import AuditSession
 from .target import AuditTarget
 from .verdict_store import VerdictStore
@@ -47,14 +48,14 @@ Places = Tuple[Place, ...]
 
 @dataclass
 class Evidence:
-    """What the collectors gather from: the target, the engine's root, the folders of the known modules, the session or None, what is kept of the target, and the size of a pack. Each file is read once."""
+    """What the collectors gather from: the target, the engine's root, the folders of the known modules, the session or None, what is kept of the target, and the sizes of the audits. Each file is read once."""
 
     target: AuditTarget
     engine_root: Path
     modules: Sequence[Path]
     session: Optional[AuditSession]
     store: VerdictStore
-    pack_chars: int
+    limits: AuditLimits
 
     @cached_property
     def index(self) -> CodeIndex:
@@ -103,7 +104,7 @@ class Evidence:
 
     def excerpts(self, found: FoundNodes, with_bindings: bool = True) -> List[Places]:
         """Give each unit found that belongs to the target as a piece of its own, by its excerpt."""
-        return [(excerpt(unit, found[unit], with_bindings),) for unit in self.own(found)]
+        return [(excerpt(unit, found[unit], with_bindings, whole_chars=self.limits.whole_function),) for unit in self.own(found)]
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -115,11 +116,6 @@ HAND_METHOD = "hand"
 BRAND_WORD = "brand"
 # A function that uses an option also speaks of options, or of what holds them.
 OPTION_WORDS = ("cap", "default", "declared", "feature", "limit", "option", "setting")
-# The most readers and tests of an option that are shown by an excerpt. The others are shown by their signature.
-MOST_READERS = 12
-MOST_TESTS = 5
-# The most lines of the documents that are shown for an option or a feature.
-MOST_DOCUMENT_LINES = 6
 # A line with fewer words than this beside its keys states nothing of what they do, as a row of names and defaults does.
 LEAST_DOCUMENT_WORDS = 3
 # The document and the folder of documents that tell what a module does.
@@ -194,7 +190,7 @@ def changed_code_pieces(evidence: Evidence) -> List[Places]:
 def test_pieces(evidence: Evidence) -> List[Places]:
     """Gather each test that only makes a weak assertion, each changed test, and each that has a verdict already."""
     known = evidence.store.known_pieces
-    found = [(unit, is_weak, places) for unit, is_weak, places in test_places(evidence.index) if evidence.is_own(unit.file)]
+    found = [(unit, is_weak, places) for unit, is_weak, places in test_places(evidence.index, evidence.limits.whole_function) if evidence.is_own(unit.file)]
     return [places for unit, is_weak, places in found if is_weak or evidence.store.is_changed(unit.file.label, unit.hash) or Piece("", places).hash in known]
 
 
@@ -266,15 +262,16 @@ def _declaration(evidence: Evidence, path: Path, field: str, dotted: str, value:
 
 
 def _readers_and_tests(evidence: Evidence, folder: Path, units: Sequence[CodeUnit], name: str) -> List[Place]:
-    """Give the units that name an option or a feature: those of the module, or, when it has none, those of the engine that read the name for every module. First come the ones that speak of options, then those that name it as a key of what they hand on, then the tests of the module that name it."""
+    """Give the units that name an option or a feature: those of the module, or, when it has none, those of the engine that read the name for every module. First come the ones that speak of options, then those that name it as a key of what they hand on, then the tests of the module that name it. Only so many readers and tests are shown by an excerpt, the others by their signature."""
     constants = constants_worth(evidence.index, name)
     readers = units_naming(units, name, constants) or units_naming(evidence.index.units, name, constants)
     speaking = {unit for unit in readers if any(word in used.lower() for used in names_used(unit.node) for word in OPTION_WORDS)}
     tests = [unit for file in evidence.index.files.values() if file.is_test and evidence.is_own(file) and folder.resolve() in file.path.parents for unit in file.functions]
     ordered = sorted(readers, key=lambda unit: unit not in speaking)
-    shown = [excerpt(unit, readers[unit]) for unit in ordered[:MOST_READERS]] + [signature(unit) for unit in ordered[MOST_READERS:]]
+    limits = evidence.limits
+    shown = [excerpt(unit, readers[unit], whole_chars=limits.whole_function) for unit in ordered[: limits.option_readers]] + [signature(unit) for unit in ordered[limits.option_readers :]]
     naming = list(units_naming(tests, name, constants))
-    return [*shown, *(excerpt(unit, assertion_nodes(unit), with_bindings=False) for unit in naming[:MOST_TESTS]), *map(signature, naming[MOST_TESTS:])]
+    return [*shown, *(excerpt(unit, assertion_nodes(unit), with_bindings=False, whole_chars=limits.whole_function) for unit in naming[: limits.option_tests]), *map(signature, naming[limits.option_tests :])]
 
 
 def _gated_items(evidence: Evidence, folder: Path, feature: str) -> List[Place]:
@@ -297,12 +294,12 @@ def _module_documents(evidence: Evidence, folder: Path) -> List[Document]:
     return [document for document in evidence.documents if document.path.resolve() in chosen]
 
 
-def _document_lines(documents: Sequence[Document], dotted: str) -> List[Place]:
-    """Give the lines of some documents that name an option or a feature as a key, by its dotted name or its own."""
+def _document_lines(documents: Sequence[Document], dotted: str, most: int) -> List[Place]:
+    """Give the first lines of some documents, at most so many, that name an option or a feature as a key, by its dotted name or its own."""
     name = dotted.rpartition(".")[2]
     named = re.compile(rf"`(?:[\w-]+\.)*{re.escape(name)}`")
     found = [Place(document.label, number, number, text.strip()) for document in documents for number, text in enumerate(document.text.splitlines(), start=1) if named.search(text) and len(re.findall(r"[A-Za-z]{2,}", re.sub(r"`[^`]*`", "", text))) >= LEAST_DOCUMENT_WORDS]
-    return sorted(found, key=lambda place: f".{dotted}`" not in place.text)[:MOST_DOCUMENT_LINES]
+    return sorted(found, key=lambda place: f".{dotted}`" not in place.text)[:most]
 
 
 def option_pieces(evidence: Evidence) -> List[Places]:
@@ -316,12 +313,12 @@ def option_pieces(evidence: Evidence) -> List[Places]:
         for dotted, name in option_names(declared):
             group, _dot, own = dotted.rpartition(".")
             value = options[group][own] if group else options[dotted]
-            pieces.append((_declaration(evidence, path, OPTIONS_FIELD, dotted, value), *_document_lines(documents, dotted), *_readers_and_tests(evidence, folder, units, name)))
+            pieces.append((_declaration(evidence, path, OPTIONS_FIELD, dotted, value), *_document_lines(documents, dotted, evidence.limits.option_document_lines), *_readers_and_tests(evidence, folder, units, name)))
         for feature, is_on in _object(declared.get(FEATURES_KEY)).items():
             own_folder = folder / FEATURES_FOLDER_NAME / feature
             files = [evidence.label(file) for file in list_text_files(own_folder, with_tests=False)] if own_folder.is_dir() else []
             listing = [Place(evidence.label(own_folder), 1, 1, "\n".join(files))] if files else []
-            pieces.append((_declaration(evidence, path, FEATURES_KEY, feature, is_on), *_document_lines(documents, feature), *listing, *_gated_items(evidence, folder, feature), *_readers_and_tests(evidence, folder, units, feature)))
+            pieces.append((_declaration(evidence, path, FEATURES_KEY, feature, is_on), *_document_lines(documents, feature, evidence.limits.option_document_lines), *listing, *_gated_items(evidence, folder, feature), *_readers_and_tests(evidence, folder, units, feature)))
     return pieces
 
 
@@ -335,7 +332,7 @@ def _object(value: object) -> dict:
 
 def document_pieces(evidence: Evidence) -> List[Places]:
     """Gather the documents of the target as one piece, or as two when they are over the size of a pack."""
-    return document_groups(evidence.documents, evidence.pack_chars)
+    return document_groups(evidence.documents, evidence.limits.pack)
 
 
 def _script_files(evidence: Evidence) -> Dict[str, List[Path]]:
@@ -351,7 +348,7 @@ def _script_files(evidence: Evidence) -> Dict[str, List[Path]]:
 
 def claim_pieces(evidence: Evidence) -> List[Places]:
     """Gather the sections of each document that name a part of the code, with that part."""
-    return claim_groups(evidence.documents, NamedCode(evidence.index, [evidence.target.folder, evidence.engine_root], _script_files(evidence)))
+    return claim_groups(evidence.documents, NamedCode(evidence.index, [evidence.target.folder, evidence.engine_root], _script_files(evidence), evidence.limits.whole_function))
 
 
 def placement_pieces(evidence: Evidence) -> List[Places]:
@@ -382,7 +379,7 @@ def text_pieces(evidence: Evidence) -> List[Places]:
 def _code_texts(evidence: Evidence) -> List[Places]:
     """Give each function by the lines of its handed texts, and each constant that holds one. The code of every known module is searched, since the wiring that hands a text of the baseline is in the module of a brand."""
     found = handed_text_units(evidence.wide_index,lambda unit: Path(unit.file.label).parent == FORMS_FOLDER, lambda unit: is_brand_wiring(unit.file.path))
-    return [(excerpt(unit, found[unit], with_bindings=False) if unit.is_function else unit.place,) for unit in evidence.own(found) if Path(unit.file.label).parent != FORMS_FOLDER]
+    return [(excerpt(unit, found[unit], with_bindings=False, whole_chars=evidence.limits.whole_function) if unit.is_function else unit.place,) for unit in evidence.own(found) if Path(unit.file.label).parent != FORMS_FOLDER]
 
 
 def handled_paths(session: Optional[AuditSession], module: Path) -> List[Tuple[str, str]]:
@@ -430,7 +427,7 @@ def everything_pieces(evidence: Evidence) -> List[Places]:
     folder = evidence.target.folder
     files = read_audited_files(folder, list_audited_files(folder, left_out=evidence.target.left_out))
     lines = {path: text.splitlines(keepends=True) for path, text in files}
-    ranges = [(path, first, last) for path, _text in files for first, last in split_into_line_ranges(lines[path], evidence.pack_chars)]
+    ranges = [(path, first, last) for path, _text in files for first, last in split_into_line_ranges(lines[path], evidence.limits.pack)]
     return [(Place(path, first, last, "".join(lines[path][first - 1 : last])),) for path, first, last in ranges]
 
 

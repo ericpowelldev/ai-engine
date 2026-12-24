@@ -42,4 +42,4 @@ How a brand tells these turns apart is in the `README.md` of `features/reminders
 
 ## Limits
 
-Two soft caps, in the option `limits`, keep the note short: one for the characters of a reminder, and one for the reminders of a session, those of every loaded module together. A cap only warns, with a wiring issue, and every reminder still reaches the agent.
+Two soft caps, the limits `request-reminders.text` and `request-reminders.reminders` of the profile, keep the note short: one for the characters of a reminder, and one for the reminders of a session, those of every loaded module together. A cap only warns, with a wiring issue, and every reminder still reaches the agent.

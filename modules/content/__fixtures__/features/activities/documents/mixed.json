@@ -2,9 +2,9 @@
   "name": "mixed",
   "load_when": "Load when mixing.",
   "rules": [
-    { "name": "mixed-good", "statement": "A valid rule." },
-    { "name": "mixed-no-statement" },
-    { "statement": "No name." }
+    { "name": "mixed-good", "do": "A valid rule." },
+    { "name": "mixed-no-do" },
+    { "do": "No name." }
   ],
   "gotchas": [
     { "name": "mixed-good", "trap": "t", "cause": "c", "do": "d" },

@@ -7,10 +7,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Tuple
 
-from lib.documents.item import DESCRIPTION_LIMIT, SHARED_FIELD, SHARED_FOLDER, read_shared
-from lib.documents.routing import count_limit
+from lib.documents.item import SHARED_FIELD, SHARED_FOLDER, read_shared
 from lib.documents.skill_item import read_skill
-from lib.options.caps import cut_percent_in
 
 # CORE - SKILL VALIDATION ---------------------------------------------------------------- #
 
@@ -20,7 +18,7 @@ def validate(path, limits) -> Tuple[List[dict], List[str]]:
     folder = Path(path)
     if folder.name == SHARED_FOLDER and folder.is_dir():
         return [], read_shared(folder)[1]
-    fields, problems = read_skill(folder, count_limit(limits, DESCRIPTION_LIMIT), cut_percent_in(limits))
+    fields, problems = read_skill(folder)
     if not fields:
         return [], problems
     shared, _problems = read_shared(folder.parent / SHARED_FOLDER)

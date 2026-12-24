@@ -3,7 +3,7 @@ When a profile gets a launcher and the launcher folder is not on the path, it pr
 
 Before a profile is wired, each env that its values or its loaded modules name and that no file of its chain states is added to its `.local/env.json` with no value. Each env that is not set on this machine is printed with its description.
 
-A profile is a folder with a `profile.json`: the folder itself, a project's `.profile/` folder, or any folder below, never inside a `.local/` folder. A project's `.profile/`, and a profile that loads no agent module, is only added.
+A profile is a folder with a `profile.json`: the folder itself, a project's `.profile/` folder, or any folder below, never inside a `.local/` folder or the engine's own folder below the one given. A project's `.profile/`, and a profile that loads no agent module, is only added.
 
 Usage: engine.py register <folder>
 
@@ -20,8 +20,9 @@ import platform
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence
 
-from baseline.file_names import ENGINE_ROOT, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME
+from baseline.file_names import ENGINE_ROOT, PROFILE_FILE_NAME
 from baseline.features.creating.env_entries import EnvEntries, add_env_entries
+from baseline.features.creating.process_folder import find_profile_folders
 from baseline.features.launching.launchers import path_lines
 from baseline.features.launching.machine import Machine, bin_folder_of, this_machine
 from baseline.features.launching.ready import ReadyProfile, ready_profile
@@ -39,16 +40,6 @@ def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog=f"engine.py {SCRIPT_NAME}",description="Add every profile under a folder to the known profiles and make each ready to launch.", allow_abbrev=False)
     parser.add_argument("folder", help="the folder to look for profiles in, itself included")
     return parser.parse_args(argv)
-
-
-def find_profile_folders(folder: str) -> List[str]:
-    """List each folder under a folder, itself included, that holds a `profile.json`, in sorted order. A `.local/` folder is never entered, and links to folders are not followed."""
-    found: List[str] = []
-    for current, folders, files in os.walk(os.path.abspath(folder)):
-        folders[:] = sorted(name for name in folders if name != LOCAL_FOLDER_NAME)
-        if PROFILE_FILE_NAME in files:
-            found.append(current)
-    return found
 
 
 def profile_line(ready: ReadyProfile) -> str:
@@ -86,7 +77,8 @@ def main(
     if not os.path.isdir(arguments.folder):
         say(SCRIPT_NAME, f"{os.path.abspath(arguments.folder)} is not a folder")
         return FAILURE_EXIT_CODE
-    folders = find_profile_folders(arguments.folder)
+    root = Path(engine_root or ENGINE_ROOT)
+    folders = find_profile_folders(arguments.folder, root)
     if not folders:
         say(SCRIPT_NAME, f"no {PROFILE_FILE_NAME} under {os.path.abspath(arguments.folder)}")
         return FAILURE_EXIT_CODE
@@ -95,7 +87,6 @@ def main(
     except ValueError as error:
         say(SCRIPT_NAME, str(error))
         return FAILURE_EXIT_CODE
-    root = Path(engine_root or ENGINE_ROOT)
     any_launcher = False
     for folder in folders:
         entries = add_env_entries(folder, home_folder=str(machine.home), engine_root=str(root), environ=environ)

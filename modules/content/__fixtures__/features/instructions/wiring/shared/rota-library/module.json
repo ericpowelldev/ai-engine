@@ -1,0 +1,8 @@
+{
+  "name": "rota-library",
+  "engine_version": "1.0.0",
+  "options": {
+    "order_slips": true
+  },
+  "scripts": {}
+}

@@ -7,7 +7,8 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from baseline.file_names import PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_PATH
+from baseline.__tests__.engine_test_helpers import write_stock_profile
+from baseline.file_names import PROFILE_FILE_NAME, PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_PATH
 from lib.files.python_file import load_python_file
 from lib.sessions.folders import make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME, set_value
@@ -61,11 +62,28 @@ class WrapStateTest(kit.WrapTestCase):
 
     def test_without_a_session_the_state_lists_recent_changes_and_no_values(self) -> None:
         changed = write(self.work / "a.txt")
-        code, out, _error = self.run_script(wrap_state, [], {})
+        environ = {name: value for name, value in self.environ.items() if name != SESSION_ID_VARIABLE}
+        code, out, _error = self.run_script(wrap_state, [], environ)
         self.assertEqual(code, 0)
         self.assertIn("Session: none", out)
         self.assertNotIn("Kept values", out)
         self.assertIn(str(changed), out)
+
+    def test_a_list_stops_at_the_profiles_limit_of_lines_and_counts_the_rest(self) -> None:
+        write_stock_profile(self.engine, limits={"script_output": {"wrap_lines": 2}})
+        for name in ("a.txt", "b.txt", "c.txt"):
+            write(self.work / name)
+        code, out, _error = self.run_script(wrap_state, [])
+        self.assertEqual(code, 0)
+        self.assertEqual(sum(line.startswith(f"  {self.root}") for line in out.splitlines()), 2)
+        self.assertIn("  and 1 more", out)
+
+    def test_a_profile_that_cannot_be_resolved_exits_2_and_prints_no_state(self) -> None:
+        (self.root / "profile" / PROFILE_FILE_NAME).unlink()
+        code, out, error = self.run_script(wrap_state, [])
+        self.assertEqual((code, out), (wrap_state.NO_SESSION_EXIT_CODE, ""))
+        self.assertIn("wrap_state.py", error)
+        self.assertNotIn("no session", error)
 
     def test_a_session_that_cannot_be_used_exits_2_with_its_reason(self) -> None:
         cases = [

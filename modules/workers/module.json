@@ -1,6 +1,6 @@
 {
   "name": "engine-workers",
-  "description": "The workers of a session: the tier each runs on, what it may do, and a watcher that wakes the session when one has hung.",
+  "description": "The workers of a session: the tier each runs on, what it may do, how its brief is checked, and a watcher that wakes the session when one has hung.",
   "engine_version": "1.0.0",
   "features": {
     "tiers": true,
@@ -14,31 +14,23 @@
       "repeat_seconds": 1800
     },
     "limits": {
-      "guard": true,
-      "headroom_percent": 10,
-      "soft_token_limit": 120000,
-      "soft_token_step": 20000,
-      "tier_limits": {
-        "xs": {"soft_token_limit": 90000, "soft_token_step": 10000, "turn_limit": 40},
-        "sm": {"soft_token_limit": 100000, "turn_limit": 60},
-        "lg": {"soft_token_limit": 150000, "turn_limit": 120},
-        "xl": {"soft_token_limit": 180000, "turn_limit": 150}
-      },
-      "turn_limit": 80
+      "check_briefs": true,
+      "guard": true
     },
     "tiers": {
       "brand_tiers": {},
       "place": 40,
       "tier_content_types": {
-        "xs": ["activities", "glossary"],
-        "sm": ["activities", "glossary"],
-        "md": ["activities", "glossary"],
-        "lg": ["activities", "glossary"],
-        "xl": ["activities", "glossary"]
+        "xs": ["activities", "glossary", "instructions", "temporary-files"],
+        "sm": ["activities", "glossary", "instructions", "temporary-files"],
+        "md": ["activities", "glossary", "instructions", "temporary-files"],
+        "lg": ["activities", "glossary", "instructions", "temporary-files"],
+        "xl": ["activities", "glossary", "instructions", "temporary-files"]
       }
     }
   },
   "scripts": {
+    "brief": "features/limits/wiring/{brand}/brief_hook.py",
     "guard": "features/limits/wiring/{brand}/guard.py",
     "limits": "features/limits/wiring/{brand}/limits_hook.py"
   }
