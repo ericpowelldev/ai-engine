@@ -15,7 +15,7 @@ This document gives what helps to choose and combine them: what each is for, and
 | `engine-agent-claude` | The wiring of the brand that its name gives (`brands.md`) | The profile gets no launcher for the brand, and is not wired for it by `register` or `create-profile` |
 | `engine-atlas` | Atlases (`project-profiles.md`): their script, their skills, their status in the orientation report, and amendments of `wrap` and `idle-wrap`, so that records go where the map says | A session in an atlas knows nothing of its map, and no atlas can be created |
 | `engine-authoring` | What an architect uses to write and care for profiles, modules, and content: the skills `entry`, `retro`, `study`, `doctor`, `create-profile`, and `create-module`, and the script `pull` (`upkeep.md`) | All of this is done by hand, with the calls of `engine.py` and the documents here. The script of the doctor and `pull` still start by their module path |
-| `engine-checks` | It handles the content-type `checks`: scripts that each answer one yes-or-no question about the action at hand, at one time of a session, and stop the action or tell the agent | Every module's checks |
+| `engine-checks` | It handles the content-type `checks`: scripts that each answer one yes-or-no question about the action at hand, at one time of a session, and on a finding warn the agent, stop the action once or each time, or correct the written file | Every module's checks |
 | `engine-content` | What an agent reads. It handles the content-types `activities`, `glossary`, `skills`, and `instructions`, reports the loads over a soft cap or the hard cap, looks up the definition of a name, and loads skills when the work reaches them, with a guard before a file write | Every module's skills, activities, terms, and instructions, so also `orient`, `wrap`, and `doctor`. Only the skills that another module hands itself remain: those of flows, and those of a content-type declared `on_demand` |
 | `engine-flows` | It handles the content-type `flows`: ways of working, one of which the architect selects for a session, by an option or in the session | Every flow and its skills |
 | `engine-maintenance` | The skill `audit-module` and two checks, and, in a feature that is off by default, the tools for whoever maintains the engine or a copy of it | No audit can be run from a session, and the two checks are gone |
@@ -42,6 +42,7 @@ No module needs another to load. This table names what does nothing, or only a p
 | The file pointers of a brand's wiring | `engine-content`, feature `on_demand` | No pointer is written, so nothing names the skill when its files are opened |
 | The turn limit and the soft token limit | A transcript reader | Only the guard against a worker's own workers is wired |
 | The usage ledger | A transcript reader | Nothing is recorded |
+| The fact `prompt` of a check | A transcript reader, but for a check at `prompt` | The fact is not known, and the check runs without it |
 | The idle wrap and the hang check | A transcript reader and a wake adapter | They are not wired |
 | Whatever runs at an event of the agent, and the settings documents | The brand's module, feature `settings` | It never reaches the agent |
 

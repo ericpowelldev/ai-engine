@@ -27,7 +27,7 @@ Before you propose anything, read what the entry would touch, and again around t
 
 The content decides the content-type, never the wording of the request. A content-type that the architect names wins. Read the README of the module that handles each candidate content-type to tell two apart. Steps that a session follows when they are asked for are a skill. A yes-or-no question that a script answers at a set moment of a session is a check.
 
-**A script comes before a written rule.** When a script can see the mistake, propose a check. A written rule is for what comes up often and has to be thought about before the work starts. When several rules belong to one moment that many sessions never reach, propose one skill that holds them.
+**A script comes before a written rule.** When a script can see the mistake, propose a check. When the mistake has one right form, propose a check that corrects it. A written rule is for what comes up often and has to be thought about before the work starts. When several rules belong to one moment that many sessions never reach, propose one skill that holds them.
 
 When the content fits no content-type that the profile loads, say so, name what holds it, and stop.
 

@@ -7,56 +7,46 @@ import os
 import re
 import signal
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
 
-from baseline.features.modules.module_code import import_module_file
+from lib.files.python_file import load_python_file
+
+kit = load_python_file(Path(__file__).resolve().parent / "checks_test_case.py", once=True)
+declared = kit.declared
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-MODULE_FOLDER = Path(__file__).resolve().parents[3]
-SCRIPTS = MODULE_FOLDER / "__fixtures__" / "features" / "checks" / "scripts"
-CHECKS_DOCUMENT = MODULE_FOLDER / "docs" / "checks.md"
-BASE_ENVIRONMENT = {"PATH": os.environ.get("PATH", "")}
-TIME_LIMIT_SECONDS = 20
+CHECKS_DOCUMENT = kit.MODULE_FOLDER / "docs" / "checks.md"
+BASE_ENVIRONMENT = kit.BASE_ENVIRONMENT
+TIME_LIMIT_SECONDS = kit.TIME_LIMIT_SECONDS
 # What the section of the checks' variables in the document of checks holds besides its table.
 ENVIRONMENT_NOTE = "Every other variable of the session's environment reaches the script as it is."
 VARIABLES_HEADING = "Variables of a check"
 
 # VARIABLES ---------------------------------------------------------------- #
 
-CHECK_RUN = import_module_file(MODULE_FOLDER / "features" / "checks" / "check_run.py")
+CHECK_RUN = kit.checks_file("check_run")
 
 # HELPERS ---------------------------------------------------------------- #
 
 
-def declared(script: str, **given) -> dict:
-    """Build the declaration of one check that runs a fixture script."""
-    return {"name": "label-year", "when": "before_write", "on_finding": "blocks", "script": str(SCRIPTS / script), "patterns": [], **given}
-
-
 def write_action(file: str = "/work/project/labels/tomato.txt", project_folder: str = "/work/project"):
     """Build an action that writes a file."""
-    return CHECK_RUN.Action(file=file, project_folder=project_folder, session_id="session-1")
+    return CHECK_RUN.Action(file=file, project_folder=project_folder, session_id=kit.SESSION_ID)
 
 
 def outcome(check: dict, action, environment: dict = None, time_limit: float = TIME_LIMIT_SECONDS):
     """Run a declaration of one check for the action, giving its outcome, or None when it does not apply."""
-    results = CHECK_RUN.run_checks({"timeout_seconds": time_limit, "checks": [check]}, action, {**BASE_ENVIRONMENT, **(environment or {})})
+    results = CHECK_RUN.run_checks(kit.declaration([check], timeout_seconds=time_limit), action, {**BASE_ENVIRONMENT, **(environment or {})})
     return results[0][1] if results else None
 
 
 # CORE - TESTS ---------------------------------------------------------------- #
 
 
-class CheckRunTest(unittest.TestCase):
-    def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
-
+class CheckRunTest(kit.ChecksTestCase):
     def show(self, check: dict, action, names: list, environment: dict = None) -> dict:
         """Run the script that reports the named variables, giving what it saw."""
         found = outcome(check, action, {"SHOW": ",".join(names), **(environment or {})})
@@ -70,7 +60,7 @@ class CheckRunTest(unittest.TestCase):
         self.assertEqual(seen[CHECK_RUN.WHEN_VARIABLE], "before_write")
         self.assertEqual(seen[CHECK_RUN.FILE_VARIABLE], "/work/project/labels/tomato.txt")
         self.assertEqual(seen[CHECK_RUN.COMMAND_VARIABLE], "")
-        self.assertEqual(seen[CHECK_RUN.SESSION_ID_VARIABLE], "session-1")
+        self.assertEqual(seen[CHECK_RUN.SESSION_ID_VARIABLE], kit.SESSION_ID)
 
     def test_the_script_receives_the_command_and_the_sessions_environment(self) -> None:
         action = CHECK_RUN.Action(command="ls labels", project_folder="/w")
@@ -127,13 +117,13 @@ class CheckRunTest(unittest.TestCase):
 
     def test_an_error_of_the_runner_for_one_check_leaves_the_others_their_outcome(self) -> None:
         checks = [{**declared("finds.py"), "script": None}, declared("finds.py")]
-        results = CHECK_RUN.run_checks({"timeout_seconds": TIME_LIMIT_SECONDS, "checks": checks}, write_action(), BASE_ENVIRONMENT)
+        results = CHECK_RUN.run_checks(kit.declaration(checks), write_action(), BASE_ENVIRONMENT)
         self.assertEqual([found.kind for _check, found in results], [CHECK_RUN.OUTCOME_FAILED, CHECK_RUN.OUTCOME_FINDING])
 
     def test_checks_run_side_by_side_and_come_back_in_the_order_declared(self) -> None:
         checks = [declared("runs_long.py", name="slow"), declared("runs_long.py", name="slower"), declared("finds.py", name="quick")]
         started = time.monotonic()
-        results = CHECK_RUN.run_checks({"timeout_seconds": 2, "checks": checks}, write_action(), BASE_ENVIRONMENT)
+        results = CHECK_RUN.run_checks(kit.declaration(checks, timeout_seconds=2), write_action(), BASE_ENVIRONMENT)
         self.assertLess(time.monotonic() - started, 4)
         self.assertEqual([check["name"] for check, _found in results], ["slow", "slower", "quick"])
 
@@ -163,7 +153,14 @@ class CheckRunTest(unittest.TestCase):
 
     def test_a_declaration_that_lacks_a_field_or_is_no_object_is_refused(self) -> None:
         path = self.root / "declaration.json"
-        for text in (json.dumps({"timeout_seconds": 1, "checks": [{"name": "label-year"}]}), json.dumps({"checks": [declared("finds.py")]}), json.dumps([1]), "{ not json"):
+        path.write_text(json.dumps(kit.declaration([declared("finds.py")])), encoding="utf-8")
+        self.assertTrue(CHECK_RUN.read_declaration(path)["checks"])
+        lacking = [kit.declaration([{"name": "label-year"}]), [1]]
+        for field in CHECK_RUN.SETTING_FIELDS:
+            lacking.append({key: value for key, value in kit.declaration([declared("finds.py")]).items() if key != field})
+        for field in CHECK_RUN.CHECK_FIELDS:
+            lacking.append(kit.declaration([{key: value for key, value in declared("finds.py").items() if key != field}]))
+        for text in [*map(json.dumps, lacking), "{ not json"]:
             with self.subTest(text=text):
                 path.write_text(text, encoding="utf-8")
                 with self.assertRaises(ValueError):

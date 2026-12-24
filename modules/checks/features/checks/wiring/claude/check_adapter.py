@@ -1,6 +1,6 @@
 """check_adapter.py: run the checks of one hook of Claude and give their outcomes as the hook's one answer.
 
-It reads the hook's JSON on standard input, takes from it the file that the action writes, the command it runs, the project's folder, and the session's identifier, runs the checks of the declaration that apply through the module's check runner, and prints the answer in the form of the hook's event. It always exits 0, so a check that cannot run never stops the action: a blocking finding stops it through the printed answer.
+It reads the hook's JSON on standard input, takes from it the file that the action writes, the command it runs, the project's folder, the session's identifier, the subagent, and the sources of the facts, runs the checks of the declaration that apply through the module's check runner, and prints the answer in the form of the hook's event. It always exits 0, so a check that cannot run never stops the action: a finding that blocks or pauses stops it through the printed answer.
 
 Usage: engine.py run --wired <wired folder> <module path> check <declaration file>
 """
@@ -12,19 +12,19 @@ from __future__ import annotations
 import json
 import os
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from lib.files.files import json_object_of
+from lib.forms.handed import text_of
 
-from ... import check_run
-from . import when_events
+from ... import check_run, facts, outcomes
+from . import when_events, written_text
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 PROJECT_FOLDER_VARIABLE = "CLAUDE_PROJECT_DIR"
-WRITTEN_FILE_KEYS = ("file_path", "notebook_path")
-ON_FINDING_BLOCKS = "blocks"
 MESSAGE_SEPARATOR = "\n\n"
 
 EVENT_AFTER_TOOL = "PostToolUse"
@@ -39,14 +39,6 @@ EVENTS_WITH_CONTEXT = (EVENT_AFTER_TOOL, EVENT_BEFORE_TOOL, EVENT_PROMPT, EVENT_
 # HELPERS ---------------------------------------------------------------- #
 
 
-def written_file(tool_input: Dict[str, Any]) -> str:
-    """Give the path of the file that an action writes, or an empty text."""
-    for key in WRITTEN_FILE_KEYS:
-        if isinstance(tool_input.get(key), str) and tool_input[key]:
-            return tool_input[key]
-    return ""
-
-
 def hook_output(event: str, fields: dict) -> str:
     """Render the JSON answer of a hook with fields specific to its event."""
     return json.dumps({"hookSpecificOutput": {"hookEventName": event, **fields}})
@@ -55,14 +47,30 @@ def hook_output(event: str, fields: dict) -> str:
 # CORE - ANSWER ---------------------------------------------------------------- #
 
 
-def action_of(hook_input: Dict[str, Any], environ: Mapping[str, str]) -> check_run.Action:
-    """Build the action of the check runner from the hook's input: the project's folder is the one that Claude names in its environment, else the input's working folder."""
+def latest_message(event: str, hook_input: Dict[str, Any], transcript_reader: str) -> Optional[str]:
+    """Give the architect's latest message: the text of the event at a prompt, else the one that the reader finds in the session's transcript, which Claude names also for a hook of a subagent."""
+    if event == EVENT_PROMPT:
+        return hook_input.get("prompt")
+    return facts.latest_prompt(transcript_reader, text_of(hook_input, "transcript_path"))
+
+
+def action_of(hook_input: Dict[str, Any], environ: Mapping[str, str], event: str, transcript_reader: str) -> check_run.Action:
+    """Build the action of the check runner from the hook's input: the project's folder is the one that Claude names in its environment, else the input's working folder, and only a subagent's hook names an agent."""
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
+    working_folder = text_of(hook_input, "cwd")
+    file = written_text.written_file(tool_input, working_folder)
     return check_run.Action(
-        file=written_file(tool_input),
-        command=str(tool_input.get("command") or ""),
-        project_folder=environ.get(PROJECT_FOLDER_VARIABLE) or str(hook_input.get("cwd") or ""),
-        session_id=str(hook_input.get("session_id") or ""),
+        file=file,
+        command=text_of(tool_input, "command"),
+        project_folder=environ.get(PROJECT_FOLDER_VARIABLE) or working_folder,
+        session_id=text_of(hook_input, "session_id"),
+        worker_id=text_of(hook_input, "agent_id"),
+        raw_input=json.dumps(tool_input, sort_keys=True),
+        fact_sources={
+            facts.NEW_TEXT: partial(written_text.new_text, tool_input, file),
+            facts.OLD_TEXT: partial(written_text.old_text, tool_input, file),
+            facts.PROMPT: partial(latest_message, event, hook_input, transcript_reader),
+        },
     )
 
 
@@ -77,12 +85,12 @@ def finding_answer(event: str, blocks: bool, message: str) -> Tuple[str, str]:
     return "", message
 
 
-def answer_for(event: str, results: List[Tuple[dict, check_run.Outcome]]) -> Tuple[str, str]:
-    """Give the standard output and the standard error of one answer for the outcomes of a hook's checks: nothing when all pass, else every message in the order of the checks, as a block when a finding of a blocking check is among them."""
-    reported = [(check, outcome) for check, outcome in results if outcome.kind != check_run.OUTCOME_PASS]
+def answer_for(event: str, results: List[Tuple[dict, outcomes.Outcome]]) -> Tuple[str, str]:
+    """Give the standard output and the standard error of one answer for the outcomes of a hook's checks: nothing when all pass, else every message in the order of the checks, as a block when the finding of a check that blocks or pauses is among them."""
+    reported = [(check, outcome) for check, outcome in results if outcome.kind != outcomes.OUTCOME_PASS]
     if not reported:
         return "", ""
-    blocks = any(outcome.kind == check_run.OUTCOME_FINDING and check["on_finding"] == ON_FINDING_BLOCKS for check, outcome in reported)
+    blocks = any(outcomes.stops_action(check, outcome) for check, outcome in reported)
     return finding_answer(event, blocks, MESSAGE_SEPARATOR.join(outcome.message for _check, outcome in reported))
 
 
@@ -96,9 +104,10 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     try:
         declaration = check_run.read_declaration(Path(arguments[0]))
         hook_input = json_object_of(sys.stdin.read() if input_text is None else input_text)
-        results = check_run.run_checks(declaration, action_of(hook_input, environ), environ)
         found = when_events.event_of(declaration["checks"][0]["when"])
-        out, err = answer_for(found[0] if found else "", results)
+        event = found[0] if found else ""
+        action = action_of(hook_input, environ, event, declaration["transcript_reader"])
+        out, err = answer_for(event, check_run.run_checks(declaration, action, environ))
     except Exception as error:  # a hook never fails the session
         print(f"check adapter could not run: {type(error).__name__}: {error}")
         return 0

@@ -23,6 +23,11 @@ def read_thread(path: Path) -> Thread:
     return Thread(name=Path(path).stem, calls=[Call("model", context, 0, 0, 0) for context in contexts])
 
 
+def latest_prompt(path: Path):
+    """Give no message: a list of contexts holds none."""
+    return None
+
+
 def read_increment(path: Path, cursor):
     """Not read by the limits."""
     raise NotImplementedError

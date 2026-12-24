@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Tuple
+from typing import Optional, Tuple
 
 from lib.transcripts.model import Cursor, PendingUse, Session, SkillUse, Thread, WorkerLaunch, WrittenFile
 
@@ -33,6 +33,16 @@ def add_call(thread: Thread, pending: dict, entry: dict, prompt: int, seconds: f
 
 
 # CORE - READER ---------------------------------------------------------------- #
+
+
+def latest_prompt(path: Path) -> Optional[str]:
+    """Give the `prompt` of the last line that has one, or None when there is none or the file cannot be read."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    entries = [json.loads(line) for line in lines]
+    return next((str(entry["prompt"]) for entry in reversed(entries) if "prompt" in entry), None)
 
 
 def read_increment(path: Path, cursor: Cursor) -> Tuple[Thread, Cursor]:

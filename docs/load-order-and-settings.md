@@ -145,6 +145,7 @@ A soft cap only warns (`principles.md`). Sizes are in characters unless the row 
 | `glossary` | `meaning` | The meaning of one term |
 | `glossary` | `total` | All the terms that the main session gets, and all that a worker gets |
 | `amendments` | `part` | One section of an amendment |
+| `checks` | `message` | The message of one check to the agent. Of a longer one the agent gets the start, and the path of a file that has the whole |
 | `request-reminders` | `text` | The text of one reminder |
 | `request-reminders` | `reminders` | The number of reminders that the main session gets |
 | `session_report` | `part` | One part of the orientation report. A longer one is cut |

@@ -1,6 +1,6 @@
 {
   "name": "engine-checks",
-  "description": "Checks: scripts that each run at one time of a session and answer one yes-or-no question about the action at hand, where a blocking finding stops the action.",
+  "description": "Checks: scripts that each run at one time of a session and answer one yes-or-no question about the action at hand. A finding warns the agent, stops the action once or each time, or comes with a correction of the written file.",
   "engine_version": "1.0.0",
   "features": {
     "checks": true

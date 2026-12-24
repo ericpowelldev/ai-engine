@@ -24,4 +24,16 @@ content/<content-type>/<item>/
   - `input`: what the skill is started with
   - `filetypes`: file patterns that its work is recognized by
   - `wiring`: the lists that route it
-- The frontmatter of a **check** has `when` (`session_start`, `prompt`, `before_write`, `after_write`, `before_shell`, `after_shell`, or `session_end`) and `on_finding` (`blocks` or `warns`), and as needed `rule` (the name of the rule it enforces), `filetypes` (with a write only), `enabled: false`, and `wiring`. Its script is `scripts/check.py`, which exits 0 when the action passes, and 2 with a message on a finding.
+- The frontmatter of a **check** has:
+  - `when`: `session_start`, `prompt`, `before_write`, `after_write`, `before_shell`, `after_shell`, or `session_end`
+  - `on_finding`, one of:
+    - `warns`, for what is cheap to fix afterwards
+    - `pauses` (`before_write`, `before_shell`), for what is worth catching before it happens while the agent may still be right: the action is stopped once, and the same one then passes
+    - `corrects` (`after_write`), for a mistake with one right form: the script corrects the written file
+    - `blocks`, for real harm
+  - as needed:
+    - `needs`: facts that the script reads as one JSON object on its standard input, each null when unknown: `new_text` and `old_text` (`before_write`), and `prompt`, the architect's latest message (not at `session_start` or `session_end`)
+    - `rule`: the name of the rule it enforces
+    - `filetypes` (with a write only), `enabled: false`, and `wiring`
+- A check's script is `scripts/check.py`, which exits 0 when the action passes, and 2 with a message on a finding.
+- That message is one or two short sentences that end with a recommendation, with any list after them, within the limit `checks.message`.

@@ -10,11 +10,12 @@ A script loads this file through `lib/transcripts/readers.load_reader` from the 
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from lib.transcripts.model import (
     Call,
@@ -63,6 +64,11 @@ UNKNOWN_TOOL = "(unknown)"
 HUMAN_ORIGIN = "human"
 # A command that the architect types is written into the prompt's text in this form.
 COMMAND_NAME = re.compile(r"<command-name>/?([^<\s]+)</command-name>")
+COMMAND_ARGS = re.compile(r"<command-args>(.*)</command-args>", re.DOTALL)
+COMMAND_START = "<command-"
+# A line without these bytes cannot hold an entry whose origin is the human's, so it is not parsed.
+HUMAN_MARK = json.dumps(HUMAN_ORIGIN).encode("utf-8")
+TAIL_BLOCK_BYTES = 1 << 20
 # The weights of the four kinds of tokens in the weighted figure: Claude's list-price ratios, with an input token as 1.
 TOKEN_WEIGHTS = TokenWeights(input=1, cache_write=1.25, cache_read=0.1, output=5)
 
@@ -143,27 +149,77 @@ def call_of(message: dict, prompt: int = 0, timestamp: float = 0.0) -> Optional[
     )
 
 
-def is_from_human(entry: dict) -> bool:
-    """Say whether an entry's origin is the human's, which is false for a kind such as a task notification or another session's message."""
-    origin = entry.get("origin")
+def origin_kind(holder: dict) -> Optional[str]:
+    """Give the kind of the origin that an entry or an attachment states, or None when it states none."""
+    origin = holder.get("origin")
     kind = origin.get("kind") if isinstance(origin, dict) else None
-    return not isinstance(kind, str) or kind == HUMAN_ORIGIN
+    return kind if isinstance(kind, str) else None
 
 
-def prompt_text(entry: dict) -> Optional[str]:
-    """Give the text of a user prompt, or None when the entry is not one: meta, a compact summary, a sidechain entry, a turn that no human started, or a tool result."""
-    if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isCompactSummary") or entry.get("isSidechain"):
-        return None
-    if not is_from_human(entry):
-        return None
-    message = entry.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
+def may_be_from_human(entry: dict) -> bool:
+    """Say whether an entry can be the human's: its origin is the human's or it states none, unlike a task notification or another session's message."""
+    return origin_kind(entry) in (None, HUMAN_ORIGIN)
+
+
+def content_text(content: object) -> Optional[str]:
+    """Give the text of a message's content, a text or a list of blocks, or None when it is neither or holds a tool result."""
     if isinstance(content, str):
         return content
     if not isinstance(content, list) or any(isinstance(block, dict) and block.get("type") == "tool_result" for block in content):
         return None
     texts = [block["text"] for block in content if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str)]
     return "\n".join(texts)
+
+
+def user_text(entry: dict) -> Optional[str]:
+    """Give the text of a user entry, whoever started it, or None for meta, a compact summary, a sidechain entry, or a tool result."""
+    if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isCompactSummary") or entry.get("isSidechain"):
+        return None
+    message = entry.get("message")
+    return content_text(message.get("content") if isinstance(message, dict) else None)
+
+
+def prompt_text(entry: dict) -> Optional[str]:
+    """Give the text of a user prompt, or None when the entry is not one: meta, a compact summary, a sidechain entry, a turn that no human started, or a tool result."""
+    return user_text(entry) if may_be_from_human(entry) else None
+
+
+def human_text(entry: dict) -> Optional[str]:
+    """Give the text of a message marked as the human's, typed or queued while the agent worked, or None for any other entry."""
+    if entry.get("type") != "attachment":
+        return user_text(entry) if origin_kind(entry) == HUMAN_ORIGIN else None
+    attachment = entry.get("attachment")
+    if entry.get("isSidechain") or not isinstance(attachment, dict) or attachment.get("type") != "queued_command":
+        return None
+    return content_text(attachment.get("prompt")) if origin_kind(attachment) == HUMAN_ORIGIN else None
+
+
+def as_typed(text: str) -> str:
+    """Give a recorded command as the architect typed it, `/name` with its input, and any other text as it is."""
+    command = COMMAND_NAME.search(text) if text.startswith(COMMAND_START) else None
+    if command is None:
+        return text
+    args = COMMAND_ARGS.search(text)
+    return f"/{command.group(1)} {args.group(1).strip() if args else ''}".rstrip()
+
+
+def lines_from_end(path: Path) -> Iterator[bytes]:
+    """Give the lines of a file from its last to its first, reading it from the end in blocks."""
+    with path.open("rb") as handle:
+        position = handle.seek(0, os.SEEK_END)
+        # The pieces of the line whose start is not read yet, the latest piece first.
+        pieces: List[bytes] = []
+        while position:
+            size = min(TAIL_BLOCK_BYTES, position)
+            position -= size
+            handle.seek(position)
+            lines = handle.read(size).split(b"\n")
+            if len(lines) > 1:
+                yield lines.pop() + b"".join(reversed(pieces))
+                yield from reversed(lines[1:])
+                pieces = []
+            pieces.append(lines[0])
+        yield b"".join(reversed(pieces))
 
 
 def input_text(inputs: dict, *keys: str) -> str:
@@ -288,6 +344,19 @@ def read_increment(path: Path, cursor: Cursor) -> Tuple[Thread, Cursor]:
 def read_thread(path: Path) -> Thread:
     """Read one whole transcript. Entries that share a message id are one call, and the last one's usage counts."""
     return read_increment(path, Cursor())[0]
+
+
+def latest_prompt(path: Path) -> Optional[str]:
+    """Give the newest message that the architect wrote, typed or queued, or None when there is none or the file cannot be read."""
+    try:
+        for line in lines_from_end(Path(path)):
+            entry = parse_line(line) if HUMAN_MARK in line else None
+            text = human_text(entry) if entry is not None else None
+            if text is not None:
+                return as_typed(text)
+    except OSError:
+        return None
+    return None
 
 
 def read_worker_meta(path: Path) -> dict:

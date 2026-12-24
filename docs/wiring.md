@@ -87,7 +87,7 @@ A form that carries text of the content, `worker_part` or a text part of `orient
 | `worker_part` | A text that a worker carries, with its content-type | `engine-workers` |
 | `status_line_part` | A group of the status line, shown from a shell command | `engine-statusline` |
 | `orientation_report_part` | A part of the report printed at the start of a session: a text, or a module's script run in the folder the session started in | `engine-session` |
-| `transcript_reader` | The place of the reader of one brand's transcripts | `engine-session`, `engine-usage`, and `engine-workers`, whose scripts read a session's transcript |
+| `transcript_reader` | The place of the reader of one brand's transcripts | `engine-checks`, `engine-session`, `engine-usage`, and `engine-workers`, whose scripts read a session's transcript |
 | `on_demand_pointers` | Whether the files that point to skills are written, and their line | A brand's wiring |
 | `outside_changes_claim` | A place of the wired folder whose outside changes a module leaves to itself | The baseline |
 

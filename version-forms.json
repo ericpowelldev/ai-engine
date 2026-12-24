@@ -275,6 +275,9 @@
         "shown_problems": "int",
         "whole_function": "int"
       },
+      "checks": {
+        "message": "int"
+      },
       "flows": {
         "end": "int",
         "main": "int",

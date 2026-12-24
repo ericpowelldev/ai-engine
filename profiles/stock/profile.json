@@ -53,6 +53,7 @@
       "pack": 48000, "mark": 12000, "shown_piece": 6000, "shown_problems": 5, "whole_function": 500,
       "option_readers": 12, "option_tests": 5, "option_document_lines": 6
     },
+    "checks": { "message": 256 },
     "flows": {
       "main": 4096, "main_amended": 5120, "step": 6144, "step_amended": 7168,
       "start": 1280, "end": 1280
