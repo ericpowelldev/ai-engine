@@ -4,7 +4,7 @@
   "rules": [
     {
       "name": "global-store-jars",
-      "statement": "Store every jar in the {{ENV:SEED_ROOM}}, never beside {{ENV:SEED_KEY}}."
+      "do": "Store every jar in the {{ENV:SEED_ROOM}}, never beside {{ENV:SEED_KEY}}."
     }
   ]
 }

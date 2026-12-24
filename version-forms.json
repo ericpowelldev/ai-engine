@@ -247,18 +247,15 @@
           "cause": "int",
           "do": "int",
           "entry": "int",
-          "example": "int",
-          "example_lines": "int",
           "trap": "int"
         },
         "load_when": "int",
         "rule": {
+          "do": "int",
           "entry": "int",
-          "example": "int",
-          "example_lines": "int",
-          "part": "int",
-          "parts": "int",
-          "statement": "int",
+          "except": "int",
+          "never": "int",
+          "when": "int",
           "why": "int"
         }
       },

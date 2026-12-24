@@ -44,8 +44,8 @@
     "activities": {
       "body": 8192,
       "load_when": 0,
-      "rule": { "entry": 512, "statement": 0, "why": 0, "parts": 0, "part": 0, "example": 0, "example_lines": 0 },
-      "gotcha": { "entry": 512, "trap": 0, "cause": 0, "do": 0, "example": 0, "example_lines": 0 }
+      "rule": { "entry": 512, "when": 128, "do": 256, "never": 128, "except": 128, "why": 128 },
+      "gotcha": { "entry": 512, "trap": 128, "cause": 128, "do": 256 }
     },
     "always_on": { "always_on": 512 },
     "amendments": { "part": 1024 },

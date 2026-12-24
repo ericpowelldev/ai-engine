@@ -43,7 +43,7 @@ class SoftCapWarningTest(unittest.TestCase):
         self.assertNotIn("may not work", warning)
 
     def test_a_count_is_named_in_its_own_unit(self):
-        self.assertIn("lines", soft_cap_warning("prefer", 9, 4, PERCENT, unit="lines"))
+        self.assertIn("lines", soft_cap_warning("the log", 9, 4, PERCENT, unit="lines"))
 
 
 class HardCapWarningTest(unittest.TestCase):

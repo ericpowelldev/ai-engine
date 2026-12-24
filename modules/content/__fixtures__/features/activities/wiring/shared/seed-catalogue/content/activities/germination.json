@@ -4,7 +4,7 @@
   "rules": [
     {
       "name": "germination-count-trays",
-      "statement": "Count the sprouted seeds of each tray on the seventh day."
+      "do": "Count the sprouted seeds of each tray on the seventh day."
     }
   ]
 }

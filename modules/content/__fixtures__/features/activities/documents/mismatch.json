@@ -1,5 +1,5 @@
 {
   "name": "other",
   "load_when": "Load when anything.",
-  "rules": [{ "name": "other-rule", "statement": "Never matters." }]
+  "rules": [{ "name": "other-rule", "do": "Never matters." }]
 }

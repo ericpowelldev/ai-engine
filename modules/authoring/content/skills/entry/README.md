@@ -27,6 +27,8 @@ Before you propose anything, read what the entry would touch, and again around t
 
 The content decides the content-type, never the wording of the request. A content-type that the architect names wins. Read the README of the module that handles each candidate content-type to tell two apart. Steps that a session follows when they are asked for are a skill. A yes-or-no question that a script answers at a set moment of a session is a check.
 
+**A script comes before a written rule.** When a script can see the mistake, propose a check. A written rule is for what comes up often and has to be thought about before the work starts. When several rules belong to one moment that many sessions never reach, propose one skill that holds them.
+
 When the content fits no content-type that the profile loads, say so, name what holds it, and stop.
 
 ## 4. Gather the context
@@ -58,8 +60,8 @@ Read the target file and each entry the script lists. When an entry covers this 
 
 ## 7. Draft the entry
 
-1. Follow the form that the README and the `docs/` of the content-type's module give. An item that is a folder has the form below.
-2. Write plain, compact, positive text that says what the thing does.
+1. Follow the form that the README and the `docs/` of the content-type's module give. For an item that is a folder, such as a skill, a flow, or a check, read `folder-item.md` first. Read it too for a text that names a skill, a script, a file, or an env, since it lists the placeholders.
+2. Write for the agent that follows it: plain text, as short as it can be with its full intent. Leave out what the agent would do anyway. A reason that does not change how the entry is applied goes in `background`.
 3. Measure the draft, as *The size of a draft* below says.
 
 ### The size of a draft
@@ -73,34 +75,6 @@ A cap only warns, and accuracy comes before size: a cut never drops something th
 4. **When a text of several entries is over its cap,** such as the whole always-on text, propose cuts across its entries, or moves of entries to content that loads on demand, which together bring it to the size to cut to. Draft the new text of each entry that changes.
 5. **When a cut would lose something needed,** propose a split, or a move of the detail to a place that loads when the work needs it.
 <!-- /amendable -->
-
-### An item that is a folder
-
-```
-content/<content-type>/<item>/
-├── README.md     its frontmatter and its text
-├── <other>.md    background documents, with no frontmatter
-└── scripts/      the scripts that only this item uses
-```
-
-- The item's name is its folder's. No item and no background document has `--` in its name.
-- An item that belongs to a feature of its module states `feature: <name>` in its frontmatter.
-- A script that several items use sits in `features/<topic>/scripts/`.
-- In its text, a placeholder stands for what the wiring fills in:
-
-```
-{{SKILL:<name>}}                       names a skill
-{{SCRIPT:<file name without .py>}}     starts a script of the item's scripts/, or one that scripts of module.json names
-{{FILE:<path>}}                        gives the path of a file of the item or of its module
-{{ENV:<name>}}                         gives the value of an env, which the module lists under envs of its module.json
-```
-
-- The frontmatter of a **skill** has `description`, when the skill is used, and as needed:
-  - `triggered_by`: `any` (the default), `agent`, `architect`, or `skills` (only another skill that opens it)
-  - `input`: what the skill is started with
-  - `filetypes`: file patterns that its work is recognized by
-  - `wiring`: the lists that route it
-- The frontmatter of a **check** has `when` (`session_start`, `prompt`, `before_write`, `after_write`, `before_shell`, `after_shell`, or `session_end`) and `on_finding` (`blocks` or `warns`), and as needed `rule` (the name of the rule it enforces), `filetypes` (with a write only), `enabled: false`, and `wiring`. Its script is `scripts/check.py`, which exits 0 when the action passes, and 2 with a message on a finding.
 
 ### The metadata of an entry
 

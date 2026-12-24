@@ -32,9 +32,9 @@ LIMITS_GIVEN = {
     "instructions": {"always_on": 10},
 }
 
-# The size of an always-on statement over both its own cap and the cap of the always-on total, and those two caps.
-STATEMENT_SIZE = 300
-STATEMENT_CAP = 200
+# The size of the `do` of an always-on rule over both its own cap and the cap of the always-on total, and those two caps.
+DO_SIZE = 300
+DO_CAP = 200
 TOTAL_CAP = 250
 
 # VARIABLES ---------------------------------------------------------------- #
@@ -88,12 +88,12 @@ class BudgetsWiringTest(unittest.TestCase):
         return wire_temporary_profile(self.temporary_folder(), BRAND, modules, limits=limits).result
 
     def cap_warnings(self, cut_percent: int) -> List[str]:
-        """Wire an always-on rule whose statement is over its own cap and the cap of the always-on total, and give the messages of the issues of a size or of the percentage."""
+        """Wire an always-on rule whose `do` is over its own cap and the cap of the always-on total, and give the messages of the issues of a size or of the percentage."""
         module = self.temporary_folder() / "kitchen"
         write_json(module / "module.json", {"name": "kitchen"})
-        rule = {"name": "global-knead", "statement": "a" * STATEMENT_SIZE}
+        rule = {"name": "global-knead", "do": "a" * DO_SIZE}
         write_json(module / "content" / "activities" / "global.json", {"name": "global", "always_on": True, "rules": [rule], "gotchas": []})
-        changes = {"general": {"always_on_total": TOTAL_CAP}, "activities": {"rule": {"statement": STATEMENT_CAP}}}
+        changes = {"general": {"always_on_total": TOTAL_CAP}, "activities": {"rule": {"do": DO_CAP}}}
         issues = self.wire(changes, with_fixture=False, cut_percent=cut_percent, extra=[module]).issues.as_dicts()
         return [issue["message"] for issue in issues if "soft cap" in issue["message"] or "general.cut_percent" in issue["message"]]
 
@@ -101,7 +101,7 @@ class BudgetsWiringTest(unittest.TestCase):
         for percent in (CUT_PERCENT, CUT_PERCENT * 2):
             with self.subTest(percent=percent):
                 field, budget = self.cap_warnings(percent)
-                self.assertIn(f"at most {cut_size(STATEMENT_CAP, percent)} characters", field)
+                self.assertIn(f"at most {cut_size(DO_CAP, percent)} characters", field)
                 self.assertIn(f"at most {cut_size(TOTAL_CAP, percent)} characters", budget)
 
     def test_an_unusable_cut_percentage_gives_one_issue_and_the_warnings_still_name_a_size(self) -> None:

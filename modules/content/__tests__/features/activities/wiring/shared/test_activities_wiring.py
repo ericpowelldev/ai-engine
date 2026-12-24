@@ -107,10 +107,26 @@ class ActivitiesWiringTest(unittest.TestCase):
         self.assertTrue(files_holding(result.wired_folder, "## global-keep-it-short"))
 
 
+class RenderedEntryTest(unittest.TestCase):
+    def lines_of(self, fields: dict) -> List[str]:
+        """Render one entry and give the lines below its heading."""
+        render = wiring_file(MODULE_FOLDER, "activities", "shared", "render")
+        return render.render_entry(Entry("sow-deep", "beds", fields)).splitlines()[2:]
+
+    def test_each_text_is_one_line_in_the_order_of_the_form_and_the_wiring_is_not_shown(self) -> None:
+        rule = {"why": "e", "except": "d", "never": "c", "do": "b", "when": "a", "wiring": {"platforms": ["mac"]}, "kind": "rule"}
+        self.assertEqual(self.lines_of(rule), ["- When: a", "- Do: b", "- Never: c", "- Except: d", "- Why: e"])
+        gotcha = {"do": "c", "cause": "b", "trap": "a", "kind": "gotcha"}
+        self.assertEqual(self.lines_of(gotcha), ["- Trap: a", "- Cause: b", "- Do: c"])
+
+    def test_a_rule_with_do_alone_is_one_line(self) -> None:
+        self.assertEqual(self.lines_of({"kind": "rule", "do": "s"}), ["- Do: s"])
+
+
 class ActivityFieldsTest(unittest.TestCase):
     def test_an_activity_skill_is_named_for_its_activity_and_amended_by_the_activity_s_name(self) -> None:
         handed = wiring_file(MODULE_FOLDER, "activities", "shared", "handed_activities")
-        rule = Entry("sow-deep", "beds", {"kind": "rule", "statement": "s", "activity": {"name": "sowing", "load_when": "Sowing.", "filetypes": [], "always_on": False}})
+        rule = Entry("sow-deep", "beds", {"kind": "rule", "do": "s", "activity": {"name": "sowing", "load_when": "Sowing.", "filetypes": [], "always_on": False}})
         skill = handed.activity_skill("sowing", [rule], "/beds")
         self.assertEqual(skill["name"], "activity-sowing")
         self.assertNotIn("text_name", skill)
@@ -121,7 +137,7 @@ class ActivityFieldsTest(unittest.TestCase):
         def entry(name: str, module: str, load_when: str, filetypes: list) -> Entry:
             """Build one rule of the activity."""
             activity = {"name": "sowing", "load_when": load_when, "filetypes": filetypes, "always_on": False}
-            return Entry(name, module, {"kind": "rule", "statement": "s", "activity": activity})
+            return Entry(name, module, {"kind": "rule", "do": "s", "activity": activity})
 
         group = [entry("sowing-b", "first", "Load when sowing.", ["beds/*.md"]), entry("sowing-a", "second", "Load when sowing indoors.", [])]
         self.assertEqual(entries_module.load_when(group), "Load when sowing indoors.")

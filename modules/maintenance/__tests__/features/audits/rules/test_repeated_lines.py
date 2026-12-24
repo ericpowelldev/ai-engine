@@ -41,7 +41,7 @@ class CountsAsRepeatableTest(unittest.TestCase):
         for key in ("background", "enforced_by", "metadata"):
             self.assertFalse(repeated_lines.counts_as_repeatable(f'"{key}": "{LONG_LINE}",'))
             self.assertFalse(repeated_lines.counts_as_repeatable(f"{key}: {LONG_LINE}"))
-        self.assertTrue(repeated_lines.counts_as_repeatable(f'"statement": "{LONG_LINE}",'))
+        self.assertTrue(repeated_lines.counts_as_repeatable(f'"do": "{LONG_LINE}",'))
 
     def test_a_pointer_and_the_short_cells_of_a_table_do_not_count(self) -> None:
         pointer = "{{INCLUDE:" + "docs/how-the-loaves-of-the-bakery-rest.md#The rack}}"

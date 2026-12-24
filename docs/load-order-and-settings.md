@@ -137,10 +137,8 @@ A soft cap only warns (`principles.md`). Sizes are in characters unless the row 
 | `always_on` | `always_on` | One piece of the always-on text whose module states no content-type, such as those of the stock modules |
 | `activities` | `load_when` | The text `load_when` of an activity |
 | `activities` | `rule.entry`, `gotcha.entry` | All the text of one rule or gotcha, its name aside |
-| `activities` | `rule.statement`, `rule.why` | The statement and the reason of a rule |
-| `activities` | `rule.parts`, `rule.part` | The number of parts of a rule, and the text of one part |
+| `activities` | `rule.when`, `rule.do`, `rule.never`, `rule.except`, `rule.why` | The five texts of a rule |
 | `activities` | `gotcha.trap`, `gotcha.cause`, `gotcha.do` | The three texts of a gotcha |
-| `activities` | `example`, `example_lines`, under `rule` and `gotcha` | One `prefer` or `avoid`: its characters and its lines |
 | `flows` | `main`, `step` | The main text of a flow, and one of its steps |
 | `flows` | `main_amended`, `step_amended` | The same with what amendments added |
 | `flows` | `start`, `end` | The text that a flow opens with, and the one it closes with |

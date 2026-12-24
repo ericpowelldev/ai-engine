@@ -557,16 +557,18 @@ class StockSessionTest(unittest.TestCase):
         self.assertEqual(1, len(woken))
         self.assertIn(BACKGROUND_COMMAND, woken[0].stderr)
 
-    def test_the_budgets_report_sees_a_skill_description_and_body_apart(self) -> None:
+    def test_the_budgets_report_sees_a_skill_description_and_body_apart_and_a_background_document_as_a_body(self) -> None:
         self.assertEqual(0, self.budgets_report.returncode, self.budgets_report.stderr)
         parts_by_path: Dict[str, set] = {}
         for load in self.loads:
             if load["content_type"] == SKILLS_CONTENT_TYPE:
                 parts_by_path.setdefault(load["path"], set()).add(load["part"])
-        self.assertTrue(parts_by_path)
+        skill_files = {path for path in parts_by_path if Path(path).name == Path(SKILL_FILES.SKILL_PATH).name}
+        self.assertTrue(skill_files)
+        self.assertTrue(parts_by_path.keys() - skill_files)
         for path, parts in parts_by_path.items():
-            self.assertEqual({"description", "body"}, parts, path)
-            self.assertEqual(2, sum(f"{path}): " in line for line in self.budgets_report.stdout.splitlines()), path)
+            self.assertEqual({"description", "body"} if path in skill_files else {"body"}, parts, path)
+            self.assertEqual(len(parts), sum(f"{path}): " in line for line in self.budgets_report.stdout.splitlines()), path)
 
     def test_the_exempt_skills_are_exempt_in_the_loads(self) -> None:
         exempt = {SKILL_FILES.SKILL_PATH.format(name=name) for name in self.resolved.limits["general"]["exempt_skills"]}

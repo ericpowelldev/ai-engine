@@ -3,6 +3,6 @@
   "load_when": "Load when writing the icing plan of a cake order.",
   "filetypes": ["cakes/**/*.md"],
   "rules": [
-    {"name": "icing-name-the-colors", "statement": "Name every color of the icing by its shade card number."}
+    {"name": "icing-name-the-colors", "do": "Name every color of the icing by its shade card number."}
   ]
 }

@@ -306,13 +306,13 @@ class ExamplesTest(unittest.TestCase):
 
     def test_the_activity_reaches_the_wired_folder_with_its_trigger_and_its_entries(self) -> None:
         activity = read_json(self.library / ACTIVITY_FILE)
-        statements = [rule["statement"] for rule in activity["rules"]] + [gotcha["do"] for gotcha in activity["gotchas"]]
+        texts = [rule["do"] for rule in activity["rules"]] + [gotcha["do"] for gotcha in activity["gotchas"]]
         for brand in self.brands:
             with self.subTest(brand=brand):
                 joined = "\n".join(self.wired_texts(brand, BASE_PROFILE))
                 self.assertIn(activity["load_when"], joined)
-                for statement in statements:
-                    self.assertIn(statement, joined)
+                for text in texts:
+                    self.assertIn(text, joined)
 
     def test_the_skill_that_another_module_amends_reaches_the_wired_folder_without_the_amendment_in_the_base_profile(self) -> None:
         guide = (self.library / GUIDE_FILE).read_text(encoding="utf-8")

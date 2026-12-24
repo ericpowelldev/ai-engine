@@ -4,7 +4,7 @@
   "rules": [
     {
       "name": "brandx-first-rule",
-      "statement": "Say what you did.",
+      "do": "Say what you did.",
       "wiring": { "agent_roles": ["main"] }
     }
   ],

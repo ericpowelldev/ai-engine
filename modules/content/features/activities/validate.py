@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
 from lib.documents.documents import read_json_document
-from lib.documents.metadata import metadata_problem
+from lib.documents.metadata import METADATA_FIELD, metadata_problem
 from lib.documents.routing import FILETYPES_KEY, ROUTING_LISTS, WIRING_KEY, count_limit, filetypes_problem, wiring_problem
 from lib.forms.handed import is_text
 from lib.options.caps import cut_percent_in, soft_cap_warning
@@ -21,19 +21,23 @@ KIND_GOTCHA = "gotcha"
 # The always-on activity that goes to every brand. Any other always-on activity is named for the one brand it goes to.
 EVERY_BRAND_ACTIVITY = "global"
 
-# Per kind: the list in the document, the required text fields, and the optional fields.
+# Per kind: the list in the document, the texts that an entry says, in the order shown, and those of them that it needs.
 KINDS = {
     KIND_RULE: {
         "list": "rules",
-        "required": ("statement",),
-        "optional": ("parts", "why", "prefer", "avoid", WIRING_KEY),
+        "texts": ("when", "do", "never", "except", "why"),
+        "required": ("do",),
     },
     KIND_GOTCHA: {
         "list": "gotchas",
+        "texts": ("trap", "cause", "do"),
         "required": ("trap", "cause", "do"),
-        "optional": ("prefer", "avoid", WIRING_KEY),
     },
 }
+# The mark of an entry that only shows the form.
+EXAMPLE_MARK = "example"
+# The fields that an entry of either kind may have beside its texts.
+COMMON_FIELDS = ("name", WIRING_KEY, METADATA_FIELD, EXAMPLE_MARK)
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -51,113 +55,39 @@ def _text_problem(entry: dict, field: str) -> Optional[str]:
     return None
 
 
-def _is_part(part: Any) -> bool:
-    """Tell whether a part has a label and a text."""
-    return isinstance(part, dict) and is_text(part.get("label")) and is_text(part.get("text"))
-
-
-def _is_lines(lines: Any) -> bool:
-    """Tell whether the lines of an example are a list of text."""
-    return isinstance(lines, list) and all(isinstance(line, str) for line in lines)
-
-
-def _parts_problem(parts: Any) -> Optional[str]:
-    """Return what is wrong with the parts of a rule, or None."""
-    if not isinstance(parts, list):
-        return "parts must be a list"
-    if not all(_is_part(part) for part in parts):
-        return "each part needs a label and a text"
-    return None
-
-
-def _example_problem(name: str, example: Any) -> Optional[str]:
-    """Return what is wrong with a `prefer` or an `avoid`, or None."""
-    if not isinstance(example, dict) or not is_text(example.get("type")):
-        return f"{name} needs a type"
-    if not _is_lines(example.get("lines")):
-        return f"{name} lines must be a list of text"
-    return None
-
-
-def _parts_of(entry: dict) -> List[dict]:
-    """Give the parts of an entry that have a label and a text."""
-    parts = entry.get("parts")
-    return [part for part in parts if _is_part(part)] if isinstance(parts, list) else []
-
-
-def _examples_of(entry: dict) -> List[Tuple[str, List[str]]]:
-    """Give the name and the lines of each `prefer` or `avoid` of an entry whose lines are a list of text."""
-    examples = ((name, entry.get(name)) for name in ("prefer", "avoid"))
-    return [(name, example["lines"]) for name, example in examples if isinstance(example, dict) and _is_lines(example.get("lines"))]
-
-
-def _size(entry: dict) -> int:
-    """Count the characters of the text an entry delivers, its name aside."""
-    total = sum(len(value) for key, value in entry.items() if key != "name" and isinstance(value, str))
-    total += sum(len(part["label"]) + len(part["text"]) for part in _parts_of(entry))
-    total += sum(len("\n".join(lines)) for _name, lines in _examples_of(entry))
-    return total
-
-
-def _field_warnings(kind: str, entry: dict, group: dict, cut_percent: Optional[int]) -> List[Optional[str]]:
-    """Give the warning, or None, for each text field of an entry."""
-    fields = KINDS[kind]["required"] + ("why",)
-    return [soft_cap_warning(field, len(entry[field]), count_limit(group, field), cut_percent) for field in fields if isinstance(entry.get(field), str)]
-
-
-def _part_warnings(entry: dict, group: dict, cut_percent: Optional[int]) -> List[Optional[str]]:
-    """Give the warnings, or None, for the number of parts of a rule and the text of each."""
-    parts = entry.get("parts")
-    count = len(parts) if isinstance(parts, list) else 0
-    found = [soft_cap_warning("parts", count, count_limit(group, "parts"), cut_percent, unit="parts")]
-    return found + [soft_cap_warning(f"the text of part {part['label']}", len(part["text"]), count_limit(group, "part"), cut_percent) for part in _parts_of(entry)]
-
-
-def _example_warnings(entry: dict, group: dict, cut_percent: Optional[int]) -> List[Optional[str]]:
-    """Give the warnings, or None, for the lines and the characters of each example."""
-    found: List[Optional[str]] = []
-    for name, lines in _examples_of(entry):
-        found.append(soft_cap_warning(name, len(lines), count_limit(group, "example_lines"), cut_percent, unit="lines"))
-        found.append(soft_cap_warning(name, len("\n".join(lines)), count_limit(group, "example"), cut_percent))
-    return found
+def _texts_of(kind: str, entry: dict) -> List[Tuple[str, str]]:
+    """Give the name and the text of each text that an entry says, in the order shown."""
+    return [(name, entry[name]) for name in KINDS[kind]["texts"] if isinstance(entry.get(name), str)]
 
 
 def _cap_warnings(kind: str, entry: Any, group: dict, cut_percent: Optional[int]) -> List[str]:
-    """List the warnings of a rule or a gotcha over its caps, measuring only what has a usable form."""
+    """List the warnings of a rule or a gotcha over its caps: those of each text, then the one of all its texts together, its name aside."""
     if not isinstance(entry, dict):
         return []
-    found = _field_warnings(kind, entry, group, cut_percent) + _part_warnings(entry, group, cut_percent) + _example_warnings(entry, group, cut_percent)
-    found.append(soft_cap_warning("the entry", _size(entry), count_limit(group, "entry"), cut_percent))
+    texts = _texts_of(kind, entry)
+    found = [soft_cap_warning(name, len(text), count_limit(group, name), cut_percent) for name, text in texts]
+    found.append(soft_cap_warning("the entry", sum(len(text) for _name, text in texts), count_limit(group, "entry"), cut_percent))
     return [warning for warning in found if warning]
 
 
-def _optional_problem(entry: dict) -> Optional[str]:
-    """Return the first thing wrong with the optional fields of an entry, or None."""
-    if "why" in entry:
-        problem = _text_problem(entry, "why")
-        if problem:
-            return problem
-    if "parts" in entry:
-        problem = _parts_problem(entry["parts"])
-        if problem:
-            return problem
-    for name in ("prefer", "avoid"):
-        if name in entry:
-            problem = _example_problem(name, entry[name])
-            if problem:
-                return problem
-    if WIRING_KEY in entry:
-        return wiring_problem(entry[WIRING_KEY], ROUTING_LISTS)
-    return None
+def _left_out_fields(kind: str, entry: Any) -> List[str]:
+    """Give the problems of what an entry says outside its texts, which nobody receives: in fields that its kind does not have, and in the mark of an example."""
+    if not isinstance(entry, dict):
+        return []
+    unknown = [str(field) for field in entry if field not in KINDS[kind]["texts"] + COMMON_FIELDS]
+    found = [f"a {kind} has no field {', '.join(unknown)}, so what it says is left out"] if unknown else []
+    if not isinstance(entry.get(EXAMPLE_MARK, True), bool):
+        found.append(f"{EXAMPLE_MARK} must be true or false, so what it says is left out: an example goes inside do")
+    return found
 
 
 def _entry_problem(kind: str, entry: dict) -> Optional[str]:
     """Return the first thing wrong with the form of a rule or a gotcha, or None."""
-    for field in KINDS[kind]["required"]:
-        problem = _text_problem(entry, field)
+    for field in KINDS[kind]["texts"]:
+        problem = _text_problem(entry, field) if field in entry or field in KINDS[kind]["required"] else None
         if problem:
             return problem
-    return _optional_problem(entry)
+    return wiring_problem(entry[WIRING_KEY], ROUTING_LISTS) if WIRING_KEY in entry else None
 
 
 def _activity_fields(document: dict) -> dict:
@@ -172,9 +102,8 @@ def _activity_fields(document: dict) -> dict:
 
 def _entry_fields(kind: str, entry: dict, activity: dict) -> dict:
     """Build the fields of one entry: its kind, its activity, and its own fields. An always-on activity named for a brand goes to that brand only."""
-    shape = KINDS[kind]
     fields = {"kind": kind, "activity": activity}
-    for key in shape["required"] + shape["optional"]:
+    for key in (*KINDS[kind]["texts"], WIRING_KEY):
         if key in entry:
             fields[key] = entry[key]
     if activity["always_on"] and activity["name"] != EVERY_BRAND_ACTIVITY:
@@ -217,7 +146,7 @@ def _load_when_warnings(document: Any, limits: dict) -> List[str]:
 
 
 def _kind_entries(kind: str, document: dict, activity: dict, group: dict, cut_percent: Optional[int], taken: set) -> Tuple[List[dict], List[str]]:
-    """Give the valid entries of one kind of a document, and the problems found, adding each name kept to the names taken in the activity. A cap or a problem of the metadata alone leaves the entry in."""
+    """Give the valid entries of one kind of a document, and the problems found, adding each name kept to the names taken in the activity. A cap, an unknown field, or a problem of the metadata alone leaves the entry in."""
     entries: List[dict] = []
     problems: List[str] = []
     for index, entry in enumerate(document.get(KINDS[kind]["list"], [])):
@@ -226,7 +155,7 @@ def _kind_entries(kind: str, document: dict, activity: dict, group: dict, cut_pe
         found = None if is_text(name) else "name is missing"
         found = found or ("the name is used twice in the activity" if name in taken else None)
         found = found or _entry_problem(kind, entry)
-        warnings = [f"{label}: {warning}" for warning in _cap_warnings(kind, entry, group, cut_percent)]
+        warnings = [f"{label}: {warning}" for warning in _left_out_fields(kind, entry) + _cap_warnings(kind, entry, group, cut_percent)]
         if found:
             problems += [f"{label}: {found}", *warnings]
             continue
@@ -243,7 +172,7 @@ def _kind_entries(kind: str, document: dict, activity: dict, group: dict, cut_pe
 
 
 def validate(path, limits) -> Tuple[List[dict], List[str]]:
-    """Return the entries of one activity document and the problems found. An entry with a fault in its form is left out and the others stay. A cap and a problem of the metadata are reported, and the entry stays."""
+    """Return the entries of one activity document and the problems found. An entry with a fault in its form is left out and the others stay. A cap, an unknown field, and a problem of the metadata are reported, and the entry stays."""
     path = Path(path)
     limits = limits if isinstance(limits, dict) else {}
     document, problem = read_json_document(path)
