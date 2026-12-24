@@ -105,10 +105,11 @@ def _take_out(machine_file: MachineFile, name: str) -> None:
 class ValueFiller:
     """Settles one env after the other, each written to the env files at once, until the profiles name no new one."""
 
-    def __init__(self, run: SetupRun, folders: Sequence[str], machine_file: MachineFile, given: Sequence[GivenValue]) -> None:
-        """Start from the machine file and the env files as they were read. The answers to secrets have a file of their own that is never written."""
+    def __init__(self, run: SetupRun, folders: Sequence[str], machine_file: MachineFile, given: Sequence[GivenValue], left_out: Sequence[str] = ()) -> None:
+        """Start from the machine file and the env files as they were read. The answers to secrets have a file of their own that is never written. The profiles that the machine does not use only add their secrets."""
         self.run = run
         self.folders = folders
+        self.left_out = left_out
         self.machine_file = machine_file
         self.given = given
         self.as_read = copy.deepcopy(machine_file)
@@ -123,7 +124,7 @@ class ValueFiller:
 
     def _read(self) -> None:
         """Read what the profiles use now. An env that turns out to be a secret after it was settled starts the machine file again from what was read."""
-        self.used = read_used_envs(self.run, self.folders)
+        self.used = read_used_envs(self.run, self.folders, self.left_out)
         self.secrets |= self.used.secrets
         if any(use.is_secret != (name in self.secrets) for name, use in self.settled.items()):
             self.machine_file.data = copy.deepcopy(self.as_read.data)
@@ -303,9 +304,9 @@ class ValueFiller:
             if given.name in self.secrets:
                 self.run.leave(f"{given.name} is a secret, so `--set` did not use it, since a shell keeps what was typed: run setup in a terminal, which asks for it unseen")
             elif use is None:
-                self.run.leave(f"Correct `--set {given.name}=...`: no profile uses an env of that name")
+                self.run.leave(f"Correct `--set {given.name}=...`: no profile in use on this machine uses an env of that name")
             elif given.profile and given.profile not in names:
-                self.run.leave(f"Correct `--set {given.profile}:{given.name}=...`: no profile has the name {given.profile}")
+                self.run.leave(f"Correct `--set {given.profile}:{given.name}=...`: no profile in use on this machine has the name {given.profile}")
             elif use.is_process_folder:
                 say(SCRIPT_NAME, f"`--set` did not change {given.name}, which is always the process folder itself")
 

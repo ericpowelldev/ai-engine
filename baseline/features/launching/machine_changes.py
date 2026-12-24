@@ -1,4 +1,4 @@
-"""The change to the machine: the launcher folder on the path and the variables of the desktop apps, planned, made, noted in the engine's record, and taken back."""
+"""The change to the machine: the launcher folder on the path, the variables of the desktop apps, and the functions of the agents' own commands, planned, made, noted in the engine's record, and taken back."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.features.launching.launchers import load_record, on_path, path_lines, write_record
 from baseline.features.launching.machine import WINDOWS, Machine, bin_folder_of
+from baseline.features.launching.plain_commands import PlainCommand, powershell_alias, shell_function
 from baseline.features.launching.shell_lines import export_line
 from baseline.features.launching.startup_file import (
     BrokenBlock,
@@ -24,6 +25,7 @@ from baseline.features.launching.startup_file import (
     write_startup_text,
 )
 from baseline.features.launching.windows_user_values import UserValues, plan_user_values, take_back_user_values
+from lib.files.files import object_of
 from lib.names.names import real_path, same_folder
 
 # TYPES ---------------------------------------------------------------- #
@@ -47,6 +49,7 @@ class PlannedChange:
     platform: str = ""
     bin_folder: str = ""
     desktops: Tuple[Tuple[str, str], ...] = ()
+    commands: Tuple[PlainCommand, ...] = ()
     path_held: bool = False
     startup_file: str = ""
 
@@ -68,6 +71,9 @@ STARTUP_FILE_KEY = "startup_file"
 CREATED_KEY = "created"
 ADDED_BREAK_KEY = "added_break"
 
+# The key of its notes on the profile scripts of PowerShell, each like that on a startup file, by the script's path
+POWERSHELL_FILES_KEY = "powershell_files"
+
 USER_VALUES_PLACE = "the account's environment variables"
 UNKNOWN_SHELL_PLACE = "the startup file of your shell"
 
@@ -78,6 +84,32 @@ def _noted(record: Mapping[str, Any]) -> Dict[str, Any]:
     """Give the record's note on the change to the machine, or an empty one."""
     note = record.get(MACHINE_KEY)
     return note if isinstance(note, dict) else {}
+
+
+def _powershell_notes(noted: Mapping[str, Any]) -> Dict[str, Any]:
+    """Give the notes on the profile scripts of PowerShell."""
+    return dict(object_of(noted.get(POWERSHELL_FILES_KEY)))
+
+
+def _with_powershell_notes(note: Mapping[str, Any], files: Mapping[str, Any]) -> Dict[str, Any]:
+    """Give a note with these notes on the profile scripts of PowerShell, without empty ones."""
+    kept = {file: file_note for file, file_note in files.items() if file_note}
+    rest = {key: value for key, value in note.items() if key != POWERSHELL_FILES_KEY}
+    return {**rest, POWERSHELL_FILES_KEY: kept} if kept else rest
+
+
+def _startup_note(record: Mapping[str, Any], planned: PlannedChange) -> Dict[str, Any]:
+    """Give the note on the startup file of a planned change, which on Windows is a profile script of PowerShell."""
+    noted = _noted(record)
+    return object_of(_powershell_notes(noted).get(planned.startup_file)) if planned.platform == WINDOWS else noted
+
+
+def _with_startup_note(record: Mapping[str, Any], planned: PlannedChange, note: Dict[str, Any]) -> Dict[str, Any]:
+    """Give the record's whole note with a new note on the startup file of a planned change."""
+    if planned.platform != WINDOWS:
+        return note
+    noted = _noted(record)
+    return _with_powershell_notes(noted, {**_powershell_notes(noted), planned.startup_file: note})
 
 
 def _save_note(engine_root: Path, record: Dict[str, Any], note: Dict[str, Any]) -> List[str]:
@@ -94,11 +126,13 @@ def _save_note(engine_root: Path, record: Dict[str, Any], note: Dict[str, Any]) 
 
 
 def _shell_lines_of(planned: PlannedChange, keeps_path: bool) -> List[str]:
-    """Give the lines that set the path, unless it already holds the folder by other means, and the desktop variables."""
+    """Give the lines that set the path, unless it already holds the folder by other means, the desktop variables, and the functions of the commands. A profile script of PowerShell gets only the functions."""
+    if planned.platform == WINDOWS:
+        return [powershell_alias(command) for command in planned.commands]
     lines: List[str] = []
     if keeps_path or not planned.path_held:
         lines.append(path_lines(Path(planned.bin_folder), planned.platform, "")[1])
-    return lines + [export_line(name, value) for name, value in planned.desktops]
+    return lines + [export_line(name, value) for name, value in planned.desktops] + [shell_function(command) for command in planned.commands]
 
 
 def _other_startup_file(noted: Mapping[str, Any], file: str) -> str:
@@ -137,10 +171,11 @@ def _clear_startup_file(noted: Mapping[str, Any]) -> Tuple[List[str], List[str]]
 
 
 def _planned_by_hand(planned: PlannedChange, environ: Mapping[str, str]) -> PlannedChange:
-    """Plan for a shell that the engine does not know: the lines that the environment does not already answer, to be shown only."""
-    missing = tuple((name, value) for name, value in planned.desktops if not (environ.get(name) and same_folder(environ[name], value)))
-    lines = _shell_lines_of(replace(planned, desktops=missing), False)
-    return replace(planned, lines=lines, needed=bool(lines), by_hand=True)
+    """Plan for a shell that the engine does not know: the lines that the environment does not already answer, to be shown only. It gets no function, whose form differs between shells."""
+    bare = replace(planned, commands=())
+    missing = tuple((name, value) for name, value in bare.desktops if not (environ.get(name) and same_folder(environ[name], value)))
+    lines = _shell_lines_of(replace(bare, desktops=missing), False)
+    return replace(bare, lines=lines, needed=bool(lines), by_hand=True)
 
 
 def _planned_startup(planned: PlannedChange, noted: Mapping[str, Any]) -> PlannedChange:
@@ -158,7 +193,7 @@ def _planned_startup(planned: PlannedChange, noted: Mapping[str, Any]) -> Planne
 
 def _make_startup_change(engine_root: Path, planned: PlannedChange, record: Dict[str, Any]) -> List[str]:
     """Change the startup file and note it, clearing the block from a file used before."""
-    noted = _noted(record)
+    noted = _startup_note(record, planned)
     file = Path(planned.startup_file)
     try:
         change = _startup_change(planned, noted)
@@ -179,7 +214,7 @@ def _make_startup_change(engine_root: Path, planned: PlannedChange, record: Dict
             ADDED_BREAK_KEY: bool(noted.get(ADDED_BREAK_KEY)) if had_block and same_file else not had_block and bool(change.before) and not change.before.endswith("\n"),
         }
     # The record is written first, so that no change goes unnoted
-    lines = _save_note(engine_root, record, note)
+    lines = _save_note(engine_root, record, _with_startup_note(record, planned, note))
     if lines or change.after == change.before:
         return lines
     try:
@@ -206,12 +241,28 @@ def _make_values_change(engine_root: Path, planned: PlannedChange, record: Dict[
     store = UserValues()
     try:
         plan = plan_user_values(store, planned.bin_folder, planned.desktops, planned.path_held, _noted(record))
-        lines = _save_note(engine_root, record, plan.note)
+        lines = _save_note(engine_root, record, _with_powershell_notes(plan.note, _powershell_notes(_noted(record))))
         if not lines and plan.writes:
             store.write(plan.writes)
     except OSError as error:
         return [f"{USER_VALUES_PLACE} were not written: {error}"]
     return lines
+
+
+def _take_back_on_windows(engine_root: Path, record: Dict[str, Any], noted: Mapping[str, Any]) -> Tuple[List[str], List[str]]:
+    """Take back the account's values and the blocks in the profile scripts of PowerShell. A script that could not be cleared stays noted."""
+    try:
+        taken, left = take_back_user_values(UserValues(), noted)
+    except OSError as error:
+        return [], [f"{USER_VALUES_PLACE} were not changed: {error}"]
+    uncleared: Dict[str, Any] = {}
+    for file, file_note in _powershell_notes(noted).items():
+        cleared, problems = _clear_startup_file(file_note)
+        taken += cleared
+        left += problems
+        if problems:
+            uncleared[file] = file_note
+    return taken, left + _save_note(engine_root, record, _with_powershell_notes({}, uncleared))
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
@@ -223,16 +274,17 @@ def planned_change(
     environ: Mapping[str, str],
     *,
     desktops: Sequence[Tuple[str, str]] = (),
+    commands: Sequence[PlainCommand] = (),
     startup_file: Optional[Path] = None,
 ) -> PlannedChange:
-    """Plan the change to the machine, writing nothing. A startup file that is given, or else recorded, wins over the shell's."""
+    """Plan the change to the machine, writing nothing. A startup file that is given, or else recorded, wins over the shell's. On Windows, the commands are left to `planned_powershell_changes`."""
     record, problems = load_record(engine_root)
     noted = _noted(record or {})
     bin_folder = bin_folder_of(engine_root)
     path_held = on_path(bin_folder, environ.get("PATH", ""))
-    planned = PlannedChange("", [], False, platform=machine.platform, bin_folder=str(bin_folder), desktops=tuple(desktops), path_held=path_held)
+    planned = PlannedChange("", [], False, platform=machine.platform, bin_folder=str(bin_folder), desktops=tuple(desktops), commands=tuple(commands), path_held=path_held)
     if machine.platform == WINDOWS:
-        planned = replace(planned, place=USER_VALUES_PLACE)
+        planned = replace(planned, place=USER_VALUES_PLACE, commands=())
     else:
         file = startup_file or noted.get(STARTUP_FILE_KEY) or shell_startup_file(machine.home, machine.platform, environ)
         path = os.path.abspath(str(file)) if file else ""
@@ -244,6 +296,19 @@ def planned_change(
     return _planned_startup(planned, noted) if planned.startup_file else _planned_by_hand(planned, environ)
 
 
+def planned_powershell_changes(engine_root: Path, files: Sequence[str], commands: Sequence[PlainCommand], *, keeps_others: bool = False) -> List[PlannedChange]:
+    """Plan the change of each of these profile scripts of PowerShell, and of each noted one, whose block goes when it is not among them, unless the others are kept. Without a usable record, nothing is planned."""
+    record, _problems = load_record(engine_root)
+    if record is None:
+        return []
+    changes: List[PlannedChange] = []
+    others = [] if keeps_others else _powershell_notes(_noted(record))
+    for file in dict.fromkeys([*files, *others]):
+        planned = PlannedChange(file, [], False, platform=WINDOWS, commands=tuple(commands) if file in files else (), startup_file=file)
+        changes.append(_planned_startup(planned, _startup_note(record, planned)))
+    return changes
+
+
 def make_change(engine_root: Path, planned: PlannedChange) -> List[str]:
     """Make a planned change from what is on the machine now, and note it in the record. Give lines for problems."""
     if planned.problem:
@@ -253,7 +318,7 @@ def make_change(engine_root: Path, planned: PlannedChange) -> List[str]:
     record, lines = load_record(engine_root)
     if record is None:
         return lines
-    if planned.platform == WINDOWS:
+    if planned.platform == WINDOWS and not planned.startup_file:
         return _make_values_change(engine_root, planned, record)
     return _make_startup_change(engine_root, planned, record)
 
@@ -267,11 +332,7 @@ def take_back_changes(engine_root: Path, machine: Machine, environ: Mapping[str,
     if not noted:
         return [], []
     if machine.platform == WINDOWS:
-        try:
-            taken, left = take_back_user_values(UserValues(), noted)
-        except OSError as error:
-            return [], [f"{USER_VALUES_PLACE} were not changed: {error}"]
-        return taken, left + _save_note(engine_root, record, {})
+        return _take_back_on_windows(engine_root, record, noted)
     if not noted.get(STARTUP_FILE_KEY):
         return [], []
     taken, left = _clear_startup_file(noted)

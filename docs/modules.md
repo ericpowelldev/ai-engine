@@ -58,7 +58,7 @@ The fields are written in this order, and a field with nothing in it is left out
 |---|---|---|
 | `name` | The module's label, shown beside its folder in messages. It identifies nothing: a module is identified by the path of its folder | The folder is shown alone |
 | `description` | What the module is, shown by `engine.py load-order` | Nothing is shown |
-| `engine_version` | The engine version the module was written for, in three numbers (`upkeep.md`) | No check |
+| `engine_version` | The engine version the module was written for, in three numbers (`upkeep.md`). A module inside the engine states none | No check |
 | `features` | Each feature of the module, with whether it is on by default | No features |
 | `options` | Each option of the module with its default | No options |
 | `envs` | The envs the module needs, by name | None |

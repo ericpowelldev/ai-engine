@@ -19,7 +19,8 @@ from baseline.features.entry.script_output import FAILURE_EXIT_CODE
 from baseline.features.entry.scripts import setup
 from baseline.features.launching.launch_facts import PROGRAM_KEY
 from baseline.features.launching.machine import bin_folder_of
-from baseline.features.machines.machine_files import CLOUD_PROFILE_FIELD, DESKTOP_APP_PROFILE_FIELD, ENVS_FIELD, HOST_FIELD, PROFILES_FIELD
+from baseline.features.launching.plain_commands import PlainCommand, shell_function
+from baseline.features.machines.machine_files import DEFAULT_PROFILE_FIELD, ENVS_FIELD, HOST_FIELD, PROFILES_FIELD, PROFILES_USED_FIELD, SYSTEM_OS_FIELD, SYSTEM_OS_VERSION_FIELD
 from baseline.features.modules.declaration import FILLED_WITH_PROCESS_FOLDER
 from baseline.features.profiles.env_file import env_file_path
 from baseline.features.profiles.known import list_known_profiles
@@ -42,6 +43,7 @@ class SetupCase(TemporaryEngineTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.system: Dict[str, str] = {}
         self.process = self.base / "work"
         self.startup_file = self.home / ".zshrc"
         write_program(self.programs / FIXTURE_FACTS[PROGRAM_KEY], "#!/bin/sh\n")
@@ -62,7 +64,7 @@ class SetupCase(TemporaryEngineTestCase):
         environ = {"HOME": str(self.home), "PATH": str(self.programs), "SHELL": "/bin/zsh"}
         questions = Questions(interactive or bool(answers), answer, answer)
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(stderr):
-            code = setup.main([str(self.process), *options], environ=environ, engine_root=str(self.engine), machine=self.machine(), questions=questions, host=HOST)
+            code = setup.main([str(self.process), *options], environ=environ, engine_root=str(self.engine), machine=self.machine(), questions=questions, host=HOST, system=self.system)
         self.output, self.stderr = output.getvalue(), stderr.getvalue()
         self.assertEqual(left, [])
         return code
@@ -123,7 +125,7 @@ class FirstProfileTest(SetupCase):
         self.assertFalse(self.process.exists())
 
     def test_a_person_is_asked_for_the_name_until_it_can_be_used_and_for_the_change_to_the_machine(self) -> None:
-        self.assertEqual(self.set_up(answers=["My Work", "bakery", "", "n"]), FAILURE_EXIT_CODE)
+        self.assertEqual(self.set_up(answers=["My Work", "bakery", "", "", "n"]), FAILURE_EXIT_CODE)
         self.assertTrue((bin_folder_of(self.engine) / launcher_name(BRAND, "bakery")).is_file())
         self.assertFalse(self.startup_file.exists())
         self.assertIn(str(self.startup_file), self.output.split("Left to do:")[1])
@@ -157,10 +159,33 @@ class MachineTest(SetupCase):
         self.assertEqual(self.machine_data("till"), {HOST_FIELD: HOST.split(".")[0]})
         self.assertIn("till.json", self.output.split("Left to do:")[1])
 
+    def test_a_profile_that_the_machine_does_not_use_is_left_alone_and_an_unknown_name_is_left_to_do(self) -> None:
+        bakery, stall = (self.profile_with_envs(name, {"OVEN": {}}) for name in ("bakery", "stall"))
+        self.put_machine(**{PROFILES_USED_FIELD: ["bakery"], ENVS_FIELD: {"OVEN": "hot"}})
+        self.assertEqual(self.set_up("--yes"), 0, self.output)
+        self.assertEqual([entry.path for entry in list_known_profiles(self.engine)[0]], [str(bakery)])
+        self.assertFalse((stall / LOCAL_FOLDER_NAME).exists())
+        self.assertNotIn("stall", self.output)
+        self.put_machine(**{PROFILES_USED_FIELD: ["bakery", "market"], ENVS_FIELD: {"OVEN": "hot"}})
+        self.assertEqual(self.set_up("--yes"), FAILURE_EXIT_CODE)
+        self.assertIn("market", self.output)
+
+    def test_what_the_machine_runs_on_is_stated_and_follows_an_upgrade(self) -> None:
+        self.profile("bakery")
+        self.put_machine(ssh="oven")
+        for version in ("1", "2"):
+            self.system = {SYSTEM_OS_FIELD: "mac", SYSTEM_OS_VERSION_FIELD: version}
+            self.assertEqual(self.set_up("--yes"), 0, self.output)
+            self.assertEqual(self.machine_data(), {HOST_FIELD: HOST, **self.system, "ssh": "oven"})
+            self.assertIn(f"Share {self.process}", self.output)
+        self.system = {}
+        self.assertEqual(self.set_up("--yes"), 0, self.output)
+        self.assertEqual(list(self.machine_data()), [HOST_FIELD, SYSTEM_OS_FIELD, SYSTEM_OS_VERSION_FIELD, "ssh"])
+
     def test_a_person_picks_a_new_machine_beside_the_others(self) -> None:
         self.profile("bakery")
         self.put_machine("till", host="TILL")
-        self.assertEqual(self.set_up("--yes", answers=["2", "till", "mixer"]), 0)
+        self.assertEqual(self.set_up("--yes", answers=["2", "till", "mixer", ""]), 0)
         self.assertEqual(self.machine_data("till")[HOST_FIELD], "TILL")
         self.assertEqual(self.machine_data("mixer")[HOST_FIELD], HOST.split(".")[0])
 
@@ -179,19 +204,28 @@ class MachineTest(SetupCase):
         connectors = self.engine / MODULES_FOLDER_NAME / FIXTURE_MODULE.name / "features" / "agent" / "wiring" / BRAND / "connectors.py"
         connectors.write_text(connectors.read_text(encoding="utf-8").replace("LAUNCH_FACTS = {", f'LAUNCH_FACTS = {{"desktop": {{"variable": "{APP_VARIABLE}"}}, ', 1), encoding="utf-8")
 
-    def test_the_desktop_app_is_asked_for_once_and_points_at_the_wired_folder(self) -> None:
+    def test_the_default_profile_is_asked_for_once_and_the_plain_command_and_the_desktop_app_point_at_the_wired_folder(self) -> None:
         self.add_desktop_app()
         bakery = self.profile("bakery")
         self.assertEqual(self.set_up("--yes", answers=["", "1"]), 0)
-        self.assertEqual(self.machine_data()[DESKTOP_APP_PROFILE_FIELD], "bakery")
+        self.assertEqual(self.machine_data()[DEFAULT_PROFILE_FIELD], "bakery")
         self.assertIn(f'{APP_VARIABLE}="{self.wired_folder(bakery)}"', self.startup_file.read_text(encoding="utf-8"))
-        self.assertEqual(self.set_up("--desktop-app-profile", "stall"), FAILURE_EXIT_CODE)
-        self.assertEqual(self.machine_data()[DESKTOP_APP_PROFILE_FIELD], "bakery")
+        function = shell_function(PlainCommand(FIXTURE_FACTS[PROGRAM_KEY], launcher_name(BRAND, "bakery")))
+        self.assertIn(function, self.startup_file.read_text(encoding="utf-8").splitlines())
+        self.assertEqual(self.set_up("--default-profile", "stall"), FAILURE_EXIT_CODE)
+        self.assertEqual(self.machine_data()[DEFAULT_PROFILE_FIELD], "bakery")
+
+    def test_a_profile_whose_agent_has_only_its_own_command_is_offered_as_the_default(self) -> None:
+        self.profile("bakery")
+        self.assertEqual(self.set_up("--yes", answers=["", "1"]), 0, self.output)
+        self.assertEqual(self.machine_data()[DEFAULT_PROFILE_FIELD], "bakery")
+        function = shell_function(PlainCommand(FIXTURE_FACTS[PROGRAM_KEY], launcher_name(BRAND, "bakery")))
+        self.assertIn(function, self.startup_file.read_text(encoding="utf-8").splitlines())
 
     def test_an_interrupt_after_the_machine_file_is_written_leaves_what_a_later_run_does_not_ask_or_say(self) -> None:
         self.add_desktop_app()
         self.profile("bakery")
-        for answers, option in (([], "--desktop-app-profile"), (["1"], "--yes")):
+        for answers, option in (([], "--default-profile"), (["1"], "--yes")):
             with self.subTest(answers=answers):
                 shutil.rmtree(self.process / MACHINES_FOLDER_NAME, ignore_errors=True)
                 self.assertEqual(self.set_up("--machine", MACHINE_NAME, answers=answers, interactive=True), FAILURE_EXIT_CODE)
@@ -208,15 +242,15 @@ class MachineTest(SetupCase):
 class ValueTest(SetupCase):
     def test_a_filled_in_machine_file_gives_each_profile_its_values_and_stays_as_it_is(self) -> None:
         profiles = [self.profile_with_envs(name, {"OVEN": {}, "TILL": {}}) for name in ("bakery", "stall")]
-        file = self.put_machine(**{CLOUD_PROFILE_FIELD: "stall", ENVS_FIELD: {"OVEN": "hot", "UNUSED": "kept"}, PROFILES_FIELD: {"bakery": {"TILL": "left"}, "stall": {"TILL": ""}}})
+        file = self.put_machine(**{DEFAULT_PROFILE_FIELD: "stall", ENVS_FIELD: {"OVEN": "hot", "UNUSED": "kept"}, PROFILES_FIELD: {"bakery": {"TILL": "left"}, "stall": {"TILL": ""}}})
         before = file.read_bytes()
         self.assertEqual(self.set_up("--yes"), 0, self.output)
         self.assertEqual([self.env_data(profile) for profile in profiles], [{"envs": {"OVEN": "hot", "TILL": "left"}}, {"envs": {"OVEN": "hot", "TILL": ""}}])
         self.assertEqual(file.read_bytes(), before)
-        self.put_machine(**{CLOUD_PROFILE_FIELD: "market", ENVS_FIELD: {"OVEN": "hot", "TILL": ""}})
+        self.put_machine(**{DEFAULT_PROFILE_FIELD: "market", ENVS_FIELD: {"OVEN": "hot", "TILL": ""}})
         self.assertEqual(self.set_up(), FAILURE_EXIT_CODE)
-        self.assertIn(CLOUD_PROFILE_FIELD, self.output)
-        self.assertEqual(self.machine_data()[CLOUD_PROFILE_FIELD], "market")
+        self.assertIn(DEFAULT_PROFILE_FIELD, self.output)
+        self.assertEqual(self.machine_data()[DEFAULT_PROFILE_FIELD], "market")
 
     def test_a_profile_that_extends_another_states_only_what_is_its_own(self) -> None:
         bakery = self.profile_with_envs("bakery", {"OVEN": {}, "TILL": {}})
@@ -251,6 +285,19 @@ class ValueTest(SetupCase):
         self.set_up(answers=["my-code", "my-pin"])
         self.assertEqual(self.env_data(bakery)["secrets"], {"CODE": "my-code", "KEY": "own-key", "PIN": "my-pin"})
         self.assertNotIn("my-", json.dumps(self.machine_data()) + self.output + self.stderr)
+
+    def test_a_secret_that_only_a_left_out_profile_declares_or_may_declare_stays_out_of_the_machine_file(self) -> None:
+        bakery = self.profile("bakery", description="Uses {{ENV:KEY}}.")
+        self.profile_with_envs("stall", {"KEY": {"secret": True}})
+        for stall_modules in (None, {"till": "{{ENV:TILL_FOLDER}}"}):
+            with self.subTest(stall_modules=stall_modules):
+                if stall_modules:
+                    self.profile("stall", modules=stall_modules, load_order=["...", "till"])
+                self.put_envs(bakery, envs={"KEY": "own-key"})
+                self.put_machine(**{PROFILES_USED_FIELD: ["bakery"]})
+                self.assertEqual(self.set_up("--yes"), 0, self.output)
+                self.assertNotIn("KEY", json.dumps(self.machine_data()))
+                self.assertNotIn("own-key", self.output + self.stderr)
 
     def test_a_given_value_that_turns_out_to_be_a_secret_is_dropped_and_what_stood_there_is_moved(self) -> None:
         write_json(self.base / "till" / "module.json", {"name": "till", "envs": {"KEY": {"secret": True}, "OVEN": {}}})

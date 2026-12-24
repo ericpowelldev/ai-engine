@@ -1,7 +1,6 @@
 {
   "name": "engine-maintenance",
   "description": "Auditing a module or the engine, and the tools for maintaining the engine.",
-  "engine_version": "2.0.0",
   "features": {
     "audits": true,
     "module_audit": true,

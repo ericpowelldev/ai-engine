@@ -13,14 +13,14 @@ from baseline.features.content.item_feature import stated_fields
 from baseline.features.creating.module import TEMPLATE_PARTS
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.declaration import BRAND_PLACEHOLDER, FEATURE_KEY, FEATURES_FOLDER_NAME, FEATURES_KEY, MODULE_FIELDS, read_declaration
-from baseline.features.modules.engine_version import parse_version, read_engine_version, same_breaking
+from baseline.features.modules.engine_version import read_engine_version
 from baseline.file_names import BASELINE_FOLDER_NAME, MODULE_FILE_NAME, MODULES_FOLDER_NAME
 from lib.documents.fences import fenced_line_indexes
 from lib.documents.item import MARKDOWN_SUFFIX, README_FILE, SCRIPTS_FOLDER, SHARED_FOLDER, SKILLS_FIELD, visible_items
 from lib.forms.audit_exceptions import AUDIT_EXCEPTIONS_FILE, read_exceptions
 from lib.forms.audit_items import AUDIT_ITEMS_FILE, read_audit_items
 from lib.forms.audit_planted import AUDIT_PLANTED_FILE, read_planted
-from lib.names.names import same_folder
+from lib.names.names import is_inside, same_folder
 
 from .audit_context import AuditContext
 from .declared import CONTENT_FOLDER, CONTENT_TYPES_FIELD, SCRIPTS_FIELD, declared_object
@@ -51,6 +51,9 @@ BASELINE_NAMES_FILE = Path(NAMES_FILE_LABEL).name
 
 # The folders of `content/` whose folders are no items: they group amendments by what these amend, and hold settings documents.
 FOLDERS_WITHOUT_ITEMS = (AMENDMENTS_TYPE, SETTINGS_PLACE[-1])
+
+# The field of `module.json` that names the engine version a module was written for.
+ENGINE_VERSION_FIELD = "engine_version"
 
 # The field of a content-type in `module.json` that names the file of its validator.
 VALIDATOR_FIELD = "validator"
@@ -111,17 +114,9 @@ def reading_problems(folder: Path, engine_root: Path) -> Iterator[Problem]:
 
 
 def version_problems(folder: Path, engine_root: Path) -> Iterator[Problem]:
-    """Find a module of the engine's own `modules/` that does not state the engine's exact version. What `reading_problems` reports is left to it."""
-    if not (folder / MODULE_FILE_NAME).is_file() or not same_folder(folder.parent, engine_root / MODULES_FOLDER_NAME):
-        return
-    declared = declared_object(folder).get("engine_version")
-    try:
-        current = read_engine_version(str(engine_root))
-        stated = None if declared is None else parse_version(declared)
-    except ValueError:
-        return
-    if stated is None or (stated != current and same_breaking(stated, current)):
-        yield MODULE_FILE_NAME, f"a module of the engine states the engine's version {current}, and this one states {stated or 'none'}"
+    """Find a module inside the engine that states an engine version, which only a module outside of it can fall behind."""
+    if is_inside(folder, engine_root) and ENGINE_VERSION_FIELD in declared_object(folder):
+        yield MODULE_FILE_NAME, f"a module inside the engine states no {ENGINE_VERSION_FIELD}, since it always goes with the engine it is in"
 
 
 def item_features(folder: Path) -> Dict[Path, object]:

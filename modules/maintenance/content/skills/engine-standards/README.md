@@ -67,5 +67,6 @@ How the engine's own files are written. The scripted audits of the skill `audit-
 ## Versions and the changelog
 
 - **The version and its forms are recorded together.** `version.json` states the engine's version as `<breaking>.<added>.<fixed>`, and `version-forms.json` records the engine's forms with it.
+- **Only the engine states its version.** No module inside the engine, a fixture or an example included, states an `engine_version`: that field is for a module outside of it.
 - **A changed form brings a new version.** A change of a recorded form comes with a new version: the breaking number when a profile written for the old version needs a change, the added number otherwise.
 - **Scripts find the changes and write the changelog.** `{{SCRIPT:forms}} --root <engine folder>` lists each change of form, and `{{SCRIPT:changelog}} --root <engine folder>` writes the entry of a new version into `changelog.md` and records the forms. The entry's brief description is then written in place of its comment line.

@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
@@ -181,11 +182,16 @@ class LaunchTest(TemporaryEngineTestCase):
         for name in SESSION_VARIABLES:
             self.assertNotIn(name, environment)
 
-    def test_a_folder_without_a_profile_starts_nothing_and_a_brand_that_cannot_be_wired_starts_the_program_with_a_line(self) -> None:
-        (self.profile / PROFILE_FILE_NAME).unlink()
-        self.assertEqual(self.launch()[0], 1)
-        self.assertEqual(self.started, [])
-        self.make_profile(self.profile, {"name": "bakery"})
+    def test_a_missing_profile_starts_the_program_with_a_line_and_no_path_into_its_folder(self) -> None:
+        shutil.rmtree(self.profile)
+        kept = {"HOME": str(self.home), "PATH": os.pathsep.join([str(self.profile / "bin"), "/bin"]), "OVEN": "hot"}
+        dropped = {FIXTURE_FACTS["config_folder_variable"]: str(self.wired_folder(self.profile)), WIRED_FOLDER_VARIABLE: "/an/earlier/session"}
+        code, stderr = self.launch(environ={**kept, **dropped}, program="fallback-agent")
+        self.assertEqual((code, len(stderr.splitlines())), (0, 1), stderr)
+        self.assertEqual(self.started, [("fallback-agent", ["fallback-agent", "--resume", "x y"], kept)])
+        self.assertFalse(self.profile.exists())
+
+    def test_a_brand_that_cannot_be_wired_starts_the_program_with_a_line(self) -> None:
         code, stderr = self.launch(brand="shared", program="fallback-agent")
         self.assertEqual(code, 0)
         self.assertTrue(stderr)

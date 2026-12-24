@@ -1,7 +1,6 @@
 {
   "name": "swap-organizer",
   "description": "What a swap day needs: its terms, a flow for the day, a reminder at the start of a session, and the tables it counts.",
-  "engine_version": "2.0.0",
   "features": {
     "reminder": true,
     "tables": true

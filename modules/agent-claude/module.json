@@ -1,7 +1,6 @@
 {
   "name": "engine-agent-claude",
   "description": "The wiring of the brand of agent that this module is named for: the files a session reads, its merged settings, and what the engine needs to launch it.",
-  "engine_version": "2.0.0",
   "features": {
     "launching": true,
     "always_on": true,

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +67,14 @@ class CreateModuleTest(unittest.TestCase):
         self.assertEqual(module["name"], "Recipes of the shop")
         self.assertEqual(module["engine_version"], str(read_engine_version(ENGINE_ROOT)))
         self.assertEqual(list(module)[:2], ["name", "engine_version"])
+
+    def test_a_module_inside_the_engine_gets_no_engine_version(self):
+        engine = self.root / "engine"
+        shutil.copytree(Path(ENGINE_ROOT) / TEMPLATES_FOLDER_NAME, engine / TEMPLATES_FOLDER_NAME)
+        folder = engine / "modules" / "recipes"
+        folder.parent.mkdir()
+        self.assertEqual(create_module(str(folder), "recipes", engine_root=str(engine), home_folder=str(self.root)).problems, [])
+        self.assertNotIn("engine_version", read_json(folder / MODULE_FILE_NAME))
 
     def test_a_created_module_adds_no_wiring_issue_when_a_profile_loads_it(self):
         folder = self.root / "modules" / "recipes"

@@ -36,7 +36,6 @@ from baseline.file_names import (
     TEMPLATES_FOLDER_NAME,
 )
 from baseline.features.launching.machine import machine_platform
-from baseline.features.modules.engine_version import read_engine_version
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.entry.script_session import ScriptProfile
 from lib.documents.item import README_FILE
@@ -431,14 +430,6 @@ class ExamplesTest(unittest.TestCase):
             for label in (BASE_PROFILE, EXTENDING_PROFILE):
                 with self.subTest(brand=brand, profile=label):
                     self.assertFalse(any(SECRET_ENV_NAME in text or SECRET_ENV_VALUE in text for text in self.wired_texts(brand, label)))
-
-    def test_every_example_module_states_the_engines_version(self) -> None:
-        version = str(read_engine_version(str(ENGINE_SOURCE_ROOT)))
-        module_files = sorted(EXAMPLES_FOLDER.rglob(MODULE_FILE_NAME))
-        self.assertTrue(module_files)
-        for path in module_files:
-            with self.subTest(module=str(path.relative_to(EXAMPLES_FOLDER))):
-                self.assertEqual(read_json(path)["engine_version"], version)
 
     def test_the_example_scripts_test_passes(self) -> None:
         script_test = load_python_file(self.library / SCRIPT_TEST_FILE, "example_seed_library_test_list")

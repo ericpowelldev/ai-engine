@@ -4,17 +4,19 @@
 
 from __future__ import annotations
 
+import codecs
 import os
 import stat
 import unittest
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 from unittest import mock
 
 from baseline.__tests__.features.launching.launching_test_case import LaunchingTestCase
 from baseline.features.launching import machine_changes
 from baseline.features.launching.machine import LINUX, MAC, WINDOWS, bin_folder_of
-from baseline.features.launching.machine_changes import make_change, planned_change, take_back_changes
+from baseline.features.launching.machine_changes import make_change, planned_change, planned_powershell_changes, take_back_changes
+from baseline.features.launching.plain_commands import PlainCommand, powershell_alias, shell_function
 from baseline.features.launching.startup_file import BEGIN_MARKER, END_MARKER, shell_startup_file
 from baseline.features.launching.windows_user_values import PATH_NAME, REG_EXPAND_SZ, REG_SZ, Value, Writes
 
@@ -23,6 +25,7 @@ from baseline.features.launching.windows_user_values import PATH_NAME, REG_EXPAN
 ZSH = {"SHELL": "/bin/zsh", "PATH": ""}
 DESKTOP = ("BRANDX_HOME", "/wired/bakery")
 SECOND_DESKTOP = ("BRANDY_HOME", "/wired/bakery-y")
+COMMAND = PlainCommand("brandx", "brandx-bakery")
 
 # A byte that is not UTF-8, both line endings, and no last line break
 STRAY_TEXT = b"first\r\n\xff second\nlast"
@@ -174,8 +177,14 @@ class StartupChangeTest(LaunchingTestCase):
         self.take_back()
         self.assertFalse(other.exists())
 
+    def test_the_function_of_a_command_is_in_the_block_until_it_is_dropped(self) -> None:
+        self.change(commands=[COMMAND])
+        self.assertIn(shell_function(COMMAND), self.file.read_text(encoding="utf-8").splitlines())
+        self.change()
+        self.assertNotIn(shell_function(COMMAND), self.file.read_text(encoding="utf-8"))
+
     def test_an_unknown_shell_only_gets_the_lines(self) -> None:
-        planned = self.change({"SHELL": "/bin/fish"}, desktops=[DESKTOP])
+        planned = self.change({"SHELL": "/bin/fish"}, desktops=[DESKTOP], commands=[COMMAND])
         self.assertTrue(planned.by_hand and planned.needed)
         self.assertEqual(len(planned.lines), 2)
         self.assertEqual(list(self.home.iterdir()), [])
@@ -206,6 +215,16 @@ class StartupChangeTest(LaunchingTestCase):
         self.assertTrue(dropped.needed)
         self.assertNotIn(SECOND_DESKTOP[1], self.file.read_text())
         self.assertIn(DESKTOP[1], self.file.read_text())
+
+    def test_a_utf16_file_is_left_as_it_is(self) -> None:
+        for mark, encoding in ((codecs.BOM_UTF16_LE, "utf-16-le"), (codecs.BOM_UTF16_BE, "utf-16-be")):
+            with self.subTest(encoding=encoding):
+                content = mark + "first\r\n".encode(encoding)
+                self.file.write_bytes(content)
+                planned = self.plan(desktops=[DESKTOP])
+                self.assertIn("UTF-16", planned.problem)
+                self.assertEqual(make_change(self.root, planned), [planned.problem])
+                self.assertEqual(self.file.read_bytes(), content)
 
     def test_broken_markers_change_nothing(self) -> None:
         block = f"{BEGIN_MARKER}\n{END_MARKER}\n"
@@ -271,6 +290,27 @@ class WindowsChangeTest(LaunchingTestCase):
         taken, left = self.take_back()
         self.assertEqual((len(taken), left), (2, []))
         self.assertEqual(self.store.values, {PATH_NAME: self.old_path})
+        self.assertEqual(self.record(), {})
+
+    def change_powershell(self, *files: Path) -> List[bool]:
+        """Plan and make the change of these profile scripts, and tell which were needed."""
+        changes = planned_powershell_changes(self.root, [str(file) for file in files], [COMMAND])
+        self.assertEqual([make_change(self.root, planned) for planned in changes], [[] for _planned in changes])
+        return [planned.needed for planned in changes]
+
+    def test_each_powershell_script_has_the_function_until_it_is_dropped_or_taken_back(self) -> None:
+        new, old = self.home / "new" / "profile.ps1", self.home / "profile.ps1"
+        old.write_bytes(STRAY_TEXT)
+        self.assertEqual(self.change_powershell(new, old), [True, True])
+        for file in (new, old):
+            self.assertIn(powershell_alias(COMMAND).encode(), file.read_bytes().split(b"\n"))
+        self.assertEqual(self.change_powershell(new, old), [False, False])
+        self.change(desktops=[DESKTOP])
+        self.assertEqual(self.change_powershell(old), [False, True])
+        self.assertFalse(new.exists())
+        taken, left = self.take_back()
+        self.assertEqual((len(taken), left), (3, []))
+        self.assertEqual(old.read_bytes(), STRAY_TEXT)
         self.assertEqual(self.record(), {})
 
     def test_two_variables_are_written_one_is_dropped_and_the_rest_is_taken_back(self) -> None:

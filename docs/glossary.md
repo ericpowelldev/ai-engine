@@ -12,6 +12,7 @@ Terms the engine's documents use in one sense each.
 - **connector**: a function of a feature's connectors file that runs in one phase of a wiring.
 - **content-type**: a kind of content that one loaded module handles for every loaded module.
 - **content step**: a function that a wiring runs once over every text.
+- **default profile**: the profile that an agent uses on a machine when none is named, from `default_profile` of the machine file.
 - **engine's own profile**: the profile in `profiles/stock/`, which lists every stock module, states every limit, and is where every chain ends.
 - **entry (of content)**: one named result that a validator reads from an item.
 - **entry (of a load order)**: one name in a `load_order`, or `"..."`, which stands for the inherited modules that the list does not name.

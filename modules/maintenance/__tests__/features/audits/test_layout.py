@@ -152,16 +152,12 @@ class LayoutTest(unittest.TestCase):
         write(self.module, "module.json", json.dumps({**declared, "engine_version": "new"}))
         self.assertEqual(self.found(), ["module.json"])
 
-    def test_only_a_module_of_the_engines_own_modules_states_its_exact_version(self) -> None:
+    def test_only_a_module_outside_the_engine_states_an_engine_version(self) -> None:
         engine = self.module.parent / "engine"
-        write(engine, "version.json", json.dumps({"version": "3.2.1"}))
-        own, outside = engine / "modules" / "shop", self.module
-        for stated, expected in (("3.2.1", 0), ("3.1.0", 1), (None, 1), ("4.0.0", 1), ("new", 1)):
-            declared = {"name": "shop", "description": "A shop.", **({} if stated is None else {"engine_version": stated})}
-            for folder in (own, outside):
-                write(folder, "module.json", json.dumps(declared))
-            self.assertEqual(len([*layout.reading_problems(own, engine), *layout.version_problems(own, engine)]), expected, stated)
-            self.assertEqual(list(layout.version_problems(outside, engine)), [], stated)
+        for stated, expected in ({}, 0), ({"engine_version": "3.2.1"}, 1):
+            for folder, found in ((engine / "modules" / "shop", expected), (engine / "examples" / "shop", expected), (self.module, 0)):
+                write(folder, "module.json", json.dumps({"name": "shop", "description": "A shop.", **stated}))
+                self.assertEqual(len(list(layout.version_problems(folder, engine))), found, (folder, stated))
 
     def test_sections_that_the_template_knows_come_in_its_order_before_any_other(self) -> None:
         template = "# Name\n\n## First\n\n## Second\n\n## Third\n"

@@ -20,6 +20,6 @@ The code sits in `baseline/features/`, one folder per mechanism:
 | `outside_changes/` | Reports the changes of a wired folder that the wiring did not make | `wired-folder.md` |
 | `launching/` | Makes a profile ready, writes the launchers, sets the variables of a session, and changes the machine | `launching.md` |
 | `machines/` | Reads, matches, and writes the machine files of a process folder | `scripts.md` |
-| `setup/` | The steps of `setup`: the first profile, this machine's file, the values, the desktop app, and the change to the machine | `scripts.md` |
+| `setup/` | The steps of `setup`: the first profile, this machine's file, the profiles in use, the values, the default profile, and the change to the machine | `scripts.md` |
 
 Beside them, `baseline/file_names.py` has the names of the files and folders of the engine, a profile, and a module, `baseline/module.json` the baseline's options and features, and `baseline/audit/items.json` the questions that an audit asks of the content that the baseline handles.

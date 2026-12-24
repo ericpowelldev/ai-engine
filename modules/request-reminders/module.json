@@ -1,7 +1,6 @@
 {
   "name": "engine-request-reminders",
   "description": "Request reminders: a few short standing reminders of the architect's, which the agent gets again after each request, before it reasons.",
-  "engine_version": "2.0.0",
   "features": {
     "reminders": true
   },

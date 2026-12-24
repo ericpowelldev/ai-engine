@@ -24,6 +24,7 @@ Each launcher is recorded under `launchers` in the engine's `.local/record.json`
 - **Planned, then made.** `planned_change` writes nothing and gives the lines to show. `make_change` works from what is on the machine at that moment.
 - **The startup file** is read and written by `startup_file.py`, which keeps every byte outside the block, between `BEGIN_MARKER` and `END_MARKER`.
 - **The account's values on Windows** are read and written by `windows_user_values.py`, through an object that a test replaces.
+- **The function of an agent's own command,** and its alias in PowerShell, are built by `plain_commands.py`. On Windows, `powershell_profiles.py` finds the profile scripts, and `planned_powershell_changes` plans the change of each, with the block of `startup_file.py`.
 - **The record.** The note under `MACHINE_KEY` of `.local/record.json` is written before the change, so that no change goes unnoted. `take_back_changes`, which `unwire --all` calls, takes back what it notes.
 
 ## The lines that the architect adds

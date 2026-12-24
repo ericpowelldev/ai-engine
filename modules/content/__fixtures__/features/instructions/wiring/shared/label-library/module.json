@@ -1,6 +1,5 @@
 {
   "name": "label-library",
-  "engine_version": "2.0.0",
   "options": {
     "label_style": "plain"
   },

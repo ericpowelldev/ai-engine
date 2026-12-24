@@ -26,6 +26,6 @@ Nothing is handed.
 
 ## The engine's maintenance
 
-`version.json` states the engine's version, and the `engine_version` of every stock module states the same. A change of a recorded form comes with a new version, or, while the version stays, with `version-forms.json` written again by `forms --write`. The tests in the engine's `__tests__/` check the whole engine: that the engine and each module have no unlisted finding of a scripted audit (the engine's `MAINTENANCE.md`, section *Auditing*), that each module is in its form, and that the stock profile lists each module. The skill `engine-standards` states how the engine's files, modules, code, documents, and tests are written.
+`version.json` states the engine's version, and no module inside the engine states an `engine_version`. A change of a recorded form comes with a new version, or, while the version stays, with `version-forms.json` written again by `forms --write`. The tests in the engine's `__tests__/` check the whole engine: that the engine and each module have no unlisted finding of a scripted audit (the engine's `MAINTENANCE.md`, section *Auditing*), that each module is in its form, and that the stock profile lists each module. The skill `engine-standards` states how the engine's files, modules, code, documents, and tests are written.
 
 An audit that is added, removed, or changed changes `docs/audits.md` in the same change, and a script that is added, removed, or changed changes `docs/scripts.md`. `docs/register.md` says what else a new audit, principle, or item needs.

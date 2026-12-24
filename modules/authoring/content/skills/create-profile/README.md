@@ -36,6 +36,8 @@ Run `{{SCRIPT:engine-word}} create-profile --folder <folder> --name <name> [--de
 
 It creates the profile from the engine's template: a `profile.json` with the name, the description, and the profile it extends. Then it adds the profile to the known profiles, adds to its `.local/env.json` each env that it names and no file states, wires it for the brand of each agent module it loads, and writes its launchers. It prints each launcher's name and how to start it, and a line for each launcher name that a profile known before it keeps. When it refuses, it prints the problems and creates nothing: tell the architect why in one line, ask for the value to change, confirm it as step 3 says, and run it again.
 
+A machine file, `machines/<machine name>.json` in the process folder, can name the profiles that its machine uses, in `profiles_used`, and `setup` skips any other. When the machine files have that list, ask the architect which machines use the new profile, and add its name to the list in the file of each.
+
 ## 5. Modules and settings
 
 From the work, propose what the profile adds to the engine's own load order and settings, and write in its `profile.json` what the architect accepts:
@@ -51,4 +53,4 @@ Write an example item only when the architect asks for one, to show the form of 
 
 ## 7. Report
 
-Report the profile's folder, its name, its description, the profile it builds on, the modules and settings it adds, and each launcher with how to start it: the architect types the launcher's name in the folder to work in. Name each launcher name that a profile known before it keeps, and each problem that is left for the architect to settle.
+Report the profile's folder, its name, its description, the profile it builds on, the modules and settings it adds, and each launcher with how to start it: the architect types the launcher's name in the folder to work in. Name each machine whose file you added the profile to. Name each launcher name that a profile known before it keeps, and each problem that is left for the architect to settle.

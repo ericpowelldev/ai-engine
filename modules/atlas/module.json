@@ -1,7 +1,6 @@
 {
   "name": "engine-atlas",
   "description": "Atlases: an atlas is a project folder where the records of a project are tracked, with a map that says where each type of record is stored.",
-  "engine_version": "2.0.0",
   "features": {
     "atlas": true
   },

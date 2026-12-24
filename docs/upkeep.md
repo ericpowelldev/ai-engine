@@ -17,7 +17,7 @@ The next start of any launcher is on the new version. `changelog.md` at the engi
 A version with a new breaking number can change a form that profiles and modules rely on:
 
 - **A profile** states no engine version, and gets the stock modules of the new version by itself. A `load_order` without `"..."` is the exception: one wiring issue names the inherited modules it lacks, leaving out those that are turned off.
-- **A module** states the engine version it was written for, in `engine_version` of its `module.json`. A module written for another breaking version still loads, with a wiring issue that names both versions. Once the module is updated by what the changelog says, set its `engine_version` to the engine's.
+- **A module outside the engine** states the engine version it was written for, in `engine_version` of its `module.json`. A module written for another breaking version still loads, with a wiring issue that names both versions. Once the module is updated by what the changelog says, set its `engine_version` to the engine's. A version with the same breaking number needs no such change.
 
 ## The doctor
 
@@ -38,7 +38,7 @@ python3 "<engine>/engine.py" unwire --profile <profile folder> [--brand <brand>]
 python3 "<engine>/engine.py" unwire --all
 ```
 
-It removes the files that the wiring's log of each wired folder names, those of the profile's projects included, and the launchers. A file in a wired folder that the wiring did not write stays, and so does a launcher that changed since it was written, with a line that says so. `--all` also takes back the change to the machine that `setup` made (`profiles.md`, *The change to the machine*): the block in the startup file, and the file itself when `setup` created it and nothing else is in it, or on Windows the path entry and each variable that still holds what was written. A value that a variable had before is not restored. After `--all`, the engine's `.local/` holds only the list of known profiles. `setup` or `register` makes the profiles ready again (`profiles.md`).
+It removes the files that the wiring's log of each wired folder names, those of the profile's projects included, and the launchers. A file in a wired folder that the wiring did not write stays, and so does a launcher that changed since it was written, with a line that says so. `--all` also takes back the change to the machine that `setup` made (`profiles.md`, *The change to the machine*): the block in the startup file, and the file itself when `setup` created it and nothing else is in it, or on Windows the path entry, each variable that still holds what was written, and the block in each profile script of PowerShell. A value that a variable had before is not restored. After `--all`, the engine's `.local/` holds only the list of known profiles. `setup` or `register` makes the profiles ready again (`profiles.md`).
 
 A line that you added by hand, for the path or for a desktop app, is yours to remove.
 

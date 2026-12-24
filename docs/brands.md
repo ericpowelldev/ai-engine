@@ -43,7 +43,7 @@ What launching needs to know of a brand, handed under the name `launch_facts`:
 
 | Key | What it is |
 |---|---|
-| `program` | The program that starts the brand's agent, found on the path |
+| `program` | The program that starts the brand's agent, found on the path. `setup` writes a shell function of this name, or an alias in PowerShell, for the default profile, but none when the name cannot be a function's, such as a path |
 | `config_folder_variable` | The variable that names the agent's configuration folder. A launch sets it to the wired folder |
 | `desktop` | Optional: `variable`, the variable that points the brand's desktop app at a configuration folder, and `app_label`, the app's name in a line that says to open it again. Each is optional |
 

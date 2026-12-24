@@ -1,4 +1,4 @@
-"""The profiles that setup works on: those of the process folder, or a first one made in a folder that has none."""
+"""The profiles that setup works on: those of the process folder that the machine uses, or a first one made in a folder that has none."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import List
+from typing import List, Optional, Sequence
 
 from baseline.features.creating.process_folder import create_process_folder, find_profile_folders
 from baseline.features.creating.profile import create_profile
 from baseline.features.issues.issues import Issues
+from baseline.features.machines.machine_files import PROFILES_USED_FIELD, MachineFile
 from baseline.features.profiles.resolve import read_named_profile
 from baseline.features.setup.setup_run import SetupRun, SetupStopped
 from baseline.file_names import PROFILES_FOLDER_NAME, PROJECT_PROFILE_FOLDER_NAME
@@ -23,10 +24,10 @@ NAME_FORM = "lowercase letters and digits joined by single hyphens"
 # HELPERS ---------------------------------------------------------------- #
 
 
-def _has_name(run: SetupRun, folder: str, name: str) -> bool:
-    """Tell whether the profile of a folder has a name."""
+def _name_of(run: SetupRun, folder: str) -> Optional[str]:
+    """Give the name of the profile of a folder, or None when it cannot be read."""
     profile = read_named_profile(folder, Issues(), engine_root=str(run.engine_root), home_folder=str(run.machine.home), environ=run.environ)
-    return profile is not None and profile.name == name
+    return profile.name if profile is not None else None
 
 
 def _first_name(run: SetupRun, name: str) -> str:
@@ -67,6 +68,18 @@ def profile_folders_of_run(run: SetupRun, name: str) -> List[str]:
     folders = [folder for folder in found if os.path.basename(folder) != PROJECT_PROFILE_FOLDER_NAME]
     if not folders:
         return [_create_first_profile(run, _first_name(run, name))]
-    if name and not any(_has_name(run, folder, name) for folder in folders):
+    if name and name not in [_name_of(run, folder) for folder in folders]:
         raise SetupStopped(f"--name only names the first profile, and {run.process_folder} has profiles: `engine.py create-profile --folder <folder> --name {name}` makes another one")
     return folders
+
+
+def used_profile_folders(run: SetupRun, folders: Sequence[str], machine_file: MachineFile) -> List[str]:
+    """Give the folders of the profiles that the machine uses, which are all when its file does not limit them, and note each name that no profile has. A profile that cannot be read stays, so that its problem is reported."""
+    used = machine_file.profiles_used
+    if used is None:
+        return list(folders)
+    names = {folder: _name_of(run, folder) for folder in folders}
+    for name in used:
+        if name not in names.values():
+            run.leave(f"Correct `{PROFILES_USED_FIELD}` in {machine_file.path}: no profile has the name {name}")
+    return [folder for folder, name in names.items() if name is None or name in used]

@@ -38,6 +38,7 @@ ARGUMENTS = {
     "find-mentions": ["entry"],
     "load-order": ["--profile", "{folder}/made-profile"],
     "register": ["{folder}/project"],
+    "setup": ["{folder}/made-process", "--name", "first"],
     "study_places.py": [],
     "wire": ["--dry-run"],
 }
@@ -85,11 +86,13 @@ class AuthoringWiringTest(unittest.TestCase):
         for words in sorted(commands, key=lambda words: "create-profile" not in words):
             with self.subTest(words=words):
                 done = subprocess.run(words, capture_output=True, text=True, env=environment, cwd=str(root), timeout=SCRIPT_TIMEOUT_SECONDS)
-                # The doctor exits 1 while a point of the temporary profile fails.
-                allowed = (0, 1) if words[-1] == "--repair" else (0,)
+                # The doctor exits 1 while a point of the temporary profile fails, and setup while the change to the machine, which nobody accepts here, is left to do.
+                allowed = (0, 1) if words[-1] == "--repair" or "setup" in words else (0,)
                 self.assertIn(done.returncode, allowed, done.stdout + done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
         self.assertTrue((root / "made-module" / "module.json").is_file())
         self.assertTrue((root / "made-profile" / "profile.json").is_file())
+        self.assertTrue((root / "made-process" / "profiles" / "first" / "profile.json").is_file())
 
 
 # EXECUTE ---------------------------------------------------------------- #

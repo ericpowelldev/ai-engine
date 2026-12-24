@@ -261,7 +261,7 @@ Configuration, limits, and envs merge by one rule:
 
 ## A new machine
 
-`engine.py setup <process folder>` fills in each env that the profiles of the folder name, and writes it to their `.local/env.json`. A value comes from the first of these that has it:
+`engine.py setup <process folder>` fills in each env that the profiles in use on this machine name, and writes it to their `.local/env.json`. A value comes from the first of these that has it:
 
 1. The process folder itself, for an env that a module declares with `"filled_with": "process_folder"` (`modules.md`, *Envs*). `--set` does not change it.
 2. `--set <NAME>=<value>` for every profile, or `--set <profile name>:<NAME>=<value>` for one. A value for every profile replaces those of single profiles.
@@ -291,9 +291,12 @@ A machine file, `machines/<machine name>.json` in the process folder, states the
 {
   "host": "SEED-LAPTOP",
   "description": "The library's laptop.",
+  "system_os": "mac",
+  "system_os_version": "15",
+  "system_processor": "arm64",
   "ssh": "seed-laptop",
-  "cloud_profile": "seed-swap",
-  "desktop_app_profile": "seed-swap",
+  "default_profile": "seed-swap",
+  "profiles_used": ["seed-swap", "spring-swap"],
   "envs": { "SEED_LIBRARY_SITE": "https://seed-library.example" },
   "profiles": { "spring-swap": { "SEED_LIBRARY_SITE": "https://spring.seed-library.example" } }
 }
@@ -303,14 +306,18 @@ A machine file, `machines/<machine name>.json` in the process folder, states the
 |---|---|
 | `host` | The machine's host name, by which `setup` finds the file, ignoring case and everything after the first dot |
 | `description` | What the machine is, shown when `setup` asks which machine this is |
+| `system_os` | The operating system: `windows`, `mac`, or `linux` |
+| `system_os_version` | The major version of the operating system, on Linux after the name of the distribution |
+| `system_processor` | The type of the processor, such as `arm64` or `x64` |
 | `ssh` | The name by which other machines reach it over SSH. `setup` does not use it |
-| `cloud_profile` | The profile for the agent's cloud sessions. It has no effect yet: `setup` keeps it, and reports a name that no profile has |
-| `desktop_app_profile` | The profile that the agent's desktop app uses on this machine (`profiles.md`, *A desktop app*) |
+| `default_profile` | The profile that an agent uses on this machine when none is named: started with no launcher, or by its desktop app (`profiles.md`, *The default profile*). It is also the one meant for the agent's cloud sessions, where it has no effect yet. `setup` reports a name that no profile in use has |
+| `profiles_used` | The names of the profiles that this machine uses. `setup` leaves every other profile alone, and does not undo one that it made ready before. Without the field, the machine uses every profile |
 | `envs` | Values that hold for every profile |
 | `profiles` | By profile name, values that win over `envs`. They hold also for each profile that extends the named one, the nearest winning |
 
 - **Finding the file:** `--machine <name>` picks or creates a file, and writes this machine's host name into it. Without it, `setup` takes the file with this host name. When none has it, `setup` asks which machine this is, and without a terminal stops and lists the choices. In a process folder with no machine file, it asks for a name, and without a terminal takes it from the host name.
-- **What `setup` writes:** the values from `--set`, the process folder, the `.local/env.json` files, and your answers, only for names that a profile uses and that cannot be a secret. It removes nothing that you wrote, except that a value for every profile replaces those of single profiles. For a new machine file, it also asks which profile the desktop app uses.
+- **What the machine runs on,** the `system_` fields: `setup` finds it out and writes it at each run, for whoever reads the file on another machine. On the machine itself, the engine finds out its system each time and does not read these fields. After an upgrade, they are old until the next `setup`.
+- **What `setup` writes:** the values from `--set`, the process folder, the `.local/env.json` files, and your answers, only for names that a profile uses and that cannot be a secret. It removes nothing that you wrote, except that a value for every profile replaces those of single profiles. For a new machine file, it also asks which profile is the default.
 - **Never a secret:** one that you write into a machine file is not used, and is reported.
 - **An edit takes effect at the next `setup`** on that machine, since a profile is resolved from its `.local/env.json` alone.
 - **Sharing:** when the file changed, `setup` says so, for you to share it with your other machines.

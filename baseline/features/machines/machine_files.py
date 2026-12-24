@@ -1,4 +1,4 @@
-"""Read, match, fill, and write the machine files of a process folder, `machines/<machine name>.json`: what each machine states for the envs of its profiles."""
+"""Read, match, fill, and write the machine files of a process folder, `machines/<machine name>.json`: what each machine states, which is the values of the envs of its profiles, its default profile, and the profiles that it uses."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -36,14 +36,15 @@ class MachineFile:
         return self._text(HOST_FIELD)
 
     @property
-    def cloud_profile(self) -> str:
-        """Give the name of the profile of the agent's cloud sessions."""
-        return self._text(CLOUD_PROFILE_FIELD)
+    def default_profile(self) -> str:
+        """Give the name of the profile that the machine uses where none is named."""
+        return self._text(DEFAULT_PROFILE_FIELD)
 
     @property
-    def desktop_app_profile(self) -> str:
-        """Give the name of the profile of the agent's desktop app."""
-        return self._text(DESKTOP_APP_PROFILE_FIELD)
+    def profiles_used(self) -> Optional[List[str]]:
+        """Give the names of the profiles that the machine uses, or None when the file does not limit them."""
+        value = self.data.get(PROFILES_USED_FIELD)
+        return [name for name in value if isinstance(name, str)] if isinstance(value, list) else None
 
     @property
     def envs(self) -> Dict[str, EnvValue]:
@@ -64,12 +65,16 @@ MACHINE_FILE_SUFFIX = ".json"
 HOST_FIELD = "host"
 DESCRIPTION_FIELD = "description"
 SSH_FIELD = "ssh"
-CLOUD_PROFILE_FIELD = "cloud_profile"
-DESKTOP_APP_PROFILE_FIELD = "desktop_app_profile"
+SYSTEM_OS_FIELD = "system_os"
+SYSTEM_OS_VERSION_FIELD = "system_os_version"
+SYSTEM_PROCESSOR_FIELD = "system_processor"
+DEFAULT_PROFILE_FIELD = "default_profile"
+PROFILES_USED_FIELD = "profiles_used"
 ENVS_FIELD = "envs"
 PROFILES_FIELD = "profiles"
 
-TEXT_FIELDS = (HOST_FIELD, DESCRIPTION_FIELD, SSH_FIELD, CLOUD_PROFILE_FIELD, DESKTOP_APP_PROFILE_FIELD)
+SYSTEM_FIELDS = (SYSTEM_OS_FIELD, SYSTEM_OS_VERSION_FIELD, SYSTEM_PROCESSOR_FIELD)
+TEXT_FIELDS = (HOST_FIELD, DESCRIPTION_FIELD, SSH_FIELD, *SYSTEM_FIELDS, DEFAULT_PROFILE_FIELD)
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -104,6 +109,13 @@ def _part_problems(part: Any, label: str) -> List[str]:
     return [f"{label}: the value of {name} is not a text, a number, true, or false, so it is ignored" for name, value in part.items() if not _is_value(value)]
 
 
+def _name_list_problems(value: Any, label: str) -> List[str]:
+    """List what is wrong with a list of names."""
+    if not isinstance(value, list):
+        return [f"{label} is not a list, so it is ignored"]
+    return [f"{label}: {name!r} is not a text, so it is ignored" for name in value if not isinstance(name, str)]
+
+
 def _problems_of(data: dict) -> List[str]:
     """List what is wrong with the object of a machine file."""
     problems: List[str] = []
@@ -111,6 +123,8 @@ def _problems_of(data: dict) -> List[str]:
         if key in TEXT_FIELDS:
             if not isinstance(value, str):
                 problems.append(f"{key} is not a text, so it is ignored")
+        elif key == PROFILES_USED_FIELD:
+            problems.extend(_name_list_problems(value, key))
         elif key == ENVS_FIELD:
             problems.extend(_part_problems(value, key))
         elif key == PROFILES_FIELD:
@@ -185,6 +199,14 @@ def set_value(machine: MachineFile, name: str, value: EnvValue, profile_name: Op
             del part[name]
             if not part:
                 del entries[entry_name]
+
+
+def state_system(machine: MachineFile, facts: Mapping[str, str]) -> None:
+    """Put the facts of the machine's system in the file, after its host name and description when it states none yet. A fact that is not known leaves what is stated."""
+    if not any(field in machine.data for field in SYSTEM_FIELDS):
+        first = {field: machine.data[field] for field in (HOST_FIELD, DESCRIPTION_FIELD) if field in machine.data}
+        machine.data = {**first, **facts, **machine.data}
+    machine.data.update(facts)
 
 
 def _is_one_value(values: Sequence[Any]) -> bool:

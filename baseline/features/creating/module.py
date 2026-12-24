@@ -16,6 +16,7 @@ from baseline.features.modules.engine_version import read_engine_version
 from baseline.features.profiles.profile_file import path_text
 from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
 from lib.files.files import read_json_object, render_json_object, write_whole
+from lib.names.names import is_inside
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -59,7 +60,7 @@ def remove_written(folder: Path, existed: bool) -> None:
 
 
 def _render_module_file(engine_root: Path, name: str, engine_version: str) -> str:
-    """Render the template's `module.json` with the name and the engine version set, its fields in their order and without the empty ones."""
+    """Render the template's `module.json` with the name and the engine version set, which is empty for a module inside the engine, its fields in their order and without the empty ones."""
     module = {**read_json_object(engine_root.joinpath(*TEMPLATE_PARTS, MODULE_FILE_NAME)), "name": name, "engine_version": engine_version}
     return render_json_object({key: module[key] for key in MODULE_FIELDS if module.get(key)})
 
@@ -91,7 +92,7 @@ def create_module(
     if target_problem:
         result.problems.append(target_problem)
     try:
-        engine_version = str(read_engine_version(str(root)))
+        engine_version = "" if is_inside(target, root) else str(read_engine_version(str(root)))
     except ValueError as error:
         result.problems.append(str(error))
     if profile is not None:

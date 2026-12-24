@@ -42,7 +42,7 @@ OTHER_WORDS = (
     OtherWord(r"(?:build|built|compiled|deployed|deployment|generated|output) (?:folder|directory)", "wired folder"),
     OtherWord(r"plug-?ins?", "module", is_of_a_product=True),
     OtherWord(r"(?:built-?in|bundled|core|default|shipped|standard) modules?", "stock module"),
-    OtherWord(r"(?:built-?in|default|root|standard) profiles?(?! names?\b)", "engine's own profile"),
+    OtherWord(r"(?:built-?in|root|standard) profiles?(?! names?\b)", "engine's own profile"),
     OtherWord(r"profile regist(?:ry|er)|regist(?:ry|er) of (?:the )?profiles|registered profiles?", "known profiles"),
     OtherWord(r"(?:profile|module) presets?|presets? of (?:options|settings)", "profile"),
     OtherWord(r"content (?:types?|kinds?|categor(?:y|ies))|types? of content", "content-type"),

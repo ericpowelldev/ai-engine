@@ -54,7 +54,7 @@ A profile is ready to launch when this machine knows it, it is wired for each of
 
 | Call | What it does |
 |---|---|
-| `engine.py setup <process folder>` | Sets up a process folder on this machine: fills in the values, makes every profile under the folder ready but a project's `.profile/`, and puts the launchers on the path (`getting-started.md`). It is the way to set up |
+| `engine.py setup <process folder>` | Sets up a process folder on this machine: fills in the values, makes ready every profile under the folder that this machine uses, but a project's `.profile/`, and puts the launchers on the path (`getting-started.md`). It is the way to set up |
 | `engine.py create-profile --folder <folder> --name <name>` | Creates a further profile from the template and makes it ready (`getting-started.md`) |
 | `engine.py register <folder>` | Makes every profile under a folder ready, the folder itself included, with no question and no change to the machine. It enters no `.local/` folder and follows no link to a folder. A project's `.profile/`, and a profile that loads no brand's module, is only added to the known profiles |
 | `engine.py wire --profile <folder> --brand <brand> [--project-profile <folder>] [--dry-run]` | Wires one profile for one brand, with a project's profile laid over it when given, then adds the profile to the known profiles and writes its launchers. It prints the wired folder, each change, and each wiring issue. With `--dry-run`, it writes nothing and lists the changes it would make |
@@ -76,11 +76,16 @@ A launcher is a small script named `<brand>-<profile name>` in the engine's laun
 3. prints the first wiring issues, and says where the rest are: in the wiring's log of the wired folder.
 4. starts the brand's agent on the wired folder, with the variables of the session set, such as `ENGINE_PROFILE_FOLDER` and `ENGINE_WIRED_FOLDER` (`baseline/docs/launching.md` lists them). Arguments after the launcher's name go to the agent.
 
-When the wiring fails, one line says why, and the agent starts with nothing wired.
+When the wiring fails, or the profile's folder is missing, one line says why, and the agent starts with nothing wired.
 
 A launch writes nothing outside the engine's folder and the profile's `.local/` folder: it sets none of the profile's envs into the agent's environment, and does not change the machine's path.
 
-### A desktop app
+### The default profile
+
+A launcher names its profile. An agent that starts without one, as its desktop app does, uses the default profile of the machine, `default_profile` in the machine file. So does the agent's own command.
+
+- **The agent's own command, typed in a terminal,** starts the default profile's launcher, so the profile is wired first. `setup` writes a shell function of the command's name that does it, or an alias in PowerShell. In a session, and when the launcher is gone, the command starts the program itself. PowerShell checks both when the terminal opens.
+- **The desktop app, and any program that starts the agent without such a shell,** uses the wired folder as the last wiring left it.
 
 When a brand's agent has a desktop app, its launch facts can name the variable that points the app at a configuration folder. This call prints the line that points the app at a profile's own wired folder for that brand:
 
@@ -88,14 +93,14 @@ When a brand's agent has a desktop app, its launch facts can name the variable t
 python3 "<engine>/engine.py" desktop --profile <profile folder> --brand <brand>
 ```
 
-The profile must be wired for the brand first. The call `desktop` writes nothing and records nothing: you add the printed line, on macOS and Linux to the shell's startup file, and on Windows by running it, which sets a variable of the user, and you remove it to undo it. `setup` makes the same change itself, and records it, for the profile that the machine file names in `desktop_app_profile` or that `--desktop-app-profile <profile name>` gives. After any change of the variable, quit the app completely and open it again.
+The profile must be wired for the brand first. The call `desktop` writes nothing and records nothing: you add the printed line, on macOS and Linux to the shell's startup file, and on Windows by running it, which sets a variable of the user, and you remove it to undo it. `setup` makes the same change itself, and records it, for the profile that the machine file names in `default_profile` or that `--default-profile <profile name>` gives. After any change of the variable, quit the app completely and open it again.
 
 ## The change to the machine
 
-The launcher folder has to be on the machine's path for a launcher to start in any folder. `setup` shows the exact lines that do it, with those for the desktop app, and asks before it writes them. `--yes` accepts them. When the answer is no, or there is no terminal and no `--yes`, the lines are left for you to add.
+The launcher folder has to be on the machine's path for a launcher to start in any folder. `setup` shows the exact lines that do it, with those for the default profile, and asks before it writes them. `--yes` accepts them. When the answer is no, or there is no terminal and no `--yes`, the lines are left for you to add.
 
-- **macOS and Linux:** `setup` keeps one block between two marker lines in the shell's startup file: `.zshrc` for zsh, in `ZDOTDIR` when set, and for bash `.bashrc` on Linux, and on macOS the first of `.bash_profile`, `.bash_login`, and `.profile` that exists, else a new `.bash_profile`. `--startup-file <file>` names another file. For any other shell, `setup` shows the lines for you to add. A block that is there is updated in place, and no other line changes. With marker lines that do not frame exactly one block, the file is left as it is.
-- **Windows:** `setup` writes the account's `Path` and the desktop app's variable among the account's environment variables, keeping every other entry.
+- **macOS and Linux:** `setup` keeps one block between two marker lines in the shell's startup file: `.zshrc` for zsh, in `ZDOTDIR` when set, and for bash `.bashrc` on Linux, and on macOS the first of `.bash_profile`, `.bash_login`, and `.profile` that exists, else a new `.bash_profile`. `--startup-file <file>` names another file. For any other shell, `setup` shows the lines for you to add, without the function. A block that is there is updated in place, and no other line changes. With marker lines that do not frame exactly one block, the file is left as it is.
+- **Windows:** `setup` writes the account's `Path` and the desktop app's variable among the account's environment variables, keeping every other entry. The alias goes in a block like the one above, in the profile script for all hosts of each version of PowerShell on the path (`$PROFILE.CurrentUserAllHosts`). A version whose execution policy lets no such script run is left out, with a line that says so. A version that does not answer keeps the alias it has, and `setup` leaves a line to run it again. No other shell on Windows gets the alias or the function.
 
 The engine records the change, with the startup file it wrote to, so a later run uses that file unless `--startup-file` names another, which moves the block. A launcher folder that is already on the path by another line or entry is not added again. `unwire --all` takes the change back (`upkeep.md`).
 

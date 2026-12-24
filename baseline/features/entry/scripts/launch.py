@@ -1,6 +1,6 @@
 """launch.py: wire a profile for a brand and start that brand's agent on the wired folder. A launcher calls it.
 
-The agent's environment holds the session's variables and the variable of the brand's configuration folder, and none of the profile's envs, which reach only the scripts that the engine runs. When the wiring fails, or no loaded module hands launch facts for the brand, the program that the launcher names starts with nothing wired, after one line that says why.
+The agent's environment holds the session's variables and the variable of the brand's configuration folder, and none of the profile's envs, which reach only the scripts that the engine runs. When the wiring fails, or no loaded module hands launch facts for the brand, the program that the launcher names starts with nothing wired, after one line that says why. So it does when the folder holds no profile, then without each variable that names a place in that folder.
 
 A project's profile in the folder the launch starts in (`.profile/profile.json`, never in a folder above) is laid over the launched profile when this machine knows it, and is otherwise named in one line with the call that adds it.
 
@@ -27,6 +27,7 @@ from baseline.features.launching.machine import WINDOWS, Machine, this_machine
 from baseline.features.launching.variables import LAUNCHED_WIRED_FOLDER_VARIABLE, session_environment, session_variables
 from baseline.features.profiles.known import is_known_folder, list_known_profiles
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, say
+from lib.names.names import is_inside
 from lib.runs.runs import entry_script_path
 
 # TYPES ---------------------------------------------------------------- #
@@ -105,6 +106,12 @@ def agent_environment(environ: Mapping[str, str], result: Optional[WireProfileRe
     return session_environment(environ, variables)
 
 
+def environment_without(environ: Mapping[str, str], profile_folder: str) -> Dict[str, str]:
+    """Give the environment of an agent that starts without its profile: with no variable of a session, and with none whose value is a path in the profile's folder, where the agent would make its files."""
+    kept = {name: value for name, value in environ.items() if os.pathsep in value or not os.path.isabs(value) or not is_inside(value, profile_folder)}
+    return session_environment(kept, {})
+
+
 def start_with_exec(program: str, arguments: List[str], environment: Mapping[str, str]) -> None:
     """Replace this process with the program, found on the environment's own path."""
     os.execvpe(program, arguments, dict(environment))
@@ -125,6 +132,16 @@ def starter_for(platform_name: str) -> StartProgram:
     return start_and_wait if platform_name == WINDOWS else start_with_exec
 
 
+def exit_code_of_agent(start_program: StartProgram, program: str, agent_arguments: Sequence[str], environment: Mapping[str, str]) -> int:
+    """Start the agent, and give its exit code when the start waited for it, or 1 with a line when it cannot be started."""
+    try:
+        exit_code = start_program(program, [program, *agent_arguments], environment)
+    except OSError as error:
+        say(SCRIPT_NAME, f"cannot start {program}: {error}")
+        return FAILURE_EXIT_CODE
+    return 0 if exit_code is None else exit_code
+
+
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
@@ -136,7 +153,7 @@ def main(
     machine: Optional[Machine] = None,
     start_program: Optional[StartProgram] = None,
 ) -> int:
-    """Wire the profile, set the session's variables, and start the agent, in place of this process where the platform allows. Gives 1 when the folder is no profile or the program cannot be started, and the agent's exit code when the launch waited for it."""
+    """Wire the profile, set the session's variables, and start the agent, in place of this process where the platform allows. Gives 1 when the program cannot be started, and the agent's exit code when the launch waited for it."""
     own_arguments, agent_arguments = split_arguments(sys.argv[1:] if argv is None else argv)
     arguments = parse_arguments(own_arguments)
     environ = os.environ if environ is None else environ
@@ -153,8 +170,8 @@ def main(
     start_program = start_program or starter_for(machine.platform)
 
     if not os.path.isfile(os.path.join(profile_folder, PROFILE_FILE_NAME)):
-        say(SCRIPT_NAME, f"{profile_folder} has no {PROFILE_FILE_NAME}, so it is no profile")
-        return FAILURE_EXIT_CODE
+        say(SCRIPT_NAME, f"{profile_folder} has no {PROFILE_FILE_NAME}, so {arguments.program} starts with no profile")
+        return exit_code_of_agent(start_program, arguments.program, agent_arguments, environment_without(environ, profile_folder))
     project_folder, lines = project_profile_of(cwd or os.getcwd(), profile_folder, engine_root)
     for line in lines:
         say(SCRIPT_NAME, line)
@@ -185,12 +202,7 @@ def main(
 
     program = result.launch_facts.program if result is not None and result.launch_facts is not None else arguments.program
     environment = agent_environment(environ, result, profile_folder, project_folder, engine_root, arguments.brand)
-    try:
-        exit_code = start_program(program, [program, *agent_arguments], environment)
-    except OSError as error:
-        say(SCRIPT_NAME, f"cannot start {program}: {error}")
-        return FAILURE_EXIT_CODE
-    return 0 if exit_code is None else exit_code
+    return exit_code_of_agent(start_program, program, agent_arguments, environment)
 
 
 # EXECUTE ---------------------------------------------------------------- #

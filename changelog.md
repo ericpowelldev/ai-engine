@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0 (2026-12-24)
+
+A machine file names one default profile, `default_profile`, in place of `cloud_profile` and `desktop_app_profile`. An agent uses it when it starts with no launcher, as its desktop app does. The option `--default-profile` of `setup` takes the place of `--desktop-app-profile`. In each machine file, put `default_profile` in place of the two fields: `setup` reports them as unknown and ignores them.
+
+An agent's own command, typed in a terminal, starts the launcher of the default profile, so that the profile is wired first. `setup` writes what does it, a function for zsh and bash and an alias for PowerShell, and `unwire --all` takes it back. A launcher whose profile is missing starts the program with no profile, after a line that says so.
+
+A machine file can name the profiles that the machine uses, in `profiles_used`. `setup` leaves every other profile alone.
+
+`setup` states in the machine file what the machine runs on: `system_os`, `system_os_version`, and `system_processor`.
+
+The script `engine-word` accepts the word `setup`. `create-module` writes no `engine_version` for a module inside the engine, and no module inside the engine states one.
+
+Changes of form:
+
+- none
+
 ## 2.0.0 (2026-12-24)
 
 The default flow, named `default`, is working in no special flow. `select default` chooses it, `select` refuses a name that is no flow, the skill `flow-default` leaves a flow, and no flow folder may have the name. The option that names the flow a session starts in is `starting_flow`, so a profile that sets `default_flow` renames that option. The status line shows the flow's name capitalized, with the label `(Flow)`, by `current --status-line`, which takes the place of `current --name`, the usage ledger records the flow in effect, so a session that selected none counts under its starting flow, and the usage report counts every line with no flow under the default flow. A flow is made to be shared, so its texts name no content of an architect's own.

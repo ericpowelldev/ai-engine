@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from baseline.features.machines.machine_files import (
+    PROFILES_USED_FIELD,
     MachineFile,
     machine_of_host,
     new_machine_file,
@@ -52,6 +53,14 @@ class MachineFilesTest(unittest.TestCase):
         self.assertEqual(len(problems), 7)
         self.assertEqual((files[0].host, files[0].envs), ("", {}))
         self.assertEqual((files[1].envs, files[1].profiles), ({"PRICE": 3}, {"cake": {}}))
+
+    def test_the_profiles_used_are_limited_only_by_a_list_of_names(self) -> None:
+        self.put("oven.json", {PROFILES_USED_FIELD: ["cake", 3]})
+        self.put("shelf.json", {PROFILES_USED_FIELD: "cake"})
+        self.put("till.json", {})
+        files, problems = read_machine_files(self.process)
+        self.assertEqual([machine.profiles_used for machine in files], [["cake"], None, None])
+        self.assertEqual(len(problems), 2)
 
     def test_a_host_matches_whatever_its_case_and_domain(self) -> None:
         files = [MachineFile("", "none", {}), MachineFile("", "till", {"host": "Till-Mac.lan"})]

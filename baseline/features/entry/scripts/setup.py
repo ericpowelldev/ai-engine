@@ -1,8 +1,8 @@
 """setup.py: set up a process folder on this machine, a new one or one that was used on another machine, and again after a move or a change.
 
-It makes a first profile when the folder has none, finds this machine's file in `machines/`, fills in the values that the profiles need on this machine, wires each profile and writes its launchers, puts the launchers on the path, and says what is left to do. It asks in a terminal, and never without one.
+It makes a first profile when the folder has none, finds this machine's file in `machines/`, states there what the machine runs on, fills in the values that the profiles need on this machine, wires each profile and writes its launchers, puts the launchers on the path, and says what is left to do. It asks in a terminal, and never without one. With --yes, it makes every change to the machine without asking: the launchers go on the path, and the default profile brings the variable of its desktop app and the function of the agent's own command.
 
-Usage: engine.py setup <process folder> [--name <name>] [--machine <name>] [--set [<profile>:]<NAME>=<value>]... [--desktop-app-profile <profile>] [--startup-file <file>] [--yes]
+Usage: engine.py setup <process folder> [--name <name>] [--machine <name>] [--set [<profile>:]<NAME>=<value>]... [--default-profile <profile>] [--startup-file <file>] [--yes]
 
 It prints one line per profile and a list of what is left to do, and each warning on stderr. It exits 0 when only a new terminal, the logins, and sharing the machine file are left, and 1 otherwise.
 """
@@ -20,13 +20,14 @@ from typing import List, Mapping, Optional, Sequence
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, say
 from baseline.features.launching.machine import Machine, this_machine
 from baseline.features.launching.ready import ReadyProfile
-from baseline.features.machines.machine_files import MachineFile, write_machine_file
+from baseline.features.machines.machine_files import MachineFile, state_system, write_machine_file
+from baseline.features.machines.system import system_of_machine
 from baseline.features.setup.change_step import change_machine
-from baseline.features.setup.desktop_app import app_variables, ask_app_profile, settle_app_profiles
+from baseline.features.setup.default_profile import app_variables, ask_default_profile, plain_commands_of, settle_default_profile
 from baseline.features.setup.env_values import GivenValue, ValueFiller
-from baseline.features.setup.first_profile import profile_folders_of_run
 from baseline.features.setup.profile_state import made_ready, state_line
 from baseline.features.setup.questions import Questions, QuestionsStopped, terminal_questions
+from baseline.features.setup.setup_profiles import profile_folders_of_run, used_profile_folders
 from baseline.features.setup.setup_run import SCRIPT_NAME, SetupRun, SetupStopped
 from baseline.features.setup.this_machine_file import file_of_this_machine
 from baseline.file_names import ENGINE_ROOT
@@ -51,9 +52,9 @@ def parse_arguments(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser.add_argument("--name", default="", help="the name of the first profile, when the folder has none")
     parser.add_argument("--machine", default="", help="the name of this machine, for its file machines/<name>.json (by default found by the host name)")
     parser.add_argument("--set", dest="given", action="append", default=[], type=read_given_value, metavar="NAME=VALUE", help="a value of this machine for every profile, or for one as PROFILE:NAME=VALUE; an empty value says that the machine has none, and a secret is refused")
-    parser.add_argument("--desktop-app-profile", default="", metavar="PROFILE", help="the profile that the agent's desktop app uses on this machine")
+    parser.add_argument("--default-profile", default="", metavar="PROFILE", help="the profile that an agent uses on this machine when it starts with no launcher, as its desktop app does")
     parser.add_argument("--startup-file", metavar="FILE", help="the startup file of your shell, when it is not the usual one")
-    parser.add_argument("--yes", action="store_true", help="put the launchers on this machine's path without asking")
+    parser.add_argument("--yes", action="store_true", help="make every change to this machine without asking: the path, and what the default profile brings, which is the desktop app's variable and the shell function or alias of the agent's own command")
     return parser.parse_args(argv)
 
 
@@ -80,25 +81,30 @@ def report_lines(run: SetupRun, changed_file: str, launchers: Sequence[str]) -> 
 
 
 def change_for_launchers(run: SetupRun, arguments: argparse.Namespace, machine_file: MachineFile, readies: Sequence[ReadyProfile]) -> None:
-    """Change the machine for the launchers and the desktop app, when there is one of either."""
-    desktops = [pair for ready in readies if ready.name == machine_file.desktop_app_profile for pair in app_variables(ready)]
-    if arguments.desktop_app_profile and arguments.desktop_app_profile == machine_file.desktop_app_profile and not desktops:
-        say(SCRIPT_NAME, f"no agent of the profile {arguments.desktop_app_profile} has a desktop app that a variable points at it, so no app was changed")
+    """Change the machine for the launchers and for what the default profile brings, when there is one of either."""
+    defaults = [ready for ready in readies if ready.name == machine_file.default_profile]
+    desktops = [pair for ready in defaults for pair in app_variables(ready)]
+    commands = [command for ready in defaults for command in plain_commands_of(ready)]
+    if arguments.default_profile and arguments.default_profile == machine_file.default_profile and not desktops and not commands:
+        say(SCRIPT_NAME, f"no agent of the profile {arguments.default_profile} has a launcher or a variable for its desktop app, so nothing starts with it by default")
     if desktops or any(ready.launchers for ready in readies):
-        change_machine(run, desktops, arguments.startup_file, arguments.yes)
+        change_machine(run, desktops, commands, arguments.startup_file, arguments.yes)
 
 
-def set_up(run: SetupRun, arguments: argparse.Namespace, host: str) -> int:
+def set_up(run: SetupRun, arguments: argparse.Namespace, host: str, system: Mapping[str, str]) -> int:
     """Run the steps of setup in their order, and give the exit code."""
     folders = profile_folders_of_run(run, arguments.name)
     machine_file, is_new = file_of_this_machine(run, host, arguments.machine)
-    names = ValueFiller(run, folders, machine_file, arguments.given).fill()
-    settle_app_profiles(run, machine_file, arguments.desktop_app_profile, names)
+    used_folders = used_profile_folders(run, folders, machine_file)
+    left_out = [folder for folder in folders if folder not in used_folders]
+    names = ValueFiller(run, used_folders, machine_file, arguments.given, left_out).fill()
+    settle_default_profile(run, machine_file, arguments.default_profile, names)
+    state_system(machine_file, system)
     is_changed = save_machine_file(run, machine_file)
 
-    readies = [made_ready(run, folder) for folder in folders]
+    readies = [made_ready(run, folder) for folder in used_folders]
     if is_new:
-        ask_app_profile(run, machine_file, readies)
+        ask_default_profile(run, machine_file, readies)
         is_changed = save_machine_file(run, machine_file) or is_changed
     change_for_launchers(run, arguments, machine_file, readies)
 
@@ -117,6 +123,7 @@ def main(
     machine: Optional[Machine] = None,
     questions: Optional[Questions] = None,
     host: Optional[str] = None,
+    system: Optional[Mapping[str, str]] = None,
 ) -> int:
     """Set up the process folder on this machine, or give 1 with one line when it cannot go on or the person stops it."""
     arguments = parse_arguments(argv)
@@ -128,7 +135,7 @@ def main(
         return FAILURE_EXIT_CODE
     try:
         run = SetupRun(os.path.abspath(arguments.folder), Path(engine_root or ENGINE_ROOT), machine, environ, questions or terminal_questions())
-        return set_up(run, arguments, platform.node() if host is None else host)
+        return set_up(run, arguments, platform.node() if host is None else host, system_of_machine(machine.platform) if system is None else system)
     except SetupStopped as error:
         say(SCRIPT_NAME, str(error))
     except QuestionsStopped:

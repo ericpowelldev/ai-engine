@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from baseline.features.issues.issues import Issues
@@ -89,6 +89,16 @@ def _add_names(used: UsedEnvs, run: SetupRun, resolved: ResolvedProfile) -> None
     used.unread += [part for part in dict.fromkeys(unread) if part is not None and part not in used.unread]
 
 
+def _add_left_out_secrets(used: UsedEnvs, run: SetupRun, folders: Iterable[str]) -> None:
+    """Add the secrets of the profiles that the machine does not use. What was not read of them counts as what this machine lacks, so nothing is to be done about it."""
+    for folder in folders:
+        aside = read_used_envs(run, [folder])
+        used.secrets |= aside.secrets
+        unread = aside.unread if aside.profiles or aside.unread else [UnreadPart(f"the profile in {folder}, which cannot be read")]
+        lacked = [replace(part, is_lacked=True) for part in unread]
+        used.unread += [part for part in lacked if part not in used.unread]
+
+
 # CORE - USED ENVS ---------------------------------------------------------------- #
 
 
@@ -98,8 +108,8 @@ def without_extending(profiles: Sequence[UsedProfile]) -> List[UsedProfile]:
     return [profile for profile in profiles if not folders.intersection(profile.folders[1:])]
 
 
-def read_used_envs(run: SetupRun, folders: Iterable[str]) -> UsedEnvs:
-    """Read what the profiles of some folders use. One that cannot be read is left out, since making it ready says why."""
+def read_used_envs(run: SetupRun, folders: Iterable[str], left_out: Iterable[str] = ()) -> UsedEnvs:
+    """Read what the profiles of some folders use. One that cannot be read is left out, since making it ready says why. The profiles that the machine does not use add only their secrets and what was not read of them."""
     used = UsedEnvs()
     stock_folder = stock_profile_folder_of(str(run.engine_root))
     found: Dict[str, UsedProfile] = {}
@@ -117,4 +127,5 @@ def read_used_envs(run: SetupRun, folders: Iterable[str]) -> UsedEnvs:
         elif found.setdefault(profile.name, profile) is not profile:
             used.same_names.append(profile.folder)
     used.profiles = sorted(found.values(), key=lambda profile: len(profile.folders))
+    _add_left_out_secrets(used, run, left_out)
     return used

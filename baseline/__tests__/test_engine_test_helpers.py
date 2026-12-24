@@ -223,7 +223,7 @@ class EngineTestHelpersTest(unittest.TestCase):
 
     def test_a_wiring_run_finds_no_program_of_the_machine_on_its_path(self) -> None:
         module = self.root / "probe"
-        write_json(module / MODULE_FILE_NAME, {"name": "probe", "engine_version": "1.0.0", "features": {"shelf": True}})
+        write_json(module / MODULE_FILE_NAME, {"name": "probe", "features": {"shelf": True}})
         write_text(module / "features" / "shelf" / "wiring" / "shared" / "connectors.py", PROBE_CONNECTORS)
         path_before = os.environ.get("PATH")
         wiring = wire_temporary_profile(self.root, BRAND, [LoadedModule(module)])

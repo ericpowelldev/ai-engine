@@ -42,13 +42,13 @@ python3 engine/engine.py setup .
 ### For an agent
 
 - **Without a terminal, `setup` never asks.** It stops, or lists what is left to do.
-- **Give the answers as arguments:** `--name <name>` names the first profile, `--machine <name>` names this machine, `--set <NAME>=<value>` gives a value for every profile and `--set <profile name>:<NAME>=<value>` for one, `<NAME>=` with no value says that the machine has none, and `--yes` accepts the change to the machine.
+- **Give the answers as arguments:** `--name <name>` names the first profile, `--machine <name>` names this machine, `--set <NAME>=<value>` gives a value for every profile and `--set <profile name>:<NAME>=<value>` for one, `<NAME>=` with no value says that the machine has none, `--default-profile <profile name>` names the machine's default profile, and `--yes` accepts the change to the machine.
 - **A secret is refused in `--set`.** A person runs `setup` in a terminal, which asks for it without showing it, or writes it under `secrets` in the profile's `.local/env.json`, or it comes from an environment variable of its name.
 - **The exit code** is zero when only a new terminal, the logins, and sharing the machine file are left. Otherwise it is not zero, and the output lists what is left.
 
 ### What it changes on the machine
 
-Outside the process folder and the engine's folder, `setup` changes only the machine's path, so that the launchers start in any folder, and the variable of the agent's desktop app when you name a profile for it. It shows the lines and asks first. `python3 engine/engine.py unwire --all` takes the change back.
+Outside the process folder and the engine's folder, `setup` changes only the machine's path, so that the launchers start in any folder, and, when you name a default profile, the variable of the agent's desktop app and a shell function, or an alias in PowerShell, that starts that profile's launcher for the agent's own command. It shows the lines and asks first. `python3 engine/engine.py unwire --all` takes the change back.
 
 `docs/getting-started.md` says what each step does.
 

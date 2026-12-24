@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import codecs
 import os
 import re
 from pathlib import Path
@@ -34,6 +35,9 @@ BASH_FILE_NAME = ".bashrc"
 # The files that a login shell of bash reads on macOS, the first that exists winning
 BASH_LOGIN_FILE_NAMES = (".bash_profile", ".bash_login", ".profile")
 
+# The byte order marks of UTF-16, in whose text a block of single bytes cannot stand
+UTF16_MARKS = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+
 # CORE - STARTUP FILE ---------------------------------------------------------------- #
 
 
@@ -51,11 +55,14 @@ def shell_startup_file(home: Path, platform: str, environ: Mapping[str, str]) ->
 
 
 def read_startup_text(file: Path) -> str:
-    """Read a startup file with its line endings and stray bytes kept, or empty text when there is none. Raises OSError when it cannot be read."""
+    """Read a startup file with its line endings and stray bytes kept, or empty text when there is none. Raises OSError when it cannot be read or is UTF-16."""
     try:
-        return Path(file).read_bytes().decode("utf-8", "surrogateescape")
+        content = Path(file).read_bytes()
     except FileNotFoundError:
         return ""
+    if content.startswith(UTF16_MARKS):
+        raise OSError(f"{file} is UTF-16 and must be saved as UTF-8")
+    return content.decode("utf-8", "surrogateescape")
 
 
 def write_startup_text(file: Path, text: str, created: bool) -> None:

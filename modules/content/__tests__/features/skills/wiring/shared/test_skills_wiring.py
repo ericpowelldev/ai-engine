@@ -116,7 +116,7 @@ class SharedDocumentsTest(unittest.TestCase):
     def module(self, name: str, files: Dict[str, str]) -> Path:
         """Write a module with the given files of its content."""
         folder = self.root / "modules" / name
-        write_json(folder / "module.json", {"name": name, "engine_version": "1.0.0", "options": {}})
+        write_json(folder / "module.json", {"name": name, "options": {}})
         for path, text in files.items():
             write_text(folder / "content" / path, text)
         return folder
