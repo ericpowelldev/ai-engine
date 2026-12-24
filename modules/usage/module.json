@@ -1,7 +1,7 @@
 {
   "name": "engine-usage",
   "description": "The usage ledger of a profile and its reports: the tokens that each turn, each worker, and each session used.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "ledger": true
   },

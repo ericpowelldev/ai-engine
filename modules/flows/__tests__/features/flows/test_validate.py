@@ -11,6 +11,7 @@ from baseline.features.content.validator import load_validator, run_validator
 from lib.documents.frontmatter import split_document
 from lib.documents.item import DOCUMENTS_FIELD, SKILLS_FIELD
 from lib.forms.skill import TRIGGERED_BY_ANY, TRIGGERED_BY_ARCHITECT
+from lib.sessions.flow import DEFAULT_FLOW
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -96,6 +97,12 @@ class InvalidFlowTest(unittest.TestCase):
         for path in (self.flow, self.flow / "solo.md"):
             entries, problems = run_on(path)
             self.assertEqual((entries, len(problems)), ([], 1), path.name)
+
+    def test_a_flow_named_default_is_left_out_whole(self) -> None:
+        folder = self.flow.rename(self.flow.parent / DEFAULT_FLOW)
+        entries, problems = run_on(folder)
+        self.assertEqual((entries, len(problems)), ([], 1))
+        self.assertIn(DEFAULT_FLOW, problems[0])
 
     def test_a_flow_whose_name_holds_the_separator_is_left_out_whole(self) -> None:
         folder = self.flow.rename(self.flow.parent / "a--b")

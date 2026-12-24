@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.features.profiles.env_file import EnvValue
 from baseline.file_names import MACHINES_FOLDER_NAME
-from lib.files.files import read_json_object_or_problem, render_json_object, write_whole
+from lib.files.files import object_of, read_json_object_or_problem, render_json_object, write_whole
 from lib.names.names import is_valid_path_name
 
 # TYPES ---------------------------------------------------------------- #
@@ -53,7 +53,7 @@ class MachineFile:
     @property
     def profiles(self) -> Dict[str, Dict[str, EnvValue]]:
         """Give the usable values of each entry of `profiles`."""
-        return {name: _values_of(part) for name, part in _object_of(self.data.get(PROFILES_FIELD)).items()}
+        return {name: _values_of(part) for name, part in object_of(self.data.get(PROFILES_FIELD)).items()}
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -79,14 +79,9 @@ def _is_value(value: Any) -> bool:
     return isinstance(value, (str, int, float))
 
 
-def _object_of(value: Any) -> dict:
-    """Give a value that is an object, or an empty one."""
-    return value if isinstance(value, dict) else {}
-
-
 def _values_of(part: Any) -> Dict[str, EnvValue]:
     """Give the usable values of `envs` or of one entry of `profiles`."""
-    return {name: value for name, value in _object_of(part).items() if _is_value(value)}
+    return {name: value for name, value in object_of(part).items() if _is_value(value)}
 
 
 def _short_host(host: str) -> str:
@@ -184,7 +179,7 @@ def set_value(machine: MachineFile, name: str, value: EnvValue, profile_name: Op
         _writable_part(_writable_part(machine.data, PROFILES_FIELD), profile_name)[name] = value
         return
     _writable_part(machine.data, ENVS_FIELD)[name] = value
-    entries = _object_of(machine.data.get(PROFILES_FIELD))
+    entries = object_of(machine.data.get(PROFILES_FIELD))
     for entry_name, part in list(entries.items()):
         if isinstance(part, dict) and name in part:
             del part[name]
@@ -200,9 +195,9 @@ def _is_one_value(values: Sequence[Any]) -> bool:
 def take_in_values(machine: MachineFile, values_by_profile: Mapping[str, Mapping[str, EnvValue]]) -> None:
     """Add the values of profiles that the file does not state, into `envs` when all that state a name agree, else under each. A stated value never changes. No secret may be given."""
     for name in dict.fromkeys(name for values in values_by_profile.values() for name in values):
-        entries = _object_of(machine.data.get(PROFILES_FIELD))
-        missing = {profile: values[name] for profile, values in values_by_profile.items() if name in values and name not in _object_of(entries.get(profile))}
-        if not missing or name in _object_of(machine.data.get(ENVS_FIELD)):
+        entries = object_of(machine.data.get(PROFILES_FIELD))
+        missing = {profile: values[name] for profile, values in values_by_profile.items() if name in values and name not in object_of(entries.get(profile))}
+        if not missing or name in object_of(machine.data.get(ENVS_FIELD)):
             continue
         stated = [part[name] for part in machine.profiles.values() if name in part]
         if _is_one_value([*stated, *(values[name] for values in values_by_profile.values() if name in values)]):

@@ -9,6 +9,8 @@ feature: entry
 
 Add one piece of content, or change one, in the place where the agent has it in context before the work it governs. Nothing is created or written until the architect has named or confirmed the module and the place, and has approved the final text.
 
+**The main goal is to add as little as possible.** Fit the entry in where the content already has a place for it, and cut or change before you add. Never repeat what other content says, and never lose a meaning or an intent that the entry is not meant to change.
+
 The entry is the input, or the problem and the proposed entry that a diagnosis hands over. Without one, ask for it.
 
 ## 1. Study around the place
@@ -21,7 +23,7 @@ Before you propose anything, read what the entry would touch, and again around t
 
 1. Say what must go differently next time, and in which sessions.
 2. Search every loaded module for what already covers it, among all content-types. Read each find in full before you go on.
-3. Decide whether the entry is new, or changes content that exists: a rewording, a move to a place that loads in time, or a cut.
+3. Take the first of these that does the job: a cut, a rewording, a move to a place that loads in time, an addition to content that exists, a new entry. For a new entry, say why none of the others does.
 
 ## 3. Choose the content-type
 

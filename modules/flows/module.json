@@ -1,12 +1,12 @@
 {
   "name": "engine-flows",
   "description": "Flows: ways of working that a session works in, selected before it starts or in it.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "flows": true
   },
   "options": {
-    "default_flow": ""
+    "starting_flow": "default"
   },
   "content_types": {
     "flows": { "feature": "flows" }

@@ -1,7 +1,7 @@
 {
   "name": "seed-library",
   "description": "The work of a community seed library: lending packets, logging returned seeds, and printing labels.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "varieties": true,
     "status": true

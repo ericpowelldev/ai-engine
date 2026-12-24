@@ -1,7 +1,7 @@
 {
   "name": "engine-session",
   "description": "The life of one session: its values, the orientation report at its start, its wrap, its idle wrap, and the cleanup of old session folders.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "values": true,
     "cleanup": true,

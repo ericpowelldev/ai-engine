@@ -11,12 +11,15 @@ from lib.documents.item import DOCUMENTS_FIELD, MARKDOWN_SUFFIX, README_FILE, SK
 from lib.documents.metadata import metadata_problem
 from lib.documents.routing import ROUTING_LISTS, SESSION_ROUTING_LISTS, WIRING_KEY, wiring_problem
 from lib.documents.skill_item import read_skill
+from lib.sessions.flow import DEFAULT_FLOW
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 # The documents that a flow is opened and closed with: a flow that has one which cannot be read is left out whole.
 START_DOCUMENT = "start"
 END_DOCUMENT = "end"
+
+RESERVED_NAME_PROBLEM = "{name}: a flow may not have this name, which is that of the default flow"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -37,8 +40,10 @@ def _skills_in(folder: Path) -> Tuple[Dict[str, dict], List[str]]:
 
 
 def validate(path, limits) -> Tuple[List[dict], List[str]]:
-    """Return the entry of one flow folder, or none when its `README.md`, its start, or its end cannot be used, and the problems found."""
+    """Return the entry of one flow folder, or none when its name is reserved or its `README.md`, its start, or its end cannot be used, and the problems found."""
     folder = Path(path)
+    if folder.name == DEFAULT_FLOW:
+        return [], [RESERVED_NAME_PROBLEM.format(name=folder.name)]
     item, problems = read_item(folder, apart=(SKILLS_FIELD,))
     if item is None:
         return [], problems

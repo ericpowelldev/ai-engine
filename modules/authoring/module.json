@@ -1,7 +1,7 @@
 {
   "name": "engine-authoring",
   "description": "What an architect uses to write and care for profiles, modules, and content.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "entry": true,
     "study": true,

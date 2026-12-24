@@ -11,6 +11,7 @@ from pathlib import Path
 
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from lib.files.python_file import load_python_file
+from lib.sessions.flow import DEFAULT_FLOW
 
 kit = load_python_file(Path(__file__).resolve().parents[1] / "usage_test_case.py", once=True)
 
@@ -73,6 +74,11 @@ class UsageReportTest(unittest.TestCase):
                 code, out, _ = self.report("--by", table)
                 self.assertEqual(code, 0)
                 self.assertIn(text, out)
+
+    def test_a_line_with_no_flow_kept_and_a_line_of_default_count_in_one_row(self) -> None:
+        lines = [{"flow": None}, {"flow": DEFAULT_FLOW}, {}]
+        rows = [row.split()[:2] for row in usage_report.flow_table(lines, len(lines))]
+        self.assertEqual([row for row in rows if row[0] == DEFAULT_FLOW], [[DEFAULT_FLOW, str(len(lines))]])
 
     def test_the_prompt_table_lists_the_prompts_of_one_session_by_the_start_of_its_id(self) -> None:
         code, out, _ = self.report("--by", "prompt", "--session", "sess")

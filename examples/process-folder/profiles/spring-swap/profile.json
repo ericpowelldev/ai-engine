@@ -7,7 +7,7 @@
   },
   "load_order": ["engine-content", "swap-organizer", "..."],
   "configuration": {
-    "engine-flows": { "options": { "default_flow": "swap-day" } },
+    "engine-flows": { "options": { "starting_flow": "swap-day" } },
     "engine-authoring": { "features": { "study": false } },
     "engine-usage": { "enabled": false }
   }

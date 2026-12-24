@@ -160,6 +160,16 @@ Name: `transcript_reader`. The Python file that reads one brand's transcripts in
 
 Both fields are texts with something in them, and the path is absolute. `transcript_reader_for` gives the place handed for a brand, the last one handed winning. What the reader's file holds, its functions and the weights of its brand's tokens that it may state, is in the docstring of `lib/transcripts/readers.py`.
 
+## The starting flow
+
+Name: `starting_flow`. The flow that a session works in when it has selected none, handed in the hand phase.
+
+```json
+{"flow": "bake"}
+```
+
+`flow` is a text with something in it. `handed_starting_flow` gives the name of the last one handed, or an empty text, and one problem for each value out of its form.
+
 ## The pointers of content on demand
 
 Name: `on_demand_pointers`. Whether the files that point to content on demand are written, and the line each one holds.

@@ -1,6 +1,6 @@
 """load_order.py: print what is in effect for a profile, writing nothing: the issues of resolving, its chain of profiles, a project's profile laid over it, each module in load order with its description, its features, and its settings, every limit on content with the file that sets it, the entries that do not load, the flow in effect, the agent's settings of the session's brand with their module, and the envs with each secret hidden.
 
-Without `--profile`, it prints the session's profile, with the session's project's profile when none is given. The flow is the session value `flow` when the profile is the session's and it has one, else the `default_flow` of the loaded module that handles the content-type `flows`. The agent's settings are those of the brand in the session's variables.
+Without `--profile`, it prints the session's profile, with the session's project's profile when none is given. The flow is the session value `flow` when the profile is the session's and it has one, else the `starting_flow` of the loaded module that handles the content-type `flows`. The agent's settings are those of the brand in the session's variables.
 
 Usage: engine.py load-order [--profile <folder>] [--project-profile <folder>]
 """
@@ -31,7 +31,7 @@ from baseline.file_names import MODULE_FILE_NAME
 from lib.forms.handed import is_text
 from lib.forms.settings_document import DOCUMENT_PATH, ENFORCE_KEY, IGNORE_KEY, PATTERNS_KEY, SETTINGS_KEY, read_settings_document
 from lib.options.setting_lines import setting_lines
-from lib.sessions.flow import DEFAULT_FLOW_OPTION, FLOW_VALUE_NAME, FLOWS_CONTENT_TYPE, session_flow
+from lib.sessions.flow import DEFAULT_FLOW, FLOW_VALUE_NAME, FLOWS_CONTENT_TYPE, STARTING_FLOW_OPTION, session_flow
 from lib.sessions.values import DamagedValuesError, session_id_of
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -84,9 +84,9 @@ def _session_flow_line(flow: str) -> str:
     return f"{flow}  [the session value {FLOW_VALUE_NAME}]"
 
 
-def _default_flow_line(flow: str, source: str) -> str:
-    """Give the line of a flow that a module's option `default_flow` names, with the module."""
-    return f"{flow}  [{DEFAULT_FLOW_OPTION} of {source}]"
+def _starting_flow_line(flow: str, source: str) -> str:
+    """Give the line of a flow that a module's option `starting_flow` names, with the module."""
+    return f"{flow}  [{STARTING_FLOW_OPTION} of {source}]"
 
 
 def _enforce_lines(settings: Mapping[str, Any], source: str) -> List[str]:
@@ -117,14 +117,15 @@ def _session_flow_of(given_profile: Optional[str], environ: Mapping[str, str]) -
 
 
 def _flow_lines(modules: Sequence[LoadedModule], flow_of_session: str) -> List[str]:
-    """Give the session's flow when it has one, else the default flow of each loaded module that handles flows, with the module."""
+    """Give the session's flow when it has one, else the starting flow of each loaded module that handles flows, with the module. A module whose option holds no name starts in the default flow."""
     if flow_of_session:
         return [_session_flow_line(flow_of_session)]
-    return [
-        _default_flow_line(module.settings[DEFAULT_FLOW_OPTION], module_text(module.folder, module.label))
-        for module in modules
-        if any(declared.get("name") == FLOWS_CONTENT_TYPE for declared in module.declaration.content_types) and is_text(module.settings.get(DEFAULT_FLOW_OPTION))
-    ]
+    lines = []
+    for module in modules:
+        if any(declared.get("name") == FLOWS_CONTENT_TYPE for declared in module.declaration.content_types):
+            flow = module.settings.get(STARTING_FLOW_OPTION)
+            lines.append(_starting_flow_line(flow if is_text(flow) else DEFAULT_FLOW, module_text(module.folder, module.label)))
+    return lines
 
 
 def _agent_setting_lines(modules: Sequence[LoadedModule], brand: str) -> List[str]:

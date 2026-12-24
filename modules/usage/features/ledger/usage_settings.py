@@ -23,18 +23,28 @@ SETTINGS_FILE_NAME = "usage.json"
 LEDGER_FOLDER_KEY = "ledger_folder"
 PROFILE_KEY = "profile"
 PROJECT_KEY = "project"
+STARTING_FLOW_KEY = "starting_flow"
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def _is_text_or_empty(value: Any) -> bool:
+    """Tell whether a value is an empty text or a text with something in it."""
+    return value == "" or is_text(value)
+
 
 # CORE - SETTINGS FILE ---------------------------------------------------------------- #
 
 
-def render_usage_settings(ledger_folder: Path, sessions_folder: str, transcript_reader: str, profile: str, project: str) -> str:
-    """Render the settings file's text: the ledger's folder, the sessions folder, the path of the transcript reader, and the labels of every line."""
+def render_usage_settings(ledger_folder: Path, sessions_folder: str, transcript_reader: str, profile: str, project: str, starting_flow: str) -> str:
+    """Render the settings file's text: the ledger's folder, the sessions folder, the path of the transcript reader, the labels of every line, and the starting flow, which labels a session that has selected none."""
     values = {
         LEDGER_FOLDER_KEY: str(ledger_folder),
         SESSIONS_FOLDER_KEY: sessions_folder,
         TRANSCRIPT_READER_KEY: transcript_reader,
         PROFILE_KEY: profile,
         PROJECT_KEY: project,
+        STARTING_FLOW_KEY: starting_flow,
     }
     return render_settings(values)
 
@@ -46,7 +56,8 @@ def read_usage_settings(wired_folder: Path, module_key: str) -> Optional[Dict[st
         SESSIONS_FOLDER_KEY: is_text,
         TRANSCRIPT_READER_KEY: is_text,
         PROFILE_KEY: is_text,
-        PROJECT_KEY: lambda value: value == "" or is_text(value),
+        PROJECT_KEY: _is_text_or_empty,
+        STARTING_FLOW_KEY: _is_text_or_empty,
     }
     path = find_module_file(wired_folder, module_key, SETTINGS_FILE_NAME)
     return read_settings(path, checks) if path is not None else None

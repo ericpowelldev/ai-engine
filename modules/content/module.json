@@ -1,7 +1,7 @@
 {
   "name": "engine-content",
   "description": "What an agent reads: the content-types of a session and what is done with their texts.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "activities": true,
     "glossary": true,

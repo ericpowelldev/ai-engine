@@ -2,7 +2,7 @@
 
 Each folder of the library's code holds the functions of one topic, imported as `lib.<folder>.<file>` (`imports.md`).
 
-- `files/` writes a file whole in one step, reads a JSON object from a file or a text (`json_object_of`), renders one, compares a text with the disk, holds a lock through a lock folder, and loads a Python file by its path.
+- `files/` writes a file whole in one step, reads a JSON object from a file or a text (`json_object_of`), gives an empty object for a value that is none (`object_of`), renders one, compares a text with the disk, holds a lock through a lock folder, and loads a Python file by its path.
 - `documents/` reads an item that is a folder (`items.md`) and a markdown or a JSON document: its frontmatter, its code fences, its headings, its markers, the routing fields of an entry (`SESSION_ROUTING_LISTS` of `routing.py` names those of what only a main session runs), the check of its `metadata` (`metadata.py`), and the pointers to the documents beside it, and writes the copies of those documents (`copies.py`). `value_text.py` writes a stated value as the text that stands for it.
 - `forms/` defines the shapes that modules share, so that neither names the other, and describes each in `forms.md`.
 - `patterns/` tells whether a relative path matches a file pattern.

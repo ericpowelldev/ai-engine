@@ -41,7 +41,7 @@ The engine's `docs/` say what each word is for: `docs/profiles.md` for `wire`, `
 
 - **`wire`** writes the launchers for each of the profile's brands. For a brand other than the one wired, it uses the launch facts that the last wiring of the profile's own wired folder for that brand left.
 - **`unwire --all`** removes the record when nothing is left in it, and the launcher folder when it is empty.
-- **`load-order`** takes the session's project profile only when the profile is the session's too. The flow is the session value `flow`, else the option `default_flow` of each loaded module that handles the content-type `flows`. The agent settings are those of the brand in the session's variables, and a group that is out of form is passed over.
+- **`load-order`** takes the session's project profile only when the profile is the session's too. The flow is the session value `flow`, else the option `starting_flow` of each loaded module that handles the content-type `flows`. The agent settings are those of the brand in the session's variables, and a group that is out of form is passed over.
 
 ## `setup`
 

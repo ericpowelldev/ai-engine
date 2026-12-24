@@ -518,7 +518,7 @@ class StockSessionTest(unittest.TestCase):
         for name, run in self.status_group_runs.items():
             self.assertTrue(run.stdout.strip(), name)
             self.assertIn(plain(run.stdout).strip(), line)
-        self.assertIn(FLOW_NAME, line)
+        self.assertIn(FLOW_NAME.capitalize(), line)
 
     def test_a_guarded_edit_is_blocked_until_its_piece_is_loaded(self) -> None:
         [reason] = denials(self.edit_before)

@@ -14,14 +14,14 @@ from functools import reduce
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from lib.sessions.flow import session_flow
+from lib.sessions.flow import flow_in_effect, session_flow
 from lib.sessions.folders import find_session_folder, is_valid_session_id, make_session_folder, started_of
 from lib.transcripts.model import Cursor, Thread, TokenWeights
 from lib.transcripts.readers import load_reader, token_weights
 
 from . import usage_state
 from .usage_ledger import KIND_PROMPT, KIND_WORKER, LABEL_KEYS, LEDGER_FILE_NAME, LINE_KEYS, figures, figures_of, has_content, merge_figures, subtract_call
-from .usage_settings import LEDGER_FOLDER_KEY, PROFILE_KEY, PROJECT_KEY, SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY
+from .usage_settings import LEDGER_FOLDER_KEY, PROFILE_KEY, PROJECT_KEY, SESSIONS_FOLDER_KEY, STARTING_FLOW_KEY, TRANSCRIPT_READER_KEY
 from .usage_state import PROMPT_KEY, StoredStates, TranscriptState
 
 # TYPES ---------------------------------------------------------------- #
@@ -75,12 +75,13 @@ def time_text(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime(TIME_FORMAT)
 
 
-def flow_of(sessions_folder: str, session: str) -> Optional[str]:
-    """Give the flow that the session keeps in its values, or None when it keeps none or its values file is damaged."""
+def flow_of(sessions_folder: str, session: str, starting_flow: str) -> Optional[str]:
+    """Give the flow in effect in the session, or None when it has selected none and there is no starting flow, or its values file is damaged."""
     try:
-        flow = session_flow(Path(sessions_folder), session)
+        selected_flow = session_flow(Path(sessions_folder), session)
     except ValueError:
         return None
+    flow, _is_starting_flow = flow_in_effect(selected_flow, starting_flow)
     return flow or None
 
 
@@ -286,7 +287,8 @@ def run_of(event: UsageEvent, settings: Dict[str, Any], now: Optional[datetime] 
     if not is_valid_session_id(event.session) or transcript is None:
         return None
     worker = path_of(event.worker_transcript)
-    labels = labels_of(settings[PROFILE_KEY], settings[PROJECT_KEY], flow_of(settings[SESSIONS_FOLDER_KEY], event.session))
+    flow = flow_of(settings[SESSIONS_FOLDER_KEY], event.session, settings[STARTING_FLOW_KEY])
+    labels = labels_of(settings[PROFILE_KEY], settings[PROJECT_KEY], flow)
     return UsageRun(
         session=event.session,
         turn_end=worker is None,

@@ -1,7 +1,7 @@
 {
   "name": "engine-baseline",
   "description": "The code of the engine's mechanisms: it reads a profile, orders its modules, runs their wiring for one brand of agent, and launches that agent.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "amendments": true,
     "content": true,

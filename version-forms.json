@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "forms": {
     "options": {
       "baseline": {
@@ -73,7 +73,7 @@
         }
       },
       "flows": {
-        "default_flow": "str"
+        "starting_flow": "str"
       },
       "maintenance": {
         "audits": {
@@ -173,10 +173,12 @@
         "entry": "bool",
         "issues": "bool",
         "launching": "bool",
+        "machines": "bool",
         "modules": "bool",
         "outside_changes": "bool",
         "placeholders": "bool",
         "profiles": "bool",
+        "setup": "bool",
         "wired_folder": "bool",
         "wiring": "bool"
       },

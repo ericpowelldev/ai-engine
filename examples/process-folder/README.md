@@ -9,7 +9,7 @@ An example of a process folder: a folder that holds an architect's own profiles 
 ## What it shows
 
 - `seed-swap` names `seed-library` in `modules` by a path relative to the profile's folder, adds it to the inherited order with `"..."`, and turns off `engine-atlas`, a module of the engine's own profile. Its `configuration` sets the option `label_style` of `seed-library` and an option of `engine-workers`. The library's instructions fill the env `SEED_LIBRARY_SITE`, which the module lists in `envs`: each machine states its value in the profile's `.local/env.json`, and a secret's value goes there too or comes from the environment, and never reaches a wired folder.
-- `spring-swap` extends `seed-swap` by a path, so it loads everything that `seed-swap` loads with its settings. It adds `swap-organizer`, sets the option `default_flow` of `engine-flows` to the flow that module brings, switches off the feature `study` of `engine-authoring`, and leaves out the stock module `engine-usage`.
+- `spring-swap` extends `seed-swap` by a path, so it loads everything that `seed-swap` loads with its settings. It adds `swap-organizer`, sets the option `starting_flow` of `engine-flows` to the flow that module brings, switches off the feature `study` of `engine-authoring`, and leaves out the stock module `engine-usage`.
 
 The two modules that these profiles add, `seed-library` and `swap-organizer`, together show each content-type that a stock module handles, a content-type of a module's own, and an agent settings document. Each one's README says what it brings.
 

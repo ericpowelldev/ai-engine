@@ -71,7 +71,7 @@
     "skills": {},
     "workers": {
       "brief": 4096,
-      "definition": 2048,
+      "definition": 4096,
       "headroom_percent": 10,
       "report": 2560,
       "tiers": {

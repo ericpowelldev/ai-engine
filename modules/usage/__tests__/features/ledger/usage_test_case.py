@@ -136,7 +136,7 @@ def write_wired_folder(root: Path, ledger: Path) -> Path:
     wired = root / "wired"
     path = write_places_file(wired, root)
     path.parent.mkdir(parents=True)
-    path.write_text(usage_settings.render_usage_settings(ledger, str(root / "sessions"), str(READER_FILE), "orchard", ""), encoding="utf-8")
+    path.write_text(usage_settings.render_usage_settings(ledger, str(root / "sessions"), str(READER_FILE), "orchard", "", ""), encoding="utf-8")
     return wired
 
 
@@ -153,9 +153,9 @@ class UsageSettingsTestCase(unittest.TestCase):
         self.sessions_folder = self.root / "sessions"
         set_value(self.sessions_folder, "sess1", FLOW_VALUE_NAME, "review")
 
-    def settings(self, project: str = "harvest", reader: Path = READER_FILE) -> dict:
+    def settings(self, project: str = "harvest", reader: Path = READER_FILE, starting_flow: str = "") -> dict:
         """Write the settings file of the test's wired folder and give what a script reads of it."""
-        text = usage_settings.render_usage_settings(self.root / "ledger", str(self.sessions_folder), str(reader), "orchard", project)
+        text = usage_settings.render_usage_settings(self.root / "ledger", str(self.sessions_folder), str(reader), "orchard", project, starting_flow)
         self.settings_file.parent.mkdir(parents=True, exist_ok=True)
         self.settings_file.write_text(text, encoding="utf-8")
         return usage_settings.read_usage_settings(self.wired, MODULE_KEY)

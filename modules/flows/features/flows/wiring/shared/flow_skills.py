@@ -1,4 +1,4 @@
-"""Hand connector: each routed flow is handed as a skill whose texts the content steps know as the flow's README, and each of its skills under the flow's name and its own, its texts known by the text name `<flow>--<skill>`."""
+"""Hand connector: each routed flow is handed as a skill whose texts the content steps know as the flow's README, and each of its skills under the flow's name and its own, its texts known by the text name `<flow>--<skill>`. While a flow is routed, the skill of the default flow is handed too."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -14,7 +14,7 @@ from lib.documents.routing import WIRING_KEY, brand_keys_of
 from lib.documents.skill_item import handed_skill
 from lib.forms.skill import SKILL, build_skill
 from lib.runs.runs import run_line
-from lib.sessions.flow import FLOWS_CONTENT_TYPE
+from lib.sessions.flow import DEFAULT_FLOW, FLOWS_CONTENT_TYPE
 
 from ...validate import END_DOCUMENT, START_DOCUMENT
 
@@ -42,6 +42,11 @@ END_LINE = "Before a session of this flow closes, read and follow `{path}`."
 # The last line of a flow's skill.
 WINS_LINE = "This flow wins over every other piece of content where they differ."
 
+# The skill of the default flow.
+DEFAULT_FLOW_DESCRIPTION = "Work in no special flow, or leave the session's flow. Use when the architect asks for the default flow, or to leave the flow."
+DEFAULT_FLOW_TEXT = "The session works in the default flow, which is no special flow. Stop following the skills and documents of the flow that you are leaving. All other content applies."
+DEFAULT_FLOW_KEEP_LINE = "Keep the default flow for the session with `{command}`."
+
 # HELPERS ---------------------------------------------------------------- #
 
 
@@ -65,9 +70,14 @@ def document_source(entry: Entry, document: str) -> str:
     return os.path.join(entry.folder, document + MARKDOWN_SUFFIX)
 
 
+def select_command(context, flow: str) -> str:
+    """Give the command that keeps a flow, the default flow included, as the session's."""
+    return run_line(context.places.engine_root, context.writer.wired_folder, context.module_folder, SELECT_SCRIPT, [flow])
+
+
 def keep_line(context, entry: Entry) -> str:
     """Give the line that tells the agent to keep a flow for the session once it is selected."""
-    return KEEP_LINE.format(command=run_line(context.places.engine_root, context.writer.wired_folder, context.module_folder, SELECT_SCRIPT, [entry.name]))
+    return KEEP_LINE.format(command=select_command(context, entry.name))
 
 
 def flow_body(context, entry: Entry) -> str:
@@ -107,11 +117,27 @@ def skills_of_flow(context, entry: Entry) -> List[dict]:
     return handed
 
 
+def default_skill(context) -> dict:
+    """Build the handed skill of the default flow, its texts known to the content steps as the README of the flow of that name."""
+    body = "\n\n".join((DEFAULT_FLOW_TEXT, DEFAULT_FLOW_KEEP_LINE.format(command=select_command(context, DEFAULT_FLOW))))
+    return build_skill(
+        flow_skill_name(DEFAULT_FLOW),
+        DEFAULT_FLOW_DESCRIPTION,
+        body,
+        text_name=part_name(DEFAULT_FLOW, README_DOCUMENT),
+        content_type=FLOWS_CONTENT_TYPE,
+        kind=MAIN_KIND,
+    )
+
+
 # CORE - HAND CONNECTOR ---------------------------------------------------------------- #
 
 
 def hand_flows(context) -> None:
-    """Hand each routed flow and its skills, in name order."""
-    for entry in flows_in_name_order(context.content):
+    """Hand each routed flow and its skills, in name order, then the skill of the default flow while a flow is routed."""
+    flows = flows_in_name_order(context.content)
+    for entry in flows:
         for skill in (flow_skill(context, entry), *skills_of_flow(context, entry)):
             context.handoffs.hand(SKILL, skill)
+    if flows:
+        context.handoffs.hand(SKILL, default_skill(context))

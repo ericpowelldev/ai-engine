@@ -221,7 +221,14 @@ class CollectEventTest(kit.UsageSettingsTestCase):
         self.assertEqual({(line["profile"], line["project"], line["flow"]) for line in lines}, {("orchard", "harvest", "review")})
         self.assertAlmostEqual(sum(line["weighted"] for line in lines), add_up(READER.read_thread(TRANSCRIPT).calls).weighted(WEIGHTS), places=0)
 
-    def test_an_empty_project_is_null_and_a_session_with_no_kept_flow_has_none(self) -> None:
+    def test_a_starting_flow_labels_a_session_that_selected_none_and_gives_way_to_a_kept_flow(self) -> None:
+        settings = self.settings(starting_flow="bake")
+        for session, flow in (("sess1", "review"), ("sess2", "bake")):
+            with self.subTest(session=session):
+                run = collector.run_of(collector.UsageEvent(session, str(TRANSCRIPT)), settings, NOW)
+                self.assertEqual(run.labels["flow"], flow)
+
+    def test_an_empty_project_is_null_and_a_session_with_no_kept_and_no_starting_flow_has_none(self) -> None:
         event = collector.UsageEvent("sess2", str(TRANSCRIPT))
         collector.collect_event(event, self.settings(project=""), LOCK_WAIT, NOW)
         line = ledger_lines(self.ledger())[0]

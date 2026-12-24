@@ -17,6 +17,7 @@ from baseline.features.modules.declaration import FEATURE_KEY, FEATURES_FOLDER_N
 from baseline.features.profiles.brands import agent_brands
 from baseline.file_names import BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, MODULE_FILE_NAME, SCRIPTS_PACKAGE, TEMPLATES_FOLDER_NAME
 from lib.documents.item import MARKDOWN_SUFFIX, README_FILE, visible_items
+from lib.files.files import object_of
 from lib.forms.settings_document import DOCUMENT_PATH
 from lib.forms.skill import BRAND_KEYS_FIELD
 from lib.names.names import same_folder
@@ -314,17 +315,12 @@ def option_pieces(evidence: Evidence) -> List[Places]:
             group, _dot, own = dotted.rpartition(".")
             value = options[group][own] if group else options[dotted]
             pieces.append((_declaration(evidence, path, OPTIONS_FIELD, dotted, value), *_document_lines(documents, dotted, evidence.limits.option_document_lines), *_readers_and_tests(evidence, folder, units, name)))
-        for feature, is_on in _object(declared.get(FEATURES_KEY)).items():
+        for feature, is_on in object_of(declared.get(FEATURES_KEY)).items():
             own_folder = folder / FEATURES_FOLDER_NAME / feature
             files = [evidence.label(file) for file in list_text_files(own_folder, with_tests=False)] if own_folder.is_dir() else []
             listing = [Place(evidence.label(own_folder), 1, 1, "\n".join(files))] if files else []
             pieces.append((_declaration(evidence, path, FEATURES_KEY, feature, is_on), *_document_lines(documents, feature, evidence.limits.option_document_lines), *listing, *_gated_items(evidence, folder, feature), *_readers_and_tests(evidence, folder, units, feature)))
     return pieces
-
-
-def _object(value: object) -> dict:
-    """Give a value that is an object, or an empty one."""
-    return value if isinstance(value, dict) else {}
 
 
 # CORE - DOCUMENTS ---------------------------------------------------------------- #
@@ -339,7 +335,7 @@ def _script_files(evidence: Evidence) -> Dict[str, List[Path]]:
     """Give the files that each name of a script stands for: those that a `module.json` names, and the words of the entry script."""
     found: Dict[str, List[Path]] = {}
     for folder in (evidence.target.folder, evidence.engine_root / BASELINE_FOLDER_NAME, *(path.parent for path in _module_files(evidence))):
-        for name, path in _object(declared_object(folder).get(SCRIPTS_FIELD)).items():
+        for name, path in object_of(declared_object(folder).get(SCRIPTS_FIELD)).items():
             found.setdefault(name, []).append(folder / str(path))
     for path in _code_of(evidence.engine_root.joinpath(*SCRIPTS_PACKAGE.split("."))):
         found.setdefault(path.stem.replace("_", "-"), []).append(path)
@@ -356,7 +352,7 @@ def placement_pieces(evidence: Evidence) -> List[Places]:
     index = evidence.wide_index
     users = {path: list(names) for path, names in code_users(index).items()}
     for folder in (evidence.target.folder, evidence.engine_root / BASELINE_FOLDER_NAME, *evidence.modules):
-        for name, path in _object(declared_object(folder).get(SCRIPTS_FIELD)).items():
+        for name, path in object_of(declared_object(folder).get(SCRIPTS_FIELD)).items():
             users.setdefault((folder / str(path)).resolve(), []).append(f"{evidence.label(folder / MODULE_FILE_NAME)} as the script {name}")
     likeness = Likeness(unit for unit in index.units if unit.is_function)
     outlines = [code_outline(file, users.get(file.path, []), likeness) for file in index.files.values() if evidence.is_own(file)]
@@ -384,10 +380,10 @@ def _code_texts(evidence: Evidence) -> List[Places]:
 
 def handled_paths(session: Optional[AuditSession], module: Path) -> List[Tuple[str, str]]:
     """Give each content-type that a module handles, with its path in a module: as the session has it, else as the module declares it."""
-    declared = _object(declared_object(module).get(CONTENT_TYPES_FIELD))
+    declared = object_of(declared_object(module).get(CONTENT_TYPES_FIELD))
     if session is not None and any(same_folder(folder, module) for _key, folder in session.module_folders):
         return [(name, kind.path) for name, kind in handled_content_types(session.resolved.modules).items() if same_folder(kind.handler_folder, module)]
-    return [(name, str(_object(stated).get(PATH_FIELD) or f"{CONTENT_FOLDER}/{name}")) for name, stated in declared.items()]
+    return [(name, str(object_of(stated).get(PATH_FIELD) or f"{CONTENT_FOLDER}/{name}")) for name, stated in declared.items()]
 
 
 def settings_places(module: Path, target: Path) -> List[Path]:

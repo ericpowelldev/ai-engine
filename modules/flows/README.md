@@ -1,6 +1,8 @@
 # engine-flows
 
-A flow is a way of working, such as preparing a seed swap day, that a session works in. The architect selects it before the session starts, with the option `default_flow`, or in the session.
+A flow is a way of working, such as preparing a seed swap day, that a session works in. The architect selects it before the session starts, with the option `starting_flow`, or in the session.
+
+Working in no special flow is the default flow, named `default`, which is selected like any flow.
 
 ## Features
 
@@ -14,12 +16,12 @@ A flow is a way of working, such as preparing a seed swap day, that a session wo
 
 | Option | Default |
 |---|---|
-| `default_flow` | `""` |
+| `starting_flow` | `"default"` |
 | `features.flows` | `true` |
 
 <!-- /generated -->
 
-- `default_flow`: the flow of a session that has selected none, empty for no flow. A name that is no routed flow takes the default, with a wiring issue.
+- `starting_flow`: the flow that a session starts in when it has selected none, by its name. A name that no flow has is a wiring issue.
 
 The module's limits are the group `flows` of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
 

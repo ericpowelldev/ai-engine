@@ -1,7 +1,7 @@
 {
   "name": "engine-workers",
   "description": "The workers of a session: the tier each runs on, what it may do, how its brief is checked, and a watcher that wakes the session when one has hung.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "tiers": true,
     "limits": true,

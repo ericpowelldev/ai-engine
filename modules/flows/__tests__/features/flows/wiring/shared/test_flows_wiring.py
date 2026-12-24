@@ -18,9 +18,10 @@ from baseline.features.wired_folder.writer import PART_BODY
 from baseline.features.wiring.wire_profile import WireProfileResult
 from lib.documents.copies import DocumentCopy
 from lib.forms.orientation_report_part import is_script_part
+from lib.forms.starting_flow import STARTING_FLOW, build_starting_flow
 from lib.names.names import path_key
 from lib.runs.runs import run_line
-from lib.sessions.flow import FLOWS_CONTENT_TYPE
+from lib.sessions.flow import DEFAULT_FLOW, FLOWS_CONTENT_TYPE
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -128,6 +129,13 @@ class FlowsWiringTest(unittest.TestCase):
         wired_skill_text(result, "order-pack")
         self.assertFalse(any("sweep" in path or "catering" in path for path in files_under(result.wired_folder)))
 
+    def test_a_routed_flow_brings_the_skill_of_default_which_keeps_it_and_wins_over_nothing(self) -> None:
+        result = self.wire([FLOWS_MODULE])
+        text = wired_skill_text(result, FLOW_SKILLS.flow_skill_name(DEFAULT_FLOW))
+        for expected in (FLOW_SKILLS.DEFAULT_FLOW_DESCRIPTION, FLOW_SKILLS.DEFAULT_FLOW_TEXT, self.keep_command(result, DEFAULT_FLOW)):
+            self.assertIn(expected, text)
+        self.assertNotIn(FLOW_SKILLS.WINS_LINE, text)
+
     def test_no_wired_text_leads_to_the_source_of_a_document(self) -> None:
         result = self.wire([FLOWS_MODULE, NOTES_MODULE])
         for path in files_under(result.wired_folder):
@@ -150,7 +158,8 @@ class FlowsWiringTest(unittest.TestCase):
         result = self.wire([FLOWS_MODULE, READER_MODULE])
         handed = json.loads((result.wired_folder / PARTS_FILE).read_text(encoding="utf-8"))
         [flows_part] = [part for part in handed["parts"] if not is_script_part(part)]
-        self.assertEqual(flows_part["text"], FLOW_PARTS.FLOW_LIST_LINE.format(flows=ORDER_FLOW.name, skill=FLOW_SKILLS.flow_skill_name("<name>")))
+        self.assertEqual(flows_part["text"], FLOW_PARTS.FLOW_LIST_LINE.format(flows=ORDER_FLOW.name, skill=FLOW_SKILLS.flow_skill_name("<name>"), default_skill=FLOW_SKILLS.flow_skill_name(DEFAULT_FLOW)))
+        self.assertIn(f"`{FLOW_SKILLS.flow_skill_name(DEFAULT_FLOW)}`", flows_part["text"])
 
     def test_the_flows_part_names_several_flows_in_one_line_in_name_order(self) -> None:
         handed = []
@@ -158,24 +167,64 @@ class FlowsWiringTest(unittest.TestCase):
         context = SimpleNamespace(texts=SimpleNamespace(content={FLOWS_CONTENT_TYPE: entries}), module_folder=str(MODULE_FOLDER), handoffs=SimpleNamespace(hand=lambda name, value: handed.append(value)))
         FLOW_PARTS.hand_orientation_parts(context)
         [text] = [part["text"] for part in handed if not is_script_part(part)]
-        self.assertEqual(text, FLOW_PARTS.FLOW_LIST_LINE.format(flows="bake, stock", skill=FLOW_SKILLS.flow_skill_name("<name>")))
+        self.assertEqual(text, FLOW_PARTS.FLOW_LIST_LINE.format(flows="bake, stock", skill=FLOW_SKILLS.flow_skill_name("<name>"), default_skill=FLOW_SKILLS.flow_skill_name(DEFAULT_FLOW)))
+
+    def test_the_status_line_part_runs_current_for_the_status_line(self) -> None:
+        handed = []
+        context = SimpleNamespace(
+            content={FLOWS_CONTENT_TYPE: [Entry("bake", "bakery", {}, str(ORDER_FLOW))]},
+            places=SimpleNamespace(engine_root="engine"),
+            writer=SimpleNamespace(wired_folder=Path("wired")),
+            module_folder=str(MODULE_FOLDER),
+            handoffs=SimpleNamespace(hand=lambda name, value: handed.append(value)),
+        )
+        FLOW_PARTS.hand_status_line_part(context)
+        [part] = handed
+        self.assertEqual(part["command"], run_line("engine", Path("wired"), str(MODULE_FOLDER), "current", [FLOW_PARTS.STATUS_LINE_OPTION]))
 
     def settings_of(self, result: WireProfileResult) -> dict:
         """Read the settings file that this module's folder of the wired folder holds."""
         return json.loads((result.wired_folder / read_places(result.wired_folder).wired_module_file(path_key(MODULE_FOLDER), "flows.json")).read_text(encoding="utf-8"))
 
-    def test_a_default_flow_that_names_a_known_flow_is_kept_in_the_settings_file(self) -> None:
-        result = self.wire([FLOWS_MODULE], {"default_flow": "order"})
+    def test_a_starting_flow_that_names_a_known_flow_is_kept_in_the_settings_file(self) -> None:
+        result = self.wire([FLOWS_MODULE], {"starting_flow": "order"})
         self.assertEqual(result.issues.as_dicts(), [])
-        self.assertEqual(self.settings_of(result), {"default_flow": "order"})
+        self.assertEqual(self.settings_of(result), {"starting_flow": "order", "flows": ["order"]})
 
-    def test_a_default_flow_that_is_no_known_flow_takes_its_default_with_an_issue(self) -> None:
-        for value in ("unknown", 5):
+    def starting_flow_issues(self, result: WireProfileResult) -> list:
+        """Give the wiring issues that name the option `starting_flow`."""
+        return [issue for issue in result.issues.as_dicts() if "starting_flow" in issue["message"]]
+
+    def test_default_is_the_option_s_value_and_is_accepted_when_set(self) -> None:
+        for options in (None, {"starting_flow": DEFAULT_FLOW}):
+            with self.subTest(options=options):
+                result = self.wire([FLOWS_MODULE], options)
+                self.assertEqual(result.issues.as_dicts(), [])
+                self.assertEqual(self.settings_of(result)["starting_flow"], DEFAULT_FLOW)
+
+    def test_a_starting_flow_that_is_blank_or_no_known_flow_becomes_default_with_an_issue(self) -> None:
+        for value in ("  ", "unknown", 5):
             with self.subTest(value=value):
-                result = self.wire([FLOWS_MODULE], {"default_flow": value})
-                self.assertEqual(self.settings_of(result), {"default_flow": ""})
-                issues = [issue for issue in result.issues.as_dicts() if "default_flow" in issue["message"]]
-                self.assertEqual(len(issues), 1)
+                result = self.wire([FLOWS_MODULE], {"starting_flow": value})
+                self.assertEqual(self.settings_of(result)["starting_flow"], DEFAULT_FLOW)
+                self.assertEqual(len(self.starting_flow_issues(result)), 1)
+
+    def test_the_starting_flow_is_handed_checked_and_only_while_a_flow_is_routed(self) -> None:
+        order = [Entry("order", "bakery", {}, str(ORDER_FLOW))]
+        for value, entries, expected in (("order", order, ["order"]), ("unknown", order, [DEFAULT_FLOW]), ("order", [], [])):
+            with self.subTest(value=value, entries=len(entries)):
+                handed = []
+                context = SimpleNamespace(
+                    content={FLOWS_CONTENT_TYPE: entries},
+                    options={"starting_flow": value},
+                    option_defaults={"starting_flow": DEFAULT_FLOW},
+                    handoffs=SimpleNamespace(hand=lambda name, value: handed.append((name, value))),
+                )
+                FLOW_FILES.hand_starting_flow(context)
+                self.assertEqual(handed, [(STARTING_FLOW, build_starting_flow(flow)) for flow in expected])
+
+    def test_an_unrouted_starting_flow_is_an_issue_even_with_no_routed_flow(self) -> None:
+        self.assertEqual(len(self.starting_flow_issues(self.wire([READER_MODULE], {"starting_flow": "order"}))), 1)
 
     def test_an_amendment_of_each_text_of_a_flow_changes_that_text_and_no_other(self) -> None:
         plain, amended = self.wire([FLOWS_MODULE]), self.wire([FLOWS_MODULE, NOTES_MODULE])

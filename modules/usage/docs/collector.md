@@ -13,6 +13,7 @@ The shared wiring, `features/ledger/wiring/shared/usage_settings_file.py`, runs 
 | `transcript_reader` | The absolute path of the transcript reader handed for the brand, in the form `transcript_reader` of the engine's library, the last one handed counting |
 | `profile` | The name of the profile being wired |
 | `project` | The name of the project's profile laid over it, or an empty text |
+| `starting_flow` | The flow handed in the form `starting_flow` of the engine's library, or an empty text |
 
 Without a transcript reader handed for the brand, the file is not written, with a wiring issue. The scripts find the file by their own module's key in the wired folder given to them, and a file that is missing or not of its form makes the collector do nothing and the reports stop.
 
@@ -39,7 +40,7 @@ A run takes the ledger's lock, waiting at most the wait given, and does nothing 
 3. For a worker that ended, reads what the worker's transcript gained and builds one worker line, with the run's time, under the prompt that the session's read state records for its launch.
 4. When there is a line or a read state to write, makes the session's folder unless the ledger's folder has it, appends the lines to the session's `ledger.jsonl` in one write, and writes each read state. It then removes the failure file.
 
-The labels of each line are the profile and the project of the settings file and the session's value `flow` at the time of the run. The weighted figure uses the weights that the reader states (`token_weights` of the library's `lib/transcripts/readers.py`). When an increment holds a new version of a call that an earlier read already counted, the old call's figures are taken away from its prompt, which is why a line's figures can be a difference.
+The labels of each line are the profile and the project of the settings file and the flow in effect at the time of the run: the session's value `flow`, else the `starting_flow` of the settings file. The weighted figure uses the weights that the reader states (`token_weights` of the library's `lib/transcripts/readers.py`). When an increment holds a new version of a call that an earlier read already counted, the old call's figures are taken away from its prompt, which is why a line's figures can be a difference.
 
 A run that fails anywhere writes the failure file, and the collector never raises.
 

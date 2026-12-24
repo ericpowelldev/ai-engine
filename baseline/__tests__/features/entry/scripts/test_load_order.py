@@ -23,7 +23,7 @@ from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_
 from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
 from lib.forms.settings_document import DOCUMENT_PATH
-from lib.sessions.flow import FLOW_VALUE_NAME, FLOWS_CONTENT_TYPE
+from lib.sessions.flow import DEFAULT_FLOW, FLOW_VALUE_NAME, FLOWS_CONTENT_TYPE
 from lib.sessions.folders import make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME, set_value
 
@@ -152,14 +152,14 @@ class LoadOrderScriptTest(unittest.TestCase):
         self.assertEqual(self.printed([], session={PROFILE_FOLDER_VARIABLE: self.profile, PROJECT_PROFILE_FOLDER_VARIABLE: self.project}), text)
         self.assertEqual(self.printed([], FAILURE_EXIT_CODE), "")
 
-    def test_the_session_flow_wins_for_the_session_profile_and_a_given_profile_shows_each_default_flow(self) -> None:
+    def test_the_session_flow_wins_for_the_session_profile_and_a_given_profile_shows_each_starting_flow(self) -> None:
         swap = os.path.join(self.root, "modules", "swap")
         content_types = {FLOWS_CONTENT_TYPE: {"path": "content/flows", "validator": "validate.py"}}
-        write_json(os.path.join(swap, "module.json"), {"name": "swap", "options": {"default_flow": ""}, "content_types": content_types})
+        write_json(os.path.join(swap, "module.json"), {"name": "swap", "options": {"starting_flow": ""}, "content_types": content_types})
         plain = os.path.join(self.root, "modules", "plain")
-        write_json(os.path.join(plain, "module.json"), {"name": "plain", "options": {"default_flow": ""}})
+        write_json(os.path.join(plain, "module.json"), {"name": "plain", "options": {"starting_flow": ""}})
         profile = os.path.join(self.root, "profiles", "spring")
-        configuration = {"swap": {"options": {"default_flow": "swap-day"}}, "plain": {"options": {"default_flow": "plain-day"}}}
+        configuration = {"swap": {"options": {"starting_flow": "swap-day"}}, "plain": {"options": {"starting_flow": "plain-day"}}}
         write_profile(profile, module_paths("swap", "plain"), configuration=configuration)
         wired = os.path.join(self.root, "wired")
         places = places_of(Path(profile), Path(self.engine), {})
@@ -173,6 +173,10 @@ class LoadOrderScriptTest(unittest.TestCase):
         self.assertEqual(1, len(given))
         self.assertTrue(given[0].startswith("swap-day "))
         self.assertIn(swap, given[0])
+        write_profile(profile, module_paths("swap"), configuration={"swap": {"options": {"starting_flow": ""}}})
+        blank = self.sections(self.printed(["--profile", profile], session=session))[FLOW_TITLE]
+        self.assertEqual(1, len(blank))
+        self.assertTrue(blank[0].startswith(f"{DEFAULT_FLOW} "))
         write_json(make_session_folder(Path(places.sessions_folder), "session-1") / VALUES_FILE_NAME, ["damaged"])
         errors = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):

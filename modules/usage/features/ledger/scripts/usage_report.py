@@ -20,6 +20,8 @@ from datetime import date
 from pathlib import Path
 from typing import Callable, Dict, Hashable, List, Mapping, Optional, Tuple
 
+from lib.sessions.flow import DEFAULT_FLOW
+
 from ..report import ReportError, ReportParser, render_table, report_limits, run_report, share, whole
 from ..usage_ledger import KIND_WORKER, merge_lines, read_ledger
 from ..usage_settings import LEDGER_FOLDER_KEY, script_usage_settings, session_wired_folder
@@ -228,12 +230,12 @@ def skill_table(lines: List[dict], top: int) -> List[str]:
 
 
 def flow_table(lines: List[dict], top: int) -> List[str]:
-    """Give the flows, by weighted tokens, with their share of all. A line made under no flow counts under `(none)`."""
+    """Give the flows, by weighted tokens, with their share of all. A line with no flow counts under the default flow."""
     total = total_weighted(lines)
     return grouped_table(
         ["flow", "prompts", "weighted", "share"],
         lines,
-        lambda line: [line.get("flow") or NOTHING],
+        lambda line: [line.get("flow") or DEFAULT_FLOW],
         lambda name, group: [name, whole(prompt_count(group)), whole(total_weighted(group)), share(total_weighted(group), total)],
         lambda name, group: (-shown_weighted(group), name),
         top,

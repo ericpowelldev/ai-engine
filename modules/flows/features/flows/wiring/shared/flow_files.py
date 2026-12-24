@@ -1,4 +1,4 @@
-"""The files that the flows add to the wired folder, their background documents and the settings of the flow scripts, and the content step that points a text to the documents."""
+"""The files that the flows add to the wired folder, their background documents and the settings of the flow scripts, the starting flow handed to other modules, and the content step that points a text to the documents."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -9,8 +9,9 @@ from typing import Collection
 from baseline.features.content.entry import Entry
 from baseline.features.wired_folder.writer import PART_BODY, Load
 from lib.documents.copies import DocumentCopy, point_to_copies, write_copies
+from lib.forms.starting_flow import STARTING_FLOW, build_starting_flow
 from lib.options.settings_file import OptionCheck, read_options
-from lib.sessions.flow import DEFAULT_FLOW_OPTION, FLOWS_CONTENT_TYPE
+from lib.sessions.flow import DEFAULT_FLOW, FLOWS_CONTENT_TYPE, STARTING_FLOW_OPTION
 
 from ...flow_settings import SETTINGS_FILE_NAME, render_flow_settings
 from ...validate import END_DOCUMENT, START_DOCUMENT
@@ -32,10 +33,20 @@ def document_load(entry: Entry, copy: DocumentCopy) -> Load:
     return Load(FLOWS_CONTENT_TYPE, PART_BODY, entry.module, text=copy.text.strip(), kind=document_kind(entry, copy), added_chars=copy.added_chars)
 
 
-def checked_default_flow(context, known_flows: Collection[str]) -> str:
-    """Give the option `default_flow`, or its default after reporting that it names no known flow. An empty text means no flow."""
-    checks = {DEFAULT_FLOW_OPTION: OptionCheck(lambda value: value == "" or (isinstance(value, str) and value in known_flows), "the name of a known flow")}
-    return read_options(context, checks)[DEFAULT_FLOW_OPTION]
+def checked_starting_flow(context, known_flows: Collection[str], reports: bool = True) -> str:
+    """Give the checked option `starting_flow`, reporting a value that names no flow that can be selected, unless `reports` is false."""
+    checks = {STARTING_FLOW_OPTION: OptionCheck(lambda value: isinstance(value, str) and (value == DEFAULT_FLOW or value in known_flows), f"{DEFAULT_FLOW} or the name of a known flow")}
+    return read_options(context, checks, reports)[STARTING_FLOW_OPTION]
+
+
+# CORE - HAND CONNECTORS ---------------------------------------------------------------- #
+
+
+def hand_starting_flow(context) -> None:
+    """Hand the starting flow while at least one flow is routed. The write phase reports a value that cannot be used."""
+    flows = [entry.name for entry in flows_in_name_order(context.content)]
+    if flows:
+        context.handoffs.hand(STARTING_FLOW, build_starting_flow(checked_starting_flow(context, flows, reports=False)))
 
 
 # CORE - CONTENT STEP ---------------------------------------------------------------- #
@@ -55,7 +66,8 @@ def write_flow_documents(context) -> None:
 
 
 def write_flow_settings(context) -> None:
-    """Write the settings file with the checked default flow, while at least one flow is routed."""
+    """Check the starting flow, and write the settings file with it and the routed flows while at least one flow is routed."""
     flows = [entry.name for entry in flows_in_name_order(context.content)]
+    starting_flow = checked_starting_flow(context, flows)
     if flows:
-        context.writer.write(context.places.wired_module_file(context.module_key, SETTINGS_FILE_NAME), render_flow_settings(checked_default_flow(context, flows)))
+        context.writer.write(context.places.wired_module_file(context.module_key, SETTINGS_FILE_NAME), render_flow_settings(starting_flow, flows))

@@ -327,7 +327,7 @@ It prints what is in effect for a profile, each part with the file or the module
 - the chain of profiles, and a project's profile laid over it.
 - each module in load order, with its description, its features, and its settings, and the modules that do not load, with the reason.
 - every limit on content, with the file that sets it.
-- the flow: the session's, when the profile is the session's and one is selected, else the option `default_flow`.
+- the flow: the session's, when the profile is the session's and one is selected, else the option `starting_flow`.
 - what each module's agent settings document enforces or ignores for the session's brand (`lib/forms/forms.md`).
 - the envs, with each secret hidden.
 

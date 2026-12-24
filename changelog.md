@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.0 (2026-12-24)
+
+The default flow, named `default`, is working in no special flow. `select default` chooses it, `select` refuses a name that is no flow, the skill `flow-default` leaves a flow, and no flow folder may have the name. The option that names the flow a session starts in is `starting_flow`, so a profile that sets `default_flow` renames that option. The status line shows the flow's name capitalized, with the label `(Flow)`, by `current --status-line`, which takes the place of `current --name`, the usage ledger records the flow in effect, so a session that selected none counts under its starting flow, and the usage report counts every line with no flow under the default flow. A flow is made to be shared, so its texts name no content of an architect's own.
+
+The skill `entry` adds as little as possible: it cuts or changes content before it adds any. The study around a place, which `entry`, `retro`, and `study` share, also reads what the documents say about the content-type and, for a place inside the engine's root, the engine's own standards.
+
+The default of the limit `workers.definition` is higher, so a worker can carry more of the architect's content.
+
+Changes of form:
+
+- added features.baseline.machines: bool
+- added features.baseline.setup: bool
+- added options.flows.starting_flow: str
+- removed options.flows.default_flow
+
 ## 1.0.0 (2026-12-21)
 
 The engine turns an architect's content into the files that an agent reads, and launches the agent on them. This version holds:

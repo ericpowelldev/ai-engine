@@ -36,13 +36,17 @@ def differs_from_disk(target: Path, text: str) -> bool:
         return True
 
 
+def object_of(value: object) -> dict:
+    """Give a value that is an object, or an empty one for any other value."""
+    return value if isinstance(value, dict) else {}
+
+
 def json_object_of(text: str) -> dict:
     """Give the JSON object that a text holds, or an empty one when it holds anything else."""
     try:
-        data = json.loads(text)
+        return object_of(json.loads(text))
     except ValueError:
         return {}
-    return data if isinstance(data, dict) else {}
 
 
 def read_json_object(path: Path) -> dict:

@@ -18,6 +18,7 @@ from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
 from lib.names.names import path_key
+from lib.sessions.flow import DEFAULT_FLOW
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -26,11 +27,13 @@ MODULE_FOLDER = Path(__file__).resolve().parents[4]
 SCRIPTS_FOLDER = MODULE_FOLDER / "features" / "flows" / "scripts"
 SESSION_ID = "session-1"
 MODULE_KEY = path_key(MODULE_FOLDER)
+ROUTED_FLOWS = ["bake", "order", "seedSwap"]
 
 # VARIABLES ---------------------------------------------------------------- #
 
 SELECT_FLOW = import_module_file(SCRIPTS_FOLDER / "select_flow.py")
 CURRENT_FLOW = import_module_file(SCRIPTS_FOLDER / "current_flow.py")
+SESSION_FLOW = import_module_file(SCRIPTS_FOLDER.parent / "session_flow.py")
 
 # CORE - BASE CLASS ---------------------------------------------------------------- #
 
@@ -48,6 +51,11 @@ class FlowScriptCase(unittest.TestCase):
         self.wired_module = places.wired_module_folder(MODULE_KEY)
         self.sessions = Path(places.sessions_folder)
         self.environ = {MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER), WIRED_FOLDER_VARIABLE: str(self.wired), SESSION_ID_VARIABLE: SESSION_ID}
+        self.set_starting_flow(DEFAULT_FLOW)
+
+    def set_starting_flow(self, flow: str) -> None:
+        """Write this module's settings file in the temporary wired folder, with the starting flow and the routed flows."""
+        write_json(self.wired / self.wired_module / "flows.json", {"starting_flow": flow, "flows": ROUTED_FLOWS})
 
     def run_script(self, script, argv: Sequence[str], environ: Optional[Dict[str, str]] = None) -> Tuple[int, str, str]:
         """Run a script's main and give its exit code, its output, and its messages."""

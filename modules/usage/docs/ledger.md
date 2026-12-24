@@ -11,7 +11,7 @@ The ledger is one file per session, `ledger.jsonl`, in the session's folder of t
 | `time` | An ISO 8601 time in UTC, from the transcript, or the collector's time when the transcript has none. A worker's line always has the collector's time |
 | `profile` | The profile the session was launched from |
 | `project` | The project's profile laid over it, or `null` |
-| `flow` | The session value `flow` when the line was written, or `null` |
+| `flow` | The flow in effect when the line was written, or `null` when the session kept none and no starting flow was handed, or its values could not be read |
 | `model` | The model of most of the line's calls, or an empty text |
 | `calls` | The number of model calls |
 | `input`, `cache_write`, `cache_read`, `output` | The tokens of each kind |

@@ -1,7 +1,7 @@
 {
   "name": "engine-statusline",
   "description": "The status line of a session: a row of groups, its own and those that loaded modules hand, with the context and the rate limits in use among them.",
-  "engine_version": "1.0.0",
+  "engine_version": "2.0.0",
   "features": {
     "line": true,
     "limits": true

@@ -88,6 +88,7 @@ A `worker_part` or a text part of `orientation_report_part` that carries text of
 | `status_line_part` | A group of the status line, shown from a shell command | `engine-statusline` |
 | `orientation_report_part` | A part of the report printed at the start of a session: a text, or a module's script run in the folder the session started in | `engine-session` |
 | `transcript_reader` | The place of the reader of one brand's transcripts | `engine-checks`, `engine-session`, `engine-usage`, and `engine-workers`, whose scripts read a session's transcript |
+| `starting_flow` | The flow that a session works in when it has selected none | `engine-usage` |
 | `on_demand_pointers` | Whether the files that point to skills are written, and their line | A brand's wiring |
 | `outside_changes_claim` | A place of the wired folder whose outside changes a module leaves to itself | The baseline |
 

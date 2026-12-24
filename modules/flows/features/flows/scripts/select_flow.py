@@ -1,6 +1,6 @@
 """select_flow.py: keep the flow that the session works in, and print the line that names it.
 
-It exits 2 with a message when the arguments, the session, or the session's wired folder cannot be used, and 1 when the flow cannot be written.
+It exits 2 with a message when the arguments, the session, or the session's wired folder cannot be used, or no flow has the name, and 1 when the flow cannot be written.
 
 Usage: engine.py run <module path> select <flow>
 """
@@ -15,13 +15,14 @@ import sys
 from typing import Mapping, Optional, Sequence
 
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
+from lib.sessions.flow import DEFAULT_FLOW
 
 from ..session_flow import FlowWriteError, SessionFlowError, flow_line, keep_flow
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 SCRIPT_NAME = "select"
-NO_FLOW_MESSAGE = "give the name of one flow"
+MISSING_FLOW_MESSAGE = f"give the name of one flow, or {DEFAULT_FLOW} for no special flow"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -29,7 +30,7 @@ NO_FLOW_MESSAGE = "give the name of one flow"
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     """Read the command line of `select`."""
     parser = argparse.ArgumentParser(prog=SCRIPT_NAME, description="Keep the session's flow.")
-    parser.add_argument("flow", nargs="?", default="", help="the name of the flow to keep")
+    parser.add_argument("flow", nargs="?", default="", help=f"the name of the flow to keep, or {DEFAULT_FLOW} for no special flow")
     return parser.parse_args(list(argv))
 
 
@@ -47,7 +48,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     environ = os.environ if environ is None else environ
     flow = chosen_flow(arguments)
     if flow is None:
-        say(SCRIPT_NAME, NO_FLOW_MESSAGE)
+        say(SCRIPT_NAME, MISSING_FLOW_MESSAGE)
         return USAGE_EXIT_CODE
     try:
         keep_flow(environ, flow)

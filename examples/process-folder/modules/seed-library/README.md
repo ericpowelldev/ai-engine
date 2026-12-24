@@ -31,10 +31,6 @@ The work of a community seed library: its instructions and terms for every sessi
 
 - `label_style`: what a packet's label shows: `plain` for the plant's name, `dated` adds the harvest year and the donor's initials, `swap` adds the swap table's number.
 
-## Limits
-
-A profile that loads the module limits its content-type in its own section `limits`, under `varieties`. `description` is the soft cap on the characters of a variety's description (`docs/varieties.md`).
-
 ## Scripts
 
 | Script | What it does |
@@ -51,6 +47,10 @@ The skill `seed-intake` brings its own script, which prints the varieties of a c
 - `seed-label-print`: prints the labels for a batch of packets.
 
 Both skills write a plant's name by one guide that they share.
+
+## Limits
+
+A profile that loads the module limits its content-type in its own section `limits`, under `varieties`. `description` is the soft cap on the characters of a variety's description (`docs/varieties.md`).
 
 ## Settings
 
