@@ -1,8 +1,9 @@
-"""Tests of the reader of Claude's transcripts: it loads as a transcript reader, fills the neutral model, reads from a cursor, finds a session, and its place is handed in the form of a transcript reader."""
+"""Tests of the reader of Claude's transcripts: it loads as a transcript reader, fills the neutral model, reads from a cursor, finds a session, reads the skills that an agent sees, and its place is handed in the form of a transcript reader."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -237,6 +238,56 @@ class LatestPromptTest(unittest.TestCase):
         self.assertIsNone(self.latest())
         self.assertIsNone(self.latest(user_line("output", "")))
         self.assertIsNone(self.reader.latest_prompt(self.folder / "missing.jsonl"))
+
+
+# CORE - SKILL LISTING TESTS ---------------------------------------------------------------- #
+
+
+class SkillListingTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.reader = load_reader(READER_FILE)
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.config = Path(temporary.name)
+
+    def listing(self, names: object, content: object, initial: bool = False, **fields: object) -> dict:
+        """Give an entry that lists skills, with more fields of the entry."""
+        return {"type": "attachment", "attachment": {"type": self.reader.SKILL_LISTING, "names": names, "content": content, "isInitial": initial}, **fields}
+
+    def write(self, *entries: dict, name: str = "sess1", project: str = "-shop") -> Path:
+        """Write a transcript of the entries, after a line that is not JSON."""
+        path = self.config / self.reader.PROJECTS_FOLDER / project / f"{name}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{line}\n" for line in (f'broken "{self.reader.SKILL_LISTING}"', *map(json.dumps, entries))), encoding="utf-8")
+        return path
+
+    def test_an_entry_runs_to_the_next_name_also_over_lines_and_with_another_name_beside_its_own(self) -> None:
+        entries = {"bake": "- bake: Bakes.\n- not a skill: a line of its own\n\nMore.", "ring-local": "- ring-local (ring): Rings.", "lock": "- lock"}
+        listing = self.reader.read_skill_listing(self.write(self.listing([*entries, "gone"], "\n".join(entries.values()), initial=True)))
+        self.assertEqual(listing.sizes, {**{name: len(text) for name, text in entries.items()}, "gone": 0})
+
+    def test_a_later_listing_adds_and_an_initial_one_replaces_what_came_before(self) -> None:
+        first = [self.listing(["bake", "lock"], "- bake: B\n- lock: L", initial=True, cwd="/shop"), self.listing(["ring"], "- ring: R", cwd="/shop/till")]
+        joined = self.reader.read_skill_listing(self.write(*first))
+        self.assertEqual((sorted(joined.sizes), joined.folders), (["bake", "lock", "ring"], ["/shop", "/shop/till"]))
+        whole = self.reader.read_skill_listing(self.write(*first, self.listing(["bake"], "- bake: B", initial=True, cwd="/yard")))
+        self.assertEqual((list(whole.sizes), whole.folders), (["bake"], ["/yard"]))
+
+    def test_a_listing_of_a_side_task_or_out_of_form_counts_as_none(self) -> None:
+        entries = [self.listing(["bake"], "- bake: B", isSidechain=True), self.listing("bake", "- bake: B"), self.listing(["bake"], None), {"type": "user", "message": {"content": self.reader.SKILL_LISTING}}]
+        self.assertEqual(self.reader.read_skill_listing(self.write(*entries)), self.reader.SkillListing())
+
+    def test_the_sessions_are_given_by_their_last_write_without_their_workers(self) -> None:
+        self.assertEqual(self.reader.session_transcripts(self.config), [])
+        older, newer = self.write(name="a"), self.write(name="b", project="-yard")
+        self.write(name="agent-1", project="-shop/a/subagents")
+        (older.parent / "c.jsonl").mkdir()
+        os.utime(older, (100, 100))
+        os.utime(newer, (200, 200))
+        self.assertEqual(self.reader.session_transcripts(self.config), [newer, older])
 
 
 # CORE - HANDED PLACE TESTS ---------------------------------------------------------------- #

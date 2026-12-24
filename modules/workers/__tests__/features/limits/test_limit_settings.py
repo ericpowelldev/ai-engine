@@ -1,4 +1,4 @@
-"""Tests of the limits' settings: the check of the option, the limits of each tier from the profile, and the settings file."""
+"""Tests of the limits' settings: the check of the options, whether the guard is on, the limits of each tier from the profile, and the settings file."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -33,11 +33,21 @@ def context_with(changes: dict) -> SimpleNamespace:
 
 
 class OptionsTest(unittest.TestCase):
-    def test_the_default_of_the_guard_can_be_used_and_another_kind_takes_it(self) -> None:
+    def test_the_default_of_each_option_can_be_used_and_another_kind_takes_it(self) -> None:
         self.assertEqual(check_options(DEFAULT_OPTIONS, SETTINGS.OPTION_CHECKS, DEFAULT_OPTIONS).problems, [])
-        checked = check_options({SETTINGS.GUARD_OPTION: "yes"}, SETTINGS.OPTION_CHECKS, DEFAULT_OPTIONS)
-        self.assertEqual(len(checked.problems), 1)
-        self.assertEqual(checked.values[SETTINGS.GUARD_OPTION], DEFAULT_OPTIONS[SETTINGS.GUARD_OPTION])
+        for name in (SETTINGS.BRIEF_OPTION, SETTINGS.GUARD_OPTION):
+            with self.subTest(option=name):
+                checked = check_options({**DEFAULT_OPTIONS, name: "yes"}, SETTINGS.OPTION_CHECKS, DEFAULT_OPTIONS)
+                self.assertEqual(len(checked.problems), 1)
+                self.assertEqual(checked.values[name], DEFAULT_OPTIONS[name])
+
+    def test_the_guard_is_on_only_with_its_feature_and_its_option(self) -> None:
+        for feature, option in ((True, True), (True, False), (False, True)):
+            with self.subTest(feature=feature, option=option):
+                module = SimpleNamespace(key=MODULE_KEY, features={SETTINGS.FEATURE: feature})
+                options = {SETTINGS.OPTION_GROUP: {**DEFAULT_OPTIONS, SETTINGS.GUARD_OPTION: option}}
+                context = SimpleNamespace(module_key=MODULE_KEY, modules=(module,), options=options, option_defaults={SETTINGS.OPTION_GROUP: DEFAULT_OPTIONS})
+                self.assertEqual(SETTINGS.is_guard_on(context), feature and option)
 
 
 class TierLimitsTest(unittest.TestCase):
@@ -72,6 +82,14 @@ class SettingsFileTest(kit.LimitsTestCase):
     def test_the_settings_file_holds_the_headroom(self) -> None:
         self.write_settings(headroom_percent=7)
         self.assertEqual(SETTINGS.read_limit_settings(self.wired, MODULE_KEY)[SETTINGS.HEADROOM_PERCENT], 7)
+
+    def test_without_a_reader_only_the_limit_of_a_brief_is_read(self) -> None:
+        self.write_settings(brief_limit=9, reader=None)
+        self.assertIsNone(SETTINGS.read_limit_settings(self.wired, MODULE_KEY))
+        self.assertEqual(SETTINGS.read_brief_limit(self.wired, MODULE_KEY), 9)
+
+    def test_no_file_gives_no_limit_of_a_brief(self) -> None:
+        self.assertIsNone(SETTINGS.read_brief_limit(self.wired, MODULE_KEY))
 
 
 # EXECUTE ---------------------------------------------------------------- #

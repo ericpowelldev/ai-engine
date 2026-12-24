@@ -18,7 +18,7 @@ from baseline.file_names import ENGINE_VERSION_FILE_NAME
 from baseline.features.issues.issues import module_text
 from baseline.features.launching.variables import BRAND_VARIABLE, PROFILE_FOLDER_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.profiles.loaded_modules import REASON_NO_MODULE, REASON_OFF, REASON_UNREADABLE
-from baseline.features.entry.scripts.load_order import AGENT_SETTINGS_TITLE, FLOW_TITLE, HIDDEN_TEXT, LIMITS_TITLE, NONE_TEXT, SCRIPT_NAME, main, parse_arguments
+from baseline.features.entry.scripts.load_order import AGENT_SETTINGS_TITLE, FLOW_TITLE, HIDDEN_TEXT, ISSUES_TITLE, LIMITS_TITLE, NONE_TEXT, SCRIPT_NAME, main, parse_arguments
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
@@ -100,7 +100,13 @@ class LoadOrderScriptTest(unittest.TestCase):
         expected = [("flour", REASON_OFF, self.profile_file), ("empty", REASON_NO_MODULE, self.profile_file), ("cracked", REASON_UNREADABLE, os.path.join(self.root, "modules", "cracked", "module.json"))]
         lines = [f"{os.path.join(self.root, 'modules', name)}: {reason}  [{file}]" for name, reason, file in expected]
         self.assertEqual(sorted(sections["Entries that do not load:"]), sorted(lines))
-        self.assertEqual(2, len([line for line in sections["Issues:"] if self.profile_file in line]))
+        self.assertEqual(2, len([line for line in sections[ISSUES_TITLE] if self.profile_file in line]))
+
+    def test_the_issues_come_first_also_when_there_is_none(self) -> None:
+        self.assertEqual(list(self.sections(self.printed(["--profile", self.profile])))[0], ISSUES_TITLE)
+        clean = os.path.join(self.root, "profiles", "bakery-clean")
+        write_profile(clean, module_paths("baker"))
+        self.assertEqual(self.printed(["--profile", clean]).splitlines()[:2], [ISSUES_TITLE, f"  {NONE_TEXT}"])
 
     def test_the_features_and_the_settings_in_effect_with_the_file_of_each(self) -> None:
         oven = os.path.join(self.root, "modules", "oven")

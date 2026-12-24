@@ -19,12 +19,15 @@ from baseline.features.profiles.brands import brands_of_profile
 from baseline.features.profiles.limits import AMENDED_LIMIT_ENDING
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.features.profiles.resolve import REASON_OFF, resolve_profile
+from lib.forms.worker_part import build_worker_part
 from lib.forms.worker_tiers import WORKER_TIERS
 from lib.options.limits import GENERAL_LIMITS
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 WORKERS_MODULE = "workers"
+# The function whose name the code of a module that hands a part for a worker has.
+WORKER_PART_BUILDER = build_worker_part.__name__
 
 # What sets the name of a stock module apart from the name of an architect's.
 STOCK_NAME_PREFIX = "engine-"
@@ -157,13 +160,15 @@ class StockProfileTest(unittest.TestCase):
         self.assertEqual(list(WORKER_TIERS), list(tiers))
         self.assertEqual(1, len({tuple(limits) for limits in tiers.values()}))
 
-    def test_each_tier_carries_content_types_that_the_loaded_modules_declare(self) -> None:
+    def test_each_tier_carries_parts_that_a_loaded_module_declares_as_a_content_type_or_hands(self) -> None:
         declared = {content_type["name"] for module in self.resolved.modules for content_type in module.declaration.content_types}
+        parts = engine_parts()
+        handing = "\n".join(parts[folder] for folder in self.loaded if WORKER_PART_BUILDER in parts[folder])
         carried = self.loaded[WORKERS_MODULE].settings["tiers"]["tier_content_types"]
         self.assertEqual(list(WORKER_TIERS), list(carried))
         for tier, content_types in carried.items():
             self.assertTrue(content_types, tier)
-            self.assertEqual([], [name for name in content_types if name not in declared], tier)
+            self.assertEqual([], [name for name in content_types if name not in declared and not is_named(name, handing)], tier)
 
 
 # EXECUTE ---------------------------------------------------------------- #

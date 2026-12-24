@@ -36,7 +36,7 @@ The engine's `docs/` say what each word is for: `docs/profiles.md` for `wire`, `
 | `create-module` | The module's folder, and with `--profile` the short name it added | It creates nothing, or no home folder is known |
 | `register` | One line per profile, in sorted order: skipped with its problem, or known, with the brands wired and the launchers. Each env that is not set, with its description, and that it is to be filled in before `register` runs again. Then the path line | The folder is missing or holds no profile |
 | `desktop` | The desktop line (`launching.md`) | The brand has no launch facts in the profile's wired folder, they name no desktop variable, or no home folder is known |
-| `load-order` | One section per part, `(none)` for an empty one | No profile or no home folder is known, or the profile cannot be resolved |
+| `load-order` | One section per part, the issues first, `(none)` for an empty one | No profile or no home folder is known, or the profile cannot be resolved |
 
 - **`wire`** writes the launchers for each of the profile's brands. For a brand other than the one wired, it uses the launch facts that the last wiring of the profile's own wired folder for that brand left.
 - **`unwire --all`** removes the record when nothing is left in it, and the launcher folder when it is empty.

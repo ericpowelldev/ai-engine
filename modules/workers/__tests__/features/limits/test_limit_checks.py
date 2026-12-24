@@ -40,6 +40,15 @@ class ChecksTest(kit.LimitsTestCase):
         self.assertTrue(CHECKS.check_guard(self.worker_call()).block)
         self.assertIsNone(CHECKS.check_guard(self.worker_call(worker_id="")))
 
+    def test_a_brief_is_judged_only_when_the_main_agent_starts_the_worker(self) -> None:
+        self.write_settings(brief_limit=5, reader=None)
+        verdict = CHECKS.check_brief(READING.WorkerLaunch("", f"worker-{SMALLEST}", "Label the jars."), self.wired, MODULE_KEY)
+        self.assertEqual((verdict.block, len(verdict.text.splitlines())), (False, 2))
+        self.assertIsNone(CHECKS.check_brief(READING.WorkerLaunch(WORKER_ID, f"worker-{SMALLEST}", "Label the jars."), self.wired, MODULE_KEY))
+
+    def test_a_brief_is_not_judged_without_a_settings_file(self) -> None:
+        self.assertIsNone(CHECKS.check_brief(READING.WorkerLaunch("", f"worker-{SMALLEST}", "Label the jars."), self.wired, MODULE_KEY))
+
     def test_the_soft_token_limit_notes_a_step_once_and_keeps_it_in_the_sessions_folder(self) -> None:
         self.write_settings(soft_tokens=100, token_step=50)
         self.write_worker_transcript([20, 120])

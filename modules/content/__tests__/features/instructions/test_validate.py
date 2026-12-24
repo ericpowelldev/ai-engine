@@ -41,13 +41,19 @@ class ValidateTest(unittest.TestCase):
     def test_a_document_gives_one_entry_named_by_its_file_with_its_description_and_body(self) -> None:
         entries, problems = self.run_on_text("---\ndescription: Opens a session.\n---\n\n# Title\n\nText.\n")
         self.assertEqual(problems, [])
-        self.assertEqual(entries, [{"name": "opening", "fields": {"description": "Opens a session.", "body": "# Title\n\nText."}}])
+        self.assertEqual(entries, [{"name": "opening", "fields": {"description": "Opens a session.", "wiring": {}, "body": "# Title\n\nText."}}])
+
+    def test_the_routing_of_a_document_is_kept_in_its_entry(self) -> None:
+        entries, problems = self.run_on_text('---\ndescription: Opens a session.\nwiring:\n  agent_roles: ["main"]\n---\n\nText.\n')
+        self.assertEqual(problems, [])
+        self.assertEqual(entries[0]["fields"]["wiring"], {"agent_roles": ["main"]})
 
     def test_a_document_that_is_not_whole_gives_no_entry_and_its_problems(self) -> None:
         cases = {
             "no frontmatter": "# Title\n\nText.\n",
             "no description": "---\ntitle: Opening\n---\n\nText.\n",
             "an empty body": "---\ndescription: Opens a session.\n---\n\n",
+            "a routing list that is no list": "---\ndescription: Opens a session.\nwiring:\n  agent_roles: main\n---\n\nText.\n",
             "an unclosed frontmatter": "---\ndescription: Opens a session.\n\nText.\n",
         }
         for case, text in cases.items():

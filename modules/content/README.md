@@ -7,7 +7,7 @@ What an agent reads: the content-types of a session and what is done with their 
 | `activities` | Rules and gotchas by activity: each on-demand activity is the skill `activity-<activity>`, each always-on one part of the always-on text |
 | `glossary` | The architect's terms, for the orientation report and for workers |
 | `skills` | The skills of `content/skills/` |
-| `instructions` | The instructions that open every session |
+| `instructions` | The instructions that open every session, and those that a worker carries |
 | `budgets` | The limits of what a session loads, and the skill `measure-loads`, which measures a change against them |
 | `lookup` | The definition that each module brings of a name |
 | `on_demand` | Pointers, a prompt line, the loaded log, and the guard before a write |

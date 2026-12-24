@@ -8,7 +8,7 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 - The fixture module `skill-handler` handles the skills where a test needs them written.
 - The test of `cleanup` passes its own time to the removal and sets the times of its files.
 - The idle wrap's watcher runs in the test's process with a fake clock over fixture transcripts that a small fixture reader of the neutral model reads.
-- The test of the shared connectors of `wrap` checks the piece of the always-on text that names the folder for temporary files.
+- The test of the shared connectors of `wrap` checks the piece of the always-on text and the part for a worker that name the folder for temporary files.
 
 ## Generated files
 

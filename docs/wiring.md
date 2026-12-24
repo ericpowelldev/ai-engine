@@ -76,7 +76,7 @@ In the write phase, `texts` has them after the content steps. A brand's wiring w
 
 Modules hand each other values under the names of forms. A connector hands one with `context.handoffs.hand(<name>, <value>)`. `context.handoffs.get(<name>)` gives every value handed under a name, in the order handed, and `get_with_modules(<name>)` gives each with the module key of its module. Hand in the hand phase, and read in the read phase or later.
 
-A form that carries text of the content, `worker_part` or a text part of `orientation_report_part`, is different, since the content steps run after the hand phase. Hand it in the write phase from `context.texts.content`, so that its placeholders are filled and its amendments applied, and read it in the last phase. A skill or a piece of the always-on text handed after the hand phase is not collected, with a warning.
+A `worker_part` or a text part of `orientation_report_part` that carries text of the content is different, since the content steps run after the hand phase. Hand it in the write phase from `context.texts.content`, so that its placeholders are filled and its amendments applied, and read it in the last phase. A skill or a piece of the always-on text handed after the hand phase is not collected, with a warning.
 
 `lib/forms/forms.md` describes each form, and its file in `lib/forms/` has a function that builds a value and one that gives what is wrong with a value:
 

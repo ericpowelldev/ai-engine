@@ -23,7 +23,7 @@ This document gives what helps to choose and combine them: what each is for, and
 | `engine-session` | The life of one session: its named values, the orientation report at its start, the skill `wrap`, the idle wrap, and the cleanup of long unused session folders | The orientation report, so what others hand for it is not shown: the glossary, the predicted activities, the flows, an atlas's status, and the changes from outside. No values are kept, so a flow selected in a session is not kept. The session folders that other modules make are never removed |
 | `engine-statusline` | The status line, with the parts that loaded modules hand, and the group of the context and the rate limits in use | The engine's status line, with the flow of a session in it |
 | `engine-usage` | The ledger of the token use of each session and worker, and two reports on it. It only monitors | Nothing is recorded, and use from that time cannot be reported later |
-| `engine-workers` | One worker for each tier and one explorer, each with rules and terms, the guidance on which tier fits a task, the limits of a worker, and a watcher for a worker or a background task that has hung | A session has only the workers that the agent itself brings, without rules, terms, tiers, or limits from the engine |
+| `engine-workers` | One worker for each tier and one explorer, each with rules, terms, and instructions, the guidance on which tier fits a task and on how a brief is written, the check of a brief, the limits of a worker, and a watcher for a worker or a background task that has hung | A session has only the workers that the agent itself brings, without rules, terms, instructions, tiers, or limits from the engine |
 
 ## What depends on what
 
@@ -36,11 +36,12 @@ No module needs another to load. This table names what does nothing, or only a p
 | The parts of the orientation report, from the baseline, `engine-content`, `engine-flows`, `engine-session`, and `engine-atlas` | `engine-session`, feature `orientation` | They are not shown |
 | The part `flow` of the status line | `engine-statusline`, feature `line` | It is not shown |
 | Selecting a flow in a session | `engine-session`, feature `values` | A command has no session's identifier, so the flow is not kept |
-| Rules and terms for a worker | `engine-content`, features `activities` and `glossary`, and `engine-workers`, feature `tiers` | The workers carry none |
+| Rules, terms, and instructions for a worker | `engine-content`, features `activities`, `glossary`, and `instructions`, and `engine-workers`, feature `tiers` | The workers carry none |
+| The place for temporary files, for a worker | `engine-session`, feature `wrap`, and `engine-workers`, feature `tiers` | The workers are not told it |
 | The amendments of `wrap` and `idle-wrap` by `engine-flows` and `engine-atlas` | `engine-session`, features `wrap` and `idle_wrap` | They change nothing |
 | The amendment of `entry` by `engine-content`, which measures a draft with the skill `measure-loads` | `engine-authoring`, feature `entry` | It changes nothing |
 | The file pointers of a brand's wiring | `engine-content`, feature `on_demand` | No pointer is written, so nothing names the skill when its files are opened |
-| The turn limit and the soft token limit | A transcript reader | Only the guard against a worker's own workers is wired |
+| The turn limit and the soft token limit | A transcript reader | Only the guard against a worker's own workers and the check of a brief are wired |
 | The usage ledger | A transcript reader | Nothing is recorded |
 | The fact `prompt` of a check | A transcript reader, but for a check at `prompt` | The fact is not known, and the check runs without it |
 | The idle wrap and the hang check | A transcript reader and a wake adapter | They are not wired |

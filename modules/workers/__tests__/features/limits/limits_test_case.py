@@ -59,15 +59,15 @@ class LimitsTestCase(unittest.TestCase):
         self.sessions = self.root / "sessions"
         self.transcript = self.root / "transcripts" / f"{SESSION_ID}.jsonl"
 
-    def write_settings(self, headroom_percent=None, own_tiers=None, **changes) -> None:
-        """Write the settings file of the temporary wired folder from the engine's own limits, with the changes laid over every tier and then a tier's own over it."""
+    def write_settings(self, headroom_percent=None, own_tiers=None, brief_limit=0, reader=str(FIXTURE_READER), **changes) -> None:
+        """Write the settings file of the temporary wired folder from the engine's own limits, with the changes laid over every tier and then a tier's own over it, and with no limit of a brief unless one is given."""
         path = self.settings_file
         path.parent.mkdir(parents=True, exist_ok=True)
         tiers = tiers_with(changes)
         for tier, own in (own_tiers or {}).items():
             tiers[tier].update(own)
         percent = stock_limits()["workers"]["headroom_percent"] if headroom_percent is None else headroom_percent
-        path.write_text(SETTINGS.render_limit_settings(tiers, percent, str(self.sessions), str(FIXTURE_READER)), encoding="utf-8")
+        path.write_text(SETTINGS.render_limit_settings(tiers, percent, brief_limit, str(self.sessions), reader), encoding="utf-8")
 
     def write_worker_transcript(self, contexts) -> None:
         """Write the worker's transcript in the fixture reader's form."""

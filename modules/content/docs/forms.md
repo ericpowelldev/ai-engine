@@ -111,5 +111,8 @@ Every packet carries its variety, its harvest year, and its donor.
 - Each document is one entry, named by its file name without `.md`.
 - `description` says what the instructions are for. It is required, and it is never written for the agent.
 - The body is required, and is kept without the spacing around it.
+- `wiring` is optional and routes the document: the lists `agent_roles` (`main`, `workers`), `agent_brands`, and `platforms`. A document that names no role goes to the main session and to workers.
 
-A document that cannot be read, has no frontmatter, has no `description`, or has an empty body is a wiring issue, and is left out. A body over the soft cap `instructions.always_on` is a wiring issue, and the document stays.
+Only the last loaded module that brings any instructions is used, whatever the roles of its documents. For the main session, each of its documents is a piece of the always-on text, at the option `place.instructions`. For workers, their bodies together are one part for a worker of the content-type `instructions`.
+
+A document that cannot be read, has no frontmatter, has no `description`, has a `wiring` of the wrong form, or has an empty body is a wiring issue, and is left out. A body over the soft cap `instructions.always_on` is a wiring issue, and the document stays.

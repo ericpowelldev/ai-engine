@@ -1,6 +1,6 @@
 {
   "name": "engine-workers",
-  "description": "The workers of a session: the tier each runs on, what it may do, and a watcher that wakes the session when one has hung.",
+  "description": "The workers of a session: the tier each runs on, what it may do, how its brief is checked, and a watcher that wakes the session when one has hung.",
   "engine_version": "1.0.0",
   "features": {
     "tiers": true,
@@ -14,21 +14,23 @@
       "repeat_seconds": 1800
     },
     "limits": {
+      "check_briefs": true,
       "guard": true
     },
     "tiers": {
       "brand_tiers": {},
       "place": 40,
       "tier_content_types": {
-        "xs": ["activities", "glossary"],
-        "sm": ["activities", "glossary"],
-        "md": ["activities", "glossary"],
-        "lg": ["activities", "glossary"],
-        "xl": ["activities", "glossary"]
+        "xs": ["activities", "glossary", "instructions", "temporary-files"],
+        "sm": ["activities", "glossary", "instructions", "temporary-files"],
+        "md": ["activities", "glossary", "instructions", "temporary-files"],
+        "lg": ["activities", "glossary", "instructions", "temporary-files"],
+        "xl": ["activities", "glossary", "instructions", "temporary-files"]
       }
     }
   },
   "scripts": {
+    "brief": "features/limits/wiring/{brand}/brief_hook.py",
     "guard": "features/limits/wiring/{brand}/guard.py",
     "limits": "features/limits/wiring/{brand}/limits_hook.py"
   }

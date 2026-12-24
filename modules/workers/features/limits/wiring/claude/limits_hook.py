@@ -14,9 +14,6 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from baseline.features.entry.script_session import ScriptSessionError, script_module_key
-from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
-
 from ....tiers.wiring.claude.worker_names import tier_worker_name
 from ...limit_checks import check_limits
 from ...worker_reading import WorkerCall
@@ -35,15 +32,8 @@ def with_tier_name(call: WorkerCall, wired_folder: Path) -> WorkerCall:
 
 def main() -> None:
     """Run the limits on the hook's input for the session's wired folder and the script's entry. A missing wired folder or module folder passes."""
-    wired_text = os.environ.get(WIRED_FOLDER_VARIABLE, "")
-    if not wired_text:
-        raise SystemExit(0)
-    try:
-        module_key = script_module_key(os.environ)
-    except ScriptSessionError:
-        raise SystemExit(0)
-    wired_folder = Path(wired_text)
-    hook_answer.run_hook(lambda call: check_limits(with_tier_name(call, wired_folder), wired_folder, module_key), sys.stdin, sys.stdout)
+    wired_folder, module_key = hook_answer.script_place(os.environ)
+    hook_answer.run_hook(hook_answer.worker_call_of, lambda call: check_limits(with_tier_name(call, wired_folder), wired_folder, module_key), sys.stdin, sys.stdout)
 
 
 # EXECUTE ---------------------------------------------------------------- #

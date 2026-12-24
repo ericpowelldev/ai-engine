@@ -48,8 +48,17 @@ class Reading:
     first_call_message_id: Optional[str] = None
 
 
+@dataclass
+class SkillListing:
+    """The skills that the agent of a session sees: the characters of each one's entry by its name, and the working folders that the listings name."""
+
+    sizes: Dict[str, int] = field(default_factory=dict)
+    folders: List[str] = field(default_factory=list)
+
+
 # CONSTANTS ---------------------------------------------------------------- #
 
+PROJECTS_FOLDER = "projects"
 SUBAGENTS_FOLDER = "subagents"
 TRANSCRIPT_SUFFIX = ".jsonl"
 META_SUFFIX = ".meta.json"
@@ -69,6 +78,9 @@ COMMAND_START = "<command-"
 # A line without these bytes cannot hold an entry whose origin is the human's, so it is not parsed.
 HUMAN_MARK = json.dumps(HUMAN_ORIGIN).encode("utf-8")
 TAIL_BLOCK_BYTES = 1 << 20
+SKILL_LISTING = "skill_listing"
+# A line without these bytes cannot hold a listing of skills, so it is not parsed.
+SKILL_LISTING_MARK = json.dumps(SKILL_LISTING).encode("utf-8")
 # The weights of the four kinds of tokens in the weighted figure: Claude's list-price ratios, with an input token as 1.
 TOKEN_WEIGHTS = TokenWeights(input=1, cache_write=1.25, cache_read=0.1, output=5)
 
@@ -227,7 +239,33 @@ def input_text(inputs: dict, *keys: str) -> str:
     return next((inputs[key] for key in keys if isinstance(inputs.get(key), str)), "")
 
 
+def skill_listing_in(entry: dict) -> Optional[dict]:
+    """Give the listing of skills that an entry of the main session holds, or None when it holds none that can be read."""
+    listing = entry.get("attachment")
+    if entry.get("isSidechain") or not isinstance(listing, dict) or listing.get("type") != SKILL_LISTING:
+        return None
+    return listing if isinstance(listing.get("names"), list) and isinstance(listing.get("content"), str) else None
+
+
+def listed_sizes(names: List[object], content: str) -> Dict[str, int]:
+    """Give the characters of each skill's entry in the text of a listing, `- <name>: <description>` or `- <name> (<other name>): <description>`. An entry ends where that of the next name starts, since a description may span lines. A name with no entry has no characters."""
+    starts: Dict[str, int] = {name: len(content) for name in names if isinstance(name, str)}
+    position = 0
+    for name in starts:
+        entry = re.compile(rf"^- {re.escape(name)}(?: \([^)\n]*\))?(?=:|$)", re.MULTILINE).search(content, position)
+        if entry is not None:
+            starts[name], position = entry.start(), entry.end()
+    ends = sorted({*starts.values(), len(content)})
+    return {name: len(content[start : next((end for end in ends if end > start), start)].rstrip()) for name, start in starts.items()}
+
+
 # CORE - FINDING TRANSCRIPTS ---------------------------------------------------------------- #
+
+
+def session_transcripts(config_folder: Path) -> List[Path]:
+    """Give the transcripts of the sessions of a configuration folder, the one written last first. An entry that is no file is left out."""
+    files = filter(Path.is_file, (Path(config_folder) / PROJECTS_FOLDER).glob(f"*/*{TRANSCRIPT_SUFFIX}"))
+    return sorted(files, key=lambda path: path.stat().st_mtime, reverse=True)
 
 
 def worker_transcripts(path: Path) -> List[Path]:
@@ -344,6 +382,23 @@ def read_increment(path: Path, cursor: Cursor) -> Tuple[Thread, Cursor]:
 def read_thread(path: Path) -> Thread:
     """Read one whole transcript. Entries that share a message id are one call, and the last one's usage counts."""
     return read_increment(path, Cursor())[0]
+
+
+def read_skill_listing(path: Path) -> SkillListing:
+    """Read the skills that the agent of a session sees, empty when its transcript holds no listing. An initial listing is the whole one and replaces those before it, and any other adds to them."""
+    found = SkillListing()
+    with Path(path).open("rb") as handle:
+        for line in handle:
+            entry = parse_line(line) if SKILL_LISTING_MARK in line else None
+            listing = skill_listing_in(entry) if entry is not None else None
+            if entry is None or listing is None:
+                continue
+            if listing.get("isInitial"):
+                found = SkillListing()
+            found.sizes.update(listed_sizes(listing["names"], listing["content"]))
+            if isinstance(entry.get("cwd"), str) and entry["cwd"] not in found.folders:
+                found.folders.append(entry["cwd"])
+    return found
 
 
 def latest_prompt(path: Path) -> Optional[str]:

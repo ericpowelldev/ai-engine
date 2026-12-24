@@ -39,6 +39,7 @@
       "hard_cap": 12800,
       "cut_percent": 10,
       "chars_per_token": 3,
+      "shell_output": 8192,
       "exempt_skills": ["audit-engine", "audit-module", "entry", "retro", "study"]
     },
     "activities": {
@@ -69,8 +70,10 @@
     "session_report": { "part": 2560, "total": 4096 },
     "skills": {},
     "workers": {
+      "brief": 4096,
       "definition": 2048,
       "headroom_percent": 10,
+      "report": 2560,
       "tiers": {
         "xs": { "soft_tokens": 90000, "token_step": 10000, "turns": 40 },
         "sm": { "soft_tokens": 100000, "token_step": 20000, "turns": 60 },

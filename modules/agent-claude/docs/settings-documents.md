@@ -20,7 +20,7 @@ A module states settings of an agent in `content/settings/<brand>.json`, in the 
 
 The wiring merges the settings in this order, and a later value wins over an earlier one:
 
-1. The settings that the wiring of any module hands, those of an architect's own module included.
+1. The settings that the wiring of any module hands, those of an architect's own module and of the option `skills.hidden` included.
 2. The `enforce` groups of every module's document, in load order, so the document of a module loaded later wins over one loaded earlier.
 3. The option `settings.model`.
 

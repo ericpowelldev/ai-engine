@@ -1,4 +1,4 @@
-"""load_order.py: print what is in effect for a profile, writing nothing: its chain of profiles, a project's profile laid over it, each module in load order with its description, its features, and its settings, every limit on content with the file that sets it, the entries that do not load, the flow in effect, the agent's settings of the session's brand with their module, the envs with each secret hidden, and the issues of resolving.
+"""load_order.py: print what is in effect for a profile, writing nothing: the issues of resolving, its chain of profiles, a project's profile laid over it, each module in load order with its description, its features, and its settings, every limit on content with the file that sets it, the entries that do not load, the flow in effect, the agent's settings of the session's brand with their module, and the envs with each secret hidden.
 
 Without `--profile`, it prints the session's profile, with the session's project's profile when none is given. The flow is the session value `flow` when the profile is the session's and it has one, else the `default_flow` of the loaded module that handles the content-type `flows`. The agent's settings are those of the brand in the session's variables.
 
@@ -39,6 +39,7 @@ from lib.sessions.values import DamagedValuesError, session_id_of
 SCRIPT_NAME = "load-order"
 HIDDEN_TEXT = "(hidden)"
 NONE_TEXT = "(none)"
+ISSUES_TITLE = "Issues:"
 LIMITS_TITLE = "Limits:"
 FLOW_TITLE = "Flow:"
 AGENT_SETTINGS_TITLE = "Agent settings:"
@@ -143,9 +144,10 @@ def _agent_setting_lines(modules: Sequence[LoadedModule], brand: str) -> List[st
 
 
 def render_load_order(resolved: ResolvedProfile, issues: Issues, flow_of_session: str, brand: str) -> str:
-    """Render what is in effect for a resolved profile as plain text for a terminal."""
+    """Render what is in effect for a resolved profile as plain text for a terminal, the issues first, so that the start of a long report shows what is wrong."""
     project = resolved.project_profile
     sections = [
+        _section(ISSUES_TITLE, (f"{issue.source}: {issue.message}" for issue in issues)),
         _section("Profiles, from the engine's own to the launched one:", map(_profile_line, resolved.chain)),
         _section("Project's profile:", [_profile_line(project)] if project is not None else []),
         "Modules, in load order:",
@@ -155,7 +157,6 @@ def render_load_order(resolved: ResolvedProfile, issues: Issues, flow_of_session
         _section(FLOW_TITLE, _flow_lines(resolved.modules, flow_of_session)),
         _section(AGENT_SETTINGS_TITLE, _agent_setting_lines(resolved.modules, brand)),
         _section("Envs:", _env_lines(resolved.envs)),
-        _section("Issues:", (f"{issue.source}: {issue.message}" for issue in issues)),
     ]
     return "\n\n".join(sections) + "\n"
 

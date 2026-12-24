@@ -132,6 +132,7 @@ A soft cap only warns (`principles.md`). Sizes are in characters unless the row 
 | `general` | `hard_cap` | The hard cap (above) |
 | `general` | `cut_percent` | How far below a cap the warning of a text over it says to cut, as a percentage |
 | `general` | `chars_per_token` | How many characters count as one token where tokens are estimated |
+| `general` | `shell_output` | The output of one shell command that an agent gets whole. A brand's wiring sets it where its agent has such a setting |
 | `general` | `exempt_skills` | The skills, by name, whose bodies no soft cap judges. The hard cap still holds |
 | Any content-type | `always_on`, `description`, `body`, `body_amended` | Soft caps on one piece of its always-on text, and on one of its descriptions and bodies. `description` and `body` replace the general ones, and `body_amended` replaces the general one. A group that states `body` takes no general `body_amended` |
 | `always_on` | `always_on` | One piece of the always-on text whose module states no content-type, such as those of the stock modules |
@@ -161,6 +162,8 @@ A soft cap only warns (`principles.md`). Sizes are in characters unless the row 
 | `audits` | `whole_function` | The longest function that a pack shows whole |
 | `audits` | `option_readers`, `option_tests` | The numbers of readers and of tests of an option whose code a pack shows |
 | `audits` | `option_document_lines` | The number of document lines that a pack shows for an option or a feature |
+| `workers` | `brief` | The brief that a session gives a worker of the engine |
+| `workers` | `report` | The report of a worker, as its definition asks for it. Nothing measures it |
 | `workers` | `definition` | The text that a worker gets as its definition. It counts toward no `always_on_total` |
 | `workers` | `headroom_percent` | How far before the soft token limit and the turn limit the engine acts, as a percentage |
 | `workers` | `tiers.<tier>.soft_tokens` | The context tokens of a worker at which it is told to report soon. It is never blocked |
@@ -270,13 +273,13 @@ python3 "<engine>/engine.py" load-order [--profile <profile folder>] [--project-
 
 It prints what is in effect for a profile, each part with the file or the module it comes from, and writes nothing. In a session, the profile is the session's unless the call names one. It shows:
 
+- the issues of resolving the profile.
 - the chain of profiles, and a project's profile laid over it.
 - each module in load order, with its description, its features, and its settings, and the modules that do not load, with the reason.
 - every limit on content, with the file that sets it.
 - the flow: the session's, when the profile is the session's and one is selected, else the option `default_flow`.
 - what each module's agent settings document enforces or ignores for the session's brand (`lib/forms/forms.md`).
 - the envs, with each secret hidden.
-- the issues of resolving the profile.
 
 ## Wiring issues
 

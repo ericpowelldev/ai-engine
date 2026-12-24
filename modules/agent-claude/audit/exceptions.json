@@ -1,0 +1,8 @@
+[
+  {
+    "audit": "file_name_literals",
+    "path": "features/transcripts/wiring/claude/transcripts.py",
+    "text": "the name 'projects' is typed in place of its constant in baseline/file_names.py, in the text 'projects'",
+    "reason": "The folder in which Claude Code writes its transcripts, which only shares its name with the folder of a profile's wired projects."
+  }
+]

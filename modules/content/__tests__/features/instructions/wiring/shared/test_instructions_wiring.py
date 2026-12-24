@@ -1,18 +1,22 @@
-"""Test of wiring a temporary profile that loads this module, a fixture module with instructions, and the agent module of a brand, on a temporary engine root and a temporary home; and of the conditions in the instructions, which follow the options of the module that brought them."""
+"""Test of wiring a temporary profile that loads this module, a fixture module with instructions, and the agent module of a brand, on a temporary engine root and a temporary home; of the documents that each agent role gets; and of the conditions in the instructions, which follow the options of the module that brought them."""
 
 from __future__ import annotations
 
 # IMPORTS ---------------------------------------------------------------- #
 
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Optional, Sequence
 
-from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, instruction_file_name, stock_brand, wire_temporary_profile
+from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, instruction_file_name, stock_brand, wire_temporary_profile, wiring_file
+from baseline.features.content.entry import Entry
+from baseline.features.content.route import MAIN_ROLE, WORKERS_ROLE
 from baseline.features.wiring.wire_profile import WireProfileResult
 from lib.documents.documents import read_document
+from lib.forms.worker_part import WORKER_PART, build_worker_part
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,6 +24,11 @@ MODULE_FOLDER = Path(__file__).resolve().parents[5]
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "instructions" / "wiring" / "shared" / "seed-library"
 SHELF_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "instructions" / "wiring" / "shared" / "shelf-library"
 LABEL_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "instructions" / "wiring" / "shared" / "label-library"
+# A module whose documents go to one agent role each, but for one that goes to both.
+ROTA_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "instructions" / "wiring" / "shared" / "rota-library"
+# A module that writes what is handed to other modules into the wired folder.
+READER_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "activities" / "wiring" / "shared" / "form-reader"
+HANDED_FILE = "form-reader/handed.json"
 BRAND = stock_brand()
 INSTRUCTION_FILE = instruction_file_name(BRAND)
 PLAIN_STRETCH = "Label a packet with the plant's name.\n"
@@ -27,6 +36,7 @@ DATED_STRETCH = "Label a packet with the plant's name and the harvest year."
 
 # VARIABLES ---------------------------------------------------------------- #
 
+INSTRUCTIONS_TEXT = wiring_file(MODULE_FOLDER, "instructions", "shared", "instructions_text")
 SEED_BODY = read_document(FIXTURE_MODULE / "content" / "instructions" / "instructions.md")[1].strip()
 SHELF_BODY = read_document(SHELF_MODULE / "content" / "instructions" / "shelf.md")[1].strip()
 
@@ -72,6 +82,31 @@ class InstructionsWiringTest(unittest.TestCase):
                 text = self.always_on_text(result)
                 self.assertIn(last_body, text)
                 self.assertNotIn(other_body, text)
+
+
+    def worker_parts(self, result: WireProfileResult) -> list:
+        """Read the parts for a worker that the reader fixture wrote."""
+        return json.loads((result.wired_folder / HANDED_FILE).read_text(encoding="utf-8"))[WORKER_PART]
+
+    def test_a_document_goes_to_the_role_that_it_names_and_one_that_names_none_to_both(self) -> None:
+        result = self.wire({}, (SHELF_MODULE, ROTA_MODULE, READER_MODULE))
+        self.assertEqual(result.issues.as_dicts(), [])
+        bodies = {path.stem: read_document(path)[1].strip() for path in (ROTA_MODULE / "content" / "instructions").glob("*.md")}
+        text = self.always_on_text(result)
+        self.assertTrue(bodies["bench"] in text and bodies["greeting"] in text)
+        self.assertNotIn(bodies["packing"].splitlines()[0], text)
+        [part] = self.worker_parts(result)
+        self.assertEqual(part, build_worker_part("instructions", part["text"]))
+        self.assertTrue(part["text"].startswith(f"{bodies['bench']}\n\n{bodies['packing'].splitlines()[0]}"))
+        for left_out in (bodies["greeting"], SHELF_BODY, "<!-- when", "Write the order on the box."):
+            self.assertNotIn(left_out, part["text"])
+        self.assertIn("Put the slip on top.", part["text"])
+
+    def test_the_last_module_is_decided_before_the_role(self) -> None:
+        entries = [Entry("shelf", "shelves", {"body": "Shelve."}), Entry("packing", "rota", {"body": "Pack.", "wiring": {"agent_roles": [WORKERS_ROLE]}})]
+        self.assertEqual(INSTRUCTIONS_TEXT.entries_for(entries, MAIN_ROLE), [])
+        self.assertEqual(INSTRUCTIONS_TEXT.entries_for(entries, WORKERS_ROLE), entries[1:])
+        self.assertEqual(INSTRUCTIONS_TEXT.entries_for([], MAIN_ROLE), [])
 
 
 class InstructionsConditionsTest(unittest.TestCase):

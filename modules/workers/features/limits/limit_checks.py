@@ -1,4 +1,4 @@
-"""limit_checks.py: each limit's check of one call of a tool, as the brand's scripts run them: the guard, and the turn limit before a call with the soft token limit after it, each giving a verdict or none, with the limits less their headroom."""
+"""limit_checks.py: each limit's check of one call of a tool, as the brand's scripts run them: the guard, the brief of a launched worker, and the turn limit before a call with the soft token limit after it, each giving a verdict or none, the last two with the limits less their headroom."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -9,9 +9,9 @@ from typing import Any, Dict, List, Mapping, Optional
 
 from lib.options.headroom import with_headroom
 
-from .limit_rules import GUARD_TEXT, Verdict, tier_of_worker, token_verdict, turn_verdict
-from .limit_settings import HEADROOM_PERCENT, SOFT_TOKENS, TIERS, TURNS, read_limit_settings
-from .worker_reading import WorkerCall, find_marker, make_marker, read_noted_step, worker_calls, write_noted_step
+from .limit_rules import GUARD_TEXT, Verdict, brief_verdict, tier_of_worker, token_verdict, turn_verdict
+from .limit_settings import HEADROOM_PERCENT, SOFT_TOKENS, TIERS, TURNS, read_brief_limit, read_limit_settings
+from .worker_reading import WorkerCall, WorkerLaunch, find_marker, make_marker, read_noted_step, worker_calls, write_noted_step
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -41,6 +41,14 @@ def worker_limits(settings: Mapping, call: WorkerCall) -> Dict[str, int]:
 def check_guard(call: WorkerCall) -> Optional[Verdict]:
     """Block a call that starts a worker when a worker makes it."""
     return Verdict(GUARD_TEXT, block=True) if call.worker_id else None
+
+
+def check_brief(launch: WorkerLaunch, wired_folder: Path, module_key: str) -> Optional[Verdict]:
+    """Note what is wrong with the brief of a worker that the main agent starts. A launch by a worker is not judged."""
+    if launch.launcher_id:
+        return None
+    limit = read_brief_limit(wired_folder, module_key)
+    return brief_verdict(launch.worker_type, launch.brief, limit) if limit is not None else None
 
 
 def soft_token_note(settings: Mapping, call: WorkerCall, calls: List[Any], limits: Mapping[str, int]) -> Optional[Verdict]:

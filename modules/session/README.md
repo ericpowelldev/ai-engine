@@ -9,7 +9,7 @@ The life of one session: its values, the orientation report at its start, its wr
 | `values` | Named texts of a session, kept while it runs by the script `set`, repeated by the orientation report, and the identifier that every later command of the session has |
 | `cleanup` | The removal, at a session's start, of the session folders left unused |
 | `orientation` | The orientation report, printed at every start of a session and by the skill `orient` |
-| `wrap` | The skill `wrap`, which brings the records up to date and cleans up, and the text on where temporary files go |
+| `wrap` | The skill `wrap`, which brings the records up to date and cleans up, and the text on where temporary files go, for a session and for its workers |
 | `idle_wrap` | The skill `idle-wrap`, and the watcher that wakes an idle session to run it |
 
 ## Options

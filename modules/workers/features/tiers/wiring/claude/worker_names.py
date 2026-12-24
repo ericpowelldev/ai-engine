@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lib.forms.worker_tiers import WORKER_TIERS
+
 from ..shared.tier_guidance import EXPLORER_TIER
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -16,6 +18,11 @@ EXPLORER_NAME = "Explore"
 EXPLORER_FILE = "agents/explore.md"
 
 # CORE - WORKER NAMES ---------------------------------------------------------------- #
+
+
+def is_tier_worker(agent_type: str) -> bool:
+    """Tell whether a subagent's type is the name of the worker of a tier. The explorer is none by its name."""
+    return agent_type in {WORKER_NAME.format(tier=tier) for tier in WORKER_TIERS}
 
 
 def tier_worker_name(agent_type: str, wired_folder: Path) -> str:

@@ -48,7 +48,7 @@ def _read_object(path: Path) -> dict:
         return {}
 
 
-def _installed_ids(wired_folder: Path) -> set:
+def installed_plugin_ids(wired_folder: Path) -> set:
     """Give the plugin ids that the wired folder's list of installed plugins holds."""
     plugins = _read_object(wired_folder / INSTALLED_FILE).get("plugins")
     return set(plugins) if isinstance(plugins, dict) else set()
@@ -162,7 +162,7 @@ def install_plugins(context) -> None:
     settings = written[-1]
     options = read_options(context, OPTION_CHECKS, group=OPTION_GROUP)
     budget = float(options[BUDGET_OPTION])
-    installed = _installed_ids(context.writer.wired_folder)
+    installed = installed_plugin_ids(context.writer.wired_folder)
     missing = [plugin for plugin in _enabled_plugins(settings) if plugin not in installed]
     declared = settings.get("extraKnownMarketplaces")
     failures = {plugin: day for plugin, day in recorded.items() if plugin in missing}

@@ -14,6 +14,9 @@
         },
         "settings": {
           "model": "null"
+        },
+        "skills": {
+          "hidden": "list"
         }
       },
       "atlas": {
@@ -110,6 +113,7 @@
           "repeat_seconds": "int"
         },
         "limits": {
+          "check_briefs": "bool",
           "guard": "bool"
         },
         "tiers": {
@@ -294,7 +298,8 @@
         "cut_percent": "int",
         "description": "int",
         "exempt_skills": "list",
-        "hard_cap": "int"
+        "hard_cap": "int",
+        "shell_output": "int"
       },
       "glossary": {
         "meaning": "int",
@@ -322,8 +327,10 @@
       },
       "skills": {},
       "workers": {
+        "brief": "int",
         "definition": "int",
         "headroom_percent": "int",
+        "report": "int",
         "tiers": {
           "lg": {
             "soft_tokens": "int",
