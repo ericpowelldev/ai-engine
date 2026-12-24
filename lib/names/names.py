@@ -115,6 +115,11 @@ def is_inside(path, folder, *, same_counts: bool = True) -> bool:
     return (same_counts and real == root) or real.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def relative_path(path, folder) -> str:
+    """Give a path relative to a folder once links are followed, with `/` between its parts."""
+    return Path(os.path.relpath(os.path.realpath(path), os.path.realpath(folder))).as_posix()
+
+
 def stays_inside(relative: str) -> bool:
     """Tell whether a relative path names a place inside its folder: it is neither absolute nor leads up through `..`."""
     pure = PurePosixPath(relative.replace("\\", "/"))

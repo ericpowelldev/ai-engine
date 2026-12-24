@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from baseline.features.launching.machine import WINDOWS
-from baseline.features.launching.shell_lines import escape_double_quoted
+from baseline.features.launching.shell_lines import cmd_word, shell_word
 from lib.runs.runs import entry_script_path
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -32,27 +32,18 @@ def launch_words(engine_root: Path, profile_folder: Path, brand: str, program: s
     return [entry_script_path(engine_root), *(word.format(**values) for word in LAUNCH_CALL)]
 
 
-def _shell_words(words: List[str]) -> str:
-    """Write each word as a double-quoted shell word."""
-    return " ".join('"%s"' % escape_double_quoted(word) for word in words)
-
-
-def _cmd_words(words: List[str]) -> str:
-    """Write each word as a double-quoted batch word, with each percent sign doubled."""
-    return " ".join('"%s"' % word.replace("%", "%%") for word in words)
-
-
 # CORE - LAUNCHER TEXTS ---------------------------------------------------------------- #
 
 
 def shell_text(words: List[str]) -> str:
     """Build a launcher as a POSIX shell script with LF line endings that starts the entry script with Python."""
-    return '#!/bin/sh\n# %s\nexec %s %s "$@"\n' % (WRITTEN_NOTE, SHELL_PYTHON_COMMAND, _shell_words(words))
+    return '#!/bin/sh\n# %s\nexec %s %s "$@"\n' % (WRITTEN_NOTE, SHELL_PYTHON_COMMAND, " ".join(shell_word(word) for word in words))
 
 
 def cmd_text(words: List[str]) -> str:
     """Build a launcher as a batch file with CRLF line endings that makes the same call with the Python launcher of Windows."""
-    lines = ["@echo off", "rem " + WRITTEN_NOTE, "%s %s %%*" % (WINDOWS_PYTHON_COMMAND, _cmd_words(words)), "exit /b %ERRORLEVEL%"]
+    call = " ".join(cmd_word(word) for word in words)
+    lines = ["@echo off", "rem " + WRITTEN_NOTE, "%s %s %%*" % (WINDOWS_PYTHON_COMMAND, call), "exit /b %ERRORLEVEL%"]
     return "\r\n".join(lines) + "\r\n"
 
 

@@ -25,16 +25,18 @@ A script that Python's argument parser refuses exits as that parser does on unus
 
 ## The words
 
-The engine's `docs/` say what each word is for: `docs/profiles.md` for `wire`, `register`, `launch`, and `desktop`, `docs/getting-started.md` for `setup` and `create-profile`, `docs/writing-a-module.md` for `create-module`, `docs/load-order-and-settings.md` for `load-order`, `docs/upkeep.md` for `unwire`, and `docs/modules.md` for `run`. This is what the code adds.
+The engine's `docs/` say what each word is for: `docs/profiles.md` for `wire`, `register`, `launch`, and `desktop`, `docs/getting-started.md` for `setup` and `create-profile`, `docs/writing-a-module.md` for `create-module`, `docs/project-profiles.md` for `create-launchers` and `sync-engine`, `docs/load-order-and-settings.md` for `load-order`, `docs/upkeep.md` for `unwire`, and `docs/modules.md` for `run`. This is what the code adds.
 
 | Word | What it prints on standard output | When it exits with `FAILURE_EXIT_CODE` |
 |---|---|---|
 | `setup` | Its questions, the change to the machine, one line per profile, and what is left to do | Anything is left but a new terminal, the logins, and sharing the machine file, or it cannot go on or is stopped |
 | `wire` | `wired folder: <folder>`, `<action> <path>` per change, `issue: <source>: <message>` per wiring issue, in a dry run `amends nothing: <file>: <part>` per amendment that changed no text, and `launcher for <brand>: <name>` per launcher | No home folder is known, the profile cannot be read, or the wiring raises. Wiring issues never change its exit code |
 | `unwire` | `removed <path>` per path, and `issue: <source>: <message>` per wiring issue | The folder is no folder, the brand is no brand's name, or a wiring issue is left |
-| `launch` | What the agent prints | The program cannot be started |
+| `launch` | What the agent prints | The program cannot be started. With `--wired-only` or `--desktop`, also when the profile is missing, cannot be read, or cannot be wired. With `--desktop`, also when the brand names no app for the platform, or an argument for the agent is given |
 | `create-profile` | The profile, one line per launcher, and the path line (`launching.md`) | It creates nothing |
 | `create-module` | The module's folder, and with `--profile` the short name it added | It creates nothing, or no home folder is known |
+| `create-launchers` | One line per launcher, and on Windows the `chmod` call | Not all launchers are written, or the profile cannot be read |
+| `sync-engine` | Nothing. What it did, or why it left the engine, is one line on standard error | Never |
 | `register` | One line per profile, in sorted order: skipped with its problem, or known, with the brands wired and the launchers. Each env that is not set, with its description, and that it is to be filled in before `register` runs again. Then the path line | The folder is missing or holds no profile |
 | `desktop` | The desktop line (`launching.md`) | The brand has no launch facts in the profile's wired folder, they name no desktop variable, or no home folder is known |
 | `load-order` | One section per part, the issues first, `(none)` for an empty one | No profile or no home folder is known, or the profile cannot be resolved |

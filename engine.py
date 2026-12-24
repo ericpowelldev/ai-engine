@@ -2,7 +2,7 @@
 """engine.py: the engine's one entry script. It refuses a Python older than the engine's minimum, then runs one of the engine's scripts by its word with the arguments after the word.
 
 Usage: engine.py <word> [arguments...]
-Words: setup, wire, unwire, launch, create-profile, create-module, register, desktop, load-order, run (a module's script).
+Words: setup, wire, unwire, launch, create-profile, create-launchers, sync-engine, create-module, register, desktop, load-order, run (a module's script).
 """
 
 # This file must parse on any Python, so that an old one reaches the version check: it holds no syntax newer than Python 2.7, such as f-strings, annotations, or print with a file argument.
@@ -23,7 +23,7 @@ ENGINE_ROOT = os.path.dirname(os.path.abspath(__file__))
 PYTHON_VERSION_FILE = os.path.join(ENGINE_ROOT, "baseline", "features", "entry", "python_version.py")
 
 # Each word that the entry script knows, in the order the list prints them.
-SCRIPT_WORDS = ("setup", "wire", "unwire", "launch", "create-profile", "create-module", "register", "desktop", "load-order", "run")
+SCRIPT_WORDS = ("setup", "wire", "unwire", "launch", "create-profile", "create-launchers", "sync-engine", "create-module", "register", "desktop", "load-order", "run")
 
 # HELPERS ---------------------------------------------------------------- #
 

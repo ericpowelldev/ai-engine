@@ -78,6 +78,8 @@ A launcher is a small script named `<brand>-<profile name>` in the engine's laun
 
 When the wiring fails, or the profile's folder is missing, one line says why, and the agent starts with nothing wired.
 
+A project that carries its own engine has launchers of its own, written by `engine.py create-launchers --profile <profile folder> --folder <project folder>`. They start nothing that is not wired (`project-profiles.md`, *A project with its own engine*).
+
 A launch writes nothing outside the engine's folder and the profile's `.local/` folder: it sets none of the profile's envs into the agent's environment, and does not change the machine's path.
 
 ### The default profile

@@ -44,6 +44,20 @@ def fixture_launch_facts() -> dict:
     return dict(connectors.LAUNCH_FACTS)
 
 
+def make_engine(folder: Path) -> Path:
+    """Make a temporary engine root in a folder: links to the real code, the fixture module, and an engine's own profile that loads it."""
+    engine = link_engine_parts(folder, LINKED_PARTS)
+    shutil.copytree(FIXTURE_MODULE, engine / MODULES_FOLDER_NAME / FIXTURE_MODULE.name, ignore=shutil.ignore_patterns("__pycache__"))
+    write_stock_profile(engine, [f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"])
+    return engine
+
+
+def write_facts(engine: Path, facts: dict) -> None:
+    """Make the fixture brand's module of an engine hand these launch facts."""
+    file = engine / MODULES_FOLDER_NAME / FIXTURE_MODULE.name / "features" / "agent" / "wiring" / BRAND / "connectors.py"
+    file.write_text(f"HAND = [lambda context: context.handoffs.hand('launch_facts', {facts!r})]\n", encoding="utf-8")
+
+
 # HELPERS - SHARED VALUES ---------------------------------------------------------------- #
 
 FIXTURE_FACTS = fixture_launch_facts()
@@ -62,9 +76,7 @@ class TemporaryEngineTestCase(unittest.TestCase):
         self.programs = self.base / "programs"
         for folder in (self.home, self.programs):
             folder.mkdir()
-        self.engine = link_engine_parts(self.base / "engine", LINKED_PARTS)
-        shutil.copytree(FIXTURE_MODULE, self.engine / MODULES_FOLDER_NAME / FIXTURE_MODULE.name, ignore=shutil.ignore_patterns("__pycache__"))
-        write_stock_profile(self.engine, [f"../../{MODULES_FOLDER_NAME}/{FIXTURE_MODULE.name}"])
+        self.engine = make_engine(self.base / "engine")
         patcher = mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home), "PATH": str(self.programs)})
         patcher.start()
         self.addCleanup(patcher.stop)

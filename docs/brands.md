@@ -38,14 +38,14 @@ A module `agent-<brand>` has what every session of its brand needs from the engi
 What launching needs to know of a brand, handed under the name `launch_facts`:
 
 ```json
-{"program": "<program>", "config_folder_variable": "<VARIABLE>", "desktop": {"variable": "<VARIABLE>", "app_label": "<label>"}}
+{"program": "<program>", "config_folder_variable": "<VARIABLE>", "desktop": {"variable": "<VARIABLE>", "app_label": "<label>", "mac_app": "<app>", "windows_program": "<program>"}}
 ```
 
 | Key | What it is |
 |---|---|
 | `program` | The program that starts the brand's agent, found on the path. `setup` writes a shell function of this name, or an alias in PowerShell, for the default profile, but none when the name cannot be a function's, such as a path |
 | `config_folder_variable` | The variable that names the agent's configuration folder. A launch sets it to the wired folder |
-| `desktop` | Optional: `variable`, the variable that points the brand's desktop app at a configuration folder, and `app_label`, the app's name in a line that says to open it again. Each is optional |
+| `desktop` | Optional: `variable`, the variable that points the brand's desktop app at a configuration folder, `app_label`, the app's name in a line that says to open it again, `mac_app`, the app's name that macOS opens it by, and `windows_program`, the program that starts it on Windows, found on the path. Each is optional. Starting the app (`launch --desktop`) needs `variable` and the fact of the platform |
 
 A variable is letters, digits, and underscores, not starting with a digit, and none of `REFUSED_VARIABLES` of `baseline/features/launching/launch_facts.py`: the machine's own and the session's. A brand without launch facts gets no launcher.
 

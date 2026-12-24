@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.0 (2026-12-24)
+
+A project can carry its own engine, profile, and launchers. The word `create-launchers` writes `launch_<brand>_cli`, and `launch_<brand>_desktop` for a brand with a desktop app, into a project folder, each as `.command` and `.cmd`, with paths relative to their own folder. Run it from an engine that sits inside the project. It adds `**/.local/` to the project's `.gitignore`.
+
+Each of these launchers first calls the new word `sync-engine`, which brings the engine's submodule to the version that the project records. It leaves a version that the project never recorded, with a line that says how to record or drop it, and never stops the launch.
+
+`launch --wired-only` starts nothing when the profile is missing or cannot be wired for the brand. `launch --desktop` wires the profile and starts the brand's desktop app on the wired folder, on macOS and Windows. The launch facts can name the app in `desktop.mac_app` and `desktop.windows_program`.
+
+Changes of form:
+
+- none
+
 ## 2.1.0 (2026-12-24)
 
 A machine file names one default profile, `default_profile`, in place of `cloud_profile` and `desktop_app_profile`. An agent uses it when it starts with no launcher, as its desktop app does. The option `--default-profile` of `setup` takes the place of `--desktop-app-profile`. In each machine file, put `default_profile` in place of the two fields: `setup` reports them as unknown and ignores them.

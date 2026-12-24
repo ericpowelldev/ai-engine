@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from lib.names.names import ENGINE_MODULE_PREFIX, PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_names, path_hash, path_key, real_path, same_folder, stays_inside
+from lib.names.names import ENGINE_MODULE_PREFIX, PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_names, path_hash, path_key, real_path, relative_path, same_folder, stays_inside
 
 # CORE - NAMES TESTS ---------------------------------------------------------------- #
 
@@ -206,6 +206,14 @@ class FolderRelationTest(unittest.TestCase):
         link.symlink_to(outer, target_is_directory=True)
         self.assertTrue(is_inside(link / "inner", outer, same_counts=False))
         self.assertTrue(is_inside(inner, link, same_counts=False))
+
+    def test_a_relative_path_follows_the_links_of_both_ends(self) -> None:
+        outer = self.folder("outer")
+        self.folder("outer/inner/deep")
+        link = self.root / "link"
+        link.symlink_to(outer, target_is_directory=True)
+        self.assertEqual(relative_path(link / "inner" / "deep", outer), "inner/deep")
+        self.assertEqual(relative_path(outer / "inner" / "deep", link), "inner/deep")
 
     def test_two_spellings_of_one_folder_are_the_same_folder(self) -> None:
         target = self.folder("real")

@@ -1,6 +1,6 @@
 # Launching
 
-`baseline/features/launching/` makes a profile ready to launch, writes its launchers, and sets the variables of a session. The engine's `docs/profiles.md` gives launching from an architect's side.
+`baseline/features/launching/` makes a profile ready to launch, writes its launchers and a project's, and sets the variables of a session. The engine's `docs/profiles.md` gives launching from an architect's side.
 
 ## Making a profile ready
 
@@ -16,6 +16,15 @@
 - A recorded launcher of the profile that is not among the launchers it gets is removed, and so are the launchers of profiles whose folders are gone. One that changed since it was written is left in place, with a line.
 
 Each launcher is recorded under `launchers` in the engine's `.local/record.json` (`RECORD_FILE_NAME` of `baseline/file_names.py`) with its profile's folder, its brand, and the fingerprint of its text, so that unwiring takes it back. `read_record` and `write_record` of `baseline/features/launching/launchers.py` read and write the record. A record that cannot be read stops every change that it lists, with a line that says so.
+
+## A project's launchers
+
+The script `create-launchers` (`baseline/features/entry/scripts/create_launchers.py`) writes the launchers of the engine's `docs/project-profiles.md`, *A project with its own engine*. It changes nothing outside the project folder and records nothing.
+
+- `project_launchers.py` gives the paths relative to the project folder, refuses an engine or a profile outside it, and writes each file with its mode. A file without `WRITTEN_NOTE` of `project_launcher_texts.py` is left alone.
+- `project_launcher_texts.py` gives the texts. Each calls `engine.py sync-engine`, whose exit code it ignores, and then, as a process of its own since the first can replace the engine's files, `engine.py launch` with `--wired-only`, or with `--desktop`. `SHELL_PYTHONS` and `WINDOWS_PYTHONS` are the Pythons tried, in order. A `.cmd` started by a double-click pauses on a failure.
+- `engine_sync.py` has the logic of `sync-engine`. It compares the commit in the project's index with the one the engine is at, and reads the project's history, on each side of a merge, only when they differ. `_git` runs each git command, without the `REPOSITORY_VARIABLES` that it inherits and for at most `GIT_TIMEOUT_SECONDS`.
+- The project's `.gitignore` gets the pattern `**/.local/`, since an agent that keeps its login in its configuration folder has it there.
 
 ## The change to the machine
 
@@ -38,7 +47,7 @@ Each is an intro and an `export` line for the shell's startup file on macOS and 
 
 ## A launch
 
-The script `launch` (`baseline/features/entry/scripts/launch.py`), which a launcher calls:
+The script `launch` (`baseline/features/entry/scripts/launch.py`), which a launcher calls. With `--wired-only`, a missing profile, a profile that cannot be read, a wiring that raises, or no launch facts end the launch with `FAILURE_EXIT_CODE` after the line that says why, and nothing starts. With `--desktop`, which implies it, the launch wires the profile and starts the brand's desktop app by `start_words` of `baseline/features/launching/desktop.py`, with only the desktop variable set and the session's variables cleared, on macOS and Windows. Its steps:
 
 1. **Picks up a project's profile** in the folder it starts in, when the machine knows it. The launched profile is never laid over itself.
 2. **Wires** the profile for the brand (`connectors.md`), and prints the first wiring issues, up to `SHOWN_ISSUES` of the same file, with the count of the rest and the log they are in.

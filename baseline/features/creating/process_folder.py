@@ -10,7 +10,7 @@ from typing import List
 
 from baseline.file_names import LOCAL_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILE_FILE_NAME, PROFILES_FOLDER_NAME, TEMPLATES_FOLDER_NAME
 from lib.files.files import write_whole
-from lib.names.names import is_inside, same_folder
+from lib.names.names import is_inside, relative_path, same_folder
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -32,8 +32,7 @@ def _wanted_ignore_text(folder: Path, engine_root: Path) -> str:
     text = engine_root.joinpath(*TEMPLATE_PARTS, IGNORE_FILE_NAME).read_text(encoding="utf-8")
     if not is_inside(engine_root, folder, same_counts=False):
         return text
-    engine = Path(os.path.relpath(os.path.realpath(engine_root), os.path.realpath(folder))).as_posix()
-    return f"{text}\n{ENGINE_COMMENT}\n/{engine}/\n"
+    return f"{text}\n{ENGINE_COMMENT}\n/{relative_path(engine_root, folder)}/\n"
 
 
 def with_missing_patterns(text: str, wanted: str) -> str:
@@ -46,10 +45,9 @@ def with_missing_patterns(text: str, wanted: str) -> str:
     return start + "\n".join(missing) + "\n"
 
 
-def _write_ignore_file(folder: Path, engine_root: Path) -> None:
-    """Write the ignore file of a process folder, or add the patterns that the one there lacks."""
+def add_ignore_patterns(folder: Path, wanted: str) -> None:
+    """Write the ignore file of a folder with the wanted text, or add the patterns that the one there lacks."""
     file = folder / IGNORE_FILE_NAME
-    wanted = _wanted_ignore_text(folder, engine_root)
     if not file.exists():
         write_whole(file, wanted)
         return
@@ -81,4 +79,4 @@ def create_process_folder(folder: Path, engine_root: Path) -> None:
     """Make the folder of the profiles, the folder of the modules, and the ignore file of a process folder, each only where it is missing. Raises OSError when one cannot be made."""
     for name in (PROFILES_FOLDER_NAME, MODULES_FOLDER_NAME):
         (folder / name).mkdir(parents=True, exist_ok=True)
-    _write_ignore_file(folder, engine_root)
+    add_ignore_patterns(folder, _wanted_ignore_text(folder, engine_root))

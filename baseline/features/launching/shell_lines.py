@@ -1,4 +1,4 @@
-"""The quoting of a shell word and of a PowerShell text, and the export line that the engine gives to the architect."""
+"""The quoting of a shell word, a batch word, and a PowerShell text, and the export line that the engine gives to the architect."""
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -20,6 +20,16 @@ def escape_double_quoted(value: str) -> str:
     for character in ESCAPED_CHARACTERS:
         value = value.replace(character, "\\" + character)
     return value
+
+
+def shell_word(word: str) -> str:
+    """Write a double-quoted shell word."""
+    return '"%s"' % escape_double_quoted(word)
+
+
+def cmd_word(word: str) -> str:
+    """Write a double-quoted batch word: a percent sign and a quote are each doubled."""
+    return '"%s"' % word.replace("%", "%%").replace('"', '""')
 
 
 def export_line(name: str, value: str, keep_before: str = "") -> str:

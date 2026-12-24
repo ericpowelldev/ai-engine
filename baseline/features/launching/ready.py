@@ -53,7 +53,10 @@ def _launchers_of(engine_root: Path, folder: str) -> Dict[str, str]:
     return found
 
 
-def _wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Machine, environ: Mapping[str, str]) -> Optional[LaunchFacts]:
+# CORE - READY PROFILE ---------------------------------------------------------------- #
+
+
+def wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Machine, environ: Mapping[str, str]) -> Optional[LaunchFacts]:
     """Wire the profile for one brand, adding a line for a failure or for the wiring's issues, and give the launch facts that the wiring handed."""
     try:
         result = wire_profile(
@@ -72,9 +75,6 @@ def _wire_brand(ready: ReadyProfile, brand: str, engine_root: Path, machine: Mac
     if len(result.issues):
         ready.lines.append(f"the wiring of the profile {ready.name!r} for the brand {brand!r} has {len(result.issues)} issues, in {result.wired_folder / WIRING_LOG_PATH}")
     return result.launch_facts
-
-
-# CORE - READY PROFILE ---------------------------------------------------------------- #
 
 
 def stored_launch_facts(profile_folder: str, brand: str) -> Optional[LaunchFacts]:
@@ -110,7 +110,7 @@ def ready_profile(profile_folder: str, *, engine_root: Path, machine: Machine, e
     brands = brands_of_profile(folder, str(machine.home), str(engine_root), environ)
     facts: Dict[str, LaunchFacts] = {}
     for brand in brands:
-        handed = _wire_brand(ready, brand, engine_root, machine, environ)
+        handed = wire_brand(ready, brand, engine_root, machine, environ)
         if handed is not None:
             facts[brand] = handed
     write_ready_launchers(ready, engine_root, brands, facts, machine, environ)

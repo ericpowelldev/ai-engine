@@ -17,9 +17,9 @@ from typing import List, Mapping, Optional
 from unittest import mock
 
 from baseline.__tests__.engine_test_helpers import write_json, write_program
-from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, BRAND_WITHOUT_FACTS, FIXTURE_FACTS, TemporaryEngineTestCase
+from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, BRAND_WITHOUT_FACTS, FIXTURE_FACTS, TemporaryEngineTestCase, write_facts
 from baseline.file_names import LAUNCH_FACTS_PATH, LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, PROJECT_PROFILE_FOLDER_NAME
-from baseline.features.launching.machine import MAC, WINDOWS
+from baseline.features.launching.machine import LINUX, MAC, WINDOWS, Machine
 from baseline.features.launching.variables import (
     BRAND_VARIABLE,
     ENGINE_ROOT_VARIABLE,
@@ -196,6 +196,94 @@ class LaunchTest(TemporaryEngineTestCase):
         self.assertEqual(code, 0)
         self.assertTrue(stderr)
         self.assertEqual([entry[0] for entry in self.started], ["fallback-agent"])
+
+    def launch_flagged(self, flag: str, brand: str = BRAND, platform: str = MAC, agent_arguments=()) -> tuple:
+        """Launch the profile with a flag and no program, and give the exit code and what was printed on stderr."""
+        stderr = io.StringIO()
+        argv = ["--profile", str(self.profile), "--brand", brand, flag, "--", *agent_arguments]
+        environ = dict(os.environ, **{WIRED_FOLDER_VARIABLE: "/an/earlier/session", FIXTURE_FACTS["config_folder_variable"]: "/a/machine/folder"})
+        with contextlib.redirect_stderr(stderr):
+            code = launch.main(argv, environ=environ, cwd=str(self.base), engine_root=str(self.engine), machine=Machine(platform, self.home), start_program=self.start)
+        return code, stderr.getvalue()
+
+    def hand_desktop_facts(self, desktop: dict) -> None:
+        """Make the fixture brand hand these desktop facts."""
+        write_facts(self.engine, {**FIXTURE_FACTS, "desktop": desktop})
+
+    def test_wired_only_starts_the_program_of_the_launch_facts_on_the_wired_folder(self) -> None:
+        code, stderr = self.launch_flagged("--wired-only", agent_arguments=("--resume",))
+        self.assertEqual((code, stderr), (0, ""))
+        [(program, arguments, environment)] = self.started
+        self.assertEqual((program, arguments), (FIXTURE_FACTS["program"], [FIXTURE_FACTS["program"], "--resume"]))
+        self.assertEqual(environment[FIXTURE_FACTS["config_folder_variable"]], str(self.wired_folder(self.profile)))
+
+    def test_wired_only_starts_nothing_when_the_wiring_raises_or_hands_no_facts(self) -> None:
+        with mock.patch("baseline.features.entry.scripts.launch.wire_profile", side_effect=RuntimeError("broken")):
+            raised = self.launch_flagged("--wired-only")
+        for label, (code, stderr) in (("broken", raised), (BRAND_WITHOUT_FACTS, self.launch_flagged("--wired-only", brand=BRAND_WITHOUT_FACTS))):
+            with self.subTest(label=label):
+                self.assertEqual((code, len(stderr.splitlines())), (1, 1), stderr)
+                self.assertIn(label, stderr)
+                self.assertIn("nothing starts", stderr)
+        self.assertEqual(self.started, [])
+
+    def test_wired_only_starts_nothing_without_a_profile(self) -> None:
+        shutil.rmtree(self.profile)
+        code, stderr = self.launch_flagged("--wired-only")
+        self.assertEqual((code, len(stderr.splitlines()), self.started), (1, 1, []), stderr)
+        self.assertFalse(self.profile.exists())
+
+    def test_wired_only_starts_nothing_when_the_profile_cannot_be_read(self) -> None:
+        (self.profile / "profile.json").write_text("{", encoding="utf-8")
+        code, stderr = self.launch_flagged("--wired-only")
+        self.assertEqual((code, self.started), (1, []), stderr)
+        self.assertIn("nothing starts", stderr)
+
+    def test_a_desktop_start_sets_only_the_variable_of_the_app(self) -> None:
+        self.hand_desktop_facts({"variable": "BRANDX_APP_HOME", "mac_app": "Brandx App", "windows_program": "brandx-app"})
+        for platform, words in ((MAC, ["open", "-a", "Brandx App", "--env"]), (WINDOWS, ["brandx-app"])):
+            with self.subTest(platform=platform):
+                self.started.clear()
+                code, stderr = self.launch_flagged("--desktop", platform=platform)
+                self.assertEqual(code, 0, stderr)
+                self.assertIn("quit completely", stderr)
+                [(program, arguments, environment)] = self.started
+                wired = environment["BRANDX_APP_HOME"]
+                self.assertTrue(wired.startswith(str(self.profile)), wired)
+                if platform == MAC:
+                    words = words + [f"BRANDX_APP_HOME={wired}"]
+                self.assertEqual((program, arguments), (words[0], words))
+                self.assertEqual([name for name in SESSION_VARIABLES if name in environment], [])
+
+    def test_a_desktop_start_that_cannot_be_made_starts_nothing_with_one_line(self) -> None:
+        app = {"variable": "BRANDX_APP_HOME", "mac_app": "Brandx App"}
+        cases = (
+            ("no desktop facts", None, MAC, ()),
+            ("no app of the platform", {"variable": "BRANDX_APP_HOME", "windows_program": "brandx-app"}, MAC, ()),
+            ("no variable", {"mac_app": "Brandx App"}, MAC, ()),
+            ("another platform", app, LINUX, ()),
+            ("agent arguments", app, MAC, ("--resume",)),
+        )
+        for label, desktop, platform, agent_arguments in cases:
+            with self.subTest(case=label):
+                if desktop is not None:
+                    self.hand_desktop_facts(desktop)
+                code, stderr = self.launch_flagged("--desktop", platform=platform, agent_arguments=agent_arguments)
+                self.assertEqual((code, len(stderr.splitlines()), self.started), (1, 1, []), stderr)
+
+    def test_a_desktop_start_on_windows_does_not_wait_for_the_app(self) -> None:
+        self.assertIs(launch.desktop_starter_for(WINDOWS), launch.start_without_waiting)
+        self.assertIs(launch.desktop_starter_for(MAC), launch.start_with_exec)
+        app = self.programs / "slow-app"
+        release = self.base / "release"
+        write_program(app, f"#!{sys.executable}\nimport os, time\nfor _ in range(600):\n    if os.path.exists({str(release)!r}): break\n    time.sleep(0.05)\n")
+        processes = []
+        real_popen = subprocess.Popen
+        with mock.patch.object(launch.subprocess, "Popen", side_effect=lambda *a, **k: processes.append(real_popen(*a, **k))):
+            self.assertEqual(launch.start_without_waiting(app.name, [app.name], {"PATH": str(self.programs)}), 0)
+        self.assertIsNone(processes[0].poll())
+        release.write_text("", encoding="utf-8")
+        processes[0].wait(timeout=60)
 
     def test_a_launcher_really_starts_the_fake_program_in_place_of_itself(self) -> None:
         agent = self.programs / FIXTURE_FACTS["program"]

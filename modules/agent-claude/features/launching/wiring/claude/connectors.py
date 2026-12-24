@@ -1,4 +1,4 @@
-"""Connectors file of launching: hands what launching Claude needs, the program, the variable that names its configuration folder, and the setting of its desktop app."""
+"""Connectors file of launching: hands what launching Claude needs, the program, the variable that names its configuration folder, and the setting and the start of its desktop app."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -6,7 +6,9 @@ from baseline.features.launching.launch_facts import (
     CONFIG_FOLDER_VARIABLE_KEY,
     DESKTOP_APP_LABEL_KEY,
     DESKTOP_KEY,
+    DESKTOP_MAC_APP_KEY,
     DESKTOP_VARIABLE_KEY,
+    DESKTOP_WINDOWS_PROGRAM_KEY,
     LAUNCH_FACTS_HANDOFF,
     PROGRAM_KEY,
 )
@@ -16,6 +18,8 @@ from baseline.features.launching.launch_facts import (
 PROGRAM = "claude"
 CONFIG_FOLDER_VARIABLE = "CLAUDE_CONFIG_DIR"
 DESKTOP_APP_LABEL = "Claude's desktop app"
+DESKTOP_MAC_APP = "Claude"
+DESKTOP_WINDOWS_PROGRAM = "claude-desktop"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -25,7 +29,12 @@ def launch_facts() -> dict:
     return {
         PROGRAM_KEY: PROGRAM,
         CONFIG_FOLDER_VARIABLE_KEY: CONFIG_FOLDER_VARIABLE,
-        DESKTOP_KEY: {DESKTOP_VARIABLE_KEY: CONFIG_FOLDER_VARIABLE, DESKTOP_APP_LABEL_KEY: DESKTOP_APP_LABEL},
+        DESKTOP_KEY: {
+            DESKTOP_VARIABLE_KEY: CONFIG_FOLDER_VARIABLE,
+            DESKTOP_APP_LABEL_KEY: DESKTOP_APP_LABEL,
+            DESKTOP_MAC_APP_KEY: DESKTOP_MAC_APP,
+            DESKTOP_WINDOWS_PROGRAM_KEY: DESKTOP_WINDOWS_PROGRAM,
+        },
     }
 
 

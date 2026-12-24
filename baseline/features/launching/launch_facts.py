@@ -15,10 +15,12 @@ from lib.names.names import VARIABLE_NAME_PATTERN
 
 @dataclass(frozen=True)
 class DesktopFacts:
-    """What the setting of an agent's desktop app needs: the variable it sets, and the label of the app."""
+    """What the setting and the start of an agent's desktop app need: the variable it reads, the label of the app, its name on macOS, and its program on Windows."""
 
     variable: str = ""
     app_label: str = ""
+    mac_app: str = ""
+    windows_program: str = ""
 
 
 @dataclass(frozen=True)
@@ -39,9 +41,11 @@ CONFIG_FOLDER_VARIABLE_KEY = "config_folder_variable"
 DESKTOP_KEY = "desktop"
 DESKTOP_VARIABLE_KEY = "variable"
 DESKTOP_APP_LABEL_KEY = "app_label"
+DESKTOP_MAC_APP_KEY = "mac_app"
+DESKTOP_WINDOWS_PROGRAM_KEY = "windows_program"
 
 FACT_KEYS = (PROGRAM_KEY, CONFIG_FOLDER_VARIABLE_KEY, DESKTOP_KEY)
-DESKTOP_KEYS = (DESKTOP_VARIABLE_KEY, DESKTOP_APP_LABEL_KEY)
+DESKTOP_KEYS = (DESKTOP_VARIABLE_KEY, DESKTOP_APP_LABEL_KEY, DESKTOP_MAC_APP_KEY, DESKTOP_WINDOWS_PROGRAM_KEY)
 
 # The variables, in capitals, that launch facts may never name: the machine's own, and a session's.
 REFUSED_VARIABLES = frozenset({*MACHINE_VARIABLES, *SESSION_VARIABLES})
@@ -77,7 +81,7 @@ def _unknown_key_problem(value: dict, allowed: Tuple[str, ...], label: str) -> O
 
 
 def _read_desktop(value: Any) -> Tuple[Optional[DesktopFacts], Optional[str]]:
-    """Read the desktop facts: an object whose two parts are each optional, or the problem."""
+    """Read the desktop facts: an object whose parts are each optional, or the problem."""
     if not isinstance(value, dict):
         return None, f"{DESKTOP_KEY} must be an object"
     problem = _unknown_key_problem(value, DESKTOP_KEYS, DESKTOP_KEY)
@@ -89,7 +93,7 @@ def _read_desktop(value: Any) -> Tuple[Optional[DesktopFacts], Optional[str]]:
             problem = check(value[key], f"{DESKTOP_KEY}.{key}")
             if problem:
                 return None, problem
-    return DesktopFacts(value.get(DESKTOP_VARIABLE_KEY, ""), value.get(DESKTOP_APP_LABEL_KEY, "")), None
+    return DesktopFacts(**{key: value[key] for key in DESKTOP_KEYS if key in value}), None
 
 
 # CORE - LAUNCH FACTS READING ---------------------------------------------------------------- #

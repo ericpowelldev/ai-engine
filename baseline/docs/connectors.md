@@ -1,6 +1,6 @@
 # A wiring run
 
-`wire_profile` of `baseline/features/wiring/wire_profile.py` wires one profile for one brand, and the scripts `wire`, `launch`, `register`, `create-profile`, and `setup` all call it. The engine's `docs/wiring.md` gives what a module's wiring code is written against: the connectors files, the phases, the context, the handoffs, and the amendments.
+`wire_profile` of `baseline/features/wiring/wire_profile.py` wires one profile for one brand, and the scripts `wire`, `launch`, `register`, `create-profile`, `create-launchers`, and `setup` all call it. The engine's `docs/wiring.md` gives what a module's wiring code is written against: the connectors files, the phases, the context, the handoffs, and the amendments.
 
 ## The order of a run
 

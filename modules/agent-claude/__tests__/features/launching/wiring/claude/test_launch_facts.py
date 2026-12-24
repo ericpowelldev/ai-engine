@@ -56,6 +56,8 @@ class LaunchFactsTest(unittest.TestCase):
         self.assertIsNotNone(facts.desktop)
         self.assertEqual(facts.desktop.variable, facts.config_folder_variable)
         self.assertTrue(facts.desktop.app_label.strip())
+        self.assertTrue(facts.desktop.mac_app.strip())
+        self.assertTrue(facts.desktop.windows_program.strip())
         written, problem = read_launch_facts(json.loads((result.wired_folder / LAUNCH_FACTS_PATH).read_text(encoding="utf-8")))
         self.assertIsNone(problem)
         self.assertEqual(written, facts)
