@@ -1,5 +1,5 @@
 ---
-description: Orient the session, or orient it again, with the orientation report. Use when a session starts without the report, or when the session should read the report again.
+description: Get the orientation report. Use when a session started without it, or should read it again.
 feature: orientation
 ---
 

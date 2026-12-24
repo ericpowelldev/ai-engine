@@ -1,4 +1,4 @@
-"""Reader of the frontmatter of a markdown document: lines of `key: value` between two `---` lines, with a group nested by two spaces of indent, and a list of `- item` lines under a key with no value."""
+"""Reader of the frontmatter of a markdown document: lines of `key: value` between two `---` lines, with a group nested by two spaces of indent, and a list of `- item` lines under a key with no value. A line that starts with `#` after its indent is a comment."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -15,6 +15,7 @@ Line = Tuple[int, str]
 
 # CONSTANTS ---------------------------------------------------------------- #
 
+COMMENT_MARK = "#"
 FENCE = "---"
 INDENT_WIDTH = 2
 LIST_ITEM_MARK = "-"
@@ -122,8 +123,8 @@ def _read_group(lines: List[Line], position: int, depth: int) -> Tuple[dict, int
 
 
 def _parse(raw_lines: List[Line]) -> Tuple[Optional[dict], Optional[str]]:
-    """Parse the frontmatter lines, giving the group or a problem."""
-    lines = [(number, raw) for number, raw in raw_lines if raw.strip()]
+    """Parse the frontmatter lines without the blank and comment lines, giving the group or a problem."""
+    lines = [(number, raw) for number, raw in raw_lines if raw.strip() and not raw.lstrip().startswith(COMMENT_MARK)]
     group, position, problem = _read_group(lines, 0, 0)
     if problem:
         return None, problem

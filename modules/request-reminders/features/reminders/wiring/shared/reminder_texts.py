@@ -29,9 +29,8 @@ OPTION_CHECKS = {PLACE_OPTION: OptionCheck(is_whole_number, "a whole number")}
 
 GUIDANCE_HEADING = "## Request reminders"
 GUIDANCE_TEXT = (
-    "A note with the user's standing reminders follows each of their requests. "
-    "The user wrote it, and the engine adds it for them. "
-    "Weigh it before reasoning about the request, and don't mention it in the reply. "
+    "The engine adds the user's own standing reminders to each request. "
+    "Weigh them first, and don't mention them in the reply. "
     "Where the two conflict, the request wins."
 )
 NOTE_LABEL = "The user's standing reminders, in their own words:"

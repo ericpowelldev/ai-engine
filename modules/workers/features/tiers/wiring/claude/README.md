@@ -19,7 +19,7 @@ For Claude, a worker is a Claude Code subagent. Each worker is a definition file
 | `worker-<tier>.md`, one per tier that has a model and a usable entry of the option `tiers.tier_content_types` | `worker-<tier>` | none |
 | `explore.md`, when the smallest tier has a model and a usable entry of the option `tiers.tier_content_types` | `Explore` | `EXPLORER_DISALLOWED_TOOLS`: the tools that write files |
 
-Each file has the frontmatter `name`, `description`, `model`, `effort` (left out when empty), and `disallowedTools` (left out when no tool is listed), then the body: a short lead (`WORKER_LEAD` or `EXPLORER_LEAD`), then the text of each part for a worker that the tier carries, in the order handed. The description states the tier's purpose, from the feature's shared wiring, so that the main agent picks a worker by it. The explorer carries the parts of the smallest tier and takes its model and effort.
+Each file has the frontmatter `name`, `description`, `model`, `effort` (left out when empty), and `disallowedTools` (left out when no tool is listed), then the body: a short lead (`WORKER_LEAD` or `EXPLORER_LEAD`), then the text of each part for a worker that the tier carries, in the order handed. The description of a tier's worker states its tier and the tier's purpose, from the feature's shared wiring, and that of the explorer names its tier, so that the main agent picks a worker by it. The explorer carries the parts of the smallest tier and takes its model and effort.
 
 A worker has the body of its definition in its context from its first call to its last, so each file states that body, without the frontmatter, as one load of always-on text. A budget of loads judges each definition by itself, apart from the main agent's always-on text.
 

@@ -373,12 +373,14 @@ class WriterUsersFilesTest(unittest.TestCase):
         self.assertIn("NOTES.md", messages[0])
 
     def test_a_file_that_carries_the_mark_counts_as_the_engines_when_the_log_is_lost(self) -> None:
-        self.wire({"one.md": "first\n"}, Issues())
-        (self.folder / WIRING_LOG_PATH).unlink()
-        issues = Issues()
-        self.assertEqual([(c.action, c.path) for c in self.wire({"one.md": "second\n"}, issues)], [("update", "one.md")])
-        self.assertEqual(len(issues), 0)
-        self.assertIn("second", (self.folder / "one.md").read_text())
+        for name, opening in (("one.md", ""), ("two.md", "---\nk: v\n---\n"), ("three.sh", "#!/bin/sh\n")):
+            with self.subTest(name=name):
+                self.wire({name: opening + "first\n"}, Issues())
+                (self.folder / WIRING_LOG_PATH).unlink()
+                issues = Issues()
+                self.assertEqual([(c.action, c.path) for c in self.wire({name: opening + "second\n"}, issues)], [("update", name)])
+                self.assertEqual(len(issues), 0)
+                self.assertIn("second", (self.folder / name).read_text())
 
     def test_a_user_link_is_left_as_it_is(self) -> None:
         victim = self.root / "victim.txt"

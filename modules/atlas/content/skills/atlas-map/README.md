@@ -1,5 +1,5 @@
 ---
-description: Read and change the map of records of an atlas, including records stored outside it. Use when a record's place is unclear or a type of record is moved.
+description: Read and change the map of an atlas's records, also of those stored outside it. Use when a record's place is unclear or a type of record moves.
 feature: atlas
 ---
 

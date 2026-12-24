@@ -1,9 +1,10 @@
-"""Hand connector: hands the guidance on which tier of worker fits a task as a piece of the always-on text, with the purpose of each tier and of the explorer."""
+"""Hand connector: hands the guidance on which tier of worker fits a task as a piece of the always-on text, for a brand whose wiring defines the workers. It holds the purpose of each tier and of the explorer."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
 from __future__ import annotations
 
+from baseline.features.wiring.wiring_load import wiring_brands
 from lib.forms.always_on_text import ALWAYS_ON_TEXT, build_always_on_text
 from lib.forms.worker_tiers import WORKER_TIERS
 from lib.options.number_checks import is_whole_number
@@ -13,7 +14,7 @@ from .tier_parts import OPTION_GROUP
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-# The purpose of each tier, by its name, as the guidance and each worker's description state it.
+# The purpose of each tier, by its name, as each worker's description states it.
 TIER_PURPOSES = {
     "xs": "lookups, searches across files, and inventories, where nothing is decided",
     "sm": "mechanical edits and scripts that a brief specifies in full",
@@ -26,36 +27,24 @@ TIER_PURPOSES = {
 EXPLORER_TIER = WORKER_TIERS[0]
 EXPLORER_PURPOSE = "searching and reading to answer a question, changing nothing"
 
+# The options of the feature are grouped under its name.
+FEATURE = OPTION_GROUP
 GUIDANCE_HEADING = "## Worker tiers"
+GUIDANCE_TEXT = (
+    "Give each task to the worker of the smallest tier that can reason it through. "
+    f"The tiers go from `{WORKER_TIERS[0]}` to `{WORKER_TIERS[-1]}`, and each worker's description says what it is for."
+)
 PLACE_OPTION = "place"
 
 # The options of the guidance, each by its check.
 OPTION_CHECKS = {PLACE_OPTION: OptionCheck(is_whole_number, "a whole number")}
 
-# HELPERS ---------------------------------------------------------------- #
-
-
-def tier_lines() -> str:
-    """Write one line per tier, from the smallest to the largest, with its purpose."""
-    return "\n".join(f"- `{tier}`: {TIER_PURPOSES[tier]}." for tier in WORKER_TIERS)
-
-
-def guidance_text() -> str:
-    """Write the guidance: how to choose a tier, the tiers and their purposes, and the explorer."""
-    return "\n\n".join(
-        (
-            GUIDANCE_HEADING,
-            "Give each task to the worker of the smallest tier that can reason it through.",
-            tier_lines(),
-            f"The explorer is the `{EXPLORER_TIER}` worker with no tools that write.",
-        )
-    )
-
-
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #
 
 
 def hand_tier_guidance(context) -> None:
-    """Hand the guidance as a piece of the always-on text at the option `tiers.place`. A place that is no whole number takes its default, with a wiring issue."""
+    """Hand the guidance as a piece of the always-on text at the option `tiers.place`, when the brand has wiring for the tiers. A place that is no whole number takes its default, with a wiring issue."""
+    if context.brand not in wiring_brands(context.module_folder, [FEATURE]):
+        return
     place = read_options(context, OPTION_CHECKS, group=OPTION_GROUP)[PLACE_OPTION]
-    context.handoffs.hand(ALWAYS_ON_TEXT, build_always_on_text(guidance_text(), place))
+    context.handoffs.hand(ALWAYS_ON_TEXT, build_always_on_text(f"{GUIDANCE_HEADING}\n\n{GUIDANCE_TEXT}", place))

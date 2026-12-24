@@ -37,7 +37,7 @@ A `metadata` of another form, or with another field, is a wiring issue, and the 
 
 ## The frontmatter
 
-A document opens with it between two lines of `---`. Each line is `key: value`. A value is a plain text, a quoted text, a list in brackets in JSON's form, or a list of `- item` lines indented below its key. A key with no value opens a group, whose keys are indented by two spaces more.
+A document opens with it between two lines of `---`. Each line is `key: value`. A value is a plain text, a quoted text, a list in brackets in JSON's form, or a list of `- item` lines indented below its key. A key with no value opens a group, whose keys are indented by two spaces more. A line whose first character after its indent is `#` is a comment and is skipped, at any depth. A `#` inside a value is part of the value.
 
 ## A skill
 

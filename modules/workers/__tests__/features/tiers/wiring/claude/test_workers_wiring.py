@@ -150,6 +150,8 @@ class WorkersWiringTest(unittest.TestCase):
             self.assertEqual(front_value(text, "name"), DEFINITIONS.WORKER_NAME.format(tier=tier))
             self.assertEqual(front_value(text, "model"), TIER_MODELS.DEFAULT_TIER_MODELS[tier]["model"])
             self.assertEqual(front_value(text, "effort"), TIER_MODELS.DEFAULT_TIER_MODELS[tier]["effort"] or None)
+            for part in (f" {tier} tier", TIER_GUIDANCE.TIER_PURPOSES[tier]):
+                self.assertIn(part, front_value(text, "description"))
         explorer = files[DEFINITIONS.EXPLORER_FILE]
         self.assertEqual(front_value(explorer, "name"), DEFINITIONS.EXPLORER_NAME)
         self.assertEqual(front_value(explorer, "model"), TIER_MODELS.DEFAULT_TIER_MODELS[TIER_GUIDANCE.EXPLORER_TIER]["model"])
@@ -249,11 +251,18 @@ class WorkersWiringTest(unittest.TestCase):
 
     # The Guidance //
 
-    def test_the_guidance_reaches_the_always_on_text_with_each_tier(self) -> None:
-        text = (self.wire({}).wired_folder / INSTRUCTION_FILE).read_text(encoding="utf-8")
-        self.assertIn(TIER_GUIDANCE.GUIDANCE_HEADING, text)
-        for tier in WORKER_TIERS:
-            self.assertIn(f"- `{tier}`: {TIER_GUIDANCE.TIER_PURPOSES[tier]}.", text)
+    def test_the_guidance_reaches_the_always_on_text_and_the_explorer_names_its_tier(self) -> None:
+        result = self.wire({})
+        text = (result.wired_folder / INSTRUCTION_FILE).read_text(encoding="utf-8")
+        self.assertIn(f"{TIER_GUIDANCE.GUIDANCE_HEADING}\n\n{TIER_GUIDANCE.GUIDANCE_TEXT}", text)
+        description = front_value(self.definitions(result)[DEFINITIONS.EXPLORER_FILE], "description")
+        self.assertIn(f"the {TIER_GUIDANCE.EXPLORER_TIER} tier", description)
+
+    def test_a_brand_whose_wiring_defines_no_workers_is_handed_no_guidance(self) -> None:
+        handed = []
+        context = SimpleNamespace(brand="other-brand", module_folder=str(MODULE_FOLDER), handoffs=SimpleNamespace(hand=lambda name, value: handed.append(name)))
+        TIER_GUIDANCE.hand_tier_guidance(context)
+        self.assertEqual(handed, [])
 
     def test_the_guidance_stands_at_the_place_that_is_set(self) -> None:
         for place, comes_first in ((WEATHER_PLACE - 1, True), (WEATHER_PLACE + 1, False)):

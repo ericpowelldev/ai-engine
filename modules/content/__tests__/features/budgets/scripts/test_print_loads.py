@@ -13,6 +13,7 @@ from baseline.__tests__.engine_test_helpers import write_json
 from baseline.features.launching.variables import MODULE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.modules.module_code import import_module_file
+from baseline.features.wired_folder.mark import add_mark
 from baseline.features.wired_folder.places import places_of
 from baseline.file_names import PLACES_PATH
 from lib.names.names import path_key
@@ -122,8 +123,9 @@ class PrintLoadsTest(unittest.TestCase):
         return self.run_script(argv, {**ENTRY, WIRED_FOLDER_VARIABLE: str(self.wired)})
 
     def write_skill(self) -> None:
-        """Write a wired skill file and its two loads."""
-        (self.wired / "skill.md").write_text('---\nname: "bake"\ndescription: "Bake bread."\n---\n\nKnead the dough.\n', encoding="utf-8")
+        """Write a wired skill file, with the mark of the wiring, and its two loads."""
+        text = '---\nname: "bake"\ndescription: "Bake bread."\n---\n\nKnead the dough.\n'
+        (self.wired / "skill.md").write_text(add_mark("skill.md", text, "bakery", "write_skills"), encoding="utf-8")
         loads = [load("skill.md", 11, False, part="description", limit=20), load("skill.md", 16, False, limit=30)]
         self.write_loads(loads, [])
 

@@ -27,7 +27,7 @@ DEFINITION_KIND = "definition"
 EXPLORER_DISALLOWED_TOOLS = ("Edit", "NotebookEdit", "Write")
 
 WORKER_DESCRIPTION = "A lean worker of the {tier} tier, for {purpose}. Give it one bounded task with all the context it needs, and it does that task and reports."
-EXPLORER_DESCRIPTION = "A read-only explorer, for {purpose}. It reports what it found."
+EXPLORER_DESCRIPTION = "A read-only explorer of the {tier} tier, for {purpose}. It reports what it found."
 WORKER_LEAD = "You are a lean worker. Do the task of your brief and nothing else, then report."
 EXPLORER_LEAD = "You are a read-only explorer. Search and read to answer the question of your brief, change nothing, then report."
 
@@ -63,7 +63,7 @@ def worker_text(tier: str, entry: dict, body: str) -> str:
 
 def explorer_text(entry: dict, body: str) -> str:
     """Render the definition of the explorer, the worker of its tier with no tools that write."""
-    description = EXPLORER_DESCRIPTION.format(purpose=EXPLORER_PURPOSE)
+    description = EXPLORER_DESCRIPTION.format(tier=EXPLORER_TIER, purpose=EXPLORER_PURPOSE)
     return definition_text(EXPLORER_NAME, description, entry, EXPLORER_DISALLOWED_TOOLS, body)
 
 

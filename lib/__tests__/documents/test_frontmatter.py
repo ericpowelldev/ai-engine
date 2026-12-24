@@ -48,6 +48,15 @@ class SplitDocumentTest(unittest.TestCase):
         self.assertIsNone(problem)
         self.assertEqual(group, {"a": "1", "b": "2"})
 
+    def test_a_comment_line_is_skipped_at_any_depth_and_a_hash_in_a_value_stays(self) -> None:
+        group, _, problem = split_document("---\n# first\na: one # two\nouter:\n# under a key\n  l:\n    # before an item\n    - '#x'\n # between\n    - y\n  inner: #3\n---\n")
+        self.assertIsNone(problem)
+        self.assertEqual(group, {"a": "one # two", "outer": {"l": ["#x", "y"], "inner": "#3"}})
+
+    def test_a_comment_line_still_counts_in_the_line_number_of_a_problem(self) -> None:
+        _, _, problem = split_document("---\n# comment\nno colon here\n---\n")
+        self.assertIn("line 3", problem)
+
     def test_an_unclosed_frontmatter_is_a_problem(self) -> None:
         group, body, problem = split_document("---\na: 1\n")
         self.assertIsNone(group)

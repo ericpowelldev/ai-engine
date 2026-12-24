@@ -1,5 +1,5 @@
 ---
-description: Capture what a compaction of this session would lose, and clean up. Run it when a message names it, after the session sat idle with unwrapped work.
+description: Save what a compaction of this session would lose, and clean up. Run it only when a message names it.
 feature: idle_wrap
 ---
 

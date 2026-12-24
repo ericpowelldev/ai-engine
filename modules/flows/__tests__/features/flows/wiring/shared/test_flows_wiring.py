@@ -17,10 +17,10 @@ from baseline.features.wired_folder.places import read_places
 from baseline.features.wired_folder.writer import PART_BODY
 from baseline.features.wiring.wire_profile import WireProfileResult
 from lib.documents.copies import DocumentCopy
-from lib.documents.documents import read_document
 from lib.forms.orientation_report_part import is_script_part
 from lib.names.names import path_key
 from lib.runs.runs import run_line
+from lib.sessions.flow import FLOWS_CONTENT_TYPE
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -146,13 +146,19 @@ class FlowsWiringTest(unittest.TestCase):
         self.assertEqual([(part["module_folder"], part["script"]) for part in script_parts], [(str(MODULE_FOLDER), "current")])
         self.assertIn(script_parts[0]["script"], MODULE_JSON["scripts"])
 
-    def test_the_flows_part_lists_each_routed_flow_with_its_skill_and_asks_nothing(self) -> None:
+    def test_the_flows_part_names_each_routed_flow_and_the_form_of_its_skill(self) -> None:
         result = self.wire([FLOWS_MODULE, READER_MODULE])
         handed = json.loads((result.wired_folder / PARTS_FILE).read_text(encoding="utf-8"))
         [flows_part] = [part for part in handed["parts"] if not is_script_part(part)]
-        description = read_document(ORDER_FLOW / "README.md")[0]["description"]
-        skill = FLOW_SKILLS.flow_skill_name(ORDER_FLOW.name)
-        self.assertEqual(flows_part["text"], FLOW_PARTS.FLOW_LIST_LINE.format(flow=ORDER_FLOW.name, description=description, skill=skill))
+        self.assertEqual(flows_part["text"], FLOW_PARTS.FLOW_LIST_LINE.format(flows=ORDER_FLOW.name, skill=FLOW_SKILLS.flow_skill_name("<name>")))
+
+    def test_the_flows_part_names_several_flows_in_one_line_in_name_order(self) -> None:
+        handed = []
+        entries = [Entry(name, "bakery", {}, str(ORDER_FLOW)) for name in ("stock", "bake")]
+        context = SimpleNamespace(texts=SimpleNamespace(content={FLOWS_CONTENT_TYPE: entries}), module_folder=str(MODULE_FOLDER), handoffs=SimpleNamespace(hand=lambda name, value: handed.append(value)))
+        FLOW_PARTS.hand_orientation_parts(context)
+        [text] = [part["text"] for part in handed if not is_script_part(part)]
+        self.assertEqual(text, FLOW_PARTS.FLOW_LIST_LINE.format(flows="bake, stock", skill=FLOW_SKILLS.flow_skill_name("<name>")))
 
     def settings_of(self, result: WireProfileResult) -> dict:
         """Read the settings file that this module's folder of the wired folder holds."""

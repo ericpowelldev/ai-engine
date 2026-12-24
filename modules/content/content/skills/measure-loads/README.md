@@ -1,5 +1,5 @@
 ---
-description: Measure a change to content, before it is written, against the caps on what a session loads, and get the size to cut to where it is over one.
+description: Measure a change to content against its limits before it is written.
 triggered_by: skills
 input: the new text of each piece that changes
 feature: budgets

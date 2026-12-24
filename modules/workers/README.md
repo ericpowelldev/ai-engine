@@ -8,7 +8,7 @@ The workers of a session: which tier a worker runs on, with the parts its tier c
 
 | Feature | What it does |
 |---|---|
-| `tiers` | Writes one worker for each tier and one explorer, and puts the guidance on which tier fits a task in the always-on text |
+| `tiers` | Writes one worker for each tier and one explorer, and puts the guidance on which tier fits a task in the always-on text of a brand whose wiring defines the workers |
 | `limits` | Blocks a worker from starting a worker, notes a soft token limit, and blocks at a turn limit |
 | `hang_check` | Wakes the session when a worker or a background task has hung |
 

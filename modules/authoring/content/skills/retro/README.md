@@ -1,5 +1,5 @@
 ---
-description: Trace one problem from the work to its cause in the content of the loaded modules, and propose the smallest fix, or none. Use after a mistake that cost work, tokens, or trust.
+description: Trace one problem to its cause in the content of the loaded modules, and propose the smallest fix, or none. Use after a mistake that cost work, tokens, or trust.
 input: the problem
 feature: entry
 ---
