@@ -77,7 +77,6 @@ EXPECTED = {
     "personal_data": ["docs/personal.md:1: an address of mail"],
     "places_of_tests": ["features/unlisted/__fixtures__: "],
     "python_commands": ["docs/commands.md:3"],
-    "readme_levels": ["README.md:13: names what sits deeper than directly beneath it, features/weights/bake.py"],
     "real_places": ["__tests__/features/checked/test_kettle.py:13: a test asks Path.home()"],
     "references": [
         "content/skills/study/README.md:5: names the skill nowhere",
@@ -165,8 +164,17 @@ class ModuleAuditsTest(unittest.TestCase):
         self.assertEqual(lines_of(own.modules[CLEAN], "restated_defaults", environ=own.environ), {})
 
     def test_every_audit_finds_its_fault_and_none_breaks(self) -> None:
-        self.assertEqual(set(faulty_lines), set(runner.audits_of(target.resolve_target(session.modules[FAULTY])[0])))
+        judged_in_the_engine_only = {"readme_levels"}
+        self.assertEqual(set(faulty_lines), set(runner.audits_of(target.resolve_target(session.modules[FAULTY])[0])) - judged_in_the_engine_only)
         self.assertFalse([line for lines in faulty_lines.values() for line in lines if "the audit failed" in line])
+
+    def test_a_readme_is_held_to_its_own_level_only_in_a_module_inside_the_engine(self) -> None:
+        module = session.modules[FAULTY]
+        for engine, expected in ((module.parents[1], ["README.md"]), (session.root / "engine", [])):
+            with self.subTest(engine=engine.name):
+                run, problem = runner.run_audits(module, ("readme_levels",), session.environ, root=str(engine))
+                assert run is not None, problem
+                self.assertEqual([finding.path for finding in run.findings if finding.audit == "readme_levels"], expected)
 
     def test_each_audit_finds_its_planted_faults_and_no_more(self) -> None:
         for audit, expected in EXPECTED.items():

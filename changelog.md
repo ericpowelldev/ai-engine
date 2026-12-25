@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.3.0 (2026-12-24)
+
+What an atlas knows sits in one folder, `knowledge/`: `log.md`, the freeform notes in `notes/`, the project's own research in `research/`, and material from outside in the new type of record `references`, in `references/`. The type of record `blueprint` is `blueprints`, in `blueprints/`.
+
+The `README.md` that `create` writes has a table of what goes where, by the map. `verify` reports a local type whose place no table there names.
+
+The standard that a README stays at its own level, and the audit `readme_levels`, cover only the README files of the engine itself: none outside of it, and none inside an example.
+
+The card of a task is `task.md` in its folder, and the generated list of the tasks is the task board, `task-board.md` of the tasks folder.
+
+An atlas has no reminders for the agent: `create` writes no file for them, and the `AGENTS.md` it writes names none.
+
+In an atlas made with an earlier version, move the folders to these places and delete the file of reminders, or name the old places under `records` in its `.profile/profile.json`. An entry `blueprint` there becomes `blueprints`. Rename each card to `task.md`, and the `README.md` of the tasks folder to `task-board.md`: the next task action writes it again. Add a table to the atlas's `README.md` that names the place of each local type.
+
+Changes of form:
+
+- removed options.atlas.records.blueprint.path
+- removed options.atlas.records.blueprint.store
+- added options.atlas.records.blueprints.path: str
+- added options.atlas.records.blueprints.store: str
+- added options.atlas.records.references.path: str
+- added options.atlas.records.references.store: str
+
 ## 2.2.1 (2026-12-24)
 
 The skill `orient` is a quick study of the project: the orientation report, the entry documents, the current work, and at most 3 more documents, closed with a short summary. Only the architect starts it, by its name, and it goes on when the report cannot be printed.

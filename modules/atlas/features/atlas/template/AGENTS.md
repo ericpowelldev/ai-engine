@@ -1,7 +1,6 @@
 # $project
 
-This folder is the atlas of the project `$project`. Read `README.md` for the overview.
+This folder is the atlas of the project `$project`. Read `README.md` for the overview and for what goes where.
 
-- Keep the records of the project here, where the map in `.profile/profile.json` and the atlas skills say.
-- Add and change tasks, write to the log, and read the status through the atlas script, never by editing the generated tasks file.
-- Read `agent-reminders.md` in the notes folder before you start work.
+- Keep the records of the project where the table in `README.md` and the atlas skills say.
+- Add and change tasks, write to the log, and read the status through the atlas script, never by editing the generated task board.

@@ -17,17 +17,19 @@ Atlases: an atlas is a project folder where the records of a project are tracked
 | `project` | `""` |
 | `statuses` | `["ready", "in_progress", "in_review", "blocked", "done"]` |
 | `records.research.store` | `"local"` |
-| `records.research.path` | `"explore/research"` |
-| `records.blueprint.store` | `"local"` |
-| `records.blueprint.path` | `"blueprint"` |
+| `records.research.path` | `"knowledge/research"` |
+| `records.references.store` | `"local"` |
+| `records.references.path` | `"knowledge/references"` |
+| `records.blueprints.store` | `"local"` |
+| `records.blueprints.path` | `"blueprints"` |
 | `records.tasks.store` | `"local"` |
 | `records.tasks.path` | `"work"` |
 | `records.plans.store` | `"local"` |
 | `records.plans.path` | `"work"` |
 | `records.log.store` | `"local"` |
-| `records.log.path` | `"notes/log.md"` |
+| `records.log.path` | `"knowledge/log.md"` |
 | `records.notes.store` | `"local"` |
-| `records.notes.path` | `"notes"` |
+| `records.notes.path` | `"knowledge/notes"` |
 | `records.assets.store` | `"local"` |
 | `records.assets.path` | `"assets"` |
 | `features.atlas` | `true` |

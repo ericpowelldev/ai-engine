@@ -36,10 +36,10 @@ from lib.files.files import write_whole
 from lib.names.names import is_valid_path_name, real_path
 from lib.runs.runs import RUN_WORD, entry_script_path
 
-from ..atlas_creation import CARD_TEMPLATE_NAME, LOG_TEMPLATE_NAME, ROOT_TEMPLATE_NAMES, CreateRequest, create_atlas, render_template
+from ..atlas_creation import LOG_TEMPLATE_NAME, README_NAME, ROOT_TEMPLATE_NAMES, CreateRequest, create_atlas, render_template, table_cell
 from ..atlas_map import LOG_TYPE, STORE_OUTSIDE, TASKS_TYPE, entry_problems, local_path_of, outside_types
 from ..atlas_settings import Refusal, Settings, find_atlas_folder, is_atlas_folder, project_profile_folder_of, read_settings, script_places
-from ..atlas_tasks import CARD_STATUS_LINE, NUMBERED_FOLDER, README_NAME, TASK_NAME_FORM, atlas_status, numbered_folders, read_tasks, render_task_list, task_tree_problems
+from ..atlas_tasks import CARD_NAME, CARD_STATUS_LINE, NUMBERED_FOLDER, TASK_BOARD_NAME, TASK_NAME_FORM, atlas_status, numbered_folders, read_tasks, render_task_board, task_tree_problems
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -106,15 +106,15 @@ def resolve_epic(tasks_folder: Path, reference: Optional[str]) -> Path:
     if not reference:
         return tasks_folder
     folder = resolve_reference(tasks_folder, reference)
-    if (folder / README_NAME).is_file():
+    if (folder / CARD_NAME).is_file():
         raise Refusal(f"{reference!r} is a task, and only an epic holds tasks")
     return folder
 
 
-def write_task_list(atlas: Atlas) -> None:
-    """Write the generated tasks file of the tasks folder."""
+def write_task_board(atlas: Atlas) -> None:
+    """Write the generated task board of the tasks folder."""
     folder = tasks_folder_of(atlas)
-    write_whole(folder / README_NAME, render_task_list(read_tasks(folder), atlas.settings.statuses))
+    write_whole(folder / TASK_BOARD_NAME, render_task_board(read_tasks(folder), atlas.settings.statuses))
 
 
 def check_status(atlas: Atlas, status: str) -> None:
@@ -211,11 +211,28 @@ def tooling_problems(atlas: Atlas, environ: Mapping[str, str]) -> List[str]:
     return problems
 
 
+def places_problems(atlas: Atlas) -> List[str]:
+    """List the local types whose place no table row of the atlas's `README.md` names."""
+    readme = atlas.folder / README_NAME
+    if not readme.is_file():
+        return []
+    table = "\n".join(line for line in readme.read_text(encoding="utf-8").splitlines() if line.startswith("|"))
+    problems = []
+    for name, entry in atlas.settings.records.items():
+        if local_path_of(atlas.folder, atlas.settings.records, name) is None:
+            continue
+        path = entry["path"].rstrip("/")
+        if not any(f"`{table_cell(form)}`" in table for form in (path, f"{path}/")):
+            problems.append(f"the table in {README_NAME} does not name {path}, the place of the type {name}")
+    return problems
+
+
 def structure_problems(atlas: Atlas, environ: Mapping[str, str]) -> List[str]:
     """List every problem of the atlas's own structure and of its map."""
     records = atlas.settings.records
     problems = [f"{name} is missing" for name in ROOT_TEMPLATE_NAMES if not (atlas.folder / name).is_file()]
     problems.extend(entry_problems(atlas.folder, records))
+    problems.extend(places_problems(atlas))
     problems.extend(tooling_problems(atlas, environ))
     tasks = local_path_of(atlas.folder, records, TASKS_TYPE)
     if tasks is not None:
@@ -223,10 +240,10 @@ def structure_problems(atlas: Atlas, environ: Mapping[str, str]) -> List[str]:
             problems.append(f"the tasks folder {tasks.name} is missing")
         else:
             problems.extend(task_tree_problems(tasks, atlas.settings.statuses))
-            current = tasks / README_NAME
-            expected = render_task_list(read_tasks(tasks), atlas.settings.statuses)
+            current = tasks / TASK_BOARD_NAME
+            expected = render_task_board(read_tasks(tasks), atlas.settings.statuses)
             if not current.is_file() or current.read_text(encoding="utf-8") != expected:
-                problems.append(f"{tasks.name}/{README_NAME} is missing or out of date: a task action writes it again")
+                problems.append(f"{tasks.name}/{TASK_BOARD_NAME} is missing or out of date: a task action writes it again")
     log = local_path_of(atlas.folder, records, LOG_TYPE)
     if log is not None and not log.is_file():
         problems.append(f"the log file {log.name} is missing")
@@ -281,9 +298,9 @@ def add_task(atlas: Atlas, arguments: argparse.Namespace) -> Path:
     if arguments.epic:
         folder.mkdir(parents=True)
     else:
-        card = render_template(CARD_TEMPLATE_NAME, name=name, status=atlas.settings.statuses[0], goal=arguments.goal, scope=arguments.scope)
-        write_whole(folder / README_NAME, card)
-    write_task_list(atlas)
+        card = render_template(CARD_NAME, name=name, status=atlas.settings.statuses[0], goal=arguments.goal, scope=arguments.scope)
+        write_whole(folder / CARD_NAME, card)
+    write_task_board(atlas)
     return folder
 
 
@@ -299,7 +316,7 @@ def move_task(atlas: Atlas, arguments: argparse.Namespace) -> Path:
     name = NUMBERED_FOLDER.match(source.name).group(2)
     destination = target / f"{next_number(target)} {name}"
     source.rename(destination)
-    write_task_list(atlas)
+    write_task_board(atlas)
     return destination
 
 
@@ -307,14 +324,14 @@ def change_status(atlas: Atlas, arguments: argparse.Namespace) -> Path:
     """Write a new status on a task's card."""
     check_status(atlas, arguments.status)
     folder = resolve_reference(tasks_folder_of(atlas), arguments.reference)
-    card = folder / README_NAME
+    card = folder / CARD_NAME
     if not card.is_file():
         raise Refusal(f"{arguments.reference!r} is an epic, and only a task has a status")
     text = card.read_text(encoding="utf-8")
     if not CARD_STATUS_LINE.search(text):
         raise Refusal(f"the card of {arguments.reference!r} has no status line")
     write_whole(card, CARD_STATUS_LINE.sub(lambda found: found.group(1) + arguments.status, text, count=1))
-    write_task_list(atlas)
+    write_task_board(atlas)
     return folder
 
 

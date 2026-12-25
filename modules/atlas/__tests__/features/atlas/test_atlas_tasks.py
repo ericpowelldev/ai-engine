@@ -1,4 +1,4 @@
-"""Tests of the atlas's tasks: its status report, its task list, and the check of the task tree, on folders of a temporary atlas."""
+"""Tests of the atlas's tasks: its status report, its task board, and the check of the task tree, on folders of a temporary atlas."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -15,7 +15,7 @@ CODE_FOLDER = MODULE_FOLDER / "features" / "atlas"
 
 atlas_tasks = import_module_file(CODE_FOLDER / "atlas_tasks.py")
 atlas_status = atlas_tasks.atlas_status
-render_task_list = atlas_tasks.render_task_list
+render_task_board = atlas_tasks.render_task_board
 read_tasks = atlas_tasks.read_tasks
 task_tree_problems = atlas_tasks.task_tree_problems
 
@@ -35,7 +35,7 @@ class AtlasTasksTest(unittest.TestCase):
 
     def write_card(self, relative: str, status: str) -> None:
         """Write a task's card with a status."""
-        card = self.atlas / "work" / relative / "README.md"
+        card = self.atlas / "work" / relative / atlas_tasks.CARD_NAME
         card.parent.mkdir(parents=True)
         card.write_text(f"# Task\n\n- **Status:** {status}\n", encoding="utf-8")
 
@@ -51,12 +51,12 @@ class AtlasTasksTest(unittest.TestCase):
         self.assertIn("Next: 1 bake", status)
         self.assertIn("Outside: plans: A board (Cards)", status)
 
-    def test_the_task_list_nests_the_tasks_of_an_epic_and_says_when_there_are_none(self) -> None:
-        self.assertIn("- No tasks yet.", render_task_list([], STATUSES))
+    def test_the_task_board_nests_the_tasks_of_an_epic_and_says_when_there_are_none(self) -> None:
+        self.assertIn("- No tasks yet.", render_task_board([], STATUSES))
         self.write_card("2 launch/1 open", "ready")
-        listing = render_task_list(read_tasks(self.atlas / "work"), STATUSES)
-        self.assertIn("- 2 launch\n  - 1 open: ready", listing)
-        self.assertIn("- 2/1 open", listing.split("## All tasks")[0])
+        board = render_task_board(read_tasks(self.atlas / "work"), STATUSES)
+        self.assertIn("- 2 launch\n  - 1 open: ready", board)
+        self.assertIn("- 2/1 open", board.split("## All tasks")[0])
 
     def test_the_structure_check_reports_a_numbered_folder_whose_name_is_not_in_the_form(self) -> None:
         for name in ("1 Bake", "2 bake bread", "3 bake_bread"):

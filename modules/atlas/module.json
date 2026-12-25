@@ -8,12 +8,13 @@
     "project": "",
     "statuses": ["ready", "in_progress", "in_review", "blocked", "done"],
     "records": {
-      "research": { "store": "local", "path": "explore/research" },
-      "blueprint": { "store": "local", "path": "blueprint" },
+      "research": { "store": "local", "path": "knowledge/research" },
+      "references": { "store": "local", "path": "knowledge/references" },
+      "blueprints": { "store": "local", "path": "blueprints" },
       "tasks": { "store": "local", "path": "work" },
       "plans": { "store": "local", "path": "work" },
-      "log": { "store": "local", "path": "notes/log.md" },
-      "notes": { "store": "local", "path": "notes" },
+      "log": { "store": "local", "path": "knowledge/log.md" },
+      "notes": { "store": "local", "path": "knowledge/notes" },
       "assets": { "store": "local", "path": "assets" }
     }
   },

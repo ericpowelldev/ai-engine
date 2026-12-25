@@ -8,7 +8,7 @@ import platform
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
-from typing import List, Mapping
+from typing import Dict, List, Mapping
 
 from baseline.features.creating.module import create_module, folder_problem, remove_written
 from baseline.features.creating.profile import create_project_profile
@@ -19,9 +19,9 @@ from baseline.features.profiles.profile_file import path_text
 from baseline.features.entry.script_session import ScriptProfile
 from lib.files.files import write_whole
 
-from .atlas_map import LOG_TYPE, NOTES_TYPE, TASKS_TYPE, local_path_of
+from .atlas_map import LOG_TYPE, STORE_LOCAL, TASKS_TYPE, local_path_of
 from .atlas_settings import Refusal, Settings, project_profile_folder_of
-from .atlas_tasks import README_NAME, render_task_list
+from .atlas_tasks import TASK_BOARD_NAME, render_task_board
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -39,13 +39,24 @@ class CreateRequest:
 # CONSTANTS ---------------------------------------------------------------- #
 
 TEMPLATE_FOLDER = Path(__file__).resolve().parent / "template"
+README_NAME = "README.md"
 ENTRY_DOCUMENT_NAME = "AGENTS.md"
-REMINDERS_NAME = "agent-reminders.md"
-CARD_TEMPLATE_NAME = "card.md"
 LOG_TEMPLATE_NAME = "log.md"
 ROOT_TEMPLATE_NAMES = (README_NAME, ENTRY_DOCUMENT_NAME)
 # The short name by which an atlas's profile names this module.
 MODULE_NAME = "engine-atlas"
+
+# What goes in the place of each type of record, for the table of places in an atlas's README.
+RECORD_MEANINGS = {
+    "research": "The project's own research, one topic per document",
+    "references": "Material from outside the project",
+    "blueprints": "What to build, and how it should work",
+    TASKS_TYPE: "The tasks, one numbered folder each, and the generated task board",
+    "plans": "The plans, beside the tasks",
+    LOG_TYPE: "The log: decisions, findings, and where a session stopped",
+    "notes": "Freeform notes, in no set form",
+    "assets": "Everything else that the project makes, such as mockups, scripts, and deliverables",
+}
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -53,6 +64,23 @@ MODULE_NAME = "engine-atlas"
 def render_template(file_name: str, **values: str) -> str:
     """Fill a file of the template folder with values."""
     return Template((TEMPLATE_FOLDER / file_name).read_text(encoding="utf-8")).safe_substitute(values)
+
+
+def table_cell(value: object) -> str:
+    """Give a value as the text of one cell of a markdown table."""
+    return " ".join(str(value).splitlines()).replace("|", "\\|")
+
+
+def render_places(records: Dict[str, dict]) -> str:
+    """Render the table that says where each type of record goes, by the map."""
+    lines = ["| Record | Place | What goes there |", "|---|---|---|"]
+    for name, entry in records.items():
+        if entry.get("store") == STORE_LOCAL:
+            place, content = f"`{entry.get('path')}`", RECORD_MEANINGS.get(name, "")
+        else:
+            place, content = entry.get("where"), entry.get("form")
+        lines.append(f"| {name} | {table_cell(place)} | {table_cell(content)} |")
+    return "\n".join(lines)
 
 
 def write_profile(folder: Path, name: str, project: str, module_folder: str, engine_root: str) -> None:
@@ -69,23 +97,21 @@ def write_own_module(folder: Path, name: str, engine_root: str, home_folder: str
         raise Refusal("; ".join(created.problems))
 
 
-def write_records(folder: Path, settings: Settings, name: str, project: str) -> None:
-    """Write the entry documents, and the places of the local records with the notes' reminders, the log, and the generated task list."""
+def write_records(folder: Path, settings: Settings, project: str) -> None:
+    """Write the entry documents, and the places of the local records, the log, and the generated task board."""
+    places = render_places(settings.records)
     for file_name in ROOT_TEMPLATE_NAMES:
-        write_whole(folder / file_name, render_template(file_name, name=name, project=project))
+        write_whole(folder / file_name, render_template(file_name, project=project, places=places))
     for type_name in settings.records:
         path = local_path_of(folder, settings.records, type_name)
         if path is not None and type_name != LOG_TYPE:
             path.mkdir(parents=True, exist_ok=True)
-    notes = local_path_of(folder, settings.records, NOTES_TYPE)
-    if notes is not None:
-        write_whole(notes / REMINDERS_NAME, render_template(REMINDERS_NAME))
     log = local_path_of(folder, settings.records, LOG_TYPE)
     if log is not None:
         write_whole(log, render_template(LOG_TEMPLATE_NAME))
     tasks = local_path_of(folder, settings.records, TASKS_TYPE)
     if tasks is not None:
-        write_whole(tasks / README_NAME, render_task_list([], settings.statuses))
+        write_whole(tasks / TASK_BOARD_NAME, render_task_board([], settings.statuses))
 
 
 def register_profile(folder: Path, engine_root: str, environ: Mapping[str, str]) -> List[str]:
@@ -120,7 +146,7 @@ def create_atlas(request: CreateRequest, settings: Settings, places: ScriptProfi
         write_profile(folder, name, project, settings.module_folder, places.engine_root)
         if request.with_module:
             write_own_module(folder, name, places.engine_root, places.home_folder)
-        write_records(folder, settings, name, project)
+        write_records(folder, settings, project)
     except (OSError, ValueError, Refusal) as error:
         remove_written(folder, existed)
         raise Refusal(f"cannot create the atlas: {error}") from error

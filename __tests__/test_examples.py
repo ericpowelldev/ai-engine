@@ -1,4 +1,4 @@
-"""Test of the examples: on a temporary engine root and a temporary home, each example profile wires for each brand of the engine with no issue, the example modules' skill with its setting, always-on text, and handed part reach the wired folder, each content-type that the examples show (flows, activities, skills, checks, amendments) and each agent settings document reaches it too, and the project's profile laid over `seed-swap` brings its module's content and its setting. Also that the example atlas is an atlas to the atlas module's script, that its generated task list is what the script renders from its tasks, and that its profile laid over the engine's stock profile wires with no issue and brings the atlas module's content and its own module's content, which `seed-swap` alone does not bring. Also that the extending profile leaves out the stock module it removes and the feature it switches off. Also that every example module states the engine's version, that no example profile lists a brand, and that the example script's test passes."""
+"""Test of the examples: on a temporary engine root and a temporary home, each example profile wires for each brand of the engine with no issue, the example modules' skill with its setting, always-on text, and handed part reach the wired folder, each content-type that the examples show (flows, activities, skills, checks, amendments) and each agent settings document reaches it too, and the project's profile laid over `seed-swap` brings its module's content and its setting. Also that the example atlas is an atlas to the atlas module's script, that its generated task board is what the script renders from its tasks, and that its profile laid over the engine's stock profile wires with no issue and brings the atlas module's content and its own module's content, which `seed-swap` alone does not bring. Also that the extending profile leaves out the stock module it removes and the feature it switches off. Also that every example module states the engine's version, that no example profile lists a brand, and that the example script's test passes."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -376,11 +376,11 @@ class ExamplesTest(unittest.TestCase):
         self.assertTrue(atlas_settings.is_atlas_folder(self.atlas_folder, example.places))
         self.assertEqual(atlas.structure_problems(example, os.environ), [])
 
-    def test_the_example_atlas_task_list_is_what_the_script_renders_from_its_tasks(self) -> None:
+    def test_the_example_atlas_task_board_is_what_the_script_renders_from_its_tasks(self) -> None:
         example = self.atlas_under_stock()
         tasks = atlas.tasks_folder_of(example)
-        rendered = atlas_tasks.render_task_list(atlas_tasks.read_tasks(tasks), example.settings.statuses)
-        self.assertEqual((tasks / atlas_tasks.README_NAME).read_text(encoding="utf-8"), rendered)
+        rendered = atlas_tasks.render_task_board(atlas_tasks.read_tasks(tasks), example.settings.statuses)
+        self.assertEqual((tasks / atlas_tasks.TASK_BOARD_NAME).read_text(encoding="utf-8"), rendered)
 
     def test_the_example_atlas_profile_brings_the_atlas_module_and_its_own_module(self) -> None:
         skill = (ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / ATLAS_MODULE / ATLAS_SKILL_FILE).read_text(encoding="utf-8")

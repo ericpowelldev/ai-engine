@@ -49,7 +49,7 @@ How the engine's own files are written. The scripted audits of the skill `audit-
 - **A document describes the present.** A document describes how a thing is now: no history, plan, progress, or work list.
 - **A document defines its subject.** It defines what a thing is and what it does, and says what a thing is not only where clarity needs it.
 - **A document names a value by its key.** A value that code or configuration holds is named by its key and where it lives.
-- **A README stays at its own level.** A README names only what sits directly beneath it.
+- **A README stays at its own level.** A README of the engine names only what sits directly beneath it. The rule covers no README outside of the engine, nor one inside a folder of `examples/`, which shows such a place.
 - **Tables of options are generated.** A table of options in a README is written by the script that `{{SCRIPT:options-table}} <module folder>` runs.
 - **Sound fences and references.** A code fence opens at the start of its line, and every path, skill, script, and placeholder that a document names exists.
 

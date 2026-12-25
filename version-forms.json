@@ -1,5 +1,5 @@
 {
-  "version": "2.2.1",
+  "version": "2.3.0",
   "forms": {
     "options": {
       "baseline": {
@@ -26,7 +26,7 @@
             "path": "str",
             "store": "str"
           },
-          "blueprint": {
+          "blueprints": {
             "path": "str",
             "store": "str"
           },
@@ -39,6 +39,10 @@
             "store": "str"
           },
           "plans": {
+            "path": "str",
+            "store": "str"
+          },
+          "references": {
             "path": "str",
             "store": "str"
           },

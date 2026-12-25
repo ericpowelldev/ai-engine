@@ -163,11 +163,15 @@ class AtlasTest(unittest.TestCase):
         self.assertEqual(os.listdir(profile), [PROFILE_FILE_NAME])
         self.assertFalse((self.atlas / PROJECT_MODULE_FOLDER_NAME).exists())
         self.assertEqual(self.known_paths(), [str(profile)])
-        for name in ("README.md", "AGENTS.md", "work/README.md", "notes/log.md", "notes/agent-reminders.md"):
+        records = DEFAULTS["records"]
+        for name in (*atlas.ROOT_TEMPLATE_NAMES, f"{records['tasks']['path']}/{atlas.TASK_BOARD_NAME}", records["log"]["path"]):
             self.assertTrue((self.atlas / name).is_file(), name)
-        for name in ("explore/research", "blueprint", "assets"):
+        for name in [entry["path"] for type_name, entry in records.items() if type_name != atlas.LOG_TYPE]:
             self.assertTrue((self.atlas / name).is_dir(), name)
-        self.assertIn(PROJECT, (self.atlas / "README.md").read_text(encoding="utf-8"))
+        readme = (self.atlas / atlas.README_NAME).read_text(encoding="utf-8")
+        self.assertIn(PROJECT, readme)
+        for type_name, entry in records.items():
+            self.assertRegex(readme, rf"\| {type_name} \| `{re.escape(entry['path'])}` \| \S")
         code, out, err = self.on_atlas("show")
         self.assertEqual(code, 0, err)
         self.assertIn(f"Project: {PROJECT}", out)
@@ -223,22 +227,22 @@ class AtlasTest(unittest.TestCase):
 
     # Tasks, Log, And Status //
 
-    def test_tasks_are_added_moved_and_given_a_status_with_the_generated_list_kept_current(self) -> None:
+    def test_tasks_are_added_moved_and_given_a_status_with_the_task_board_kept_current(self) -> None:
         self.create()
         first, second = DEFAULTS["statuses"][0], DEFAULTS["statuses"][1]
         self.assertEqual(self.on_atlas("task", "add", "bake-bread", "--goal", "Fresh bread")[0], 0)
         self.assertEqual(self.on_atlas("task", "add", "launch", "--epic")[0], 0)
         self.assertEqual(self.on_atlas("task", "add", "open-the-doors", "--in", "2")[0], 0)
-        work = self.atlas / "work"
+        work = self.atlas / DEFAULTS["records"]["tasks"]["path"]
         self.assertEqual(self.folder_names(work), ["1 bake-bread", "2 launch"])
-        self.assertIn(f"- **Status:** {first}", (work / "1 bake-bread" / "README.md").read_text(encoding="utf-8"))
+        self.assertIn(f"- **Status:** {first}", (work / "1 bake-bread" / atlas.CARD_NAME).read_text(encoding="utf-8"))
         code, out, _err = self.on_atlas("task", "move", "1", "--to", "2")
         self.assertEqual(code, 0)
         self.assertIn("2 launch/2 bake-bread", out)
         self.assertEqual(self.on_atlas("status", "2/1", second)[0], 0)
-        listing = (work / "README.md").read_text(encoding="utf-8")
-        self.assertIn(f"  - 1 open-the-doors: {second}", listing)
-        self.assertIn("- 2/2 bake-bread", listing.split("## All tasks")[0])
+        board = (work / atlas.TASK_BOARD_NAME).read_text(encoding="utf-8")
+        self.assertIn(f"  - 1 open-the-doors: {second}", board)
+        self.assertIn("- 2/2 bake-bread", board.split("## All tasks")[0])
         code, out, _err = self.on_atlas("show")
         self.assertIn(f"- {second}: 1", out)
         self.assertIn("Next: 2/2 bake-bread", out)
@@ -258,13 +262,13 @@ class AtlasTest(unittest.TestCase):
                 code, _out, err = self.on_atlas("task", "add", name)
                 self.assertEqual(code, atlas.REFUSAL_EXIT_CODE)
                 self.assertIn("lowercase letters and digits joined by single hyphens", err)
-        self.assertEqual(self.folder_names(self.atlas / "work"), [])
+        self.assertEqual(self.folder_names(self.atlas / DEFAULTS["records"]["tasks"]["path"]), [])
 
     def test_the_log_appends_dated_entries_and_refuses_an_empty_one(self) -> None:
         self.create()
         self.assertEqual(self.on_atlas("log", "Chose rye.")[0], 0)
         self.assertEqual(self.on_atlas("log", "Ovens are slow.\nOrder a new one.")[0], 0)
-        text = (self.atlas / "notes" / "log.md").read_text(encoding="utf-8")
+        text = (self.atlas / DEFAULTS["records"]["log"]["path"]).read_text(encoding="utf-8")
         self.assertEqual(len(LOG_ENTRY.findall(text)), 2)
         self.assertIn("Ovens are slow.\n  Order a new one.", text)
         self.assertEqual(self.on_atlas("log", "  ")[0], atlas.REFUSAL_EXIT_CODE)
@@ -326,14 +330,27 @@ class AtlasTest(unittest.TestCase):
         self.assertIn("its form is missing", out)
         self.assertIn("holds no module.json", out)
 
-    def test_verify_finds_a_sound_atlas_and_then_a_stray_folder_and_a_stale_list(self) -> None:
+    def test_verify_reports_a_local_place_that_no_table_of_the_readme_names(self) -> None:
         self.create()
+        self.set_atlas_profile({"notes": {"path": "jottings"}})
+        readme = self.atlas / atlas.README_NAME
+        text = readme.read_text(encoding="utf-8")
+        readme.write_text(f"{text}\nThe notes are in `jottings`.\n", encoding="utf-8")
+        code, out, _err = self.on_atlas("verify")
+        self.assertEqual(code, atlas.PROBLEMS_EXIT_CODE)
+        self.assertIn("does not name jottings", out)
+        readme.write_text(f"{text}\n| notes | `jottings/` | Notes |\n", encoding="utf-8")
+        self.assertEqual(self.on_atlas("verify")[0], 0)
+
+    def test_verify_finds_a_sound_atlas_and_then_a_stray_folder_and_a_stale_task_board(self) -> None:
+        self.create()
+        work = self.atlas / DEFAULTS["records"]["tasks"]["path"]
         self.on_atlas("task", "add", "bake")
         code, out, _err = self.on_atlas("verify")
         self.assertEqual((code, out.strip()), (0, "The atlas is sound."))
-        (self.atlas / "work" / "loose").mkdir()
-        shutil.copytree(self.atlas / "work" / "1 bake", self.atlas / "work" / "1 again")
-        shutil.copytree(self.atlas / "work" / "1 bake", self.atlas / "work" / "2 Bake_Bread")
+        (work / "loose").mkdir()
+        shutil.copytree(work / "1 bake", work / "1 again")
+        shutil.copytree(work / "1 bake", work / "2 Bake_Bread")
         code, out, _err = self.on_atlas("verify")
         self.assertEqual(code, atlas.PROBLEMS_EXIT_CODE)
         self.assertIn("loose: a folder of tasks", out)

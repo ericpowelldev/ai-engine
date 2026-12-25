@@ -36,6 +36,8 @@ PLANTED_DOCUMENTS = {
     "docs/dashes.md": [f"One clause {chr(0x2014)} and another."],
     "docs/markers.md": [" ".join(("TO" "DO:", "finish the document."))],
     "docs/__fixtures__/dashes.md": [f"A fixture {chr(0x2014)} too."],
+    "examples/bakery/README.md": ["The flour is in `shelf/flour.txt`."],
+    "examples/bakery/shelf/flour.txt": ["Rye."],
     "modules/broken-module/dashes.md": [f"A module {chr(0x2014)} of its own."],
 }
 

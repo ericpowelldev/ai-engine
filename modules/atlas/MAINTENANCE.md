@@ -8,12 +8,13 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 
 - The test of the amendments wires a temporary profile with a fixture module that brings the amended skill or not.
 - The tests of the map and of the tasks check them on a temporary atlas folder.
+- The test of the creation checks the table of places that a map gives.
 - The test of the script wires a temporary profile that loads this module and one brand's agent module, creates atlases through the entry script and in the test's process, checks each refusal of `create`, finds the atlas from `--atlas` and from the working folder, and runs every action. The fixture module `bakery` is the tooling of a type stored outside.
 - The test of the shared connectors checks the part `atlas` that the hand phase hands, and runs it as the start of a session runs it, in an atlas and in another folder.
 
 ## Generated files
 
-- The wiring writes nothing of its own. The script writes into an atlas: its `.profile/` files, its `.module/` when asked, its entry documents, its records, and the generated `README.md` of the tasks folder after each task action. It adds the atlas's profile to the known profiles in the engine's `.local/`.
+- The wiring writes nothing of its own. The script writes into an atlas: its `.profile/` files, its `.module/` when asked, its entry documents, its records, and the generated `task-board.md` of the tasks folder after each task action. It adds the atlas's profile to the known profiles in the engine's `.local/`.
 
 ## Forms that others rely on
 

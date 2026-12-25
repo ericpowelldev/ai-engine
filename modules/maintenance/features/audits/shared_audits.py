@@ -18,6 +18,7 @@ from .declared import CONTENT_FOLDER, OPTIONS_FIELD, SCRIPTS_FIELD, content_type
 from .rules import brand_words, code_form, content_cuts, dead_code, documented_defaults, engine_words, file_name_literals, fixed_engine_root, import_layers, machine_paths, markdown_fences, module_names, named_parts, named_paths, names_of_tests, newer_python, older_forms, outside_places, passing_functions, personal_data, places_of_tests, python_commands, readme_levels, real_places, repeated_functions, repeated_lines, restated_defaults, session_exits, swallowed_errors, typed_caps, weak_tests, work_markers, writing
 from .rules.findings import Finding
 from .rules.files import AUDITED_SUFFIXES, CODE_SUFFIXES, DOCUMENT_SUFFIXES, list_text_files
+from .rules.named_paths import EXAMPLES_FOLDER
 from .rules.names_file import NAMES_FILE_LABEL
 from .rules.neutral_parts import brands_of, neutral_engine_files, neutral_module_files
 from .rules.python_code import PYTHON_SUFFIXES
@@ -157,6 +158,15 @@ def find_places_of_tests(context: AuditContext) -> List[Finding]:
     return places_of_tests.places_of_tests_findings(context.target.folder, MODULE_FILE_NAME, code_parts, context.target.left_out)
 
 
+def find_readme_levels(context: AuditContext) -> List[Finding]:
+    """Report each line of the engine's `README.md` files that names what sits too deep. One outside of the engine, or inside an example, is not judged."""
+    if not is_in_engine(context.target.folder, context.engine_root):
+        return []
+    examples = context.engine_root.resolve() / EXAMPLES_FOLDER
+    documents = [path for path in context.target.files(DOCUMENT_SUFFIXES) if examples not in path.resolve().parent.parents]
+    return readme_levels.readme_level_findings(documents, context.target.folder)
+
+
 def find_real_places(context: AuditContext) -> List[Finding]:
     """Report each line of the target's tests that touches something real, where the program of an agent has the name of a brand."""
     return real_places.real_place_findings(context.target.files(PYTHON_SUFFIXES), context.target.folder, context.engine_root, brands_of(context.known_modules))
@@ -230,7 +240,7 @@ SHARED_AUDITS: Dict[str, Audit] = {
     personal_data.AUDIT_NAME: _on_files(personal_data.personal_data_findings, with_fixtures=True, with_set_apart=True),
     places_of_tests.AUDIT_NAME: find_places_of_tests,
     python_commands.AUDIT_NAME: _on_files(python_commands.python_command_findings, suffixes=DOCUMENT_SUFFIXES),
-    readme_levels.AUDIT_NAME: _on_files(readme_levels.readme_level_findings, suffixes=DOCUMENT_SUFFIXES),
+    readme_levels.AUDIT_NAME: find_readme_levels,
     real_places.AUDIT_NAME: find_real_places,
     repeated_functions.AUDIT_NAME: find_repeated_functions,
     repeated_lines.AUDIT_NAME: find_repeated_lines,

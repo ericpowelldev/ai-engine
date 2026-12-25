@@ -11,7 +11,6 @@ STORE_LOCAL = "local"
 STORE_OUTSIDE = "outside"
 TASKS_TYPE = "tasks"
 LOG_TYPE = "log"
-NOTES_TYPE = "notes"
 # The keys an entry stored outside must state, each a text with something in it.
 OUTSIDE_KEYS = ("where", "form")
 

@@ -13,6 +13,8 @@ feature: atlas
 
 The map is the option `records` of the atlas module: one entry per type of record. The atlas sets it in its profile, `.profile/profile.json`, under `records` in the `options` of the atlas module's `configuration`. The settings of the profiles merge object by object, so name only the types that the atlas stores differently, and in each of them only the keys that differ: every other value comes from the profiles below.
 
+The table *What goes where* in the atlas's `README.md` says what each type holds.
+
 An entry has a `store`:
 
 - `local`: the record is kept in the atlas, at the entry's `path`.
@@ -20,4 +22,4 @@ An entry has a `store`:
 
 The actions `task`, `status`, and `show` work on the type `tasks`, and `log` on the type `log`. When one of these types is stored outside, the script hands the action to its tooling, with the same action and arguments and the atlas's folder in `--atlas`, and prints the tooling's result. When the entry has no tooling, or the tooling lacks the action, the script says so and stops: tell the architect, and do not do the action by hand.
 
-Run `{{SCRIPT:atlas}} verify` after a change to the map. It checks each entry, each tooling, and the structure of the atlas.
+After a change to the map, change the table *What goes where* to match, then run `{{SCRIPT:atlas}} verify`. It checks each entry, each tooling, and the structure of the atlas.

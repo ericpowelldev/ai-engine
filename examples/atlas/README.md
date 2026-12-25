@@ -7,7 +7,16 @@ The atlas's own profile adds the atlas's own module to the load order, and it mo
 - `.profile/` is the atlas's profile: its name, the project it tracks, the map of records, and the name and place of the atlas's own module.
 - `.module/` is the atlas's own module, with the instruction that holds in this project only.
 - `AGENTS.md` is the short entry document for the agent.
-- `explore/` holds the exploring records.
-- `blueprint/` holds the blueprint records.
-- `work/` holds the tasks and epics.
-- `notes/` holds the standing notes for the agent and the log.
+
+## What goes where
+
+| Record | Place | What goes there |
+|---|---|---|
+| research | `knowledge/research` | The project's own research, one topic per document |
+| references | `knowledge/references` | Material from outside the project |
+| blueprints | `blueprints` | What to build, and how it should work |
+| tasks | `work` | The tasks, one numbered folder each, and the generated task board |
+| plans | `work` | The plans, beside the tasks |
+| log | `knowledge/log.md` | The log: decisions, findings, and where a session stopped |
+| notes | `knowledge/notes` | Freeform notes, in no set form |
+| assets | the library's shared photo album | photos of the table layout and the sign sheets |

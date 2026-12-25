@@ -5,4 +5,4 @@ feature: atlas
 
 ## Records (adds)
 
-When the session worked in an atlas, write each item to the place that the atlas's map (the option `records`) gives its type of record. Change tasks and statuses and write the log through the atlas script, never by editing the generated task list. A type stored outside goes through its `tooling`, or without one is written at its `where`, in its `form`.
+When the session worked in an atlas, write each item to the place that the atlas's map (the option `records`) gives its type of record. Change tasks and statuses and write the log through the atlas script, never by editing the generated task board. A type stored outside goes through its `tooling`, or without one is written at its `where`, in its `form`.

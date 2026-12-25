@@ -30,4 +30,4 @@ Report what was created: the atlas's folder, its profile, and its module when it
 
 - A session started by a launcher in the atlas's folder works with the atlas's profile, and its orientation shows the atlas's status.
 - Where the project keeps records outside the atlas, the map in `.profile/profile.json` says so. The skill {{SKILL:atlas-map}} explains the map.
-- The overview in the atlas's `README.md` is for the architect to write.
+- The overview in the atlas's `README.md` is for the architect to write, and so is the cell *What goes there* of a local type that the engine does not define.
