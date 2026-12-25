@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.1 (2026-12-24)
+
+The skill `orient` is a quick study of the project: the orientation report, the entry documents, the current work, and at most 3 more documents, closed with a short summary. Only the architect starts it, by its name, and it goes on when the report cannot be printed.
+
+The part `entry documents` of the orientation report asks the agent to read each document that is not already in view before the first work that depends on the place.
+
+Changes of form:
+
+- none
+
 ## 2.2.0 (2026-12-24)
 
 A project can carry its own engine, profile, and launchers. The word `create-launchers` writes `launch_<brand>_cli`, and `launch_<brand>_desktop` for a brand with a desktop app, into a project folder, each as `.command` and `.cmd`, with paths relative to their own folder. Run it from an engine that sits inside the project. It adds `**/.local/` to the project's `.gitignore`.

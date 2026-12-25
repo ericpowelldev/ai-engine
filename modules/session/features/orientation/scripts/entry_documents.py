@@ -16,7 +16,7 @@ from typing import List, Optional, Sequence
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-INTRODUCTION = "The entry documents at the root of the folder this session started in:"
+INTRODUCTION = "The entry documents at the root of the folder this session started in. Read each one that is not already in view before the first work that depends on this place:"
 
 # CORE - ENTRY DOCUMENTS ---------------------------------------------------------------- #
 
