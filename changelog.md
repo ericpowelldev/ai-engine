@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.1 (2026-12-26)
+
+On Windows, the shell launcher starts the Python that wired the profile by its path, so the agent has its terminal also where `python3` is an app execution alias. Wire each profile once more to rewrite its launchers.
+
+Changes of form:
+
+- none
+
 ## 2.3.0 (2026-12-24)
 
 What an atlas knows sits in one folder, `knowledge/`: `log.md`, the freeform notes in `notes/`, the project's own research in `research/`, and material from outside in the new type of record `references`, in `references/`. The type of record `blueprint` is `blueprints`, in `blueprints/`.

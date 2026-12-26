@@ -17,7 +17,7 @@ from baseline.__tests__.engine_test_helpers import profile_parts, write_agent_mo
 from baseline.__tests__.features.launching.launching_test_case import LaunchingTestCase
 from baseline.file_names import LOCAL_FOLDER_NAME, PROFILE_FILE_NAME, RECORD_FILE_NAME
 from baseline.features.launching.launch_facts import LaunchFacts
-from baseline.features.launching.launcher_texts import CMD_SUFFIX, SHELL_PYTHON_COMMAND, WINDOWS_PYTHON_COMMAND, launch_words
+from baseline.features.launching.launcher_texts import CMD_SUFFIX, SHELL_PYTHON_COMMAND, WINDOWS_PYTHON_COMMAND, launch_words, launcher_texts, windows_shell_text
 from baseline.features.launching.launchers import (
     LAUNCHERS_KEY,
     POSIX_PATH_INTRO,
@@ -32,6 +32,7 @@ from baseline.features.launching.launchers import (
     write_record,
 )
 from baseline.features.launching.machine import WINDOWS, bin_folder_of
+from baseline.features.launching.shell_lines import shell_word
 from baseline.features.profiles.known import add_known_profile
 from lib.names.names import launcher_name
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
@@ -57,6 +58,7 @@ class LaunchersTestCase(LaunchingTestCase):
         super().setUp()
         self.programs = self.base / "programs"
         self.programs.mkdir()
+        self.path_before = os.environ.get("PATH", "")
         patcher = mock.patch.dict(os.environ, {"PATH": str(self.programs)})
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -133,6 +135,26 @@ class TestWritingLaunchers(LaunchersTestCase):
         expected = launch_words(self.root, folder, "brandx", FACTS["brandx"].program)[1:] + ["two words", "$HOME"]
         self.assertEqual(result.stdout.splitlines(), expected)
         self.assertNotIn("bash", (self.bin / "brandx-bakery").read_text())
+
+    def test_the_windows_shell_launcher_starts_the_given_python_and_falls_back_when_it_is_gone(self) -> None:
+        shell = shutil.which("sh", path=os.defpath + os.pathsep + self.path_before)
+        if shell is None:
+            self.skipTest("no POSIX shell on this machine")
+        script = self.base / "echo.py"
+        script.write_text(ECHO_SCRIPT)
+        write_program(self.programs / SHELL_PYTHON_COMMAND, '#!/bin/sh\necho fallback\n')
+        launcher = self.base / "launcher"
+        for python, expected in ((sys.executable, ["two words", "$HOME"]), (str(self.base / "gone"), ["fallback"])):
+            with self.subTest(python=python):
+                launcher.write_bytes(windows_shell_text([str(script)], python).encode("utf-8"))
+                result = subprocess.run([shell, str(launcher), "two words", "$HOME"], capture_output=True, text=True, timeout=30, check=True)
+                self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_only_the_shell_launcher_of_windows_names_the_python_that_wires(self) -> None:
+        for platform, named in ((WINDOWS, True), ("mac", False)):
+            with self.subTest(platform=platform):
+                text = launcher_texts(platform, "shop", self.root, self.base, "brandx", "agent")["shop"]
+                self.assertEqual(shell_word(sys.executable) in text, named)
 
     def test_windows_gets_a_batch_file_too_and_no_user_path(self) -> None:
         self.write(self.profile("bakery"), "bakery", platform=WINDOWS)

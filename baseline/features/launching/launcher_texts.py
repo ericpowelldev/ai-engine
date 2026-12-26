@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Dict, List
 
@@ -40,6 +41,19 @@ def shell_text(words: List[str]) -> str:
     return '#!/bin/sh\n# %s\nexec %s %s "$@"\n' % (WRITTEN_NOTE, SHELL_PYTHON_COMMAND, " ".join(shell_word(word) for word in words))
 
 
+def windows_shell_text(words: List[str], python: str) -> str:
+    """Build the shell launcher of Windows, which starts the given Python by its path, and the one on the search path only when that file is gone."""
+    lines = [
+        "#!/bin/sh",
+        "# " + WRITTEN_NOTE,
+        "# The path comes first: a Python that starts through an app execution alias can lose the terminal.",
+        "python=" + shell_word(python),
+        '[ -x "$python" ] || python=' + SHELL_PYTHON_COMMAND,
+        'exec "$python" %s "$@"' % " ".join(shell_word(word) for word in words),
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def cmd_text(words: List[str]) -> str:
     """Build a launcher as a batch file with CRLF line endings that makes the same call with the Python launcher of Windows."""
     call = " ".join(cmd_word(word) for word in words)
@@ -50,7 +64,6 @@ def cmd_text(words: List[str]) -> str:
 def launcher_texts(platform: str, name: str, engine_root: Path, profile_folder: Path, brand: str, program: str) -> Dict[str, str]:
     """Map each file of one launcher to its text: the shell script, and on Windows the batch file too. The launch call names the program that the launch facts named when the launcher was written, so that the agent starts even when a later wiring fails."""
     words = launch_words(engine_root, profile_folder, brand, program)
-    texts = {name: shell_text(words)}
     if platform == WINDOWS:
-        texts[name + CMD_SUFFIX] = cmd_text(words)
-    return texts
+        return {name: windows_shell_text(words, sys.executable), name + CMD_SUFFIX: cmd_text(words)}
+    return {name: shell_text(words)}
