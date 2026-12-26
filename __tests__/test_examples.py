@@ -4,12 +4,13 @@
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import platform
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,6 +70,7 @@ SKILLS_FOLDER = CONTENT_FOLDER / "skills"
 SKILL_FILE = SKILLS_FOLDER / "seed-intake" / README_FILE
 INSTRUCTIONS_FILE = CONTENT_FOLDER / "instructions" / "seed-library.md"
 CONNECTORS_FILE = Path("features") / "reminder" / neutral_parts.WIRING_FOLDER / neutral_parts.SHARED_WIRING_FOLDER / "connectors.py"
+SCRIPT_TEST_SECONDS = 60
 SCRIPT_TEST_FILE = Path(files.TESTS_FOLDER) / SKILLS_FOLDER / "seed-intake" / "scripts" / "test_list_catalogue.py"
 ATLAS_SKILL_FILE = SKILLS_FOLDER / "atlas-log" / README_FILE
 ATLAS_INSTRUCTIONS_FILE = CONTENT_FOLDER / "instructions" / "spring-swap-atlas.md"
@@ -434,11 +436,11 @@ class ExamplesTest(unittest.TestCase):
                     self.assertFalse(any(SECRET_ENV_NAME in text or SECRET_ENV_VALUE in text for text in self.wired_texts(brand, label)))
 
     def test_the_example_scripts_test_passes(self) -> None:
-        script_test = load_python_file(self.library / SCRIPT_TEST_FILE, "example_seed_library_test_list")
-        suite = unittest.defaultTestLoader.loadTestsFromModule(script_test)
-        result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
-        self.assertTrue(suite.countTestCases())
-        self.assertTrue(result.wasSuccessful(), result.failures + result.errors)
+        # A process of its own: on Python 3.9, a test run inside this one also runs the class cleanups of this class
+        script_test = self.library / SCRIPT_TEST_FILE
+        done = subprocess.run([sys.executable, "-m", "unittest", script_test.name], cwd=script_test.parent, capture_output=True, text=True, timeout=SCRIPT_TEST_SECONDS)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("Ran 0 tests", done.stderr)
 
 
 if __name__ == "__main__":

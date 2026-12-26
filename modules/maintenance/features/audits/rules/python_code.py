@@ -61,6 +61,8 @@ WORD_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # The origins of a module that is part of Python itself and has no file.
 FILELESS_ORIGINS = ("built-in", "frozen")
 INSTALLED_PACKAGES_FOLDER = "site-packages"
+# The modules of the standard library that Python has on some systems only, so that the others cannot find them.
+SYSTEM_MODULES = frozenset("_winapi crypt curses fcntl grp msvcrt nis nt ossaudiodev posix pty pwd readline resource spwd syslog termios tty winreg winsound".split())
 
 # A name that a runner or the language calls, which needs no docstring.
 UNTITLED_METHOD_PATTERN = re.compile(r"^(test|setUp|tearDown|__)")
@@ -154,10 +156,12 @@ def docstring_nodes(tree: ast.AST) -> FrozenSet[int]:
 
 
 def is_library_module(name: str) -> bool:
-    """Tell whether a top-level module is of the standard library: by Python's own list, or by where the module lives on a version of Python without the list."""
+    """Tell whether a top-level module is of the standard library: by Python's own list, or, on a version of Python without the list, by its name or by where it lives."""
     listed = getattr(sys, "stdlib_module_names", None)
     if listed is not None:
         return name in listed
+    if name in SYSTEM_MODULES:
+        return True
     try:
         spec = importlib.util.find_spec(name)
     except (ImportError, ValueError):

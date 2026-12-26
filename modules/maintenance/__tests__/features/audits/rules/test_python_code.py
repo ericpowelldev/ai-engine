@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import ast
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Set
+from unittest import mock
 
 from baseline.features.modules.module_code import import_module_file
 
@@ -45,6 +47,14 @@ def late(name):
 """
 
 # CORE - TESTS ---------------------------------------------------------------- #
+
+
+class LibraryModuleTest(unittest.TestCase):
+    def test_a_module_of_one_system_is_known_on_every_system_without_the_list_of_python(self) -> None:
+        with mock.patch.object(python_code, "sys", mock.Mock(spec=["builtin_module_names"], builtin_module_names=sys.builtin_module_names)):
+            for name, expected in (("winreg", True), ("fcntl", True), ("json", True), ("oven", False)):
+                with self.subTest(name=name):
+                    self.assertEqual(python_code.is_library_module(name), expected)
 
 
 class ImportsTest(unittest.TestCase):
