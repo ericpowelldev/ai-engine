@@ -23,3 +23,4 @@ def bake(settings: dict, tray: dict) -> int:
 
 BAKED = bake({}, {})
 SHOWN: int | None = BAKED
+IS_GAS_OVEN = sys.platform == "gas"

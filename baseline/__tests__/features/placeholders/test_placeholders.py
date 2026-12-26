@@ -22,6 +22,7 @@ from baseline.features.placeholders.placeholders import NO_VALUE_TEXT, fill_plac
 from baseline.features.wiring.session_context import ModuleFacts, SessionEnvs
 from baseline.features.wiring.wire_profile import wire_profile
 from baseline.file_names import ENGINE_ROOT as REAL_ENGINE_ROOT, ENGINE_VERSION_FILE_NAME, PROFILE_FILE_NAME
+from lib.__tests__.links import make_link
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -68,10 +69,10 @@ class FillTest(unittest.TestCase):
         self.assertIn("Wipe each shelf weekly.", whole)
 
     def test_a_file_and_an_include_are_looked_for_in_the_item_and_then_in_the_module(self) -> None:
-        self.assert_filled("{{FILE:jars.md}}", str(ITEM / "jars.md"), ITEM)
-        self.assert_filled("{{FILE:docs/shelf.md}}", str(PANTRY / "docs" / "shelf.md"), ITEM)
-        self.assert_filled("{{FILE:module.json}}", str(PANTRY / "module.json"))
-        self.assert_filled("{{INCLUDE:jars.md}}", f"Count jars by {ITEM / 'scripts' / 'count.py'}.", ITEM)
+        self.assert_filled("{{FILE:jars.md}}", (ITEM / "jars.md").as_posix(), ITEM)
+        self.assert_filled("{{FILE:docs/shelf.md}}", (PANTRY / "docs" / "shelf.md").as_posix(), ITEM)
+        self.assert_filled("{{FILE:module.json}}", (PANTRY / "module.json").as_posix())
+        self.assert_filled("{{INCLUDE:jars.md}}", f"Count jars by {(ITEM / 'scripts' / 'count.py').as_posix()}.", ITEM)
 
     def test_a_path_into_the_shared_folder_means_the_one_beside_the_item(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -81,7 +82,7 @@ class FillTest(unittest.TestCase):
             for item in (skills / "bake", skills / "~shared"):
                 issues = Issues()
                 filled = fill_placeholders("{{FILE:~shared/jars.md}} {{INCLUDE:~shared/jars.md#Jars}}", facts_of(item, module_folder=module), issues)
-                self.assertEqual((filled, issues.as_dicts()), (f"{skills}/~shared/jars.md Wash them.", []))
+                self.assertEqual((filled, issues.as_dicts()), (f"{skills.as_posix()}/~shared/jars.md Wash them.", []))
             for text, item in (("{{FILE:~shared/lids.md}}", skills / "bake"), ("{{FILE:~shared}}", skills / "bake"), ("{{FILE:~shared/jars.md}}", None)):
                 issues = Issues()
                 self.assertEqual(fill_placeholders(text, facts_of(item, module_folder=module), issues), text)
@@ -105,7 +106,7 @@ class FillTest(unittest.TestCase):
             module, linked, item = root / "Module", root / "Linked", "Content/Stock-Item"
             write_json(module / "module.json", {"name": "temporary"})
             write_text(module / item / "scripts" / "stock.py", "")
-            linked.symlink_to(module, target_is_directory=True)
+            make_link(module, linked)
             for reached, item_folder in ((module, module / item), (linked, linked / item), (linked, module / item)):
                 with self.subTest(module=reached.name, item=item_folder):
                     issues = Issues()
@@ -121,7 +122,7 @@ class FillTest(unittest.TestCase):
             write_text(outside / "scripts" / "stock.py", "")
             write_text(outside / "note.md", "Outside.\n")
             module.mkdir()
-            (module / "note.md").symlink_to(outside / "note.md")
+            make_link(outside / "note.md", module / "note.md")
             for text, item_folder in (("{{SCRIPT:stock}}", outside), ("{{FILE:note.md}}", None), ("{{INCLUDE:note.md}}", None)):
                 with self.subTest(text=text):
                     issues = Issues()
@@ -234,8 +235,8 @@ class PlaceholdersWiringTest(unittest.TestCase):
         self.assertNotIn("<!--", body)
 
     def test_the_documents_of_an_item_and_a_skill_inside_an_item_find_their_own_files(self) -> None:
-        self.assertEqual(self.seen["content"]["stock-check"]["documents"]["jars"], f"Count jars by {ITEM / 'scripts' / 'count.py'}.\n")
-        pack = f"Run {self.line(PACK_SCRIPT)} by {PANTRY / 'content/trips/market/skills/pack/bags.md'}."
+        self.assertEqual(self.seen["content"]["stock-check"]["documents"]["jars"], f"Count jars by {(ITEM / 'scripts' / 'count.py').as_posix()}.\n")
+        pack = f"Run {self.line(PACK_SCRIPT)} by {(PANTRY / 'content/trips/market/skills/pack/bags.md').as_posix()}."
         self.assertEqual(self.seen["skills"]["market--pack"], pack)
         inner = self.seen["content"]["market"]["skills"]["pack"]
         self.assertEqual((inner["body"], inner["documents"]["bags"]), (pack, f"Two bags, weighed by {self.line(PACK_SCRIPT)}.\n"))

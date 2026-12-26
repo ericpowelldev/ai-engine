@@ -47,7 +47,7 @@ def export_line(session_id: str) -> str:
 def append_export(env_file: str, session_id: str) -> None:
     """Append the export of the session's identifier to the file of the session's exports, leaving a file that cannot be written as it is."""
     try:
-        with open(env_file, "a", encoding="utf-8") as stream:
+        with open(env_file, "a", encoding="utf-8", newline="\n") as stream:
             stream.write(export_line(session_id))
     except OSError:
         pass

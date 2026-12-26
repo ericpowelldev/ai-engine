@@ -32,9 +32,11 @@ from baseline.features.profiles.profile_file import resolve_path
 from baseline.features.entry.scripts.run import ScriptRunError, script_path_of, session_brand
 from baseline.features.entry.script_output import say
 from baseline.features.entry.script_session import ScriptProfile
-from lib.files.files import write_whole
+from lib.files.files import once_closed, write_whole
 from lib.names.names import is_valid_path_name, real_path
+from lib.runs.process_tree import run_within
 from lib.runs.runs import RUN_WORD, entry_script_path
+from lib.runs.text_streams import STREAM_ENCODING, with_stream_encoding
 
 from ..atlas_creation import LOG_TEMPLATE_NAME, README_NAME, ROOT_TEMPLATE_NAMES, CreateRequest, create_atlas, render_template, table_cell
 from ..atlas_map import LOG_TYPE, STORE_OUTSIDE, TASKS_TYPE, entry_problems, local_path_of, outside_types
@@ -178,7 +180,7 @@ def hand_to_tooling(atlas: Atlas, type_name: str, arguments: List[str], environ:
         return LACKS_EXIT_CODE
     command = tooling_command(atlas, tooling, arguments, environ)
     try:
-        result = subprocess.run(command, env=dict(environ), capture_output=True, text=True, timeout=TOOLING_TIMEOUT_SECONDS)
+        result = run_within(command, TOOLING_TIMEOUT_SECONDS, own_session=False, env=with_stream_encoding(environ), encoding=STREAM_ENCODING, errors="replace")
     except subprocess.TimeoutExpired:
         print(f"The tooling {tooling_text(tooling)} of the type {type_name} did not finish within {TOOLING_TIMEOUT_SECONDS} seconds.")
         return PROBLEMS_EXIT_CODE
@@ -315,7 +317,10 @@ def move_task(atlas: Atlas, arguments: argparse.Namespace) -> Path:
         raise Refusal(f"{arguments.reference!r} is already there")
     name = NUMBERED_FOLDER.match(source.name).group(2)
     destination = target / f"{next_number(target)} {name}"
-    source.rename(destination)
+    try:
+        once_closed(lambda: source.rename(destination))
+    except OSError as error:
+        raise Refusal(f"{arguments.reference!r} could not be moved: {error}") from error
     write_task_board(atlas)
     return destination
 
@@ -408,11 +413,11 @@ def run_atlas_action(arguments: argparse.Namespace, argv: List[str], atlas: Atla
     if entry.get("store") == STORE_OUTSIDE:
         return hand_to_tooling(atlas, type_name, tooling_arguments(argv), environ)
     if arguments.action == "task" and arguments.task_action == "add":
-        print(f"Added {add_task(atlas, arguments).relative_to(atlas.folder)}")
+        print(f"Added {add_task(atlas, arguments).relative_to(atlas.folder).as_posix()}")
     elif arguments.action == "task":
-        print(f"Moved to {move_task(atlas, arguments).relative_to(atlas.folder)}")
+        print(f"Moved to {move_task(atlas, arguments).relative_to(atlas.folder).as_posix()}")
     elif arguments.action == "status":
-        print(f"Set the status of {change_status(atlas, arguments).relative_to(atlas.folder)} to {arguments.status}")
+        print(f"Set the status of {change_status(atlas, arguments).relative_to(atlas.folder).as_posix()} to {arguments.status}")
     elif arguments.action == "log":
         print(f"Logged {write_log(atlas, arguments.text)}")
     elif arguments.action == "show":

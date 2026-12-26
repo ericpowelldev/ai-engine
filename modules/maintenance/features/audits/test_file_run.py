@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import os
 import re
-import signal
 import subprocess
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
+
+from lib.runs.process_tree import run_within
+from lib.runs.text_streams import STREAM_ENCODING, with_stream_encoding
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -40,41 +42,18 @@ def test_target(engine_root: Path, test_file: Path) -> Tuple[str, List[Path]]:
         return test_file.stem, [engine_root, test_file.resolve().parent]
 
 
-def stop_process(process: "subprocess.Popen[str]") -> None:
-    """Kill a run and everything it started, then wait for it."""
-    if hasattr(os, "killpg"):
-        os.killpg(process.pid, signal.SIGKILL)
-    else:
-        process.kill()
-    process.communicate()
-
-
 def run_test_file(engine_root: Path, test_file: Path, timeout_seconds: int, home: Path) -> Optional[str]:
     """Run one test file from the engine's root. Give None when it passes, else the reason in one line: the last line of its output, that it ran no test, or that it went over its time limit."""
     name, import_folders = test_target(engine_root, test_file)
-    process = subprocess.Popen(
-        [sys.executable, "-B", "-m", "unittest", name],
-        cwd=str(engine_root),
-        env=run_environment(home, import_folders),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        errors="replace",
-        start_new_session=True,
-    )
+    environment = with_stream_encoding(run_environment(home, import_folders))
     try:
-        output, _ = process.communicate(timeout=timeout_seconds)
+        done = run_within([sys.executable, "-B", "-m", "unittest", name], timeout_seconds, cwd=str(engine_root), env=environment, stderr=subprocess.STDOUT, encoding=STREAM_ENCODING, errors="replace")
     except subprocess.TimeoutExpired:
-        stop_process(process)
         return f"ran over its time limit of {timeout_seconds} seconds"
-    except BaseException:
-        stop_process(process)
-        raise
-    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    lines = [line.strip() for line in done.stdout.splitlines() if line.strip()]
     counts = [found.group(1) for found in map(SUMMARY_LINE.match, lines) if found]
     if counts and counts[-1] == "0":
         return "ran no test"
-    if process.returncode == 0:
+    if done.returncode == 0:
         return None
-    return lines[-1] if lines else f"exited with code {process.returncode}"
+    return lines[-1] if lines else f"exited with code {done.returncode}"

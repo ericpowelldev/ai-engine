@@ -28,6 +28,7 @@ from baseline.features.wiring.wiring_load import (
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.module_code import import_module_file
 from baseline.file_names import ENGINE_ROOT
+from lib.__tests__.links import make_link
 from lib.names.names import path_key
 
 # TYPES ---------------------------------------------------------------- #
@@ -145,7 +146,7 @@ class LoadWiringTest(unittest.TestCase):
                 file.parent.mkdir(parents=True)
                 file.write_text(f"NAME = {name!r}\n", encoding="utf-8")
             (module / "module.json").write_text("{}", encoding="utf-8")
-            link.symlink_to(module)
+            make_link(module, link)
             self.assertEqual(import_module_file(link / "features" / "oven" / "oven.py").NAME, "oven")
             link.unlink()
             self.assertEqual(import_module_file(module / "features" / "tray" / "tray.py").NAME, "tray")

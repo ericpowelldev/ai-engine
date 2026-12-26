@@ -11,6 +11,7 @@ from typing import Optional
 
 from baseline.features.launching.shell_lines import shell_word
 from lib.names.names import relative_path
+from lib.runs.process_tree import run_within
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -54,15 +55,14 @@ def _git(folder: Path, *arguments: str) -> str:
     environment = {name: value for name, value in os.environ.items() if name not in REPOSITORY_VARIABLES}
     environment.update(GIT_LITERAL_PATHSPECS="1", GIT_TERMINAL_PROMPT="0")
     try:
-        done = subprocess.run(
+        done = run_within(
             ["git", *arguments],
+            GIT_TIMEOUT_SECONDS,
+            own_session=False,
             cwd=str(folder),
             env=environment,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
             encoding="utf-8",
             errors="replace",
-            timeout=GIT_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise GitProblem(f"git {arguments[0]} could not finish: {error}") from error

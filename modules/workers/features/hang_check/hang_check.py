@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from baseline.features.wired_folder.places import find_module_file
-from lib.files.files import write_whole
+from lib.files.files import once_closed, write_whole
 from lib.options.number_checks import is_number
 from lib.options.settings_file import SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY
 from lib.sessions import watching
@@ -123,7 +123,7 @@ def worker_records(folder: Path) -> Dict[str, dict]:
 def forget_workers(folder: Path) -> None:
     """Remove every worker record in the folder."""
     for path in folder.glob(f"*{RECORD_SUFFIX}"):
-        path.unlink(missing_ok=True)
+        once_closed(lambda: path.unlink(missing_ok=True))
 
 
 def read_seconds(path: Path, key: str) -> float:
@@ -302,7 +302,7 @@ def watch_until_hang(settings: Dict[str, Any], watch: SessionWatch, name: str, c
 def stop_beating(files: HangFiles, name: str) -> None:
     """Clear the beat of a watcher that ends, so that the next event starts a new one at once."""
     if watching.is_newest(files.newest, name):
-        files.beat.unlink(missing_ok=True)
+        once_closed(lambda: files.beat.unlink(missing_ok=True))
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #

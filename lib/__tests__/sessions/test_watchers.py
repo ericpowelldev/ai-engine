@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shlex
 import shutil
 import tempfile
 import textwrap
@@ -161,23 +163,25 @@ class WatcherWiringTest(unittest.TestCase):
 
     def test_the_handler_runs_the_watcher_with_a_timeout_above_its_longest_run(self) -> None:
         wake = {"command": "run wake", "handler": {"type": "command", "asyncRewake": True}}
-        handler = watcher_handler(wake, Path("/a b/watch.py"), Path("/wired"), MODULE_KEY, 10.2)
-        self.assertEqual(handler["command"], f"run wake '/a b/watch.py' /wired {MODULE_KEY}")
+        watcher, wired = Path("/a b/watch.py"), Path("/wired")
+        handler = watcher_handler(wake, watcher, wired, MODULE_KEY, 10.2)
+        self.assertEqual(handler["command"], f"run wake {shlex.quote(str(watcher))} {shlex.quote(str(wired))} {MODULE_KEY}")
         self.assertEqual(handler["timeout"], 11 + TIMEOUT_MARGIN_SECONDS)
         self.assertIs(handler["asyncRewake"], True)
         self.assertNotIn("command", wake["handler"])
 
     def test_the_settings_are_written_with_the_options_the_sessions_folder_and_the_reader_path(self) -> None:
-        reader = build_transcript_reader(BRAND, "/reader.py")
+        reader_path = os.path.abspath("/reader.py")
+        reader = build_transcript_reader(BRAND, reader_path)
         context = make_context({"wait_seconds": 5}, {TRANSCRIPT_READER: [reader]})
         values = write_watcher_settings(context, CHECKS, SETTINGS_FILE_NAME, WHAT)
-        expected = {"wait_seconds": 5, SESSIONS_FOLDER_KEY: context.places.sessions_folder, TRANSCRIPT_READER_KEY: "/reader.py"}
+        expected = {"wait_seconds": 5, SESSIONS_FOLDER_KEY: context.places.sessions_folder, TRANSCRIPT_READER_KEY: reader_path}
         self.assertEqual(values, expected)
         self.assertEqual(json.loads(context.writer.written[f"engine/modules/{MODULE_KEY}/{SETTINGS_FILE_NAME}"]), expected)
         self.assertEqual(context.issues.added, [])
 
     def test_a_bad_option_takes_its_default_with_one_issue_and_the_settings_are_written(self) -> None:
-        reader = build_transcript_reader(BRAND, "/reader.py")
+        reader = build_transcript_reader(BRAND, os.path.abspath("/reader.py"))
         context = make_context({"wait_seconds": 0}, {TRANSCRIPT_READER: [reader]})
         values = write_watcher_settings(context, CHECKS, SETTINGS_FILE_NAME, WHAT)
         self.assertEqual(values["wait_seconds"], context.option_defaults["wait_seconds"])

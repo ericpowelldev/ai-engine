@@ -50,12 +50,15 @@ SHARED_FIELD = "shared_documents"
 # Joins an item's name with the name of a part of it, a document or a skill, into the name of the part's text.
 PART_NAME_SEPARATOR = "--"
 
+# The files that Windows puts in a folder by itself.
+SYSTEM_FILES = ("Thumbs.db", "desktop.ini")
+
 # HELPERS ---------------------------------------------------------------- #
 
 
 def visible_items(folder: Path) -> List[Path]:
-    """List the items of a folder in name order, without the hidden ones and Python's caches."""
-    return sorted((item for item in folder.iterdir() if not item.name.startswith(".") and item.name != CACHE_FOLDER), key=lambda item: item.name)
+    """List the items of a folder in name order, without the hidden ones, Python's caches, and the files of the system."""
+    return sorted((item for item in folder.iterdir() if not item.name.startswith(".") and item.name != CACHE_FOLDER and item.name not in SYSTEM_FILES), key=lambda item: item.name)
 
 
 def _files_of(folder: Path) -> Iterator[Path]:

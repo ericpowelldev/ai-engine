@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import platform
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
@@ -117,7 +116,7 @@ def write_records(folder: Path, settings: Settings, project: str) -> None:
 def register_profile(folder: Path, engine_root: str, environ: Mapping[str, str]) -> List[str]:
     """Add the atlas's profile to the engine's known profiles, and give the lines to show."""
     try:
-        machine = this_machine(environ, platform.system())
+        machine = this_machine(environ)
     except ValueError as error:
         raise Refusal(str(error)) from error
     ready = ready_profile(str(project_profile_folder_of(folder)), engine_root=Path(engine_root), machine=machine, environ=environ)

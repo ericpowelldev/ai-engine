@@ -6,10 +6,13 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 from baseline.features.modules.module_code import import_module_file
+from lib.__tests__.links import make_link
+from lib.names.system_paths import is_link
 from lib.sessions.folders import make_session_folder
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -47,9 +50,9 @@ class CleanupTest(unittest.TestCase):
         os.utime(path, (written, written))
         return path
 
-    def clean(self, session_id: str = OWN_ID) -> None:
+    def clean(self, session_id: str = OWN_ID, now: int = NOW) -> None:
         """Run the cleanup of a session's start at the test's time."""
-        cleanup.clean_session_folders(self.sessions, session_id, UNUSED_DAYS, NOW)
+        cleanup.clean_session_folders(self.sessions, session_id, UNUSED_DAYS, now)
 
     def test_only_an_old_folder_with_no_file_written_since_the_limit_is_removed(self) -> None:
         unused, empty, resumed, recent = (self.folder(name, started) for name, started in (("unused", OLD), ("empty", OLD), ("resumed", OLD), ("recent", RECENT)))
@@ -79,16 +82,16 @@ class CleanupTest(unittest.TestCase):
         self.assertTrue(other.exists() and loose.exists())
 
     def test_no_link_is_followed(self) -> None:
-        outside = self.file(self.root / "outside" / "new.txt", RECENT)
+        # A time far ahead makes the links made now old, as no system call of every system sets a link's own time
+        later = int(time.time()) + 10 * UNUSED_DAYS * cleanup.SECONDS_PER_DAY
+        outside = self.file(self.root / "outside" / "new.txt", later)
         unused = self.folder("unused")
-        link = unused / "linked"
-        link.symlink_to(outside.parent)
-        os.utime(link, (OLD, OLD), follow_symlinks=False)
+        make_link(outside.parent, unused / "linked")
         linked_folder = self.sessions / f"{OLD}-linked"
-        linked_folder.symlink_to(outside.parent)
-        self.clean()
+        make_link(outside.parent, linked_folder)
+        self.clean(now=later)
         self.assertFalse(unused.exists())
-        self.assertTrue(linked_folder.is_symlink() and outside.exists())
+        self.assertTrue(is_link(linked_folder) and outside.exists())
 
     def test_an_identifier_that_is_not_valid_or_a_missing_sessions_folder_removes_nothing(self) -> None:
         unused = self.folder("unused")

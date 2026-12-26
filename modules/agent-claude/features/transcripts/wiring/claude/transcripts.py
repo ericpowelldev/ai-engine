@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from lib.names.system_paths import one_spelling
 from lib.transcripts.model import (
     Call,
     Command,
@@ -296,7 +297,7 @@ def add_tool_use(reading: Reading, block: dict, seconds: float) -> None:
     use_id, name = block.get("id"), str(block.get("name"))
     inputs = block["input"] if isinstance(block.get("input"), dict) else {}
     thread, prompt = reading.thread, reading.prompts
-    path = input_text(inputs, "file_path") if name == READ_TOOL else ""
+    path = one_spelling(input_text(inputs, "file_path")) if name == READ_TOOL else ""
     skill = input_text(inputs, "skill")
     written = input_text(inputs, "file_path", "notebook_path")
     background = inputs.get("run_in_background") is True

@@ -60,6 +60,14 @@ COMMON_WORDS = frozenset("a all an and any are as at be by each else for from gi
 MOST_USERS_NAMED = 3
 MOST_OUTLINE_CHARS = 70
 
+# HELPERS ---------------------------------------------------------------- #
+
+
+def is_web_address_part(stated: str) -> bool:
+    """Tell whether a path found in a text is a part of a web address, which Windows would look for on the network."""
+    return stated.startswith("//")
+
+
 # CORE - DOCUMENTS ---------------------------------------------------------------- #
 
 
@@ -112,6 +120,8 @@ class NamedCode:
 
     def file_named(self, stated: str, document: Document) -> Optional[CodeFile]:
         """Give the file of the index that a path stands for: from the document's folder, from one of the folders, or as the end of only one path."""
+        if is_web_address_part(stated):
+            return None
         for folder in (document.path.parent, *self.folders):
             found = self.index.files.get((folder / stated).resolve())
             if found is not None:
@@ -247,6 +257,8 @@ def document_users(documents: Sequence[Document], texts: Sequence[Document], fol
     found: Dict[str, Set[str]] = {}
     for text in texts:
         for stated in set(DOCUMENT_PATH.findall(text.text)):
+            if is_web_address_part(stated):
+                continue
             for folder in (text.path.parent, *folders):
                 label = by_path.get((folder / stated).resolve())
                 if label is not None and label != text.label:

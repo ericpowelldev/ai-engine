@@ -87,7 +87,7 @@ class PluginsTest(unittest.TestCase):
         program = self.bin / self.launch_facts.PROGRAM
         write_program(program, FAKE_PROGRAM.replace("CONFIG_VARIABLE", self.launch_facts.CONFIG_FOLDER_VARIABLE))
         self.set_environment(PATH=str(self.bin), HOME=str(self.home), USERPROFILE=str(self.home), FAKE_PROGRAM_LOG=str(self.calls), FAKE_PROGRAM_FAIL="", FAKE_PROGRAM_SLOW="")
-        self.assertEqual(str(program), shutil.which(self.launch_facts.PROGRAM))
+        self.assertEqual(str(self.bin), os.path.dirname(shutil.which(self.launch_facts.PROGRAM) or ""))
         self.set_day(DAY)
 
     def set_day(self, day: datetime.date) -> None:

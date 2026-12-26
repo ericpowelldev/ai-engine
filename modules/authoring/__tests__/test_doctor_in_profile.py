@@ -32,6 +32,7 @@ from baseline.features.launching.variables import session_variables
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.profiles.known import add_known_profile
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE
+from lib.__tests__.environments import system_variables
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -118,7 +119,7 @@ class ProfileDoctorWiringTest(unittest.TestCase):
 
     def run_doctor(self, wired_folder: Path, *arguments: str) -> Tuple[int, str]:
         """Run the doctor with the arguments given through the entry script of the temporary engine root with a session's variables, and give its exit code and its output."""
-        environment = session_variables(str(self.profile), None, str(wired_folder), str(self.engine), BRAND)
+        environment = {**system_variables(), **session_variables(str(self.profile), None, str(wired_folder), str(self.engine), BRAND)}
         environment.update({"HOME": str(self.home), "PATH": str(self.programs), "PYTHONDONTWRITEBYTECODE": "1"})
         done = subprocess.run(
             [sys.executable, str(self.engine / ENTRY_SCRIPT_FILE_NAME), "run", str(MODULE_FOLDER), "content/skills/doctor/scripts/doctor.py", *arguments],

@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from lib.__tests__.links import make_link
 from lib.names.names import ENGINE_MODULE_PREFIX, PATH_HASH_DIGITS, is_inside, is_valid_path_name, launcher_name, launcher_name_issue, module_names, path_hash, path_key, real_path, relative_path, same_folder, stays_inside
 
 # CORE - NAMES TESTS ---------------------------------------------------------------- #
@@ -45,9 +46,9 @@ class LauncherNameIssueTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def put_program(self, name: str, folder: Path) -> Path:
-        """Create an executable file of a name in a folder, on the path when the folder is the programs folder."""
+        """Create an executable file of a name in a folder, on the path when the folder is the programs folder. Windows finds it by its suffix."""
         folder.mkdir(parents=True, exist_ok=True)
-        program = folder / name
+        program = folder / (f"{name}.cmd" if os.name == "nt" else name)
         program.write_text("#!/bin/sh\n", encoding="utf-8")
         program.chmod(0o755)
         return program
@@ -63,7 +64,7 @@ class LauncherNameIssueTest(unittest.TestCase):
         program = self.put_program("brand-work", self.programs)
         issue = launcher_name_issue("brand", "work")
         self.assertIn("brand-work", issue)
-        self.assertIn(str(program), issue)
+        self.assertIn(os.path.normcase(str(program)), os.path.normcase(issue))
 
     def test_a_program_in_an_exempt_folder_is_not_a_shadow(self) -> None:
         self.put_program("brand-work", self.programs)
@@ -106,7 +107,7 @@ class PathKeyTest(unittest.TestCase):
     def test_a_symlink_and_its_target_get_one_key(self) -> None:
         target = self.folder("real/notes")
         link = self.root / "link"
-        link.symlink_to(target, target_is_directory=True)
+        make_link(target, link)
         self.assertEqual(real_path(link), real_path(target))
         self.assertEqual(path_key(link), path_key(target))
 
@@ -167,6 +168,11 @@ class StaysInsideTest(unittest.TestCase):
         for relative in ("/etc/a", "../a", "docs\\..\\..\\a"):
             self.assertFalse(stays_inside(relative), relative)
 
+    def test_only_windows_reads_a_drive_in_a_path(self) -> None:
+        for relative in ("C:/shelf/a.md", "C:a.md"):
+            with self.subTest(relative=relative):
+                self.assertEqual(stays_inside(relative), os.name != "nt")
+
 
 class FolderRelationTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -203,7 +209,7 @@ class FolderRelationTest(unittest.TestCase):
         outer = self.folder("outer")
         inner = self.folder("outer/inner")
         link = self.root / "link"
-        link.symlink_to(outer, target_is_directory=True)
+        make_link(outer, link)
         self.assertTrue(is_inside(link / "inner", outer, same_counts=False))
         self.assertTrue(is_inside(inner, link, same_counts=False))
 
@@ -211,14 +217,18 @@ class FolderRelationTest(unittest.TestCase):
         outer = self.folder("outer")
         self.folder("outer/inner/deep")
         link = self.root / "link"
-        link.symlink_to(outer, target_is_directory=True)
+        make_link(outer, link)
         self.assertEqual(relative_path(link / "inner" / "deep", outer), "inner/deep")
         self.assertEqual(relative_path(outer / "inner" / "deep", link), "inner/deep")
+
+    @unittest.skipUnless(os.name == "nt", "only Windows has drives")
+    def test_a_path_on_another_drive_is_given_whole(self) -> None:
+        self.assertEqual(relative_path("C:\\shelf\\a.md", "Q:\\work"), "C:/shelf/a.md")
 
     def test_two_spellings_of_one_folder_are_the_same_folder(self) -> None:
         target = self.folder("real")
         link = self.root / "link"
-        link.symlink_to(target, target_is_directory=True)
+        make_link(target, link)
         self.assertTrue(same_folder(link, target))
         self.assertTrue(same_folder(target, self.root / "real" / ".." / "real"))
 

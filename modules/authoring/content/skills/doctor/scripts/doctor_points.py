@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +25,7 @@ from baseline.features.wired_folder.log import read_log
 from baseline.features.wiring.wire_profile import wire_profile
 from baseline.file_names import WIRING_LOG_PATH, stock_profile_folder_of
 from lib.names.names import same_folder
+from lib.runs.runs import python_word
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -48,7 +50,7 @@ class DoctorMachine:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-RUN_SCRIPT = 'python3 "$ENGINE_ROOT/engine.py"'
+RUN_SCRIPT = f'{python_word()} "$ENGINE_ROOT/engine.py"'
 
 # The names of the points that are not one per wired folder
 PYTHON_POINT = "Python"
@@ -75,8 +77,8 @@ def issues_point(name: str, issues: Issues, holds_sentence: str, repair: str) ->
 
 def wire_command(profile_folder: str, brand: str, project_folder: Optional[str] = None) -> str:
     """Give the command that wires a profile for a brand, with a project's profile when one is laid over."""
-    command = f"{RUN_SCRIPT} wire --profile {profile_folder} --brand {brand}"
-    return f"{command} --project-profile {project_folder}" if project_folder else command
+    command = f"{RUN_SCRIPT} wire --profile {shlex.quote(profile_folder)} --brand {brand}"
+    return f"{command} --project-profile {shlex.quote(project_folder)}" if project_folder else command
 
 
 def recorded_launchers(engine_root: str, profile_folder: str) -> Tuple[Optional[Dict[str, List[str]]], Optional[str]]:
@@ -132,7 +134,7 @@ def python_point(version_info: Sequence[Any] = sys.version_info) -> Point:
 
 def profile_point(resolved: ResolvedProfile, issues: Issues) -> Point:
     """Check that the profile resolves with no issue: its chain, its load order, its modules, and its settings."""
-    repair = f"Repair that file, then check the load order with {RUN_SCRIPT} load-order --profile {resolved.profile.folder}."
+    repair = f"Repair that file, then check the load order with {RUN_SCRIPT} load-order --profile {shlex.quote(str(resolved.profile.folder))}."
     return issues_point(PROFILE_POINT, issues, f"the profile {resolved.profile.name} resolves with no issue", repair)
 
 
@@ -150,10 +152,10 @@ def known_point(engine_root: str, profile_folder: str) -> Point:
     """Check that the profile is one of the engine's known profiles."""
     known, lines = read_known_profiles(Path(engine_root))
     if lines:
-        return Point(KNOWN_POINT, False, f"{'; '.join(lines)}. Repair or remove that file, then add the profile with {RUN_SCRIPT} register {profile_folder}.")
+        return Point(KNOWN_POINT, False, f"{'; '.join(lines)}. Repair or remove that file, then add the profile with {RUN_SCRIPT} register {shlex.quote(profile_folder)}.")
     if is_known_folder(known, profile_folder):
         return Point(KNOWN_POINT, True, "the profile is one of the engine's known profiles")
-    return Point(KNOWN_POINT, False, f"the profile is not one of the engine's known profiles. Add it with {RUN_SCRIPT} register {profile_folder}.")
+    return Point(KNOWN_POINT, False, f"the profile is not one of the engine's known profiles. Add it with {RUN_SCRIPT} register {shlex.quote(profile_folder)}.")
 
 
 def launchers_point(engine_root: str, profile_folder: str, brands: Sequence[str]) -> Point:

@@ -15,7 +15,7 @@ from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.log import WiringLog, fingerprint, log_text, read_log
 from baseline.features.wired_folder.mark import add_mark, has_mark
 from baseline.features.wired_folder.target import resolve_target
-from lib.files.files import differs_from_disk, remove_empty_parents, write_whole
+from lib.files.files import differs_from_disk, once_closed, remove_empty_parents, write_whole
 from lib.options.number_checks import is_count
 
 # TYPES ---------------------------------------------------------------- #
@@ -324,7 +324,7 @@ class Writer:
         """Remove one stale file, or a link itself, with its empty folders, and record the change."""
         if not self.dry_run:
             try:
-                target.unlink()
+                once_closed(target.unlink)
             except (OSError, ValueError) as error:
                 issues.add(SOURCE_NAME, f"{relative!r} was not removed: {type(error).__name__}: {error}")
                 return

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from lib.documents.documents import read_json_document
-from lib.files.files import write_whole
+from lib.files.files import once_closed, write_whole
 
 from .packs import PACK_FILE_SUFFIX, planted_in
 from .planted_pieces import Expected
@@ -121,7 +121,7 @@ def _set_aside(run_folder: Path, pack: Mapping[str, Any]) -> int:
     number = len(refused_files(run_folder, pack)) + 1
     place = Path(run_folder) / REFUSED_FOLDER / f"{pack['id']}-{number}{LEDGER_SUFFIX}"
     place.parent.mkdir(exist_ok=True)
-    ledger_file(run_folder, pack).replace(place)
+    once_closed(lambda: ledger_file(run_folder, pack).replace(place))
     return number
 
 
@@ -194,7 +194,7 @@ def hand_out_breaks(run_folder: Path, inventory: Mapping[str, Any], run: GateRun
     answered = {file.stem for file in _second_files(run_folder, LEDGER_SUFFIX)}
     for file in _second_files(run_folder, PACK_FILE_SUFFIX):
         if file.stem not in answered:
-            file.unlink()
+            once_closed(file.unlink)
     texts = [_break_text(inventory, reading, name, one) for name, (reading, one) in run.breaks.items() if name not in run.answers]
     groups: List[List[str]] = []
     for text in texts:

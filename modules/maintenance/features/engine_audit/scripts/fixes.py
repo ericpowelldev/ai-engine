@@ -2,7 +2,7 @@
 
 The fixes file is JSON: `{"fixes": [{"file": <path of the file, relative to the engine folder>, "old": <text to replace>, "new": <replacement text>, "proof_test": <one test file, relative to the engine folder>, "proof_seconds": <whole number of seconds>}]}`. A fix with any other field is refused.
 The proof is the test file run by the Python that runs this script, as `-m unittest <file>`, from the engine folder and within the seconds given, which lie between the bounds this script sets: one test file and a time limit, never a suite.
-The fixes are handled in order, each on its own. A fix is applied only when its old text occurs exactly once in its file. It is then proven, and unless the proof passes, the file is put back byte for byte, also when the script is interrupted or told to end. A fix with a file outside the engine folder, a missing file, an empty old text, the same old and new text, or a proof of another form is refused and changes nothing.
+The fixes are handled in order, each on its own. A fix is applied only when its old text occurs exactly once in its file. It is then proven, and unless the proof passes, the file is put back byte for byte, also when the script is interrupted or told to end, which Windows does without a chance to put it back. A fix with a file outside the engine folder, a missing file, an empty old text, the same old and new text, or a proof of another form is refused and changes nothing.
 The engine is the folder given with `--root`, else the engine's root that the session's variable names, else the engine that runs the script. It prints one line for each fix as `fix <number> <file>: applied`, `refused, <reason>`, or `restored, the proof failed: <last line of its output>`, then a line with the counts. Exit 0 when every fix is applied, 1 when any is refused or restored, and 2 for a fixes file or an engine folder it cannot read.
 
 Usage: engine.py run <module path> fixes <fixes file> [--root <engine folder>]
@@ -17,7 +17,6 @@ import json
 import os
 import signal
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import FrameType
@@ -25,6 +24,7 @@ from typing import List, Mapping, Optional, Sequence
 
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE, USAGE_EXIT_CODE, say
 from baseline.features.entry.script_session import script_engine_root
+from lib.files.files import temporary_folder
 
 from ...audits.test_file_run import run_test_file
 
@@ -121,8 +121,8 @@ def exit_on_signal(number: int, _frame: Optional[FrameType]) -> None:
 def run_proof(root: Path, fix: Fix) -> str:
     """Run the proof from the engine folder in a temporary home, giving an empty text when it passes or what went wrong: the last line of its output, a timeout, or a failure to start."""
     try:
-        with tempfile.TemporaryDirectory(prefix="fix-proof-home-") as home:
-            return run_test_file(root, root / fix.proof_test, fix.proof_seconds, Path(home)) or ""
+        with temporary_folder("fix-proof-home-") as home:
+            return run_test_file(root, root / fix.proof_test, fix.proof_seconds, home) or ""
     except OSError as error:
         return f"the proof could not start: {error}"
 

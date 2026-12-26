@@ -21,7 +21,7 @@ MODULE_FOLDER = Path(__file__).resolve().parents[5]
 BRAND = Path(__file__).resolve().parent.name
 FIXTURE_MODULE = MODULE_FOLDER / "__fixtures__" / "features" / "checks" / "wiring" / BRAND / "label-shop"
 SETTINGS_FILE_NAME = "settings.json"
-PROJECT = "/work/project"
+PROJECT = os.path.abspath("/work/project")
 TIMEOUT_SECONDS = 30
 LABEL_WRITE = {"session_id": "s1", "cwd": PROJECT, "tool_input": {"file_path": f"{PROJECT}/labels/2026/tomato.txt"}}
 # What the module of the brand's agent gives no reader of transcripts with.

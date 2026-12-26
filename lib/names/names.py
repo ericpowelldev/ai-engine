@@ -116,14 +116,18 @@ def is_inside(path, folder, *, same_counts: bool = True) -> bool:
 
 
 def relative_path(path, folder) -> str:
-    """Give a path relative to a folder once links are followed, with `/` between its parts."""
-    return Path(os.path.relpath(os.path.realpath(path), os.path.realpath(folder))).as_posix()
+    """Give a path relative to a folder once links are followed, with `/` between its parts, or the whole path when it is on another drive."""
+    real = os.path.realpath(path)
+    try:
+        return Path(os.path.relpath(real, os.path.realpath(folder))).as_posix()
+    except ValueError:  # Windows has no relative path from one drive to another
+        return Path(real).as_posix()
 
 
 def stays_inside(relative: str) -> bool:
     """Tell whether a relative path names a place inside its folder: it is neither absolute nor leads up through `..`."""
     pure = PurePosixPath(relative.replace("\\", "/"))
-    return not pure.is_absolute() and ".." not in pure.parts
+    return not pure.is_absolute() and ".." not in pure.parts and not os.path.splitdrive(relative)[0]
 
 
 def same_folder(first, second) -> bool:

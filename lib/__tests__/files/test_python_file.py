@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from lib.__tests__.links import make_link
 from lib.files.python_file import load_python_file, path_module_name
 
 # CORE - PYTHON FILE TESTS ---------------------------------------------------------------- #
@@ -93,7 +94,7 @@ class LoadPythonFileTest(unittest.TestCase):
     def test_a_file_with_no_name_loads_once_by_its_path_and_through_a_symlink(self) -> None:
         path = self.write_in("real", "gate.py", "VALUE = 1\n")
         link = self.folder / "link"
-        link.symlink_to(path.parent, target_is_directory=True)
+        make_link(path.parent, link)
         kept = load_python_file(path, once=True)
         self.assertEqual(kept.__name__, path_module_name(path))
         self.assertIs(load_python_file(path, once=True), kept)

@@ -14,13 +14,15 @@ timeout <seconds> python3 -m unittest <path of a test file>
 
 The option `audits.test_timeout_seconds` of `modules/maintenance` is the limit that its audit of tests uses.
 
-One command runs every test in one process, from the list of every test file outside a `__fixtures__/` folder:
+One command runs every test in one process, from the list of every test file in a `__tests__/` folder and outside a `__fixtures__/` folder:
 
 ```
-python3 -m unittest $(find . -name 'test_*.py' -not -path '*/__fixtures__/*' | sort)
+python3 -m unittest $(find . -name 'test_*.py' -not -path '*/__fixtures__/*' -path '*/__tests__/*' | sort)
 ```
 
 Every test file passes alone and in the one process, so a script is always found by its path, never by a bare name.
+
+**On every system.** At every push, the jobs of `.github/workflows/tests.yml` run every test on macOS and on Windows, with the oldest Python that the engine runs on and with a new one. Push a change to a branch of its own first, and bring it to the main branch, which the machines update from, only once they pass on that branch. A test holds on both systems: it makes a link with `lib/__tests__/links.py` and a program with `write_program` of `baseline/__tests__/engine_test_helpers.py`, and is skipped on a system only for what that system does not have.
 
 **Off the machine's own files.** A test that wires or launches uses a temporary home, a temporary engine root of links to the real engine's parts, and only a fake agent program on its path. No test writes the real home folder, a real shell startup file, or the engine's own `.local/`, and none finds or starts a real agent. The helpers for this are in `baseline/__tests__/` (`baseline/MAINTENANCE.md`).
 

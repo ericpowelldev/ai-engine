@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import unittest
 from pathlib import Path
@@ -55,7 +56,7 @@ class DoctorPointsTest(test_case.DoctorTestCase):
     def test_the_known_point_holds_only_for_a_known_profile_and_never_writes_the_list(self) -> None:
         point = doctor_points.known_point(str(self.engine), str(self.profile))
         self.assertFalse(point.holds)
-        self.assertIn(f"register {self.profile}", point.sentence)
+        self.assertIn(f"register {shlex.quote(str(self.profile))}", point.sentence)
         write_json(self.engine / LOCAL_FOLDER_NAME / KNOWN_PROFILES_FILE_NAME, {"profiles": [{"path": str(self.root / "gone")}, {"path": str(self.profile)}]})
         before = files_with_bytes(self.engine / LOCAL_FOLDER_NAME)
         self.assertTrue(doctor_points.known_point(str(self.engine), str(self.profile)).holds)
@@ -77,7 +78,7 @@ class DoctorPointsTest(test_case.DoctorTestCase):
                 point = doctor_points.launchers_point(str(self.engine), str(self.profile), [BRAND])
                 self.assertEqual(point.holds, holds)
                 if not holds:
-                    self.assertIn(f"wire --profile {self.profile} --brand {BRAND}", point.sentence)
+                    self.assertIn(f"wire --profile {shlex.quote(str(self.profile))} --brand {BRAND}", point.sentence)
 
     # Wired Folders //
 
@@ -89,7 +90,7 @@ class DoctorPointsTest(test_case.DoctorTestCase):
         point = doctor_points.wired_point(wired, str(self.profile), self.machine)
         self.assertFalse(point.holds)
         self.assertEqual(point.name, doctor_points.wired_point_name(BRAND, None))
-        self.assertIn(f"wire --profile {self.profile} --brand {BRAND}", point.sentence)
+        self.assertIn(f"wire --profile {shlex.quote(str(self.profile))} --brand {BRAND}", point.sentence)
         self.assertEqual(files_with_bytes(self.profile), before)
 
     def test_a_wired_folder_of_a_project_whose_profile_is_gone_fails(self) -> None:

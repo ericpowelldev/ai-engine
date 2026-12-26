@@ -13,6 +13,7 @@ from pathlib import Path
 from baseline.__tests__.engine_test_helpers import write_json
 from baseline.file_names import KNOWN_PROFILES_FILE_NAME, LOCAL_FOLDER_NAME
 from baseline.features.profiles.known import add_known_profile, is_known_folder, list_known_profiles, read_known_profiles
+from lib.__tests__.links import make_link
 
 # CORE - KNOWN TESTS ---------------------------------------------------------------- #
 
@@ -64,7 +65,7 @@ class TestKnownProfiles(KnownTestCase):
     def test_a_folder_reached_through_a_link_is_the_same_folder(self) -> None:
         folder = self.make_profile("one")
         link = self.profiles / "link"
-        link.symlink_to(folder, target_is_directory=True)
+        make_link(folder, link)
         add_known_profile(self.root, link)
         profiles, _ = list_known_profiles(self.root)
         self.assertTrue(is_known_folder(profiles, str(folder)))
@@ -146,7 +147,7 @@ class TestKnownProfiles(KnownTestCase):
         folder = self.make_profile("ok")
         self.list_file().parent.mkdir(parents=True)
         self.list_file().write_text(
-            '{"profiles": [1, {"name": "x"}, {"path": %s}]}' % ('"' + str(folder) + '"'),
+            '{"profiles": [1, {"name": "x"}, {"path": %s}]}' % json.dumps(str(folder)),
             encoding="utf-8",
         )
         profiles, _ = list_known_profiles(self.root)

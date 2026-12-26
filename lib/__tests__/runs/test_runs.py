@@ -59,8 +59,8 @@ class RunLineTest(unittest.TestCase):
 
     def test_path_objects_as_the_folders_and_a_non_text_argument_are_taken(self) -> None:
         parts = shlex.split(run_line(Path("/e"), Path("/w x"), Path("/m y"), "s", [3, Path("/p q")]))
-        self.assertEqual(parts[4:6], ["/w x", "/m y"])
-        self.assertEqual(parts[7:], ["3", "/p q"])
+        self.assertEqual(parts[4:6], [str(Path("/w x")), str(Path("/m y"))])
+        self.assertEqual(parts[7:], ["3", str(Path("/p q"))])
 
 
 if __name__ == "__main__":

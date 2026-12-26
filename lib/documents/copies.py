@@ -54,6 +54,11 @@ def _is_in(path: Optional[str], folder: str) -> bool:
     return path is not None and (path == folder or path.startswith(folder + os.sep))
 
 
+def _spellings(path: str) -> List[str]:
+    """List the ways that a text can write a path: as the system does, and with forward slashes where that differs."""
+    return list(dict.fromkeys((path, path.replace(os.sep, "/"))))
+
+
 def _pointers_from(folder: str, copies: Iterable[DocumentCopy], wired_folder: str) -> Dict[str, str]:
     """Map each document in a folder, by its path from there, to the absolute path of its copy."""
     return {copy.source[len(folder) + 1 :].replace(os.sep, "/"): os.path.join(wired_folder, copy.path) for copy in copies if _is_in(copy.source, folder)}
@@ -106,7 +111,8 @@ def point_to_copies(text: str, folder: Optional[str], context: Any, content_type
     for entry in context.content.get(content_type, ()):
         copies, shared = copies_of(entry, content_type, context.places), shared_copies_of(entry, content_type, context.places)
         for copy in (*copies, *shared):
-            text = text.replace(copy.source, os.path.join(wired_folder, copy.path))
+            for source in _spellings(copy.source):
+                text = text.replace(source, os.path.join(wired_folder, copy.path))
         if _is_in(folder, entry.folder):
             pointers = {**_pointers_from(entry.folder, copies, wired_folder), **_pointers_from(folder, copies, wired_folder)}
         elif shared and folder == shared_folder_of(entry.folder):

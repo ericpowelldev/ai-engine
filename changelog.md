@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.3.2 (2026-12-26)
+
+The engine runs on Windows as it does on macOS:
+
+- **Text:** the standard streams of every script, and of each Python it starts, are UTF-8 on every system.
+- **Status line:** a group's command runs through Git's bash on Windows, so every group shows. On every system, the folder shows its git branch, with a mark while it has uncommitted changes.
+- **Paths:** file patterns, the write guard, and checks match a path with backslashes, a drive, and any letter case. `{{FILE:...}}` gives a path with forward slashes.
+- **Permissions:** a `Read` or `Edit` rule for a path on a drive is written in the form that the agent matches, also one of a settings document.
+- **Open files:** a write, a move, a removal, and a lock wait a moment for a file that another process has open, so no session value is lost when several scripts of an event run at once.
+- **Time limits:** a run over its limit is stopped with every process that it started. Outside of Windows, a run that may ask on the terminal is stopped alone.
+- **Launchers:** the batch file starts the Python that wired the profile, and an agent whose batch file does nothing but pass its arguments to a program beside it gets them unchanged.
+- **Links:** a junction counts as a link, so the cleanup of the sessions, the list of session folders, and the scan of a wrap never follow one.
+
+A module no longer asks which system it runs on: the audit `system_checks` finds each place that does. The jobs of `.github/workflows/tests.yml` run every test on macOS and Windows at every push.
+
+Text files keep Unix line ends in every clone. Wire each profile once more to rewrite its settings and launchers.
+
+Changes of form:
+
+- none
+
 ## 2.3.1 (2026-12-26)
 
 On Windows, the shell launcher starts the Python that wired the profile by its path, so the agent has its terminal also where `python3` is an app execution alias. Wire each profile once more to rewrite its launchers.

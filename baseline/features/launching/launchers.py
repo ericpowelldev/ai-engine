@@ -18,8 +18,9 @@ from baseline.features.profiles.brands import brands_of_profile
 from baseline.features.profiles.known import is_known_folder, list_known_profiles
 from baseline.features.profiles.resolve import read_named_profile
 from baseline.features.wired_folder.log import fingerprint
-from lib.files.files import read_json_object, render_json_object, write_whole
+from lib.files.files import once_closed, read_json_object, render_json_object, write_whole
 from lib.names.names import launcher_name, launcher_name_issue, real_path
+from lib.names.system_paths import same_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -107,7 +108,7 @@ def _write_wanted(record: Dict[str, Any], wanted: WantedFiles, bin_folder: Path,
     for file_name, (brand, text) in wanted.items():
         file = bin_folder / file_name
         entry = entries.get(file_name)
-        if entry is not None and entry.get(PROFILE_KEY) != profile_folder:
+        if entry is not None and not same_path(_profile_of(entry), profile_folder):
             lines.append(f"{file} is the launcher of the profile {entry.get(PROFILE_KEY)}, so it is not written for {profile_folder}")
             continue
         if entry is None and (file.exists() or file.is_symlink()):
@@ -123,7 +124,7 @@ def _write_wanted(record: Dict[str, Any], wanted: WantedFiles, bin_folder: Path,
                 lines.append(f"{file} was not written: {error}")
                 if created:
                     try:
-                        file.unlink(missing_ok=True)
+                        once_closed(lambda: file.unlink(missing_ok=True))
                     except OSError:
                         pass
                 continue
@@ -144,7 +145,7 @@ def _remove_recorded(record: Dict[str, Any], bin_folder: Path, chosen: Callable[
                 del entries[file_name]
                 continue
             if fingerprint(file.read_bytes()) == entry.get(HASH_KEY):
-                file.unlink()
+                once_closed(file.unlink)
                 removed.append(file_name)
             else:
                 lines.append(f"{file} changed since it was written, so it is left in place")
@@ -219,7 +220,7 @@ def remove_profile_launchers(engine_root: Path, profile_folder: Path, brand: Opt
 
     def chosen(_name: str, entry: Dict[str, str]) -> bool:
         """Tell whether a recorded launcher is one of the profile, and of the brand when one is given."""
-        return _profile_of(entry) == folder and (brand is None or entry.get(BRAND_KEY) == brand)
+        return same_path(_profile_of(entry), folder) and (brand is None or entry.get(BRAND_KEY) == brand)
 
     _, lines = _remove_recorded(record, bin_folder_of(engine_root), chosen)
     return lines + _save_record(engine_root, record)
@@ -276,6 +277,6 @@ def write_profile_launchers(
     lines += more
     wanted, more = _wanted_files(engine_root, folder, profile_name, brands, facts, machine.platform, taken)
     lines += more
-    lines += _remove_recorded(record, bin_folder, lambda name, entry: _profile_of(entry) == folder and name not in wanted)[1]
+    lines += _remove_recorded(record, bin_folder, lambda name, entry: same_path(_profile_of(entry), folder) and name not in wanted)[1]
     lines += _write_wanted(record, wanted, bin_folder, folder)
     return lines + _save_record(engine_root, record)

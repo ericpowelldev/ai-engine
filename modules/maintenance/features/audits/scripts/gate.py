@@ -54,7 +54,7 @@ def run_lines(run_folder: Path, inventory: Mapping[str, Any], run: GateRun) -> L
     lines += [f"not read: {reading.pack['id']}: {shown_problems(reading.problems, inventory['shown_problems'])}" for reading in run.in_state(NOT_READ)]
     if run.is_over:
         lines.append(f"{INCOMPLETE_WORD if run.in_state(NOT_READ) else PASSED_WORD}: {counts_line(run)}")
-        lines.append(f"report: {write_report(run_folder, inventory, run)}")
+        lines.append(f"report: {Path(write_report(run_folder, inventory, run)).as_posix()}")
     return lines
 
 

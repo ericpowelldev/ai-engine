@@ -58,7 +58,7 @@ class SessionContextTest(unittest.TestCase):
     @classmethod
     def folder(cls, relative: str) -> str:
         """Make a folder under the temporary root and give its path."""
-        path = os.path.join(cls.root, relative)
+        path = os.path.join(cls.root, *relative.split("/"))
         os.makedirs(path, exist_ok=True)
         return path
 

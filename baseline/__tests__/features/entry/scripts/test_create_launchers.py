@@ -35,7 +35,7 @@ DESKTOP = f"launch_{BRAND}_desktop"
 
 # Names that a shell reads specially, for the folders that a launcher's text holds.
 ENGINE_PARTS = ("tools $1 `x`", "the engine")
-PROFILE_PARTS = ('process "q" 100% $HOME', "profiles", "shop's")
+PROFILE_PARTS = ("process 100% $HOME" if os.name == "nt" else 'process "q" 100% $HOME', "profiles", "shop's")
 
 # The variable that a newer version of the engine sets for the agent.
 NEWER_CONFIG_VARIABLE = "BRANDX_NEWER_FOLDER"

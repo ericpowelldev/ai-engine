@@ -25,6 +25,6 @@ def read_document(path: Path) -> Tuple[Optional[dict], str, Optional[str]]:
 def read_json_document(path: Path) -> Tuple[Any, Optional[str]]:
     """Read a JSON document, giving its value or a problem."""
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8")), None
+        return json.loads(Path(path).read_text(encoding="utf-8-sig")), None
     except (OSError, ValueError) as error:
         return None, f"cannot read: {error}"

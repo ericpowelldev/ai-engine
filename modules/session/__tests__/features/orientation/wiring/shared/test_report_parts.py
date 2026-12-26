@@ -25,6 +25,7 @@ from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import read_places
+from lib.__tests__.environments import system_variables
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, build_script_part, build_text_part, orientation_report_part_problem
 from lib.names.names import path_key
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
@@ -97,6 +98,7 @@ class ReportTest(unittest.TestCase):
         empty_path = self.root / "empty-path"
         empty_path.mkdir()
         environment = {
+            **system_variables(),
             "HOME": str(self.home),
             "PATH": str(empty_path),
             "PYTHONDONTWRITEBYTECODE": "1",

@@ -15,6 +15,7 @@ from baseline.features.profiles.envs import resolve_envs
 from baseline.features.profiles.profile_file import ProfileFile, read_profile_file, resolve_path
 from baseline.file_names import PROFILE_EXTENDS_KEY
 from lib.documents.value_text import value_text
+from lib.names.system_paths import same_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -62,17 +63,17 @@ def read_chain(launched_folder: str, stock_folder: str, home_folder: str, engine
     """Give the chain of a profile, engine's own profile first and the launched profile last. A profile that is missing or comes back to one already in the chain sends the rest of the chain to the engine's own profile, with a warning."""
     stock_folder = os.path.abspath(stock_folder)
     chain = ProfileChain()
-    seen = {stock_folder}
+    seen: List[str] = []
     folder: Optional[str] = os.path.abspath(launched_folder)
-    while folder is not None and folder != stock_folder:
-        seen.add(folder)
+    while folder is not None and not same_path(folder, stock_folder):
+        seen.append(folder)
         profile = read_profile_file(folder, issues)
         if profile is None:
             issues.add(folder, "this profile cannot be read, so the chain goes on to the engine's own profile from here")
             break
         _add_beneath(chain, profile, issues)
         folder = _extended_folder(chain, home_folder, engine_root, issues, environ)
-        if folder is not None and folder in seen and folder != stock_folder:
+        if folder is not None and any(same_path(folder, one) for one in seen):
             issues.add(profile.folder, f"extends {folder}, which is already in the chain, so the chain ends here")
             break
     _add_beneath(chain, _engine_profile(stock_folder, issues), issues)

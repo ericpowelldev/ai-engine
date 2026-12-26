@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 from lib.files.lock_folder import acquire_lock, release_lock
+from lib.names.system_paths import is_link
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -30,7 +31,7 @@ def _folders_of_form(parent: Path) -> List[Path]:
     """List the folders in a parent whose name has the form of a session's folder, earliest start first and no link among them, raising OSError for a parent that is there and cannot be listed."""
     try:
         with os.scandir(parent) as entries:
-            names = [entry.name for entry in entries if SESSION_FOLDER_PATTERN.fullmatch(entry.name) and entry.is_dir() and not entry.is_symlink()]
+            names = [entry.name for entry in entries if SESSION_FOLDER_PATTERN.fullmatch(entry.name) and entry.is_dir() and not is_link(entry.path)]
     except (FileNotFoundError, NotADirectoryError):
         return []
     return [Path(parent) / name for name in sorted(names, key=lambda name: (int(SESSION_FOLDER_PATTERN.fullmatch(name).group(1)), name))]

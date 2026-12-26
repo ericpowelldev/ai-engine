@@ -4,6 +4,7 @@
 
 import os
 import shlex
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,7 +20,7 @@ MODULE_FOLDER = Path(__file__).resolve().parents[3]
 LINE_FOLDER = MODULE_FOLDER / "features" / "line"
 GROUP_COMMAND = MODULE_FOLDER / "__fixtures__" / "features" / "line" / "group_command.py"
 SESSION_ID = "session-1"
-WIRED_FOLDER = "/wired/bakery"
+WIRED_FOLDER = os.path.abspath("/wired/bakery")
 # VARIABLES ---------------------------------------------------------------- #
 
 STATUS_LINE = import_module_file(LINE_FOLDER / "status_line.py")
@@ -42,10 +43,21 @@ def plain(text: str) -> str:
 
 class BuiltInGroupsTest(unittest.TestCase):
     def test_the_folder_shows_its_last_name_or_the_home_mark(self) -> None:
-        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home, "USERPROFILE": home}):
             self.assertEqual(plain(STATUS_LINE.folder_group(STATUS_LINE.StatusFacts(folder="/work/bakery/"))), "bakery")
             self.assertEqual(plain(STATUS_LINE.folder_group(STATUS_LINE.StatusFacts(folder=home))), STATUS_LINE.HOME_MARK)
         self.assertEqual(STATUS_LINE.folder_group(STATUS_LINE.StatusFacts()), "")
+
+    def test_the_folder_shows_its_branch_and_a_mark_while_it_has_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            shop = Path(root) / "shop"
+            identity = ["-c", "user.name=Baker", "-c", "user.email=baker@example.com", "-c", "commit.gpgsign=false"]
+            for words in (["init", "-q", str(shop)], ["-C", str(shop), "checkout", "-q", "-b", "rye"], ["-C", str(shop), *identity, "commit", "-q", "--allow-empty", "-m", "Open"]):
+                subprocess.run(["git", *words], check=True, capture_output=True, timeout=20)
+            facts = STATUS_LINE.StatusFacts(folder=str(shop))
+            self.assertEqual(plain(STATUS_LINE.folder_group(facts)), "shop git:(rye)")
+            write_text(shop / "loaf.txt", "loaf")
+            self.assertEqual(plain(STATUS_LINE.folder_group(facts)), f"shop git:(rye) {STATUS_LINE.CHANGES_MARK}")
 
     def test_the_model_shows_its_effort_in_parentheses_only_when_there_is_one(self) -> None:
         self.assertEqual(plain(STATUS_LINE.model_group(STATUS_LINE.StatusFacts(model="Large", effort="high"))), "Large (High)")
@@ -67,6 +79,12 @@ class GroupTextsTest(unittest.TestCase):
         facts = STATUS_LINE.StatusFacts(folder="/work/bakery", model="Large", session_id=SESSION_ID)
         texts = [plain(text) for text in STATUS_LINE.group_texts(facts, "oven input", parts, {"PATH": os.environ.get("PATH", "")})]
         self.assertEqual(texts, ["Large", f"oven input for {SESSION_ID} in {WIRED_FOLDER}", "bakery"])
+
+    def test_a_commands_input_and_output_keep_characters_outside_the_code_page(self) -> None:
+        self.assertTrue(STATUS_LINE.command_group(command("show"), "caf\u00e9 \u4e2d", {"PATH": os.environ.get("PATH", "")}).startswith("caf\u00e9 \u4e2d for"))
+
+    def test_a_byte_that_is_not_utf_8_is_replaced_and_the_group_still_shows(self) -> None:
+        self.assertEqual(STATUS_LINE.command_group(command("stray"), "", {"PATH": os.environ.get("PATH", "")}), "caf\ufffd")
 
     def test_a_group_keeps_its_spaces_from_breaking(self) -> None:
         closed = STATUS_LINE.closed_group("  two words ")

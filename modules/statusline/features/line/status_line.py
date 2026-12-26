@@ -14,6 +14,9 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Optional
 
 from baseline.features.launching.variables import BRAND_VARIABLE, WIRED_FOLDER_VARIABLE
+from lib.runs.process_tree import run_within
+from lib.runs.shell import run_shell_within
+from lib.runs.text_streams import STREAM_ENCODING, with_stream_encoding
 from lib.sessions.folders import is_valid_session_id
 from lib.sessions.values import SESSION_ID_VARIABLE
 
@@ -34,17 +37,22 @@ class StatusFacts:
 
 # CONSTANTS ---------------------------------------------------------------- #
 
+BLUE = "\033[1;94m"
 CYAN = "\033[1;96m"
 GRAY = "\033[1;90m"
+RED = "\033[1;91m"
 RESET = "\033[0m"
 VIOLET = "\033[1;38;5;141m"
+YELLOW = "\033[1;93m"
 
 COLOR_CODE = re.compile(r"\033\[[0-9;]*m")
 NON_BREAKING_SPACE = "\u00a0"
 GROUP_SEPARATOR = "   "
 HOME_MARK = "~"
+# The mark of a folder with changes that are not committed.
+CHANGES_MARK = "\u2717"
 
-# The longest that the command of one group may run.
+# The longest that the command of one group, or one call of git, may run.
 COMMAND_TIMEOUT_SECONDS = 5
 
 # HELPERS ---------------------------------------------------------------- #
@@ -56,8 +64,10 @@ def visible_width(text: str) -> int:
 
 
 def closed_group(text: str) -> str:
-    """Give a group with each space made non-breaking and a color reset at the end, or an empty text for an empty group."""
+    """Give a group with each space made non-breaking and one color reset at the end, or an empty text for an empty group."""
     text = text.strip()
+    if text.endswith(RESET):
+        text = text[: -len(RESET)]
     return text.replace(" ", NON_BREAKING_SPACE) + RESET if text else ""
 
 
@@ -75,13 +85,37 @@ def command_environment(environ: Mapping[str, str], parts: StatusParts, session_
 # CORE - BUILTIN GROUPS ---------------------------------------------------------------- #
 
 
+def drive_letter(folder: str) -> str:
+    """Give the letter of a folder's drive in lower case, or an empty text for a path without a drive."""
+    return os.path.splitdrive(folder)[0].rstrip(":").lower()
+
+
+def git_output(folder: str, *words: str) -> str:
+    """Give what a git command prints for a folder, or an empty text when git is missing or runs too long. No optional lock is taken, so that no other git command is blocked."""
+    try:
+        done = run_within(["git", "--no-optional-locks", "-C", folder, *words], timeout_seconds=COMMAND_TIMEOUT_SECONDS, encoding=STREAM_ENCODING, errors="replace")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ""
+    return done.stdout.strip()
+
+
+def git_part(folder: str) -> str:
+    """Give the git branch of a folder, with a mark when it has uncommitted changes, or an empty text outside of a repository."""
+    branch = git_output(folder, "rev-parse", "--abbrev-ref", "HEAD")
+    if not branch:
+        return ""
+    mark = f" {YELLOW}{CHANGES_MARK}" if git_output(folder, "status", "--porcelain") else ""
+    return f"{BLUE}git:({RED}{branch}{BLUE}){mark}"
+
+
 def folder_group(facts: StatusFacts) -> str:
-    """Give the last folder name of the session's folder, or the home mark for the home folder."""
+    """Give the last folder name of the session's folder, or the home mark for the home folder, then its git branch when it has one."""
     if not facts.folder:
         return ""
     is_home = os.path.realpath(facts.folder) == os.path.realpath(os.path.expanduser(HOME_MARK))
-    name = HOME_MARK if is_home else os.path.basename(facts.folder.rstrip("/\\")) or facts.folder
-    return f"{CYAN}{name}"
+    name = HOME_MARK if is_home else os.path.basename(facts.folder.rstrip("/\\")) or drive_letter(facts.folder) or facts.folder
+    branch = git_part(facts.folder)
+    return f"{CYAN}{name}" + (f" {branch}" if branch else "")
 
 
 def model_group(facts: StatusFacts) -> str:
@@ -101,7 +135,7 @@ BUILTIN_GROUPS: Dict[str, Callable[[StatusFacts], str]] = {"folder": folder_grou
 def command_group(command: str, agent_input: str, environment: Mapping[str, str], timeout: float = COMMAND_TIMEOUT_SECONDS) -> str:
     """Run a handed group's command through the shell with the agent's input on standard input, and give its output, or an empty text when it fails or runs too long."""
     try:
-        done = subprocess.run(command, shell=True, input=agent_input, capture_output=True, text=True, env=dict(environment), timeout=timeout)
+        done = run_shell_within(command, timeout, given=agent_input, encoding=STREAM_ENCODING, errors="replace", env=with_stream_encoding(environment))
     except (OSError, subprocess.SubprocessError, ValueError):
         return ""
     return done.stdout.strip() if done.returncode == 0 else ""

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Callable, List, Optional
 
-from lib.files.files import write_whole
+from lib.files.files import once_closed, write_whole
 from lib.files.lock_folder import acquire_lock, release_lock
 from lib.sessions.folders import find_session_folder, make_session_folder, session_folders
 
@@ -85,7 +85,7 @@ def clear_session_log(sessions_folder: Path, session_id: str) -> None:
     if folder is None:
         return
     try:
-        (folder / LOADED_LOG_FILE_NAME).unlink()
+        once_closed((folder / LOADED_LOG_FILE_NAME).unlink)
     except OSError:
         pass
     release_lock(folder / LOCK_FOLDER_NAME)
@@ -98,6 +98,6 @@ def clear_old_logs(sessions_folder: Path, keep_days: int, now: Optional[float] =
         path = folder / LOADED_LOG_FILE_NAME
         try:
             if path.is_file() and path.stat().st_mtime < oldest:
-                path.unlink()
+                once_closed(path.unlink)
         except OSError:
             pass

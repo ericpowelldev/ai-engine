@@ -5,10 +5,13 @@
 from __future__ import annotations
 
 import os
+import stat
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
+from lib.__tests__.links import make_link
 from lib.files.files import (
     NotAnObjectError,
     differs_from_disk,
@@ -16,7 +19,9 @@ from lib.files.files import (
     read_json_object,
     read_json_object_or_problem,
     remove_empty_parents,
+    remove_folder,
     render_json_object,
+    temporary_folder,
     write_whole,
 )
 
@@ -47,7 +52,7 @@ class WriteWholeTest(TemporaryFolderTest):
         real = self.folder / "real.txt"
         real.write_text("kept", encoding="utf-8")
         link = self.folder / "link.txt"
-        os.symlink(real, link)
+        make_link(real, link)
         write_whole(link, "new")
         self.assertFalse(link.is_symlink())
         self.assertEqual(link.read_text(encoding="utf-8"), "new")
@@ -63,7 +68,7 @@ class WriteWholeTest(TemporaryFolderTest):
         real = self.folder / "real.txt"
         real.write_text("old", encoding="utf-8")
         link = self.folder / "link.txt"
-        os.symlink(real, link)
+        make_link(real, link)
         write_whole(link, "new", follow_link=True)
         self.assertTrue(link.is_symlink())
         self.assertEqual(real.read_text(encoding="utf-8"), "new")
@@ -73,9 +78,12 @@ class WriteWholeTest(TemporaryFolderTest):
         target.write_text("old", encoding="utf-8")
         target.chmod(0o640)
         write_whole(target, "kept", keep_mode=True)
-        self.assertEqual(target.stat().st_mode & 0o777, 0o640)
+        # Windows keeps no file modes, so only the writes are proven there
+        if os.name != "nt":
+            self.assertEqual(target.stat().st_mode & 0o777, 0o640)
         write_whole(target, "default")
-        self.assertNotEqual(target.stat().st_mode & 0o777, 0o640)
+        if os.name != "nt":
+            self.assertNotEqual(target.stat().st_mode & 0o777, 0o640)
 
     def test_keep_mode_on_a_new_file_writes_it(self) -> None:
         target = self.folder / "file.txt"
@@ -93,6 +101,50 @@ class WriteWholeTest(TemporaryFolderTest):
         self.assertEqual([item.name for item in self.folder.iterdir()], ["file.txt"])
 
 
+class OpenElsewhereTest(TemporaryFolderTest):
+    def open_for_a_moment(self, file: Path) -> None:
+        """Write a file and hold it open until a moment has passed."""
+        file.write_text("old", encoding="utf-8")
+        reader = open(file, encoding="utf-8")
+        self.addCleanup(reader.close)
+        timer = threading.Timer(0.1, reader.close)
+        self.addCleanup(timer.join)
+        timer.start()
+
+    def test_a_file_that_a_reader_closes_soon_is_replaced(self) -> None:
+        target = self.folder / "order.txt"
+        self.open_for_a_moment(target)
+        write_whole(target, "new")
+        self.assertEqual(target.read_text(encoding="utf-8"), "new")
+
+    def test_a_folder_with_a_file_that_a_reader_closes_soon_is_removed(self) -> None:
+        folder = self.folder / "orders"
+        folder.mkdir()
+        self.open_for_a_moment(folder / "order.txt")
+        remove_folder(folder)
+        self.assertFalse(folder.exists())
+
+
+class RemoveFolderTest(TemporaryFolderTest):
+    def test_a_folder_with_a_read_only_file_is_removed(self) -> None:
+        folder = self.folder / "old"
+        (folder / "inner").mkdir(parents=True)
+        (folder / "inner" / "kept.txt").write_text("x", encoding="utf-8")
+        os.chmod(folder / "inner" / "kept.txt", stat.S_IREAD)
+        remove_folder(folder)
+        self.assertFalse(folder.exists())
+
+    def test_a_missing_folder_raises_unless_errors_are_ignored(self) -> None:
+        remove_folder(self.folder / "none", ignore_errors=True)
+        with self.assertRaises(FileNotFoundError):
+            remove_folder(self.folder / "none")
+
+    def test_a_temporary_folder_is_gone_after_its_use(self) -> None:
+        with temporary_folder("shelf-") as folder:
+            (folder / "a.txt").write_text("x", encoding="utf-8")
+        self.assertFalse(folder.exists())
+
+
 class DiffersFromDiskTest(TemporaryFolderTest):
     def test_a_missing_file_differs(self) -> None:
         self.assertTrue(differs_from_disk(self.folder / "absent", "x"))
@@ -107,7 +159,7 @@ class DiffersFromDiskTest(TemporaryFolderTest):
         real = self.folder / "real.txt"
         real.write_text("same", encoding="utf-8")
         link = self.folder / "link.txt"
-        os.symlink(real, link)
+        make_link(real, link)
         self.assertTrue(differs_from_disk(link, "same"))
 
     def test_a_folder_differs(self) -> None:

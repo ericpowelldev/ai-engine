@@ -114,8 +114,8 @@ class FlowsWiringTest(unittest.TestCase):
     def test_a_flow_becomes_its_skill_its_skills_and_the_copies_of_its_documents(self) -> None:
         result = self.wire([FLOWS_MODULE])
         self.assertEqual(result.issues.as_dicts(), [])
-        copies = result.wired_folder / documents_of(result)
-        notes, slip = copies / "pricing-notes.md", copies / "skills" / "take" / "slip.md"
+        copies = f"{result.wired_folder}{os.sep}{documents_of(result)}"
+        notes, slip = f"{copies}/pricing-notes.md", f"{copies}/skills/take/slip.md"
         flow = wired_skill_text(result, "flow-order")
         for expected in (f"`{notes}`", f"]({notes}#bulk)", "`ledger.md`", f"`{copies}/start.md`", f"`{copies}/end.md`", self.keep_command(result, "order")):
             self.assertIn(expected, flow)
@@ -123,8 +123,8 @@ class FlowsWiringTest(unittest.TestCase):
         take = wired_skill_text(result, "order-take")
         for expected in ("the customer's name", f"`{notes}`", f"has {notes} too", f"`{slip}`", self.keep_command(result, "order")):
             self.assertIn(expected, take)
-        self.assertIn(f"see {notes}, then", (copies / "start.md").read_text(encoding="utf-8"))
-        self.assertIn(f"`{notes}`", slip.read_text(encoding="utf-8"))
+        self.assertIn(f"see {notes}, then", Path(copies, "start.md").read_text(encoding="utf-8"))
+        self.assertIn(f"`{notes}`", Path(slip).read_text(encoding="utf-8"))
         self.assertIn("allowed-tools", wired_skill_text(result, "order-bake"))
         wired_skill_text(result, "order-pack")
         self.assertFalse(any("sweep" in path or "catering" in path for path in files_under(result.wired_folder)))
@@ -229,7 +229,7 @@ class FlowsWiringTest(unittest.TestCase):
     def test_an_amendment_of_each_text_of_a_flow_changes_that_text_and_no_other(self) -> None:
         plain, amended = self.wire([FLOWS_MODULE]), self.wire([FLOWS_MODULE, NOTES_MODULE])
         self.assertEqual(amended.issues.as_dicts(), [])
-        slip = f"{amended.wired_folder}/{documents_of(amended)}/skills/take/slip.md"
+        slip = f"{amended.wired_folder}{os.sep}{documents_of(amended)}/skills/take/slip.md"
         texts = {}
         for result in (plain, amended):
             texts[result.wired_folder] = {

@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 from lib.files.files import read_json_object, render_json_object
 from lib.options.number_checks import is_positive_number
 from lib.options.settings_file import OptionCheck, read_options
+from lib.runs.process_tree import run_within
 
 from ....launching.wiring.claude.connectors import CONFIG_FOLDER_VARIABLE, PROGRAM
 from ....settings.wiring.claude.settings_file import SETTINGS_WRITTEN_HANDOFF
@@ -83,7 +84,7 @@ def _run(arguments: List[str], wired_folder: Path, timeout: float) -> str:
     environment = dict(os.environ)
     environment[CONFIG_FOLDER_VARIABLE] = str(wired_folder)
     try:
-        result = subprocess.run([program] + arguments, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
+        result = run_within([program] + arguments, timeout, env=environment)
     except subprocess.TimeoutExpired:
         return f"`{PROGRAM} {' '.join(arguments)}` took longer than {timeout:.3g} seconds"
     except OSError as error:

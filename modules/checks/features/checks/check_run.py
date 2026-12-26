@@ -5,9 +5,7 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -18,8 +16,10 @@ from functools import lru_cache, partial
 from pathlib import Path
 from typing import IO, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple, Union
 
-from lib.patterns.file_patterns import relative_path
+from lib.patterns.file_patterns import PATHS_IGNORE_CASE, relative_path
 from lib.runs.bash_check import COMMAND_VARIABLE, FILE_VARIABLE, FINDING_CODE, WHEN_VARIABLE
+from lib.runs.process_tree import run_within
+from lib.runs.text_streams import STREAM_ENCODING, with_stream_encoding
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 from .action import Action
@@ -56,8 +56,6 @@ VARIABLES = (
 CHECK_FIELDS = ("name", "when", "on_finding", "script", "patterns", NEEDS_FIELD)
 # The settings that every declaration states beside its checks.
 SETTING_FIELDS = tuple(setting.name for setting in fields(RunSettings))
-# How long the output of a stopped script is waited for: a process that left the script's group can hold it open.
-DRAIN_SECONDS = 1
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -77,17 +75,6 @@ def _standard_input(content: Optional[bytes]) -> Iterator[Union[int, IO[bytes]]]
         stream.write(content)
         stream.seek(0)
         yield stream
-
-
-def _stop_group(process: "subprocess.Popen[str]") -> None:
-    """Kill every process of the script's own process group, or only the script where the system has no process groups."""
-    if hasattr(os, "killpg"):
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except OSError:
-            process.kill()
-    else:
-        process.kill()
 
 
 def script_command(script: str) -> List[str]:
@@ -124,7 +111,7 @@ def applies(check: dict, action: Action) -> bool:
     if not action.file:
         return False
     path = relative_path(action.file, action.project_folder)
-    flags = re.IGNORECASE if sys.platform == "darwin" else 0
+    flags = re.IGNORECASE if PATHS_IGNORE_CASE else 0
     return any(re.match(pattern, path, flags) for pattern in patterns)
 
 
@@ -148,28 +135,12 @@ def run_script(check: dict, environment: Mapping[str, str], timeout_seconds: flo
         return None, f"check {check['name']} could not run: script {check['script']} is not a file"
     try:
         with _standard_input(content) as stdin:
-            process = subprocess.Popen(
-                script_command(check["script"]),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                errors="replace",
-                env=dict(environment),
-                stdin=stdin,
-                start_new_session=True,
-            )
+            done = run_within(script_command(check["script"]), timeout_seconds, stdin=stdin, encoding=STREAM_ENCODING, errors="replace", env=with_stream_encoding(environment))
     except OSError as error:
         return None, f"check {check['name']} could not run: {error}"
-    try:
-        stdout, stderr = process.communicate(timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
-        _stop_group(process)
-        try:
-            process.communicate(timeout=DRAIN_SECONDS)
-        except subprocess.TimeoutExpired:
-            pass
         return None, f"check {check['name']} ran over its time limit and was stopped"
-    return process.returncode, _message_of(stdout, stderr)
+    return done.returncode, _message_of(done.stdout, done.stderr)
 
 
 def script_outcome(check: dict, action: Action, environment: Mapping[str, str], timeout_seconds: float, content: Optional[bytes]) -> Outcome:

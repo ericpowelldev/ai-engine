@@ -26,4 +26,5 @@ At 0, nothing is written, and Claude Code's own limit holds. For a value outside
 
 - **Scripts:** one rule for the start of a run line, up to `--wired` and the wired folder. It covers each script that `engine.py` starts for this wired folder, with any arguments, as `{{SCRIPT:<name>}}` writes its line.
 - **Places:** reading the engine, the wired folder, the profiles, the sessions folder, the folder of all module data, and the modules, and writing only in the folder of all module data.
+- **Paths on a drive:** a rule of `Read` or `Edit` for a path on a drive, here or in a settings document, is written in the form that Claude matches: `D:/work` as `//d/work` (`permission_paths.py`).
 - **Covered places:** a place gets no rule of its own when a rule of the same tool covers its folder or a parent folder: the rule of another of these places, or an allow rule `<tool>(//<path>/**)` of a loaded settings document.

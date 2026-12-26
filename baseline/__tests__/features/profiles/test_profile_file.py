@@ -13,6 +13,7 @@ from typing import Optional
 
 from baseline.features.issues.issues import Issues
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX, default_profile_name, in_profile_order, path_text, read_profile_file, resolve_path
+from lib.__tests__.links import make_link
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -87,10 +88,11 @@ class ProfileOrderTest(unittest.TestCase):
 
 class ResolvePathTest(unittest.TestCase):
     def test_home_relative_and_absolute(self) -> None:
-        self.assertEqual(resolve_path("~", "/base", "/a-home", "/engine"), "/a-home")
-        self.assertEqual(resolve_path("~/a/b", "/base", "/a-home", "/engine"), "/a-home/a/b")
-        self.assertEqual(resolve_path("../c", "/base/d", "/a-home", "/engine"), "/base/c")
-        self.assertEqual(resolve_path("/abs/p", "/base", "/a-home", "/engine"), "/abs/p")
+        base, home, engine = (os.path.abspath(path) for path in ("/base", "/a-home", "/engine"))
+        self.assertEqual(resolve_path("~", base, home, engine), home)
+        self.assertEqual(resolve_path("~/a/b", base, home, engine), os.path.join(home, "a", "b"))
+        self.assertEqual(resolve_path("../c", os.path.join(base, "d"), home, engine), os.path.join(base, "c"))
+        self.assertEqual(resolve_path(os.path.abspath("/abs/p"), base, home, engine), os.path.abspath("/abs/p"))
 
     def test_the_engine_form_resolves_from_the_engines_folder(self) -> None:
         expected = os.path.abspath(os.path.join("/engine", "modules", "x"))
@@ -106,7 +108,7 @@ class ResolvePathTest(unittest.TestCase):
             real = os.path.join(temp, "real")
             link = os.path.join(temp, "link")
             os.mkdir(real)
-            os.symlink(real, link)
+            make_link(real, link)
             self.assertEqual(resolve_path("x", link, temp, temp), os.path.join(link, "x"))
 
 
@@ -135,7 +137,7 @@ class PathTextTest(unittest.TestCase):
     def test_a_folder_reached_through_a_linked_part_of_the_engine_is_in_the_engine_form(self) -> None:
         linked_engine = os.path.join(self.root, "linked-engine")
         os.makedirs(linked_engine)
-        os.symlink(os.path.join(self.engine, "modules"), os.path.join(linked_engine, "modules"))
+        make_link(os.path.join(self.engine, "modules"), os.path.join(linked_engine, "modules"))
         self.assertEqual(path_text(os.path.join(linked_engine, "modules", "notes"), self.base, linked_engine), f"{ENGINE_PATH_PREFIX}modules/notes")
 
 

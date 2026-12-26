@@ -116,7 +116,7 @@ The messages come in the order of the checks: the order of the modules, then of 
 
 ## The script of a check
 
-`scripts/check.py` runs with the Python that runs the engine, with the engine's packages on its import path, and in a process group of its own. Its standard input has the facts that the check needs, and nothing for a check without `needs`. A script may leave it unread. A script over its time limit is stopped together with every process it started. It answers by its exit code:
+`scripts/check.py` runs with the Python that runs the engine, with the engine's packages on its import path, in a process group of its own where the system has them, and with UTF-8 as the encoding of its standard streams. Its standard input has the facts that the check needs, and nothing for a check without `needs`. A script may leave it unread. A script over its time limit is stopped together with every process it started. It answers by its exit code:
 
 - 0: the action passes.
 - 2: a finding, or a correction made. What the script prints on standard error, then on standard output, is the message to the agent, or a line that names the check when it prints nothing.

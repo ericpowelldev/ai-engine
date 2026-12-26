@@ -15,14 +15,13 @@ from __future__ import annotations
 
 import argparse
 import os
-import platform
 import sys
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence, Tuple
 
 from baseline.file_names import LOCAL_FOLDER_NAME
 from baseline.features.issues.issues import Issues
-from baseline.features.launching.machine import home_folder_of, machine_platform, this_machine
+from baseline.features.launching.machine import home_folder_of, running_platform, this_machine
 from baseline.features.launching.ready import ready_profile
 from baseline.features.profiles.brands import brands_of_profile
 from baseline.features.profiles.resolve import ResolvedProfile
@@ -60,7 +59,7 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
 
 def doctor_machine(engine_root: str, environ: Mapping[str, str]) -> DoctorMachine:
     """Describe this machine for the doctor, raising DoctorError when the home folder is unknown."""
-    machine = machine_platform(platform.system())
+    machine = running_platform()
     home_folder = home_folder_of(environ, machine)
     if home_folder is None:
         raise DoctorError("the home folder is not known")
@@ -101,7 +100,7 @@ def repair_and_check(
         return points, [NOTHING_TO_REPAIR_LINE]
     for name in names:
         print(repairing_line(name))
-    ready_machine = this_machine(environ, platform.system())
+    ready_machine = this_machine(environ)
     ready = ready_profile(resolved.profile.folder, engine_root=Path(machine.engine_root), machine=ready_machine, environ=environ)
     for line in [ready.problem] if ready.problem else ready.lines:
         print(note_line(line))

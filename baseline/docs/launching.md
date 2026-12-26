@@ -11,7 +11,7 @@
 `write_profile_launchers` of `baseline/features/launching/launchers.py` writes one launcher per profile and brand into the engine's `.local/bin/` (`ENGINE_BIN_FOLDER_NAME` of `baseline/file_names.py`):
 
 - Its name is given by `launcher_name` of `lib/names/names.py`, and `launcher_name_issue` refuses a name that would shadow a program of the machine.
-- Its text, from `baseline/features/launching/launcher_texts.py`, is a POSIX shell script that starts `engine.py launch` with `SHELL_PYTHON_COMMAND`, the profile's folder, the brand, and the program of the brand's launch facts, then passes on the arguments it was started with. On Windows, the shell script starts the Python that wired the profile by its path, since one that starts through an app execution alias can lose the terminal, and falls back to `SHELL_PYTHON_COMMAND` when that file is gone. A `.cmd` file beside it makes the same call with `WINDOWS_PYTHON_COMMAND`, the Python launcher of Windows.
+- Its text, from `baseline/features/launching/launcher_texts.py`, is a POSIX shell script that starts `engine.py launch` with `SHELL_PYTHON_COMMAND`, the profile's folder, the brand, and the program of the brand's launch facts, then passes on the arguments it was started with. On Windows, the shell script starts the Python that wired the profile by its path, since one that starts through an app execution alias can lose the terminal, and falls back to `SHELL_PYTHON_COMMAND` when that file is gone. A `.cmd` file beside it makes the same call, with `WINDOWS_PYTHON_COMMAND`, the Python launcher of Windows, when that file is gone. `cmd.exe` reads `&`, `%`, `^`, and a line break in an argument of a `.cmd` file as its own, so such an argument needs the shell launcher.
 - A file in `bin/` that the record does not list, or lists for another profile, is left alone, with a line.
 - A recorded launcher of the profile that is not among the launchers it gets is removed, and so are the launchers of profiles whose folders are gone. One that changed since it was written is left in place, with a line.
 
@@ -53,7 +53,7 @@ The script `launch` (`baseline/features/entry/scripts/launch.py`), which a launc
 2. **Wires** the profile for the brand (`connectors.md`), and prints the first wiring issues, up to `SHOWN_ISSUES` of the same file, with the count of the rest and the log they are in.
 3. **Reads the launch facts** of the run. When the wiring raises, or there are none, one line says why, and the program given with `--program` starts with nothing wired. That is the program that the launch facts named when the launcher was written.
 4. **Sets the variables** of the session.
-5. **Starts** the program, found on the path, with the agent's own arguments. Where the platform allows, the agent replaces the launch's process. On Windows, which has no such replacement that keeps the console, the launch waits for the agent and gives its exit code.
+5. **Starts** the program, found on the path, with the agent's own arguments. Where the platform allows, the agent replaces the launch's process. On Windows, which has no such replacement that keeps the console, the launch waits for the agent and gives its exit code. A batch file that only passes its arguments to a program beside it is left out, and that program is started.
 
 ## The variables of a session
 

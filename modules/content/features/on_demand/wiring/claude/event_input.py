@@ -9,6 +9,7 @@ from typing import Mapping, Optional
 
 from lib.files.files import json_object_of
 from lib.forms.handed import text_of
+from lib.names.system_paths import native_path
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -45,7 +46,7 @@ def session_id(event: Mapping) -> str:
 def written_file(event: Mapping) -> str:
     """Give the path of the file that a write tool writes, or empty."""
     values = tool_input(event)
-    return next((text_of(values, key) for key in FILE_KEYS if text_of(values, key)), "")
+    return native_path(next((text_of(values, key) for key in FILE_KEYS if text_of(values, key)), ""))
 
 
 def loaded_name(event: Mapping) -> str:

@@ -32,14 +32,13 @@ from baseline.features.launching.launchers import (
     write_record,
 )
 from baseline.features.launching.machine import WINDOWS, bin_folder_of
-from baseline.features.launching.shell_lines import shell_word
+from baseline.features.launching.shell_lines import escape_double_quoted, shell_word
 from baseline.features.profiles.known import add_known_profile
 from lib.names.names import launcher_name
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-SHELL = "/bin/sh"
 FACTS = {"brandx": LaunchFacts("brandx-agent", "BRANDX_HOME"), "brandy": LaunchFacts("brandy-agent", "BRANDY_HOME")}
 
 # Prints each argument it is given on a line of its own.
@@ -82,12 +81,20 @@ class LaunchersTestCase(LaunchingTestCase):
 class TestWritingLaunchers(LaunchersTestCase):
     """Writing the launchers of a profile."""
 
+    def posix_shell(self) -> str:
+        """Give the path of a POSIX shell, and skip the test on a machine without one."""
+        shell = shutil.which("sh", path=os.defpath + os.pathsep + self.path_before)
+        if shell is None:
+            self.skipTest("no POSIX shell on this machine")
+        return shell
+
     def test_each_brand_with_launch_facts_gets_an_executable_launcher(self) -> None:
         folder = self.profile("bakery")
         lines = self.write(folder, "bakery", ("brandx", "brandz"))
         launcher = self.bin / "brandx-bakery"
         self.assertTrue(os.access(launcher, os.X_OK))
-        self.assertEqual(stat.S_IMODE(launcher.stat().st_mode) & 0o111, 0o111)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(launcher.stat().st_mode) & 0o111, 0o111)
         self.assertFalse((self.bin / "brandz-bakery").exists())
         self.assertEqual(len(lines), 1)
         self.assertIn("brandz", lines[0])
@@ -111,7 +118,7 @@ class TestWritingLaunchers(LaunchersTestCase):
     def test_the_path_lines_are_given_only_when_the_path_lacks_the_folder(self) -> None:
         mac = path_lines(self.bin, "mac", str(self.programs))
         self.assertEqual(mac[0], POSIX_PATH_INTRO)
-        self.assertIn(str(self.bin), mac[1])
+        self.assertIn(escape_double_quoted(str(self.bin)), mac[1])
         self.assertTrue(mac[1].startswith("export PATH="))
         windows = path_lines(self.bin, WINDOWS, str(self.programs))
         self.assertEqual(windows[0], WINDOWS_PATH_INTRO)
@@ -119,16 +126,19 @@ class TestWritingLaunchers(LaunchersTestCase):
         self.assertEqual(path_lines(self.bin, "mac", os.pathsep.join([str(self.programs), str(self.bin)])), [])
 
     def test_a_launcher_makes_the_launch_call_with_its_arguments(self) -> None:
-        self.root = self.base / 'engine "$HOME" `x`'
+        shell = self.posix_shell()
+        # Windows allows no quote in a folder's name
+        quote = "" if os.name == "nt" else '"'
+        self.root = self.base / f"engine {quote}$HOME{quote} `x`"
         self.bin = bin_folder_of(self.root)
         script = self.root / ENTRY_SCRIPT_FILE_NAME
         script.parent.mkdir(parents=True)
         script.write_text(ECHO_SCRIPT)
         write_program(self.programs / SHELL_PYTHON_COMMAND, PYTHON_WRAPPER.format(python=sys.executable))
-        folder = self.profile("shop $1 'a' \"b\"")
+        folder = self.profile(f"shop $1 'a' {quote}b{quote}")
         self.write(folder, "bakery")
         result = subprocess.run(
-            [SHELL, str(self.bin / "brandx-bakery"), "two words", "$HOME"],
+            [shell, str(self.bin / "brandx-bakery"), "two words", "$HOME"],
             capture_output=True, text=True, timeout=30, check=True,
             env={"HOME": str(self.home), "PATH": str(self.programs)},
         )
@@ -137,9 +147,7 @@ class TestWritingLaunchers(LaunchersTestCase):
         self.assertNotIn("bash", (self.bin / "brandx-bakery").read_text())
 
     def test_the_windows_shell_launcher_starts_the_given_python_and_falls_back_when_it_is_gone(self) -> None:
-        shell = shutil.which("sh", path=os.defpath + os.pathsep + self.path_before)
-        if shell is None:
-            self.skipTest("no POSIX shell on this machine")
+        shell = self.posix_shell()
         script = self.base / "echo.py"
         script.write_text(ECHO_SCRIPT)
         write_program(self.programs / SHELL_PYTHON_COMMAND, '#!/bin/sh\necho fallback\n')

@@ -12,7 +12,7 @@ from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.location import wired_folders_in
 from baseline.features.wired_folder.log import WiringLog, read_log
 from baseline.features.wired_folder.target import resolve_target
-from lib.files.files import remove_empty_parents
+from lib.files.files import once_closed, remove_empty_parents
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -28,7 +28,7 @@ def _remove_logged_files(log: WiringLog, folder: Path, issues: Issues, removed: 
         try:
             target = resolve_target(root, relative)
             if target.is_symlink() or target.is_file():
-                target.unlink()
+                once_closed(target.unlink)
                 removed.append(str(target))
         except (OSError, ValueError) as error:  # a path that leads outside, a NUL byte, or an OS error is a wiring issue
             issues.add(SOURCE_NAME, f"{relative!r} is left alone: {error}")
@@ -39,7 +39,7 @@ def _remove_logged_files(log: WiringLog, folder: Path, issues: Issues, removed: 
 def _remove_log(log_path: Path, issues: Issues, removed: List[str]) -> bool:
     """Remove the log itself, counting one that is already gone as done, and give False when it cannot be removed."""
     try:
-        log_path.unlink(missing_ok=True)
+        once_closed(lambda: log_path.unlink(missing_ok=True))
     except (OSError, ValueError) as error:
         issues.add(SOURCE_NAME, f"{log_path} was not removed: {error}")
         return False

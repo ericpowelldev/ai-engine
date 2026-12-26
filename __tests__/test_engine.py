@@ -19,6 +19,7 @@ from baseline.file_names import BASELINE_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, 
 from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
 from baseline.features.entry.python_version import MINIMUM_PYTHON_VERSION
 from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE
+from lib.__tests__.environments import system_variables
 from lib.files.python_file import load_python_file
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 
@@ -96,7 +97,7 @@ class EntryScriptTest(unittest.TestCase):
             done = subprocess.run(
                 [sys.executable, str(engine / ENTRY_SCRIPT_FILE_NAME), "load-order", "--profile", str(shop)],
                 cwd=str(base),
-                env={"HOME": str(home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"},
+                env={**system_variables(), "HOME": str(home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"},
                 capture_output=True,
                 text=True,
                 timeout=TIMEOUT_SECONDS,

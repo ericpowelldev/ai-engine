@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from typing import Dict, List, Sequence
 
-from baseline.__tests__.engine_test_helpers import write_json, write_program
+from baseline.__tests__.engine_test_helpers import remove_program, write_json, write_program
 from baseline.__tests__.features.entry.scripts.temporary_engine_case import BRAND, FIXTURE_FACTS, FIXTURE_MODULE, TemporaryEngineTestCase
 from baseline.features.creating.process_folder import IGNORE_FILE_NAME
 from baseline.features.entry.script_output import FAILURE_EXIT_CODE
@@ -20,6 +20,7 @@ from baseline.features.entry.scripts import setup
 from baseline.features.launching.launch_facts import PROGRAM_KEY
 from baseline.features.launching.machine import bin_folder_of
 from baseline.features.launching.plain_commands import PlainCommand, shell_function
+from baseline.features.launching.shell_lines import escape_double_quoted
 from baseline.features.machines.machine_files import DEFAULT_PROFILE_FIELD, ENVS_FIELD, HOST_FIELD, PROFILES_FIELD, PROFILES_USED_FIELD, SYSTEM_OS_FIELD, SYSTEM_OS_VERSION_FIELD
 from baseline.features.modules.declaration import FILLED_WITH_PROCESS_FOLDER
 from baseline.features.profiles.env_file import env_file_path
@@ -111,7 +112,7 @@ class FirstProfileTest(SetupCase):
         self.assertEqual(self.set_up("--name", "bakery", "--yes"), 0)
         launcher = launcher_name(BRAND, "bakery")
         self.assertTrue((bin_folder_of(self.engine) / launcher).is_file())
-        self.assertIn(str(bin_folder_of(self.engine)), self.startup_file.read_text(encoding="utf-8"))
+        self.assertIn(escape_double_quoted(str(bin_folder_of(self.engine))), self.startup_file.read_text(encoding="utf-8"))
         self.assertIn(f"{LOCAL_FOLDER_NAME}/", (self.process / IGNORE_FILE_NAME).read_text(encoding="utf-8"))
         self.assertEqual(self.machine_data(), {HOST_FIELD: HOST.split(".")[0]})
         before = self.everything()
@@ -194,8 +195,8 @@ class MachineTest(SetupCase):
         write_program(self.programs / launcher_name(BRAND, "bakery"), "#!/bin/sh\n")
         self.assertEqual(self.set_up(), FAILURE_EXIT_CODE)
         self.assertIn(f"Take {self.programs} off the path", self.output)
-        (self.programs / launcher_name(BRAND, "bakery")).unlink()
-        (self.programs / FIXTURE_FACTS[PROGRAM_KEY]).unlink()
+        remove_program(self.programs / launcher_name(BRAND, "bakery"))
+        remove_program(self.programs / FIXTURE_FACTS[PROGRAM_KEY])
         self.assertEqual(self.set_up("--yes"), FAILURE_EXIT_CODE)
         self.assertIn(f"Install the agent program {FIXTURE_FACTS[PROGRAM_KEY]}", self.output)
 
@@ -209,7 +210,7 @@ class MachineTest(SetupCase):
         bakery = self.profile("bakery")
         self.assertEqual(self.set_up("--yes", answers=["", "1"]), 0)
         self.assertEqual(self.machine_data()[DEFAULT_PROFILE_FIELD], "bakery")
-        self.assertIn(f'{APP_VARIABLE}="{self.wired_folder(bakery)}"', self.startup_file.read_text(encoding="utf-8"))
+        self.assertIn(f'{APP_VARIABLE}="{escape_double_quoted(str(self.wired_folder(bakery)))}"', self.startup_file.read_text(encoding="utf-8"))
         function = shell_function(PlainCommand(FIXTURE_FACTS[PROGRAM_KEY], launcher_name(BRAND, "bakery")))
         self.assertIn(function, self.startup_file.read_text(encoding="utf-8").splitlines())
         self.assertEqual(self.set_up("--default-profile", "stall"), FAILURE_EXIT_CODE)
@@ -258,7 +259,7 @@ class ValueTest(SetupCase):
         options = ("--set", f"BASE={bakery}", "--set", "OVEN=hot", "--set", "TILL=a", "--set", "cakes:TILL=b", "--set", "TIN=~/tin")
         self.assertEqual(self.set_up("--yes", *options), 0, self.output)
         self.assertEqual(self.env_data(bakery), {"envs": {"OVEN": "hot", "TILL": "a"}})
-        self.assertEqual(self.env_data(cakes), {"envs": {"BASE": str(bakery), "TILL": "b", "TIN": f"{self.home}/tin"}})
+        self.assertEqual(self.env_data(cakes), {"envs": {"BASE": str(bakery), "TILL": "b", "TIN": f"{self.home.as_posix()}/tin"}})
         self.assertEqual(self.machine_data()[PROFILES_FIELD], {"cakes": {"TILL": "b"}})
 
     def test_values_of_env_files_are_taken_in_and_unused_names_stay_where_they_are(self) -> None:
@@ -390,7 +391,7 @@ class ValueTest(SetupCase):
         self.assertEqual([self.env_data(profile)["envs"] for profile in (bakery, stall)], [{"OVEN": "hot", "TILL": "a"}, {"OVEN": "hot", "TILL": ""}])
         self.assertEqual(self.set_up("--yes", answers=["~/tin", ""]), 0, self.output)
         data = self.machine_data()
-        self.assertEqual((data[ENVS_FIELD], data[PROFILES_FIELD]), ({"OVEN": "hot", "TIN": f"{self.home}/tin"}, {"bakery": {"TILL": "a"}, "stall": {"TILL": ""}}))
+        self.assertEqual((data[ENVS_FIELD], data[PROFILES_FIELD]), ({"OVEN": "hot", "TIN": f"{self.home.as_posix()}/tin"},{"bakery": {"TILL": "a"}, "stall": {"TILL": ""}}))
 
     def test_after_a_move_the_process_folder_and_the_launchers_are_corrected_with_no_question(self) -> None:
         self.process.mkdir()
@@ -406,7 +407,8 @@ class ValueTest(SetupCase):
         self.assertEqual(self.machine_data()[ENVS_FIELD], {"PLACE": self.process.as_posix()})
         self.assertEqual(self.env_data(self.process / PROFILES_FOLDER_NAME / "bakery"), {"envs": {"PLACE": self.process.as_posix()}})
         texts = [(bin_folder_of(self.engine) / launcher_name(BRAND, "bakery")).read_text(encoding="utf-8"), self.startup_file.read_text(encoding="utf-8")]
-        self.assertTrue(all(str(self.process) in text and str(old) not in text for text in texts))
+        new_text, old_text = (escape_double_quoted(str(folder)) for folder in (self.process, old))
+        self.assertTrue(all(new_text in text and old_text not in text for text in texts))
 
 
 # CORE - ARGUMENT TESTS ---------------------------------------------------------------- #

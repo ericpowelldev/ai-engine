@@ -22,7 +22,7 @@ CLAIM_ISSUE = "the handoff outside_changes_claim: the value's path leaves the wi
 
 def messages_of(result: WireProfileResult) -> List[str]:
     """Give the message of each issue of a wiring, each of which must name the baseline."""
-    assert all(f"/{BASELINE_FOLDER_NAME} (" in issue.source for issue in result.issues), result.issues.as_dicts()
+    assert all(f"{os.sep}{BASELINE_FOLDER_NAME} (" in issue.source for issue in result.issues), result.issues.as_dicts()
     return [issue.message for issue in result.issues]
 
 

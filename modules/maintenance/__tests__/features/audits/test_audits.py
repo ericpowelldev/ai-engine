@@ -92,6 +92,7 @@ EXPECTED = {
     "scripts_by_path": ["content/skills/study/README.md:15: starts the script tidy.py", "docs/commands.md:3: starts the script weigh.py"],
     "session_exits": ["features/weights/bake.py:20: the function bake ends the process"],
     "swallowed_errors": ["features/weights/bake.py:17: the function bake catches every error"],
+    "system_checks": ["features/weights/bake.py:26: asks sys.platform"],
     "typed_caps": ["features/checked/shelf.py:19: holds a size"],
     "unnamed_forms": ["MAINTENANCE.md: the module uses the form bread_part"],
     "unused_options": ["module.json: no code of the module names the option weights.loaves"],

@@ -9,12 +9,23 @@ import json
 import os
 import re
 import shutil
+import sys
+import unittest
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Union
 from unittest import mock
 
+from baseline.features.issues.issues import module_text
+from baseline.features.launching.launcher_texts import CMD_SUFFIX
+from baseline.features.launching.launchers import read_record
+from baseline.features.launching.machine_changes import MACHINE_KEY
+from baseline.features.modules.declaration import FEATURES_FOLDER_NAME, FEATURES_KEY
+from baseline.features.modules.module_code import import_module_file
+from baseline.features.profiles.merge import lay_over
+from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
+from baseline.features.wired_folder.places import Places, places_of
 from baseline.features.wiring.wire_profile import WireProfileResult, wire_profile
 from baseline.features.wiring.wiring_load import WIRING_FOLDER_NAME, connectors_file_of
 from baseline.file_names import (
@@ -34,14 +45,10 @@ from baseline.file_names import (
     PROFILES_FOLDER_NAME,
     STOCK_PROFILE_FOLDER_NAME,
 )
-from baseline.features.issues.issues import module_text
-from baseline.features.modules.declaration import FEATURES_FOLDER_NAME, FEATURES_KEY
-from baseline.features.modules.module_code import import_module_file
-from baseline.features.profiles.merge import lay_over
-from baseline.features.profiles.profile_file import ENGINE_PATH_PREFIX
-from baseline.features.wired_folder.places import Places, places_of
+from lib.__tests__.links import make_link
 from lib.names.names import BRAND_MODULE_PREFIX, path_key, path_words
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
+from lib.runs.shell import find_bash
 from lib.sessions.watching import Clock
 
 # TYPES ---------------------------------------------------------------- #
@@ -104,6 +111,9 @@ ENGINE_SOURCE_ROOT = Path(__file__).resolve().parents[2]
 
 PROGRAM_MODE = 0o755
 
+# The text of the batch file that starts a program of a test on Windows.
+BATCH_TEXT = '@"{interpreter}" "%~dp0{name}" %*\n'
+
 # The parts of the real engine that a temporary engine root of a wiring run links by default.
 WIRING_ENGINE_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
 
@@ -136,9 +146,24 @@ def write_json(path: GivenPath, data: object) -> None:
 
 
 def write_program(path: GivenPath, text: str) -> None:
-    """Write an executable program, creating the folders above it."""
+    """Write an executable program, creating the folders above it. On Windows, which starts no text file by its first line, a batch file beside it starts it."""
     write_text(path, text)
     Path(path).chmod(PROGRAM_MODE)
+    if os.name == "nt":
+        interpreter = sys.executable if "python" in text.partition("\n")[0] else find_bash()
+        write_text(f"{path}{CMD_SUFFIX}", BATCH_TEXT.format(interpreter=interpreter, name=Path(path).name))
+
+
+def remove_program(path: GivenPath) -> None:
+    """Remove a program that `write_program` wrote, with the batch file of Windows."""
+    Path(path).unlink()
+    if os.name == "nt":
+        Path(f"{path}{CMD_SUFFIX}").unlink()
+
+
+def started_file(program: GivenPath) -> Path:
+    """Give the file by which this system starts a program or a launcher: the batch file beside it on Windows, else the file itself."""
+    return Path(f"{program}{CMD_SUFFIX}") if os.name == "nt" else Path(program)
 
 
 def write_test_places(wired_folder: Path, module_keys: Sequence[str]) -> Places:
@@ -157,6 +182,14 @@ def files_under(folder: Path) -> List[str]:
 # CORE - TEMPORARY ENGINE ---------------------------------------------------------------- #
 
 
+def link_part(source: Path, link: Path) -> None:
+    """Link to a file or a folder, or copy a file that Windows lets this account make no link to."""
+    try:
+        make_link(source, link)
+    except unittest.SkipTest:
+        shutil.copy2(source, link)
+
+
 def link_engine_parts(engine: Path, parts: Sequence[str]) -> Path:
     """Make a temporary engine root whose parts are links to those of the real engine, except the parts that a run writes below, which are copies. The root keeps its own path, so its `.local/` stays temporary."""
     engine.mkdir(parents=True, exist_ok=True)
@@ -164,8 +197,14 @@ def link_engine_parts(engine: Path, parts: Sequence[str]) -> Path:
         if part in WRITTEN_ENGINE_PARTS:
             shutil.copytree(ENGINE_SOURCE_ROOT / part, engine / part, ignore=shutil.ignore_patterns(LOCAL_FOLDER_NAME, "__pycache__"))
         else:
-            (engine / part).symlink_to(ENGINE_SOURCE_ROOT / part)
+            link_part(ENGINE_SOURCE_ROOT / part, engine / part)
     return engine
+
+
+def check_machine_is_unnoted(engine: Path) -> None:
+    """Stop a test before it unwires a temporary engine whose record notes a change to the machine: on Windows, taking it back would change the values of the real account, which no temporary home replaces."""
+    if MACHINE_KEY in read_record(engine):
+        raise AssertionError(f"the record of {engine} notes a change to the machine")
 
 
 def _short_name(folder: str, taken: Mapping[str, str]) -> str:

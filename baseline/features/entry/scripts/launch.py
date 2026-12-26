@@ -18,11 +18,13 @@ from __future__ import annotations
 import argparse
 import os
 import platform
+import re
 import shlex
 import shutil
 import signal
 import subprocess
 import sys
+from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from baseline.features.wiring.wire_profile import WireProfileResult, wire_profile
@@ -43,6 +45,11 @@ StartProgram = Callable[[str, List[str], Mapping[str, str]], Optional[int]]
 # CONSTANTS ---------------------------------------------------------------- #
 
 ARGUMENTS_SEPARATOR = "--"
+
+# The line of a batch file that passes every argument to a program in its own folder.
+PASSED_PROGRAM = re.compile(r'"%(?:~dp0|dp0%)\\?([^"%]+\.exe)"\s+%\*', re.IGNORECASE)
+# The other lines that a package manager writes around it, none of which changes what the program gets.
+WRAPPER_LINE = re.compile(r"@echo off|setlocal|endlocal|goto\s+[^\s&|<>]+|:[^&|<>]*|call :find_dp0|set dp0=%~dp0|exit /b|rem(?:\s.*)?", re.IGNORECASE)
 SCRIPT_NAME = "launch"
 
 # The wiring issues shown at a start; the rest are in the wiring's log.
@@ -89,6 +96,8 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
 def register_call(engine_root: str, folder: str) -> str:
     """Give the call that adds the profile of a folder to the known profiles, with the Python that runs the engine."""
     words = [sys.executable, entry_script_path(engine_root), REGISTER_WORD, folder]
+    if os.name == "nt":
+        return " ".join(f'"{word}"' for word in words) + " (in PowerShell, with `& ` before it)"
     return " ".join(shlex.quote(word) for word in words)
 
 
@@ -136,12 +145,33 @@ def start_with_exec(program: str, arguments: List[str], environment: Mapping[str
     os.execvpe(program, arguments, dict(environment))
 
 
+def passed_program(batch_text: str) -> str:
+    """Give the program, by its path from the folder of the batch file, that a batch file passes its arguments to, or an empty text when the file does anything else too."""
+    lines = [line.strip() for line in batch_text.splitlines()]
+    others = [line for line in lines if line and not WRAPPER_LINE.fullmatch(line)]
+    passed = PASSED_PROGRAM.fullmatch(others[0]) if len(others) == 1 else None
+    return passed.group(1) if passed else ""
+
+
+def program_to_start(program: str, environment: Mapping[str, str]) -> str:
+    """Find a program on the environment's own path. For a batch file that does nothing but pass its arguments to a program beside it, as a package manager writes one, give that program, since a batch file reads `&`, `%`, `^`, and a line break in an argument as its own."""
+    found = shutil.which(program, path=environment.get("PATH")) or program
+    if not found.lower().endswith((".cmd", ".bat")):
+        return found
+    try:
+        passed = passed_program(Path(found).read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return found
+    behind = os.path.join(os.path.dirname(found), passed)
+    return os.path.normpath(behind) if passed and os.path.isfile(behind) else found
+
+
 def start_and_wait(program: str, arguments: List[str], environment: Mapping[str, str]) -> int:
     """Start the program, found on the environment's own path, as a child on the same console and give its exit code. An interrupt reaches the child, and this process ignores it while it waits."""
-    found = shutil.which(program, path=environment.get("PATH"))
+    found = program_to_start(program, environment)
     previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
-        return subprocess.run([found or program, *arguments[1:]], env=dict(environment)).returncode
+        return subprocess.run([found, *arguments[1:]], env=dict(environment)).returncode
     finally:
         signal.signal(signal.SIGINT, previous)
 
@@ -153,8 +183,8 @@ def starter_for(platform_name: str) -> StartProgram:
 
 def start_without_waiting(program: str, arguments: List[str], environment: Mapping[str, str]) -> int:
     """Start the program, found on the environment's own path, and leave it running."""
-    found = shutil.which(program, path=environment.get("PATH"))
-    subprocess.Popen([found or program, *arguments[1:]], env=dict(environment))
+    found = program_to_start(program, environment)
+    subprocess.Popen([found, *arguments[1:]], env=dict(environment))
     return 0
 
 

@@ -84,7 +84,7 @@ def _include(match: "re.Match[str]", facts) -> Filled:
     if path is None:
         return None, f"{label} {problem}"
     try:
-        section = section_text(path.read_text(encoding="utf-8"), heading)
+        section = section_text(path.read_text(encoding="utf-8-sig"), heading)
     except (OSError, UnicodeDecodeError) as error:
         return None, f"{label} cannot be read: {error}"
     if section is None:
@@ -132,9 +132,9 @@ def _script(match: "re.Match[str]", facts) -> Filled:
 
 
 def _file(match: "re.Match[str]", facts) -> Filled:
-    """Give the absolute path of a file."""
+    """Give the absolute path of a file, with `/` between its parts, which every shell reads."""
     path, problem = _file_of(match.group(1), facts)
-    return (str(path), "") if path is not None else (None, f"the file {match.group(1)} {problem}")
+    return (path.as_posix(), "") if path is not None else (None, f"the file {match.group(1)} {problem}")
 
 
 def _skill(match: "re.Match[str]", facts) -> Filled:

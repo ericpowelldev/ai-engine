@@ -413,10 +413,12 @@ class ExamplesTest(unittest.TestCase):
 
     def test_a_removed_stock_module_is_absent_from_the_extending_profile_only(self) -> None:
         module_folder = str(self.engine / MODULES_FOLDER_NAME / REMOVED_MODULE)
+        # A wired file holds the path as it is, or escaped as JSON
+        forms = (module_folder, json.dumps(module_folder)[1:-1])
         for brand in self.brands:
             with self.subTest(brand=brand):
-                self.assertTrue(any(module_folder in text for text in self.wired_texts(brand, BASE_PROFILE)))
-                self.assertFalse(any(module_folder in text for text in self.wired_texts(brand, EXTENDING_PROFILE)))
+                self.assertTrue(any(form in text for form in forms for text in self.wired_texts(brand, BASE_PROFILE)))
+                self.assertFalse(any(form in text for form in forms for text in self.wired_texts(brand, EXTENDING_PROFILE)))
 
     def test_the_skill_of_a_switched_off_feature_is_absent_from_the_extending_profile_only(self) -> None:
         description = frontmatter_value((ENGINE_SOURCE_ROOT / MODULES_FOLDER_NAME / SWITCHED_OFF_SKILL_FILE).read_text(encoding="utf-8"), "description")

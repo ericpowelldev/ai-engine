@@ -5,12 +5,12 @@
 from __future__ import annotations
 
 import os
-import shutil
 import time
 from pathlib import Path
 from typing import Optional
 
-from lib.files.files import write_whole
+from lib.files.files import remove_folder, write_whole
+from lib.names.system_paths import is_link
 from lib.sessions.folders import find_session_folder, is_valid_session_id, session_folders, started_of
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -35,7 +35,7 @@ def is_written_since(folder: Path, since: float) -> bool:
     try:
         with os.scandir(folder) as entries:
             for entry in entries:
-                if entry.is_dir() and not entry.is_symlink():
+                if entry.is_dir() and not is_link(entry.path):
                     if is_written_since(Path(entry.path), since):
                         return True
                 elif os.lstat(entry.path).st_mtime >= since:
@@ -52,7 +52,7 @@ def remove_unused_folders(sessions_folder: Path, own_folder: Optional[Path], lim
     """Remove each session folder but the own one that started before the limit and in which nothing was written since, looking inside only the folders that old. What cannot be removed stays."""
     for folder in session_folders(sessions_folder):
         if folder != own_folder and started_of(folder) < limit and not is_written_since(folder, limit):
-            shutil.rmtree(folder, ignore_errors=True)
+            remove_folder(folder, ignore_errors=True)
 
 
 # CORE - ORCHESTRATORS ---------------------------------------------------------------- #

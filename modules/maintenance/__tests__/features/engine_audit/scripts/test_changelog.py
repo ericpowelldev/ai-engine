@@ -62,7 +62,7 @@ class ChangelogTest(unittest.TestCase):
         return text[start:] if end < 0 else text[start:end]
 
     def test_the_first_entry_goes_above_the_older_ones_and_the_forms_are_recorded(self) -> None:
-        self.assertEqual(self.run_changelog(), (0, f"wrote {self.path}\n", ""))
+        self.assertEqual(self.run_changelog(), (0, f"wrote {self.path.as_posix()}\n", ""))
         text = self.path.read_text(encoding="utf-8")
         self.assertTrue(text.startswith(f"{changelog.CHANGELOG_TITLE}\n\n## 1.2.3 ({DATE})\n"))
         self.assertLess(text.index("## 1.2.3"), text.index("## 1.0.0"))

@@ -44,8 +44,8 @@ class UnwireScriptTest(TemporaryEngineTestCase):
         return code, output.getvalue().splitlines(), stderr.getvalue()
 
     def unwire(self, *words: str) -> tuple:
-        """Run the script on the temporary engine."""
-        return self.quietly(unwire.main, list(words), engine_root=str(self.engine))
+        """Run the script on the temporary engine and the temporary machine."""
+        return self.quietly(unwire.main, list(words), engine_root=str(self.engine), machine=self.machine())
 
     def launcher(self, profile_name: str) -> Path:
         """Give the launcher file of a profile for the brand."""

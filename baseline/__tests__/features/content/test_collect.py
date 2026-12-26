@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import unittest
 
 from baseline.features.content.collect import (
@@ -25,8 +26,8 @@ from lib.names.names import path_key
 
 # CONSTANTS ---------------------------------------------------------------- #
 
-FIRST_FOLDER = "/engine/modules/first"
-ABSENT_FOLDER = "/engine/modules/absent"
+FIRST_FOLDER = os.path.abspath("/engine/modules/first")
+ABSENT_FOLDER = os.path.abspath("/engine/modules/absent")
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -42,10 +43,11 @@ def skill(name: str, module: str, content_type: str = "skills") -> Skill:
 class ReadTest(unittest.TestCase):
     def test_a_handed_skill_keeps_each_field(self) -> None:
         keys = {"brandx": {"model": "small"}}
-        value = build_skill("wrap", "Wrap up.", "Steps.", input_hint="the notes", filetypes=["*.py"], brand_keys=keys, text_name="day--README", content_type="flows", folder="/m/wrap", kind="main")
+        folder = os.path.abspath("/m/wrap")
+        value = build_skill("wrap", "Wrap up.", "Steps.", input_hint="the notes", filetypes=["*.py"], brand_keys=keys, text_name="day--README", content_type="flows", folder=folder, kind="main")
         issues = Issues()
         read = read_skills([(value, "one")], ["one"], issues)
-        self.assertEqual(read, [Skill("wrap", "one", "Wrap up.", "Steps.", content_type="flows", input="the notes", filetypes=("*.py",), brand_keys=keys, text_name="day--README", folder="/m/wrap", kind="main")])
+        self.assertEqual(read, [Skill("wrap", "one", "Wrap up.", "Steps.", content_type="flows", input="the notes", filetypes=("*.py",), brand_keys=keys, text_name="day--README", folder=folder, kind="main")])
         self.assertEqual(len(issues), 0)
 
     def test_each_value_of_triggered_by_reaches_the_skill(self) -> None:

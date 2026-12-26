@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import shlex
 import sys
 from pathlib import Path
@@ -20,6 +21,11 @@ PROFILE_OPTION = "--profile"
 PROJECT_PROFILE_OPTION = "--project-profile"
 
 # CORE - RUN LINE ---------------------------------------------------------------- #
+
+
+def python_word() -> str:
+    """Give the word that starts Python in a line for a POSIX shell: `python3`, but on Windows, where that can be a placeholder of the Store, the path of the Python that runs this code."""
+    return shlex.quote(sys.executable) if os.name == "nt" else "python3"
 
 
 def entry_script_path(engine_root) -> str:

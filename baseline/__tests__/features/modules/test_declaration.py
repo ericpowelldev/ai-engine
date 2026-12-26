@@ -14,6 +14,7 @@ from baseline.file_names import MODULE_FILE_NAME
 from baseline.features.issues.issues import Issues
 from baseline.features.modules.declaration import BRAND_PLACEHOLDER, FILLED_WITH_PROCESS_FOLDER, DeclaredEnv, ModuleDeclaration, is_startable_path, read_declaration
 from baseline.features.modules.engine_version import Version, parse_version, same_breaking
+from lib.__tests__.links import make_link
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -217,7 +218,7 @@ class StartablePathTest(unittest.TestCase):
             (module / "scripts").mkdir(parents=True)
             (module / "tools").mkdir()
             (module / "tools" / "a.py").write_text("", encoding="utf-8")
-            (module / "scripts" / "linked.py").symlink_to(module / "tools" / "a.py")
+            make_link(module / "tools" / "a.py", module / "scripts" / "linked.py")
             self.assertTrue(is_startable_path(str(module), "scripts/a.py"))
             for relative in ("tools/a.py", "scripts/a.sh", "../module/scripts/a.py", "scripts/linked.py"):
                 self.assertFalse(is_startable_path(str(module), relative), relative)

@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from baseline import file_names
+from lib.__tests__.links import make_link
 
 # CORE - FILE NAMES TESTS ---------------------------------------------------------------- #
 
@@ -27,7 +28,7 @@ class EngineRootTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "engine"
             root.mkdir()
-            os.symlink(Path(file_names.__file__).parent, root / "baseline")
+            make_link(Path(file_names.__file__).parent, root / "baseline")
             stated = str(root / "baseline" / "file_names.py")
             self.assertEqual(file_names.engine_root_of(stated), str(root))
             self.assertNotEqual(file_names.engine_root_of(stated), file_names.ENGINE_ROOT)

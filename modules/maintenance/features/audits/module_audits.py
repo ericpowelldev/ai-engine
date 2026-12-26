@@ -19,7 +19,7 @@ from .declared import CONTENT_FOLDER, OPTIONS_FIELD, SCRIPTS_FIELD, declared_obj
 from .layout import LAYOUT, find_layout
 from .module_imports import MODULE_IMPORTS, find_module_imports
 from .references import REFERENCES, find_references
-from .rules import foreign_scripts, loads_by_path, missing_tests, option_owners, scripts_by_path, unnamed_forms
+from .rules import foreign_scripts, loads_by_path, missing_tests, option_owners, scripts_by_path, system_checks, unnamed_forms
 from .rules.findings import Finding
 from .rules.files import AUDITED_SUFFIXES, CODE_SUFFIXES, DOCS_FOLDER, MAINTENANCE_FILE, list_text_files, read_lines
 from .rules.python_code import PYTHON_SUFFIXES
@@ -135,6 +135,11 @@ def find_scripts_by_path(context: AuditContext) -> List[Finding]:
     return scripts_by_path.scripts_by_path_findings(texts, folder, scripts, _documents(context), startable)
 
 
+def find_system_checks(context: AuditContext) -> List[Finding]:
+    """Report each place where a module asks for the operating system. The baseline describes the machine to the modules, so none counts there."""
+    return [] if context.is_baseline else system_checks.system_check_findings(context.target.files(PYTHON_SUFFIXES, with_tests=False), context.target.folder)
+
+
 # The audits by name, in the order they run.
 MODULE_AUDITS: Dict[str, Audit] = {
     foreign_scripts.AUDIT_NAME: find_foreign_scripts,
@@ -147,6 +152,7 @@ MODULE_AUDITS: Dict[str, Audit] = {
     OPTIONS_TABLE: find_options_table,
     REFERENCES: find_references,
     scripts_by_path.AUDIT_NAME: find_scripts_by_path,
+    system_checks.AUDIT_NAME: find_system_checks,
     unnamed_forms.AUDIT_NAME: lambda context: unnamed_forms.unnamed_form_findings(context.target.files(PYTHON_SUFFIXES, with_tests=False), context.target.folder, context.engine_root),
     UNUSED_OPTIONS: find_unused_options,
     VALIDITY: find_validity,

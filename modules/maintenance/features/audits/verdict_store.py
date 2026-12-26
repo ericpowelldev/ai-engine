@@ -12,7 +12,7 @@ from itertools import count
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set
 
-from lib.files.files import read_json_object_or_problem, render_json_object, write_whole
+from lib.files.files import once_closed, read_json_object_or_problem, render_json_object, write_whole
 from lib.files.lock_folder import acquire_lock, release_lock
 from lib.names.names import path_key
 
@@ -83,7 +83,7 @@ def _move_aside(file: Path) -> Optional[Path]:
     names = (file.with_name(SET_ASIDE_NAME.format(stem=file.stem, number=number, suffix=file.suffix)) for number in count(1))
     aside = next(name for name in names if not name.exists())
     try:
-        file.rename(aside)
+        once_closed(lambda: file.rename(aside))
     except FileNotFoundError:
         return None
     return aside

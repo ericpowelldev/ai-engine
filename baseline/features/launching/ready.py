@@ -21,6 +21,7 @@ from baseline.features.profiles.known import add_known_profile
 from baseline.features.profiles.resolve import read_named_profile
 from baseline.features.wired_folder.location import wired_folder_of
 from lib.files.files import read_json_object
+from lib.names.system_paths import same_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -48,7 +49,7 @@ def _launchers_of(engine_root: Path, folder: str) -> Dict[str, str]:
         return {}
     found: Dict[str, str] = {}
     for name, entry in sorted(entries.items()):
-        if isinstance(entry, dict) and entry.get(PROFILE_KEY) == folder and not name.endswith(CMD_SUFFIX):
+        if isinstance(entry, dict) and same_path(str(entry.get(PROFILE_KEY, "")), folder) and not name.endswith(CMD_SUFFIX):
             found[str(entry.get(BRAND_KEY, ""))] = name
     return found
 

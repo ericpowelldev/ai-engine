@@ -85,7 +85,9 @@ class ScriptProcessTest(unittest.TestCase):
             with self.subTest(text=text):
                 own = subprocess.run([sys.executable, self.script(text)], env={**self.environment, "NO_COLOR": "1"}, capture_output=True, text=True, check=False)
                 self.environment["NO_COLOR"] = "1"
-                self.assertEqual(self.run_script(text), (own.returncode, own.stdout, own.stderr))
+                code, output, errors = self.run_script(text)
+                # Windows gives a process's exit code back as an unsigned number
+                self.assertEqual((code % 2**32, output, errors), (own.returncode % 2**32, own.stdout, own.stderr))
 
     def test_an_interrupt_reaches_the_caller_who_keeps_its_state(self) -> None:
         arguments = sys.argv

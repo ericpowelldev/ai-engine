@@ -52,6 +52,13 @@ class RelativePathTest(unittest.TestCase):
         self.assertEqual(relative_path("/TMP/Work/a.csv", "/tmp/work", True), "a.csv")
         self.assertEqual(relative_path("/TMP/Work/a.csv", "/tmp/work", False), "TMP/Work/a.csv")
 
+    def test_a_path_with_the_separator_of_windows_gets_forward_slashes(self) -> None:
+        self.assertEqual(relative_path("D:\\Work\\a\\b.csv", "d:/work", True, "\\"), "a/b.csv")
+        self.assertEqual(relative_path("C:\\else\\b.csv", "D:\\work", True, "\\"), "C:/else/b.csv")
+
+    def test_a_backslash_in_a_name_stays_where_it_is_no_separator(self) -> None:
+        self.assertEqual(relative_path("/work/a\\b.csv", "/work", False, "/"), "a\\b.csv")
+
 
 if __name__ == "__main__":
     unittest.main()

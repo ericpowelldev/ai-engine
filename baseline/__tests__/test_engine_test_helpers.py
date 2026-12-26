@@ -19,6 +19,7 @@ from baseline.__tests__.engine_test_helpers import (
     LoadedModule,
     agent_module_folder,
     amendment_added_text,
+    check_machine_is_unnoted,
     files_under,
     link_engine_parts,
     module_source,
@@ -33,6 +34,8 @@ from baseline.__tests__.engine_test_helpers import (
     write_temporary_profile,
     write_text,
 )
+from baseline.features.launching.launchers import write_record
+from baseline.features.launching.machine_changes import MACHINE_KEY
 from baseline.features.wiring.wire_profile import wire_profile
 from baseline.features.issues.issues import module_text
 from baseline.file_names import (
@@ -196,7 +199,7 @@ class EngineTestHelpersTest(unittest.TestCase):
         self.assertEqual(wiring.profile, self.root / "profiles" / "pantry")
         for path in (wiring.wired_folder, wiring.engine, wiring.home):
             self.assertTrue(path.is_relative_to(self.root), path)
-        self.assertEqual(sorted(part.name for part in wiring.engine.iterdir() if part.is_symlink()), sorted(WIRING_ENGINE_PARTS))
+        self.assertEqual([part for part in WIRING_ENGINE_PARTS if not os.path.samefile(ENGINE_SOURCE_ROOT / part, wiring.engine / part) and (ENGINE_SOURCE_ROOT / part).is_dir()], [])
         again = wire_temporary_profile(self.root, BRAND, [], profile_name="pantry")
         self.assertEqual(again.wired_folder, wiring.wired_folder)
 
@@ -215,6 +218,12 @@ class EngineTestHelpersTest(unittest.TestCase):
         self.assertTrue((stock / LOCAL_FOLDER_NAME).is_dir())
         self.assertFalse((real_profile / LOCAL_FOLDER_NAME).exists())
         self.assertEqual(files_under(real_profile.parent), before)
+
+    def test_an_engine_whose_record_notes_a_change_to_the_machine_stops_the_test(self) -> None:
+        check_machine_is_unnoted(self.root)
+        write_record(self.root, {MACHINE_KEY: {"path_entry": "bin"}})
+        with self.assertRaises(AssertionError):
+            check_machine_is_unnoted(self.root)
 
     def test_the_module_source_names_the_folder_and_the_label(self) -> None:
         folder = self.root / "bakery"

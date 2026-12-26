@@ -122,7 +122,7 @@ The baseline fills these in every text that a module brings. A path is looked fo
 | `{{INCLUDE:<path>}}`, `{{INCLUDE:<path>#<heading>}}` | The whole document without its frontmatter, or the section under that heading, up to the next heading of the same or a higher level. An included section holds no include |
 | `{{ENV:<name>}}` | The value of that env, as text. An env without a value becomes "not on this machine". A secret env is never filled. The module lists the name in `envs` of its `module.json` (`modules.md`) |
 | `{{SCRIPT:<name>}}` | The line that starts `scripts/<name>.py` of the item, else the script of that name in the module's `module.json`. A script of a feature that is off is a wiring issue |
-| `{{FILE:<path>}}` | The absolute path of a file |
+| `{{FILE:<path>}}` | The absolute path of a file, with `/` between its parts on every system |
 | `{{SKILL:<name>}}` | The name of a skill, as the agent's brand writes it. A name that no loaded module brings is a wiring issue |
 
 - The includes are filled first, so the placeholders of an included section are filled too.

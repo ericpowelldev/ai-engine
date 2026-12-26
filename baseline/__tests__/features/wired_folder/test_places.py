@@ -13,6 +13,7 @@ from typing import Optional
 from baseline.file_names import LOCAL_FOLDER_NAME, MODULE_DATA_FOLDER_NAME, PLACES_PATH, SESSIONS_FOLDER_NAME, WIRING_LOG_PATH
 from baseline.features.wired_folder.places import Places, PlacesError, places_of, read_places, write_places
 from baseline.features.wired_folder.writer import Writer
+from lib.__tests__.links import make_link
 from lib.names.names import ENGINE_MODULE_PREFIX, path_key
 
 # CORE - PLACES TESTS ---------------------------------------------------------------- #
@@ -127,7 +128,7 @@ class ModuleNamesAndDataTest(unittest.TestCase):
     def test_an_engine_module_is_known_through_a_linked_modules_folder(self) -> None:
         linked = self.root / "linked"
         linked.mkdir()
-        (linked / "modules").symlink_to(self.engine / "modules", target_is_directory=True)
+        make_link(self.engine / "modules", linked / "modules")
         places = places_of(self.profile, linked, {path_key(self.engine_till): self.engine_till})
         self.assertEqual(places.module_names[path_key(self.engine_till)], f"{ENGINE_MODULE_PREFIX}till")
 

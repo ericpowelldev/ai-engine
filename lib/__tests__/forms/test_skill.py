@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import unittest
 
 from lib.forms.skill import TRIGGERED_BY_ANY, TRIGGERED_BY_VALUES, build_skill, skill_problem
@@ -13,7 +14,8 @@ from lib.forms.skill import TRIGGERED_BY_ANY, TRIGGERED_BY_VALUES, build_skill, 
 
 class SkillFormTest(unittest.TestCase):
     def test_a_built_skill_is_in_the_form_and_leaves_out_what_is_not_given(self) -> None:
-        full = build_skill("bake", "Bake.", "Steps.", input_hint="the loaf", filetypes=["*.dough"], brand_keys={"brandx": {"model": "small"}}, text_name="day--README", content_type="flows", module_folder="/m", folder="/m/content/flows/bake", kind="step")
+        module_folder, folder = os.path.abspath("/m"), os.path.abspath("/m/content/flows/bake")
+        full = build_skill("bake", "Bake.", "Steps.", input_hint="the loaf", filetypes=["*.dough"], brand_keys={"brandx": {"model": "small"}}, text_name="day--README", content_type="flows", module_folder=module_folder, folder=folder, kind="step")
         self.assertIsNone(skill_problem(full))
         plain = build_skill("bake", "Bake.", "")
         self.assertIsNone(skill_problem(plain))

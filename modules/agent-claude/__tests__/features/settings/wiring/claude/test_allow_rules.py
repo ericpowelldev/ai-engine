@@ -66,6 +66,10 @@ class PlaceAllowRulesTest(unittest.TestCase):
         rules = RULES.place_allow_rules(context, allowing("Read(//work/**)", "Edit(//work/data/**)"))
         self.assertEqual([rule for rule in rules if "//work" in rule], [])
 
+    def test_a_place_on_a_drive_is_covered_by_its_parent_in_the_form_that_claude_matches(self) -> None:
+        rules = RULES.place_allow_rules(context_of("D:\\kit\\modules\\a", "D:\\other", engine_root="D:\\kit"), allowing("Read(//d/other/**)"))
+        self.assertEqual([rule for rule in rules if "//d/" in rule or "D:" in rule], ["Read(//d/kit/**)"])
+
     def test_a_sibling_with_the_same_text_prefix_covers_nothing(self) -> None:
         rules = RULES.place_allow_rules(context_of("/a/bc", "/a/b"), allowing("Read(//a/b/**)"))
         self.assertIn("Read(//a/bc/**)", rules)

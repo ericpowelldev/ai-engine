@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from baseline.features.content.validator import load_validator, run_validator
+from lib.__tests__.links import make_link
 from lib.files.python_file import load_python_file
 
 kit = load_python_file(Path(__file__).resolve().parent / "checks_test_case.py", once=True)
@@ -111,7 +112,7 @@ class ValidatorTest(kit.ChecksTestCase):
         folder = self.make(script="")
         outside = self.root / "outside.py"
         outside.write_text("raise SystemExit(0)\n", encoding="utf-8")
-        (folder / "scripts" / "check.py").symlink_to(outside)
+        make_link(outside, folder / "scripts" / "check.py")
         self.assertIn("outside", self.problems_of(folder))
 
 

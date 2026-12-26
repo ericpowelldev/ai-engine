@@ -9,6 +9,7 @@ from pathlib import Path
 
 from baseline.__tests__.engine_test_helpers import write_stock_profile
 from baseline.file_names import PROFILE_FILE_NAME, PROJECT_MODULE_FOLDER_NAME, WIRING_LOG_PATH
+from lib.__tests__.links import make_link
 from lib.files.python_file import load_python_file
 from lib.sessions.folders import make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE, VALUES_FILE_NAME, set_value
@@ -30,7 +31,7 @@ class WrapStateTest(kit.WrapTestCase):
         write(self.work / ".hidden" / "c.txt")
         write(self.work / "wired" / WIRING_LOG_PATH)
         write(self.work / "wired" / "d.txt")
-        (self.work / "linked").symlink_to(other)
+        make_link(other, self.work / "linked")
         code, out, _error = self.run_script(wrap_state, ["--folder", str(other)])
         self.assertEqual(code, 0)
         self.assertIn(f"Session: {SESSION}", out)

@@ -66,9 +66,9 @@ class ExamplesScriptTest(unittest.TestCase):
             code = EXAMPLES.main(list(arguments), environ or {})
         return code, output.getvalue(), errors.getvalue()
 
-    def snapshot(self) -> Dict[str, str]:
-        """Give the text of each file of the module's content, by its path."""
-        return {path: (self.content / path).read_text(encoding="utf-8") for path in files_under(self.content)}
+    def snapshot(self) -> Dict[str, bytes]:
+        """Give the bytes of each file of the module's content, by its path."""
+        return {path: (self.content / path).read_bytes() for path in files_under(self.content)}
 
     def test_list_names_each_markdown_example_and_each_json_example_entry_and_changes_nothing(self) -> None:
         before = self.snapshot()

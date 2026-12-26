@@ -6,14 +6,13 @@ from __future__ import annotations
 
 import contextlib
 import os
-import platform
 import re
 import tempfile
 from pathlib import Path
 from typing import Iterator, List, Optional, Sequence
 
 from baseline.features.issues.issues import Issues, module_texts
-from baseline.features.launching.machine import machine_platform
+from baseline.features.launching.machine import running_platform
 from baseline.features.modules.declaration import FEATURES_KEY
 from baseline.features.profiles.brands import agent_brands
 from baseline.features.profiles.resolve import LoadedModule, ResolvedProfile, inherited_and_own_names, resolve_profile_folder
@@ -141,7 +140,7 @@ def wire_copy(folder: str, session: AuditSession, engine_root: str, brand: str, 
         engine_root=engine_root,
         stock_profile_folder=stock_profile_folder_of(engine_root),
         home_folder=session.home_folder,
-        platform=machine_platform(platform.system()),
+        platform=running_platform(),
         environ=os.environ,
         project_profile_folder=project_profile_folder,
         dry_run=dry_run,

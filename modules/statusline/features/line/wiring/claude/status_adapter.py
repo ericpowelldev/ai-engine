@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Sequence
 
 from lib.files.files import json_object_of
+from lib.runs.text_streams import use_unix_line_ends
 
 from ...status_line import StatusFacts, status_lines
 from ...status_parts_file import read_parts
@@ -67,6 +68,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     parts = read_parts(Path(arguments[0]))
     lines = status_lines(status_facts(json_object_of(agent_input)), agent_input, parts, line_width(environ), environ)
     if lines:
+        use_unix_line_ends()
         print("\n".join(lines))
     return 0
 

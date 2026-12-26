@@ -1,4 +1,4 @@
-"""Tests of the lock folder with an owner and an age: taking it names this process, a held lock ends the wait, and a lock whose owner is gone or that is past its age is broken."""
+"""Tests of the lock folder with an owner and an age: taking it names this process, a held lock ends the wait, a lock whose owner is gone or that is past its age is broken, and several processes that want it at the same moment take turns."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -16,8 +16,25 @@ from lib.files.lock_folder import LOCK_OWNER_FILE, LOCK_POLL_SECONDS, acquire_lo
 
 # CONSTANTS ---------------------------------------------------------------- #
 
+ROOT = Path(__file__).resolve().parents[3]
 STALE_SECONDS = 30
 WAIT_SECONDS = 1
+
+WORKERS = 4
+TURNS = 15
+WORKERS_TIMEOUT_SECONDS = 60
+# Each turn reads the count and writes it one higher, which loses a turn whenever two hold the lock at once.
+WORKER = """
+import sys
+from pathlib import Path
+from lib.files.lock_folder import acquire_lock, release_lock
+folder = Path(sys.argv[1])
+for _turn in range(int(sys.argv[2])):
+    assert acquire_lock(folder / "lock", 30, 60)
+    count = folder / "count.txt"
+    count.write_text(str(int(count.read_text()) + 1))
+    release_lock(folder / "lock")
+"""
 
 # CORE - LOCK FOLDER TESTS ---------------------------------------------------------------- #
 
@@ -81,6 +98,19 @@ class LockFolderTest(unittest.TestCase):
         self.assertFalse(acquire_lock(self.lock, 0, STALE_SECONDS, lambda: modified + STALE_SECONDS - 1))
         self.assertTrue(acquire_lock(self.lock, 0, STALE_SECONDS, lambda: modified + STALE_SECONDS + 1))
 
+
+class LockContentionTest(unittest.TestCase):
+    def test_no_turn_is_lost(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name) / "count.txt").write_text("0", encoding="utf-8")
+            workers = [subprocess.Popen([sys.executable, "-c", WORKER, name, str(TURNS)], cwd=ROOT) for _worker in range(WORKERS)]
+            codes = [worker.wait(WORKERS_TIMEOUT_SECONDS) for worker in workers]
+            self.assertEqual(codes, [0] * WORKERS)
+            self.assertEqual((Path(name) / "count.txt").read_text(encoding="utf-8"), str(WORKERS * TURNS))
+            self.assertFalse((Path(name) / "lock").exists())
+
+
+# EXECUTE ---------------------------------------------------------------- #
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,8 @@ from baseline.features.entry.script_session import ScriptSessionError, script_mo
 from baseline.features.wired_folder.log import WiringLog, read_log
 from baseline.features.wired_folder.places import Places, PlacesError, read_places
 from lib.forms.orientation_report_part import is_script_part, script_part_words
+from lib.runs.process_tree import run_within
+from lib.runs.text_streams import STREAM_ENCODING, with_stream_encoding
 from lib.sessions.folders import is_valid_session_id
 from lib.sessions.values import SESSION_ID_VARIABLE
 
@@ -99,14 +101,13 @@ def run_script_part(engine_root: str, wired_folder: Path, part: dict, start_fold
     words = script_part_words(engine_root, wired_folder, part)
     working_folder = start_folder if os.path.isdir(start_folder) else None
     try:
-        done = subprocess.run(
+        done = run_within(
             words,
+            timeout_seconds,
             cwd=working_folder,
-            env=dict(environment),
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=timeout_seconds,
+            env=with_stream_encoding(environment),
+            encoding=STREAM_ENCODING,
+            errors="replace",
         )
     except subprocess.TimeoutExpired:
         return _part_failure(f"its script ran over {timeout_seconds:g} seconds")

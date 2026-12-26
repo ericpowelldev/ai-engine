@@ -6,11 +6,11 @@ import json
 import os
 import re
 import signal
-import sys
 import time
 import unittest
 from pathlib import Path
 
+from lib.files.lock_folder import process_exists
 from lib.files.python_file import load_python_file
 
 kit = load_python_file(Path(__file__).resolve().parent / "checks_test_case.py", once=True)
@@ -94,8 +94,8 @@ class CheckRunTest(kit.ChecksTestCase):
             with self.subTest(file=file, folder=folder):
                 self.assertEqual(outcome(check, write_action(file, folder)).kind, CHECK_RUN.OUTCOME_FINDING)
 
-    @unittest.skipUnless(sys.platform == "darwin", "file names match without regard to case on macOS only")
-    def test_patterns_match_without_regard_to_case_on_macos(self) -> None:
+    @unittest.skipUnless(CHECK_RUN.PATHS_IGNORE_CASE, "file names match without regard to case on macOS and Windows only")
+    def test_patterns_match_without_regard_to_case_where_the_system_does(self) -> None:
         check = declared("finds.py", patterns=[r"^labels/[^/]*\.txt$"])
         self.assertEqual(outcome(check, write_action("/Work/Project/Labels/A.TXT", "/work/project")).kind, CHECK_RUN.OUTCOME_FINDING)
 
@@ -133,14 +133,13 @@ class CheckRunTest(kit.ChecksTestCase):
         self.assertIn("time limit", found.message)
         pid = int(pid_file.read_text(encoding="utf-8"))
         for _attempt in range(50):
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
+            if process_exists(pid) is False:
                 return
             time.sleep(0.1)
-        os.kill(pid, signal.SIGKILL)
+        os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
         self.fail("the child of the script outlived the time limit")
 
+    @unittest.skipUnless(hasattr(os, "killpg"), "every run of the time limit has no process groups here")
     def test_a_script_over_its_time_limit_is_stopped_where_the_system_has_no_process_groups(self) -> None:
         original = os.killpg
         self.addCleanup(setattr, os, "killpg", original)

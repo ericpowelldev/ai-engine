@@ -23,6 +23,7 @@ from baseline.file_names import (
 )
 from lib.files.files import read_json_object_or_problem
 from lib.names.names import real_path
+from lib.names.system_paths import native_path
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -72,7 +73,7 @@ def resolve_path(text: str, base_folder: str, home_folder: str, engine_root: str
         return os.path.abspath(os.path.join(engine_root, text[len(ENGINE_PATH_PREFIX):].lstrip("/\\")))
     if text == "~" or text.startswith(("~/", "~\\")):
         text = os.path.join(home_folder, text[2:])
-    return os.path.abspath(os.path.join(base_folder, text))
+    return os.path.abspath(os.path.join(base_folder, native_path(text)))
 
 
 def _relative_inside(folder: str, root: str) -> Optional[str]:

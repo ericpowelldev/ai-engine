@@ -4,14 +4,13 @@
 
 from __future__ import annotations
 
-import platform
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from baseline.features.entry.script_session import ScriptSessionError, resolve_script_profile, script_module_settings, script_profile, session_places
 from baseline.features.issues.issues import Issues
-from baseline.features.launching.machine import home_folder_of, machine_platform
+from baseline.features.launching.machine import home_folder_of, running_platform
 from baseline.features.launching.variables import BRAND_VARIABLE, PROJECT_PROFILE_FOLDER_VARIABLE
 from baseline.features.profiles.resolve import ResolvedProfile
 from baseline.features.wired_folder.places import Places, PlacesError
@@ -53,7 +52,7 @@ def read_session(environ: Mapping[str, str]) -> Tuple[Optional[AuditSession], st
         resolved = resolve_script_profile(environ, places.engine_root, Issues(), places.profile_folder, places.project_profile_folder)
     except ScriptSessionError as error:
         return None, str(error)
-    home_folder = str(home_folder_of(environ, machine_platform(platform.system())))
+    home_folder = str(home_folder_of(environ, running_platform()))
     return AuditSession(places, resolved, home_folder, environ.get(BRAND_VARIABLE, "")), ""
 
 

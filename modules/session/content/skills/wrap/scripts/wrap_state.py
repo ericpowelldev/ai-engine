@@ -23,6 +23,7 @@ from baseline.features.entry.script_output import say
 from baseline.features.entry.script_session import ScriptSessionError, resolve_script_profile, script_limits, script_sessions_folder, session_places
 from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.places import Places
+from lib.names.system_paths import is_link
 from lib.options.limits import ONE_OR_MORE
 from lib.sessions.folders import started_of
 from lib.sessions.values import DamagedValuesError, given_session_id, read_values
@@ -67,7 +68,7 @@ def is_wired(folder: Path) -> bool:
 def is_scanned(folder: Path, skipped: Optional[Path]) -> bool:
     """Tell whether the scan goes into a folder: not a link, not a dot folder other than a project's module folder, not the skipped folder."""
     try:
-        if folder.is_symlink():
+        if is_link(folder):
             return False
         if folder.name.startswith(".") and folder.name != PROJECT_MODULE_FOLDER_NAME:
             return False

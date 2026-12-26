@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from lib.names.system_paths import native_path
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 NOTEBOOK_KEY = "notebook_path"
@@ -65,7 +67,7 @@ def _has_known_text(tool_input: Dict[str, Any], file: str) -> bool:
 def written_file(tool_input: Dict[str, Any], working_folder: str) -> str:
     """Give the path of the file that a call writes, absolute where the working folder is known, or an empty text."""
     file = next((tool_input[key] for key in WRITTEN_FILE_KEYS if isinstance(tool_input.get(key), str) and tool_input[key]), "")
-    path = os.path.expanduser(file)
+    path = os.path.expanduser(native_path(file))
     if not file or os.path.isabs(path) or not working_folder:
         return path
     return os.path.normpath(os.path.join(working_folder, path))

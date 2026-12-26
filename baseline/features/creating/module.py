@@ -15,8 +15,9 @@ from baseline.features.modules.declaration import MODULE_FIELDS
 from baseline.features.modules.engine_version import read_engine_version
 from baseline.features.profiles.profile_file import path_text
 from baseline.file_names import ENGINE_ROOT, MODULE_FILE_NAME, PROFILE_FILE_NAME, TEMPLATES_FOLDER_NAME
-from lib.files.files import read_json_object, render_json_object, write_whole
+from lib.files.files import read_json_object, remove_folder, render_json_object, write_whole
 from lib.names.names import is_inside
+from lib.names.system_paths import is_link
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -40,7 +41,7 @@ def folder_problem(folder: Path) -> Optional[str]:
     """Say why a folder cannot hold a new profile or module: its parent is missing, or it exists and is not an empty folder."""
     if not folder.parent.is_dir():
         return f"the parent of {folder} does not exist"
-    if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+    if is_link(folder) or (folder.exists() and not folder.is_dir()):
         return f"{folder} exists and is not a folder"
     if folder.exists() and any(folder.iterdir()):
         return f"{folder} is not empty"
@@ -50,11 +51,11 @@ def folder_problem(folder: Path) -> Optional[str]:
 def remove_written(folder: Path, existed: bool) -> None:
     """Take back a profile or module that was being written: the folder when it was new, else only its contents."""
     if not existed:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_folder(folder, ignore_errors=True)
         return
     for child in folder.iterdir():
-        if child.is_dir() and not child.is_symlink():
-            shutil.rmtree(child, ignore_errors=True)
+        if child.is_dir() and not is_link(child):
+            remove_folder(child, ignore_errors=True)
         else:
             child.unlink()
 

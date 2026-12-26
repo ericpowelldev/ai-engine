@@ -18,6 +18,7 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, wire_temporary_
 from baseline.features.launching.machine import machine_platform
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import read_places
+from lib.__tests__.environments import system_variables
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
 from lib.sessions.values import SESSION_ID_VARIABLE, set_value
 
@@ -78,6 +79,7 @@ class ValuesPartTest(unittest.TestCase):
             text=True,
             timeout=TIMEOUT_SECONDS,
             env={
+                **system_variables(),
                 "HOME": str(self.home),
                 "PATH": os.environ.get("PATH", ""),
                 "PYTHONDONTWRITEBYTECODE": "1",

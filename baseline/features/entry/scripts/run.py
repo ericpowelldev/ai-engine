@@ -31,6 +31,7 @@ from baseline.features.wired_folder.places import Places, PlacesError, read_plac
 from lib.documents.item import SCRIPTS_FOLDER
 from lib.names.names import is_inside, is_valid_path_name, path_key
 from lib.runs.runs import BRAND_OPTION, PROFILE_OPTION, PROJECT_PROFILE_OPTION, WIRED_OPTION
+from lib.runs.text_streams import with_stream_encoding
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -219,14 +220,14 @@ def add_profile_envs(environment: dict, engine_root: str) -> None:
 
 
 def script_environment(environ: Mapping[str, str], engine_root: str, module_folder: str, profile_folder: Optional[str] = None, project_folder: Optional[str] = None) -> dict:
-    """Give the environment of a script: the one given, with the module's real folder, the profile given in the session's profile variables, the engine's root first on `PYTHONPATH` for the processes it starts, and the resolved envs of the session's profile, none replacing a variable of the machine or of the session."""
+    """Give the environment of a script: the one given, with the module's real folder, the profile given in the session's profile variables, the engine's root first on `PYTHONPATH` and the encoding of the streams for the processes it starts, and the resolved envs of the session's profile, none replacing a variable of the machine or of the session."""
     environment = dict(environ)
     environment[MODULE_FOLDER_VARIABLE] = os.path.realpath(module_folder)
     given_profile_variables(environment, profile_folder, project_folder)
     existing = environment.get(PYTHON_PATH_VARIABLE)
     environment[PYTHON_PATH_VARIABLE] = os.pathsep.join([engine_root, existing]) if existing else engine_root
     add_profile_envs(environment, engine_root)
-    return environment
+    return with_stream_encoding(environment)
 
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:

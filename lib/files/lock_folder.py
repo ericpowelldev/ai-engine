@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
+from lib.files.files import once_closed
+
 # CONSTANTS ---------------------------------------------------------------- #
 
 LOCK_OWNER_FILE = "owner"
@@ -77,10 +79,10 @@ def lock_owner(lock: Path) -> Optional[int]:
 def remove_lock_folder(lock: Path) -> None:
     """Remove a lock folder and the owner file in it. Raises `OSError` when the folder stays."""
     try:
-        (lock / LOCK_OWNER_FILE).unlink()
+        once_closed((lock / LOCK_OWNER_FILE).unlink)
     except OSError:
         pass
-    os.rmdir(lock)
+    once_closed(lambda: os.rmdir(lock))
 
 
 def place_lock(lock: Path) -> None:
@@ -95,7 +97,8 @@ def place_lock(lock: Path) -> None:
             remove_lock_folder(staging)
         except OSError:
             pass
-        if lock.exists() or error.errno in HELD_LOCK_ERRORS:
+        # Windows refuses the move while the holder's folder is going away.
+        if lock.exists() or error.errno in HELD_LOCK_ERRORS or (os.name == "nt" and isinstance(error, PermissionError)):
             raise FileExistsError(lock)
         raise
 

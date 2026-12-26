@@ -86,7 +86,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     except (OSError, ValueError) as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
-    print(f"wrote {path}" if path else "the entry of the current version exists, nothing changed")
+    print(f"wrote {path.as_posix()}" if path else "the entry of the current version exists, nothing changed")
     return 0
 
 

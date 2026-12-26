@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable, Dict, Iterator, List, Optional
 
 from lib.files import lock_folder
-from lib.files.files import write_whole
+from lib.files.files import once_closed, write_whole
 from lib.sessions.folders import find_session_folder, session_folders
 from lib.transcripts.model import Cursor
 
@@ -121,7 +121,7 @@ def modified_time(path: Path) -> int:
 def remove_file(path: Path) -> None:
     """Delete a file, leaving one that cannot be deleted."""
     try:
-        path.unlink()
+        once_closed(path.unlink)
     except OSError:
         pass
 
@@ -213,7 +213,4 @@ def record_failure(folder: Path, error: BaseException, now: datetime) -> None:
 
 def clear_failure(folder: Path) -> None:
     """Remove the failure file after a run that succeeded."""
-    try:
-        (folder / FAILURE_FILE).unlink()
-    except OSError:
-        pass
+    remove_file(folder / FAILURE_FILE)

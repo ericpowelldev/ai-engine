@@ -15,6 +15,7 @@ from baseline.features.wired_folder.places import read_places
 from baseline.features.wiring.wire_profile import WireProfileResult
 from baseline.features.content.entry import Entry
 from baseline.file_names import MODULES_FOLDER_NAME
+from lib.__tests__.environments import system_variables
 from lib.forms.orientation_report_part import script_part_words
 from lib.names.names import path_key
 
@@ -91,7 +92,7 @@ class ActivitiesWiringTest(unittest.TestCase):
         folder = self.root / "seed-bank"
         for path in ("catalogue/beans.csv", "catalogue/old/peas.csv", "notes.md", ".archive/catalogue/x.csv"):
             write_text(folder / path, "x")
-        environment = {"HOME": str(self.home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
+        environment = {**system_variables(), "HOME": str(self.home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
         self.assertEqual(part["module_folder"], str(MODULE_FOLDER))
         words = script_part_words(self.engine, result.wired_folder, part)
         done = subprocess.run(words, cwd=folder, capture_output=True, text=True, env=environment, timeout=TIMEOUT_SECONDS)

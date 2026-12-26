@@ -17,6 +17,7 @@ from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_fo
 from baseline.features.launching.machine import machine_platform
 from baseline.features.wired_folder.places import read_places
 from lib.names.names import path_key
+from lib.runs.text_streams import STREAM_ENCODING
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -61,7 +62,7 @@ class StatuslineWiringTest(unittest.TestCase):
         """Run the handed status line as the agent runs it, in a session with no session variable, and give its output."""
         environment = {"HOME": str(self.home), "PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1", STATUS_ADAPTER.COLUMNS_VARIABLE: columns}
         command = self.settings[STATUS_LINE_SETTING.STATUS_LINE_KEY]["command"]
-        done = subprocess.run(["bash", "-c", command], input=agent_input, capture_output=True, text=True, env=environment, timeout=TIMEOUT_SECONDS)
+        done = subprocess.run(["bash", "-c", command], input=agent_input, capture_output=True, encoding=STREAM_ENCODING, env=environment, timeout=TIMEOUT_SECONDS)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         return done.stdout
 

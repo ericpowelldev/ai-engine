@@ -4,10 +4,12 @@
 
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 from typing import List
+
+from lib.files.files import remove_folder
+from lib.names.system_paths import is_link
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -29,7 +31,7 @@ def _kind_of(folder: Path) -> str:
 
 def _is_finished_run(folder: Path) -> bool:
     """Tell whether a folder, and no link to one, holds a run with its report."""
-    return folder.is_dir() and not folder.is_symlink() and (folder / INVENTORY_FILE).is_file() and (folder / REPORT_FILE).is_file()
+    return folder.is_dir() and not is_link(folder) and (folder / INVENTORY_FILE).is_file() and (folder / REPORT_FILE).is_file()
 
 
 # CORE - RUN FOLDERS ---------------------------------------------------------------- #
@@ -51,7 +53,7 @@ def remove_older_runs(run_folder: Path, kept: int) -> List[str]:
     problems = []
     for folder in others[max(0, kept - 1):]:
         try:
-            shutil.rmtree(folder)
+            remove_folder(folder)
         except OSError as error:
             problems.append(f"the older run {folder} was not removed: {type(error).__name__}: {error}")
     return problems

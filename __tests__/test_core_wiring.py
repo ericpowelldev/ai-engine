@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 import os
-import platform
 import shutil
 import subprocess
 import sys
@@ -16,7 +15,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Dict, Optional
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, profile_parts, stock_brand, wiring_file, write_program
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, check_machine_is_unnoted, files_under, link_engine_parts, profile_parts, started_file, stock_brand, wiring_file, write_program
 from baseline.file_names import (
     AI_FOLDER_NAME,
     BASELINE_FOLDER_NAME,
@@ -33,17 +32,20 @@ from baseline.file_names import (
     TEMPLATES_FOLDER_NAME,
     WIRING_LOG_PATH,
 )
+from baseline.features.entry.scripts.launch import REGISTER_WORD, register_call
 from baseline.features.issues.issues import Issues
 from baseline.features.launching.launchers import path_lines
-from baseline.features.launching.machine import machine_platform
+from baseline.features.launching.machine import running_platform
 from baseline.features.launching.variables import PROJECT_PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
 from baseline.features.profiles.known import list_known_profiles
 from baseline.features.profiles.resolve import resolve_profile_folder
 from baseline.features.wired_folder.location import wired_folder_of
 from baseline.features.wired_folder.log import read_log
 from baseline.features.wired_folder.places import read_places
+from lib.__tests__.environments import system_variables
 from lib.names.names import path_key
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
+from lib.runs.text_streams import STREAM_ENCODING
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -109,7 +111,7 @@ class CoreWiringTest(unittest.TestCase):
         cls.startup_file.write_text(STARTUP_TEXT_BEFORE, encoding="utf-8")
         write_program(cls.programs / LAUNCH_FACTS.PROGRAM, FAKE_AGENT.format(python=sys.executable))
         write_program(cls.programs / "python3", PYTHON_WRAPPER.format(python=sys.executable))
-        cls.environment = {"HOME": str(cls.home), "PATH": str(cls.programs), "SHELL": "/bin/zsh", "PYTHONDONTWRITEBYTECODE": "1"}
+        cls.environment = {**system_variables(), "HOME": str(cls.home), "USERPROFILE": str(cls.home), "PATH": str(cls.programs), "SHELL": "/bin/zsh", "PYTHONDONTWRITEBYTECODE": "1"}
 
     @classmethod
     def make_engine(cls) -> None:
@@ -123,20 +125,20 @@ class CoreWiringTest(unittest.TestCase):
     def check_engine_root_stays_temporary(cls) -> None:
         """Stop before the flow unless the engine's code, imported from the temporary root in a folder outside the real root, names that root as the engine's root."""
         command = [sys.executable, "-c", "from baseline.file_names import ENGINE_ROOT; print(ENGINE_ROOT)"]
-        finished = subprocess.run(command, cwd=str(cls.base), env={**cls.environment, "PYTHONPATH": str(cls.engine)}, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        finished = subprocess.run(command, cwd=str(cls.base), env={**cls.environment, "PYTHONPATH": str(cls.engine)}, capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
         if finished.stdout.strip() != str(cls.engine):
             raise AssertionError(f"the engine's root is not the temporary one: {finished.stdout.strip()!r} {finished.stderr}")
 
     @classmethod
     def run_words(cls, *words: str, cwd: Optional[Path] = None) -> subprocess.CompletedProcess:
         """Run the temporary engine's entry script with words, in the temporary environment."""
-        return subprocess.run([sys.executable, str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        return subprocess.run([sys.executable, str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
 
     @classmethod
     def launch(cls, cwd: Path, output_name: str) -> Dict[str, object]:
         """Start the profile's launcher by its own call in a folder, and give its exit code, its stderr, and the environment that the fake agent received."""
         output = cls.base / output_name
-        finished = subprocess.run([str(cls.bin_folder / cls.launcher_name), str(output)], cwd=str(cwd), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        finished = subprocess.run([str(started_file(cls.bin_folder / cls.launcher_name)), str(output)], cwd=str(cwd), env=cls.environment, capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
         seen = json.loads(output.read_text(encoding="utf-8")) if output.exists() else {}
         return {"code": finished.returncode, "stderr": finished.stderr, "environment": seen}
 
@@ -174,6 +176,7 @@ class CoreWiringTest(unittest.TestCase):
         cls.launched_known_project = cls.launch(cls.project, "known-project.json")
         cls.project_files = files_under(cls.project)
 
+        check_machine_is_unnoted(cls.engine)
         cls.unwired = cls.run_words("unwire", "--all")
 
     # Tests //
@@ -186,9 +189,9 @@ class CoreWiringTest(unittest.TestCase):
         self.assertEqual([str(self.profile)], self.known_after_create)
 
     def test_the_launcher_is_written_the_startup_file_is_unchanged_and_the_path_line_is_printed(self) -> None:
-        self.assertEqual([self.launcher_name], self.launchers_after_create)
+        self.assertEqual(sorted({self.launcher_name, started_file(self.launcher_name).name}), self.launchers_after_create)
         self.assertEqual(STARTUP_TEXT_BEFORE, self.startup_after_create)
-        path_line = path_lines(self.bin_folder, machine_platform(platform.system()), self.environment["PATH"])[1]
+        path_line = path_lines(self.bin_folder, running_platform(), self.environment["PATH"])[1]
         self.assertIn(path_line, self.created.stdout)
 
     def test_the_wiring_with_the_added_module_has_no_issue(self) -> None:
@@ -234,7 +237,8 @@ class CoreWiringTest(unittest.TestCase):
     def test_an_unknown_project_profile_is_not_used_and_one_line_names_the_call_that_adds_it(self) -> None:
         self.assertEqual(0, self.launched_unknown_project["code"])
         self.assertEqual(1, len(self.launched_unknown_project["stderr"].splitlines()))
-        self.assertTrue(self.launched_unknown_project["stderr"].strip().endswith(f"register {self.project_profile}"))
+        call = register_call(str(self.engine), str(self.project_profile))
+        self.assertTrue(self.launched_unknown_project["stderr"].strip().endswith(call[call.index(REGISTER_WORD) :]))
         environment = self.launched_unknown_project["environment"]
         self.assertNotIn(PROJECT_PROFILE_FOLDER_VARIABLE, environment)
         self.assertEqual(str(self.wired_folder), environment[LAUNCH_FACTS.CONFIG_FOLDER_VARIABLE])

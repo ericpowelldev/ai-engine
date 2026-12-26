@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from lib.__tests__.links import make_link
 from lib.files.lock_folder import acquire_lock, release_lock
 from lib.sessions.folders import (
     SESSION_FOLDER_LOCK_NAME,
@@ -91,7 +92,7 @@ class SessionFoldersTest(unittest.TestCase):
         self.folder("plain")
         self.folder(".s.lock")
         (self.parent / "4-file").write_text("x", encoding="utf-8")
-        os.symlink(first, self.parent / "5-link", target_is_directory=True)
+        make_link(first, self.parent / "5-link")
         self.assertEqual(session_folders(self.parent), [first, second])
         self.assertEqual(session_folders(self.parent / "missing"), [])
         self.assertIsNone(started_of(self.parent / "plain"))

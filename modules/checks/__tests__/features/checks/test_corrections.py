@@ -6,6 +6,7 @@ import os
 import unittest
 from pathlib import Path
 
+from lib.__tests__.links import make_link
 from lib.files.python_file import load_python_file
 
 kit = load_python_file(Path(__file__).resolve().parent / "checks_test_case.py", once=True)
@@ -68,7 +69,7 @@ class CorrectionsTest(kit.ChecksTestCase):
             with self.subTest(text=text):
                 target.write_bytes(RAW_LABEL)
                 self.label.unlink(missing_ok=True)
-                self.label.symlink_to(text)
+                make_link(text, self.label)
                 self.assertEqual(self.kinds([correcting("replaces_link.py")], Action(file=str(self.label))), ["failed"])
                 self.assertEqual((os.readlink(self.label), target.read_bytes()), (text, RAW_LABEL))
 

@@ -129,6 +129,7 @@ class FixesTest(unittest.TestCase):
             self.assertIn(wording, outcome)
             self.assertEqual(self.read("greeting.py"), before)
 
+    @unittest.skipIf(os.name == "nt", "Windows ends a process without a chance to answer")
     def test_a_fix_is_put_back_when_the_script_is_told_to_end_during_the_proof(self) -> None:
         self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
         before = self.read("greeting.py")

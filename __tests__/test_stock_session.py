@@ -18,7 +18,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
-from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, files_under, link_engine_parts, profile_parts, session_env_file_variable, stock_brand, wiring_file, write_json, write_program, write_text
+from baseline.__tests__.engine_test_helpers import ENGINE_SOURCE_ROOT, check_machine_is_unnoted, files_under, link_engine_parts, profile_parts, session_env_file_variable, started_file, stock_brand, wiring_file, write_json, write_program, write_text
 from baseline.features.content.item_feature import is_item_on
 from baseline.file_names import (
     AI_FOLDER_NAME,
@@ -42,11 +42,14 @@ from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE
 from baseline.features.wired_folder.location import wired_folder_of
 from baseline.features.wired_folder.log import read_log
 from baseline.features.wired_folder.places import read_places
+from lib.__tests__.environments import system_variables
 from lib.documents.item import README_FILE
 from lib.forms.orientation_report_part import script_part_words
 from lib.forms.worker_tiers import WORKER_TIERS
 from lib.names.names import path_key
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME, WIRED_OPTION, run_line
+from lib.runs.shell import find_bash
+from lib.runs.text_streams import STREAM_ENCODING
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -60,8 +63,8 @@ UNLAUNCHED_SESSION_ID = "session-2"
 ENGINE_VARIABLE_PREFIX = "ENGINE_"
 FIXTURE_MODULE = Path(__file__).resolve().parents[1] / "__fixtures__" / "stock" / "orders"
 LINKED_PARTS = (BASELINE_FOLDER_NAME, LIB_FOLDER_NAME, TEMPLATES_FOLDER_NAME, MODULES_FOLDER_NAME, PROFILES_FOLDER_NAME, ENGINE_VERSION_FILE_NAME, ENTRY_SCRIPT_FILE_NAME)
-# The programs that the agent's actions call, besides Python.
-SHELL_TOOLS = ("bash",)
+# The shell that runs the agent's actions.
+BASH = find_bash()
 STARTUP_TEXT_BEFORE = "# a line of the architect's own\nexport GREETING=hello\n"
 TIMEOUT_SECONDS = 60
 # A file of the project that the fixture's activity governs by its file pattern.
@@ -99,11 +102,14 @@ STATUS_LINE_KEY = path_key(STOCK_MODULES_FOLDER / STATUS_LINE_MODULE)
 
 # A fake agent: writes its environment as JSON to the file named by its first argument.
 FAKE_AGENT = '#!{python}\nimport json, os, sys\nopen(sys.argv[1], "w").write(json.dumps(dict(os.environ)))\n'
-PYTHON_WRAPPER = '#!/bin/sh\nexec "{python}" "$@"\n'
+# A program of the temporary path that starts one of the machine.
+PROGRAM_WRAPPER = '#!/bin/sh\nexec "{program}" "$@"\n'
 ANSI_CODE = re.compile(r"\x1b\[[0-9;]*m")
 NO_BREAK_SPACE = "\xa0"
 EXPORT_LINE = re.compile(r"^export (\w+)=(\S+)$")
 CODE_SPAN = re.compile(r"`([^`]+)`")
+# The start of a command line whose first word is a whole path, in quotes or not, with a drive on Windows.
+WHOLE_PATH_START = re.compile(r"""["']?(?:[A-Za-z]:[\\/]|/)""")
 # The programs whose use in a command line of the wired content needs an allow rule or a read-only exemption of the agent.
 SHELL_PROGRAMS = ("bash", "cat", "cd", "cp", "curl", "echo", "find", "git", "grep", "head", "ls", "mkdir", "mv", "node", "npm", "pip", "python", "python3", "rg", "rm", "sed", "sh", "tail", "touch", "wc")
 
@@ -119,6 +125,7 @@ def script_file(path: Path) -> ModuleType:
     """Import a script file of a stock module by its path."""
     spec = importlib.util.spec_from_file_location(f"stock_session_{path.stem}", path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -129,7 +136,7 @@ def plain(text: str) -> str:
 
 
 def shell_command_lines(text: str) -> List[str]:
-    """Give each line of a document that reads as a shell command: a line of a code fence or a span in backticks of two words or more, whose first word is a program of SHELL_PROGRAMS or a path, with the quotes of the first word kept."""
+    """Give each line of a document that reads as a shell command: a line of a code fence or a span in backticks of two words or more, whose first word is a program of SHELL_PROGRAMS or a whole path, with the quotes of the first word kept."""
     in_fence = False
     candidates: List[str] = []
     for line in text.splitlines():
@@ -139,7 +146,7 @@ def shell_command_lines(text: str) -> List[str]:
             candidates.append(line.strip())
         else:
             candidates += CODE_SPAN.findall(line)
-    return [candidate for candidate in candidates if len(candidate.split()) > 1 and (candidate.lstrip('"').startswith("/") or candidate.split()[0] in SHELL_PROGRAMS)]
+    return [candidate for candidate in candidates if len(candidate.split()) > 1 and (WHOLE_PATH_START.match(candidate) or candidate.split()[0] in SHELL_PROGRAMS)]
 
 
 def allow_pattern_matches(pattern: str, line: str) -> bool:
@@ -149,7 +156,7 @@ def allow_pattern_matches(pattern: str, line: str) -> bool:
 
 def command_modules(command: str) -> List[str]:
     """Give the keys of the modules whose script a command of the settings file starts: the key of the module's folder after the wired folder, and for the wake adapter, the watcher's module too, its last word."""
-    words = command.split()
+    words = shlex.split(command)
     module = path_key(words[words.index(WIRED_OPTION) + 2])
     return [module, words[-1]] if words[words.index(WIRED_OPTION) + 3] == "wake" else [module]
 
@@ -209,7 +216,7 @@ class StockSessionTest(unittest.TestCase):
 
     @classmethod
     def make_machine(cls) -> None:
-        """Make the temporary home with its startup file, and the folder of programs that is the whole path: the fake agent, Python, and the shell tools."""
+        """Make the temporary home with its startup file, and the folder of programs that is the whole path: the fake agent, Python, and bash."""
         cls.home = cls.base / "home"
         cls.programs = cls.base / "programs"
         for folder in (cls.home, cls.programs):
@@ -217,10 +224,9 @@ class StockSessionTest(unittest.TestCase):
         cls.startup_file = cls.home / ".zshrc"
         cls.startup_file.write_text(STARTUP_TEXT_BEFORE, encoding="utf-8")
         write_program(cls.programs / LAUNCH_FACTS.PROGRAM, FAKE_AGENT.format(python=sys.executable))
-        write_program(cls.programs / "python3", PYTHON_WRAPPER.format(python=sys.executable))
-        for tool in SHELL_TOOLS:
-            (cls.programs / tool).symlink_to(shutil.which(tool))
-        cls.environment = {"HOME": str(cls.home), "PATH": str(cls.programs), "SHELL": "/bin/zsh", "PYTHONDONTWRITEBYTECODE": "1"}
+        write_program(cls.programs / "python3", PROGRAM_WRAPPER.format(program=sys.executable))
+        write_program(cls.programs / "bash", PROGRAM_WRAPPER.format(program=BASH))
+        cls.environment = {**system_variables(), "HOME": str(cls.home), "USERPROFILE": str(cls.home), "PATH": str(cls.programs), "SHELL": "/bin/zsh", "PYTHONDONTWRITEBYTECODE": "1"}
 
     @classmethod
     def make_engine(cls) -> None:
@@ -229,7 +235,7 @@ class StockSessionTest(unittest.TestCase):
         cls.entry_script = cls.engine / ENTRY_SCRIPT_FILE_NAME
         cls.bin_folder = cls.engine / LOCAL_FOLDER_NAME / ENGINE_BIN_FOLDER_NAME
         command = [sys.executable, "-c", "from baseline.file_names import ENGINE_ROOT; print(ENGINE_ROOT)"]
-        finished = subprocess.run(command, cwd=str(cls.base), env={**cls.environment, "PYTHONPATH": str(cls.engine)}, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        finished = subprocess.run(command, cwd=str(cls.base), env={**cls.environment, "PYTHONPATH": str(cls.engine)}, capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
         if finished.stdout.strip() != str(cls.engine):
             raise AssertionError(f"the engine's root is not the temporary one: {finished.stdout.strip()!r} {finished.stderr}")
 
@@ -246,13 +252,13 @@ class StockSessionTest(unittest.TestCase):
     @classmethod
     def run_words(cls, *words: str, cwd: Optional[Path] = None) -> subprocess.CompletedProcess:
         """Run the temporary engine's entry script with words, in the temporary environment."""
-        return subprocess.run([sys.executable, str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        return subprocess.run([sys.executable, str(cls.entry_script), *words], cwd=str(cwd or cls.base), env=cls.environment, capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
 
     @classmethod
     def launch(cls, cwd: Path, output_name: str) -> Dict[str, object]:
         """Start the profile's launcher in a folder, and give its exit code, its stderr, and the environment that the fake agent received."""
         output = cls.base / output_name
-        finished = subprocess.run([str(cls.bin_folder / f"{BRAND}-{PROFILE_NAME}"), str(output)], cwd=str(cwd), env=cls.environment, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        finished = subprocess.run([str(started_file(cls.bin_folder / f"{BRAND}-{PROFILE_NAME}")), str(output)], cwd=str(cwd), env=cls.environment, capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
         seen = json.loads(output.read_text(encoding="utf-8")) if output.exists() else {}
         return {"code": finished.returncode, "stderr": finished.stderr, "environment": seen}
 
@@ -264,13 +270,13 @@ class StockSessionTest(unittest.TestCase):
     @classmethod
     def act_words(cls, words: Sequence[str]) -> subprocess.CompletedProcess:
         """Run an argument list as the orientation report runs a script part: with no shell, in the project, with the agent's environment and the session's exported values."""
-        return subprocess.run(list(words), cwd=str(cls.project), env={**cls.agent_environment, **cls.exported}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        return subprocess.run(list(words), cwd=str(cls.project), env={**cls.agent_environment, **cls.exported}, stdin=subprocess.DEVNULL, capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
 
     @classmethod
     def act_in(cls, environment: Mapping[str, str], command: str, event: object = None) -> subprocess.CompletedProcess:
         """Run a command as the agent runs an action, by the shell, in the project, with an environment and an event as JSON on standard input."""
         stdin = "" if event is None else json.dumps(event)
-        return subprocess.run(["bash", "-c", command], cwd=str(cls.project), env=dict(environment), input=stdin, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        return subprocess.run([BASH, "-c", command], cwd=str(cls.project), env=dict(environment), input=stdin, capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
 
     # Flow //
 
@@ -297,6 +303,7 @@ class StockSessionTest(unittest.TestCase):
         cls.read_wired_folder()
         cls.run_session()
         cls.run_unlaunched_session()
+        check_machine_is_unnoted(cls.engine)
         cls.unwired = cls.run_words("unwire", "--all")
 
     @classmethod
@@ -335,7 +342,7 @@ class StockSessionTest(unittest.TestCase):
         cls.selected = cls.act(run_line(cls.engine, cls.wired_folder, cls.engine / MODULES_FOLDER_NAME / FLOWS_MODULE, FLOW_SELECT_SCRIPT, [FLOW_NAME]))
         status_input = {"cwd": str(cls.project), "session_id": SESSION_ID, "model": {"display_name": MODEL_NAME}, "context_window": CONTEXT_WINDOW}
         without_identifier = {name: value for name, value in cls.agent_environment.items() if name != SESSION_ID_VARIABLE}
-        cls.status_line = subprocess.run(["bash", "-c", cls.settings["statusLine"]["command"]], cwd=str(cls.project), env=without_identifier, input=json.dumps(status_input), capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        cls.status_line = subprocess.run([BASH, "-c", cls.settings["statusLine"]["command"]], cwd=str(cls.project), env=without_identifier, input=json.dumps(status_input), capture_output=True, encoding=STREAM_ENCODING, timeout=TIMEOUT_SECONDS)
         cls.status_group_runs = {group["name"]: cls.act(group["command"], status_input) for group in cls.status_parts["groups"] if "command" in group}
 
         edit = {"hook_event_name": "PreToolUse", "session_id": SESSION_ID, "cwd": str(cls.project), "tool_name": "Edit", "tool_input": {"file_path": str(cls.project / GOVERNED_FILE)}}

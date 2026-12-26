@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lib.runs.bash_check import COMMAND_VARIABLE, FILE_VARIABLE, FINDING_CODE, clean_path, find_bash, run_bash_script
+from lib.runs.bash_check import COMMAND_VARIABLE, FILE_VARIABLE, FINDING_CODE, clean_path, run_bash_script
+from lib.runs.shell import find_bash
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #

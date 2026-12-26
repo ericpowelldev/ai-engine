@@ -4,9 +4,10 @@
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 from typing import List
+
+from lib.files.files import temporary_folder
 
 from .audit_context import AuditContext
 from .rules.findings import Finding
@@ -34,6 +35,6 @@ def list_test_files(target: AuditTarget) -> List[Path]:
 def find_tests(context: AuditContext) -> List[Finding]:
     """Run the target's test files inside the limits one at a time, each with a temporary home folder, and report each that fails, runs no test, or goes over the time limit."""
     files = [path for path in list_test_files(context.target) if context.is_within_limits(path)]
-    with tempfile.TemporaryDirectory(prefix="audit-tests-home-") as home:
-        problems = [(path, run_test_file(context.engine_root, path, context.test_timeout_seconds, Path(home))) for path in files]
+    with temporary_folder("audit-tests-home-") as home:
+        problems = [(path, run_test_file(context.engine_root, path, context.test_timeout_seconds, home)) for path in files]
     return [Finding(TESTS, relative_name(context.target.folder, path), 0, problem) for path, problem in problems if problem]

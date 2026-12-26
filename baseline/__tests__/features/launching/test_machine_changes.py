@@ -17,8 +17,10 @@ from baseline.features.launching import machine_changes
 from baseline.features.launching.machine import LINUX, MAC, WINDOWS, bin_folder_of
 from baseline.features.launching.machine_changes import make_change, planned_change, planned_powershell_changes, take_back_changes
 from baseline.features.launching.plain_commands import PlainCommand, powershell_alias, shell_function
+from baseline.features.launching.shell_lines import escape_double_quoted
 from baseline.features.launching.startup_file import BEGIN_MARKER, END_MARKER, shell_startup_file
 from baseline.features.launching.windows_user_values import PATH_NAME, REG_EXPAND_SZ, REG_SZ, Value, Writes
+from lib.__tests__.links import make_link
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -58,6 +60,7 @@ class StartupChangeTest(LaunchingTestCase):
         super().setUp()
         self.file = self.home / ".zshrc"
         self.bin = str(bin_folder_of(self.root))
+        self.written_bin = escape_double_quoted(self.bin)
 
     def plan(self, environ=ZSH, root: Optional[Path] = None, **keywords):
         """Plan the change on the temporary machine."""
@@ -81,7 +84,7 @@ class StartupChangeTest(LaunchingTestCase):
         self.assertEqual(make_change(self.root, planned), [])
         written = self.file.read_bytes()
         self.assertEqual(written.decode().splitlines(), ["first", *planned.lines])
-        self.assertIn(self.bin, planned.lines[1])
+        self.assertIn(self.written_bin, planned.lines[1])
         self.assertIn(DESKTOP[1], planned.lines[2])
         on_path = {**ZSH, "PATH": self.bin}
         again = self.change(on_path, desktops=[DESKTOP])
@@ -100,7 +103,8 @@ class StartupChangeTest(LaunchingTestCase):
                 taken, left = self.take_back()
                 self.assertEqual((len(taken), left), (1, []))
                 self.assertEqual(self.file.read_bytes(), content)
-                self.assertEqual(stat.S_IMODE(self.file.stat().st_mode), 0o640)
+                if os.name != "nt":
+                    self.assertEqual(stat.S_IMODE(self.file.stat().st_mode), 0o640)
 
     def test_the_block_of_a_file_with_windows_line_breaks_has_none(self) -> None:
         content = b"first\r\nlast\r"
@@ -114,13 +118,13 @@ class StartupChangeTest(LaunchingTestCase):
 
     def test_a_link_and_its_target_are_one_file(self) -> None:
         target = self.base / "kept"
-        self.file.symlink_to(target)
+        make_link(target, self.file)
         for first, second in ((self.file, target), (target, self.file)):
             with self.subTest(first=first.name):
                 target.write_bytes(b"first")
                 self.change(startup_file=first)
                 planned = self.change(startup_file=second, desktops=[DESKTOP])
-                self.assertIn(self.bin, target.read_text())
+                self.assertIn(self.written_bin, target.read_text())
                 self.assertIn(DESKTOP[1], target.read_text())
                 self.assertEqual(self.plan(startup_file=second, desktops=[DESKTOP]).lines, planned.lines)
                 self.take_back()
@@ -136,10 +140,10 @@ class StartupChangeTest(LaunchingTestCase):
     def test_a_link_is_written_through(self) -> None:
         target = self.base / "kept"
         target.write_bytes(b"first\n")
-        self.file.symlink_to(target)
+        make_link(target, self.file)
         self.change()
         self.assertTrue(self.file.is_symlink())
-        self.assertIn(self.bin.encode(), target.read_bytes())
+        self.assertIn(self.written_bin.encode(), target.read_bytes())
 
     def test_a_block_is_replaced_where_it_stands_after_the_engine_moved(self) -> None:
         self.file.write_bytes(b"first\n")
@@ -151,8 +155,8 @@ class StartupChangeTest(LaunchingTestCase):
         planned = self.change(root=moved)
         lines = self.file.read_bytes().decode().splitlines()
         self.assertEqual(lines, ["first", *planned.lines, "after"])
-        self.assertIn(str(bin_folder_of(moved)), planned.lines[1])
-        self.assertNotIn(self.bin + '"', self.file.read_text())
+        self.assertIn(escape_double_quoted(str(bin_folder_of(moved))), planned.lines[1])
+        self.assertNotIn(self.written_bin + '"', self.file.read_text())
         self.take_back(moved)
         self.assertEqual(self.file.read_bytes(), b"first\nafter\n")
 
@@ -160,7 +164,7 @@ class StartupChangeTest(LaunchingTestCase):
         environ = {**ZSH, "PATH": self.bin}
         self.assertFalse(self.plan(environ).needed)
         planned = self.change(environ, desktops=[DESKTOP])
-        self.assertNotIn(self.bin, "".join(planned.lines))
+        self.assertNotIn(self.written_bin, "".join(planned.lines))
         self.assertIn(DESKTOP[1], "".join(planned.lines))
         self.change(environ)
         self.assertFalse(self.file.exists())
@@ -171,7 +175,7 @@ class StartupChangeTest(LaunchingTestCase):
         self.change()
         other = self.home / "other"
         planned = self.change({**ZSH, "PATH": self.bin}, startup_file=other)
-        self.assertIn(self.bin, planned.lines[1])
+        self.assertIn(self.written_bin, planned.lines[1])
         self.assertEqual(self.file.read_bytes(), b"first")
         self.assertEqual(self.plan().place, str(other))
         self.take_back()

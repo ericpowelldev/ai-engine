@@ -301,7 +301,7 @@ class AtlasTest(unittest.TestCase):
         self.create()
         outside = {"store": "outside", "where": "The shop's board", "form": "One card per task", "tooling": {"module": str(FIXTURE_TOOLING), "script": "drive"}}
         self.set_atlas_profile({"tasks": outside}, {"bakery": str(FIXTURE_TOOLING)})
-        with mock.patch.object(atlas.subprocess, "run", side_effect=PermissionError("not executable")):
+        with mock.patch.object(atlas, "run_within", side_effect=PermissionError("not executable")):
             code, out, _err = self.on_atlas("show")
         self.assertEqual(code, atlas.PROBLEMS_EXIT_CODE)
         self.assertIn("did not start: not executable", out)

@@ -68,6 +68,9 @@ def main(argv, version=None):
 
     # The engine's own code is imported only once the Python is known to read it.
     from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE
+    from lib.runs.text_streams import use_stream_encoding
+
+    use_stream_encoding()
 
     if not argv or argv[0] not in SCRIPT_WORDS:
         if argv:

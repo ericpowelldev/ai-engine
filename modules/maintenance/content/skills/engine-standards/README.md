@@ -38,6 +38,7 @@ How the engine's own files are written. The scripted audits of the skill `audit-
 - **The engine's folder is an argument.** A script that works on the engine takes the engine's folder as an argument, so that a test can point it at a temporary engine root.
 - **Nothing built into the baseline.** The baseline brings no content-type, brand, or module of its own: a content-type belongs to its module, and a brand to its wiring.
 - **The library runs no job.** The library holds functions with an input and an output, and runs no whole job of its own.
+- **Only the library and the baseline ask for the system.** Code is written to run alike on macOS, Windows, and Linux. Where the systems differ, one function of the library or the baseline holds the difference, and a module calls it without asking which system it runs on.
 - **A description, then sections in one order.** A file opens with a description of what it does, and is split into sections, each opening with a separator: the comment mark, the label in capitals, the dashes that `SEPARATOR_DASHES` of `features/audits/rules/code_form.py` sets, and the comment mark. The labels come in the order of `SECTION_ORDER` of the same file, each only where the file needs it, and a section `CORE` carries a name.
 - **One-line docstrings and telling names.** Each function has a docstring of one line, and a name says what the thing is.
 - **One job each, with helpers reused.** Each function does one job, and an existing helper is reused before a new one is written, the library's first.

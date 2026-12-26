@@ -64,7 +64,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     run_folder = make_run_folder(data_folder, Path(inventory["store"]).stem)
     write_inventory(inventory, run_folder / INVENTORY_FILE)
     write_packs(inventory, run_folder)
-    print(f"run folder: {run_folder}")
+    print(f"run folder: {run_folder.as_posix()}")
     print(f"reader tier: {inventory['tier']}")
     print(f"second reader tier: {audit_options(own_settings(environ))[TIERS_OPTION][VERIFIER_ROLE]}")
     print(f"pieces with verdicts from earlier runs: {inventory['answered_pieces']}")

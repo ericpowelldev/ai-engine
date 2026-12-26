@@ -31,6 +31,7 @@ from baseline.features.entry.script_session import (
     session_places,
 )
 from baseline.features.wired_folder.places import places_of
+from lib.__tests__.links import make_link
 from lib.files.files import render_json_object
 from lib.names.names import path_key
 from lib.options.limits import ONE_OR_MORE
@@ -68,9 +69,10 @@ class RunProfileFoldersTest(unittest.TestCase):
         self.assertEqual(run_profile_folders(environ, "given"), (os.path.abspath("given"), None))
 
     def test_without_one_given_the_session_folders_are_used(self) -> None:
-        environ = {PROFILE_FOLDER_VARIABLE: "/session/profile", PROJECT_PROFILE_FOLDER_VARIABLE: "/session/project"}
-        self.assertEqual(run_profile_folders(environ), ("/session/profile", "/session/project"))
-        self.assertEqual(run_profile_folders({PROFILE_FOLDER_VARIABLE: "/session/profile", PROJECT_PROFILE_FOLDER_VARIABLE: ""}), ("/session/profile", None))
+        profile, project = os.path.abspath("/session/profile"), os.path.abspath("/session/project")
+        environ = {PROFILE_FOLDER_VARIABLE: profile, PROJECT_PROFILE_FOLDER_VARIABLE: project}
+        self.assertEqual(run_profile_folders(environ), (profile, project))
+        self.assertEqual(run_profile_folders({PROFILE_FOLDER_VARIABLE: profile, PROJECT_PROFILE_FOLDER_VARIABLE: ""}), (profile, None))
 
     def test_no_profile_is_refused(self) -> None:
         for environ in ({}, {PROFILE_FOLDER_VARIABLE: ""}):
@@ -94,7 +96,7 @@ class ScriptModuleTest(unittest.TestCase):
         cls.other = root / "modules" / "pastry"
         write_json(cls.other / MODULE_FILE_NAME, {"name": "pastry"})
         cls.link = root / "baker-link"
-        cls.link.symlink_to(cls.module)
+        make_link(cls.module, cls.link)
         cls.home = root / "home"
         cls.home.mkdir()
 

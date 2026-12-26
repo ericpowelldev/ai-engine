@@ -5,6 +5,7 @@
 import contextlib
 import io
 import json
+import os
 import unittest
 from pathlib import Path
 
@@ -42,10 +43,11 @@ def action_of(hook_input: dict, environ: dict = None):
 
 class ActionTest(unittest.TestCase):
     def test_the_file_of_a_write_or_a_notebook_the_command_and_the_session_come_from_the_input(self) -> None:
-        write = action_of({"session_id": "s1", "cwd": "/w", "tool_input": {"file_path": "/w/a.txt"}})
-        self.assertEqual((write.file, write.command, write.project_folder, write.session_id, write.worker_id), ("/w/a.txt", "", "/w", "s1", ""))
-        notebook = action_of({"tool_input": {"notebook_path": "/w/a.ipynb"}})
-        self.assertEqual(notebook.file, "/w/a.ipynb")
+        # A first folder of one letter would be read as a drive on Windows
+        write = action_of({"session_id": "s1", "cwd": "/shop", "tool_input": {"file_path": "/shop/a.txt"}})
+        self.assertEqual((write.file, write.command, write.project_folder, write.session_id, write.worker_id), (os.path.normpath("/shop/a.txt"), "", "/shop", "s1", ""))
+        notebook = action_of({"tool_input": {"notebook_path": "/shop/a.ipynb"}})
+        self.assertEqual(notebook.file, "/shop/a.ipynb")
         command = action_of({"tool_input": {"command": "ls"}, "prompt": "hello"})
         self.assertEqual((command.file, command.command), ("", "ls"))
 

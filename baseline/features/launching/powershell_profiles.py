@@ -9,6 +9,8 @@ import subprocess
 from dataclasses import dataclass
 from typing import List, Mapping, Optional, Tuple
 
+from lib.runs.process_tree import run_within
+
 # TYPES ---------------------------------------------------------------- #
 
 
@@ -48,7 +50,7 @@ def _ask(program: str, found: str, environ: Mapping[str, str]) -> Optional[Power
     """Ask one PowerShell for its profile script and its policy, or give None when it does not answer."""
     environment = {name: value for name, value in environ.items() if name.upper() != MODULE_PATH_VARIABLE}
     try:
-        answer = subprocess.run([found, "-NoProfile", "-NonInteractive", "-Command", PROFILE_QUERY], env=environment, stdin=subprocess.DEVNULL, capture_output=True, timeout=QUERY_TIMEOUT_SECONDS)
+        answer = run_within([found, "-NoProfile", "-NonInteractive", "-Command", PROFILE_QUERY], QUERY_TIMEOUT_SECONDS, env=environment)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return read_answer(program, answer.stdout) if answer.returncode == 0 else None

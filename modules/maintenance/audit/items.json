@@ -33,6 +33,7 @@
   {"name": "script-named-by-a-known-placeholder", "principle": "A skill names a script by its placeholder", "audit": "references", "target": "module"},
   {"name": "script-started-by-its-path", "principle": "A skill names a script by its placeholder", "audit": "scripts_by_path", "target": "module"},
   {"name": "script-named-by-its-path", "principle": "A skill names a script by its placeholder", "question": "Does this text have the agent start a script of a module by its path or its file name? The audit references already checks that a script placeholder names a script, and scripts_by_path finds a command or a step with the script's .py or .sh file. Breaks: a command or a step names such a script by anything but the script placeholder. Holds: the placeholder is used, the script is only spoken of and not started, or the command starts another program or a word of the engine's entry script.", "evidence": "The command or the step that names the script", "pack": "texts"},
+  {"name": "module-that-asks-for-the-system", "principle": "Only the library and the baseline ask for the system", "audit": "system_checks", "target": "module"},
   {"name": "script-that-finds-files-by-the-import-path", "principle": "Scripts start through the entry script", "audit": "loads_by_path", "target": "module"},
 
   {"name": "wiring-gives-no-issue", "principle": "Wiring issues in place of rules", "audit": "validity", "target": "module"},

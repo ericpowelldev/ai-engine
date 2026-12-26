@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import platform
 from dataclasses import replace
 from pathlib import Path
 from typing import Dict, List, Sequence, Set, Tuple
@@ -14,7 +13,7 @@ from baseline.features.content.collect import read_skills
 from baseline.features.content.gather import gather_content
 from baseline.features.content.route import PLATFORMS, routed_entries
 from baseline.features.issues.issues import Issues
-from baseline.features.launching.machine import machine_platform
+from baseline.features.launching.machine import running_platform
 from baseline.features.modules.declaration import FEATURES_KEY
 from baseline.features.profiles.resolve import LoadedModule, ResolvedProfile
 from baseline.features.wired_folder.places import places_of
@@ -73,7 +72,7 @@ def hand_phase_facts(resolved: ResolvedProfile, engine_root: Path, brand: str, r
 def skill_links(resolved: ResolvedProfile, engine_root: Path, brands: Sequence[str]) -> Tuple[SessionFacts, Dict[str, Set[str]]]:
     """Give the facts of a hand phase of the first brand on this machine with every feature on, and each name that a link to a skill may name with the keys of the modules that bring it: the skills handed for any of the brands on any platform, and each entry whose name is its skill's, also one routed elsewhere."""
     every = with_every_feature(resolved.modules)
-    everything, running = replace(resolved, modules=every), machine_platform(platform.system())
+    everything, running = replace(resolved, modules=every), running_platform()
     facts_by_route = {(brand, system): hand_phase_facts(everything, engine_root, brand, system) for brand in brands or ("",) for system in PLATFORMS}
     facts = facts_by_route[(next(iter(brands), ""), running)]
     found: Dict[str, Set[str]] = {}

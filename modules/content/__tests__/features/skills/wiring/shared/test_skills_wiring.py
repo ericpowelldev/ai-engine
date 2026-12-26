@@ -66,7 +66,7 @@ class SkillsWiringTest(unittest.TestCase):
     def test_a_skill_is_wired_with_its_fields_and_each_pointer_to_a_document_as_the_path_of_its_copy(self) -> None:
         result = self.wire()
         self.assertEqual(result.issues.as_dicts(), [])
-        prices, form = (f"{result.wired_folder}/{copies_of(result)}/{name}.md" for name in ("prices", "form"))
+        prices, form = (f"{result.wired_folder}{os.sep}{copies_of(result)}/{name}.md" for name in ("prices", "form"))
         quote = self.quote_text(result)
         for expected in ("the customer's order", "allowed-tools", f"`{prices}`", f"]({prices}#bulk)", f"form of {form}.", "`notes.md`"):
             self.assertIn(expected, quote)
@@ -76,14 +76,14 @@ class SkillsWiringTest(unittest.TestCase):
     def test_another_text_reaches_the_copy_by_the_path_of_the_source_and_not_by_its_name(self) -> None:
         result = self.wire()
         written = "".join((result.wired_folder / path).read_text(encoding="utf-8") for path in files_under(result.wired_folder) if "till-closing" in Path(path).parts)
-        self.assertIn(f"The prices are in {result.wired_folder}/{copies_of(result)}/prices.md, not in `prices.md`.", written)
+        self.assertIn(f"The prices are in {result.wired_folder}{os.sep}{copies_of(result)}/prices.md, not in `prices.md`.", written)
 
     def test_an_amendment_changes_a_skill_or_a_document_and_its_pointers_lead_to_the_copies(self) -> None:
         result = self.wire(AMENDMENTS_MODULE)
         self.assertEqual(result.issues.as_dicts(), [])
-        prices = result.wired_folder / copies_of(result) / "prices.md"
+        prices = f"{result.wired_folder}{os.sep}{copies_of(result)}/prices.md"
         self.assertIn(f"See {prices} and `{prices}` for the rest.", self.quote_text(result))
-        self.assertIn("Round the discount down.", prices.read_text(encoding="utf-8"))
+        self.assertIn("Round the discount down.", Path(prices).read_text(encoding="utf-8"))
         for path in files_under(result.wired_folder):
             if path.endswith(".md"):
                 self.assertNotIn(str(SKILLS_FOLDER), (result.wired_folder / path).read_text(encoding="utf-8"), path)
@@ -148,9 +148,9 @@ class SharedDocumentsTest(unittest.TestCase):
         folder = f"{documents_of(result, shop)}/skills/~shared"
         copies = self.copies(result)
         self.assertEqual(sorted(copies), [f"{folder}/prices.md", f"{folder}/taxes.md"])
-        self.assertIn(f"Read {result.wired_folder}/{folder}/prices.md.", self.skill_text(result, "till"))
-        self.assertIn(f"See {result.wired_folder}/{folder}/prices.md and Round down.", self.skill_text(result, "quote"))
-        self.assertIn(f"`{result.wired_folder}/{folder}/taxes.md`", copies[f"{folder}/prices.md"])
+        self.assertIn(f"Read {result.wired_folder}{os.sep}{folder}/prices.md.", self.skill_text(result, "till"))
+        self.assertIn(f"See {result.wired_folder}{os.sep}{folder}/prices.md and Round down.", self.skill_text(result, "quote"))
+        self.assertIn(f"`{result.wired_folder}{os.sep}{folder}/taxes.md`", copies[f"{folder}/prices.md"])
 
     def test_an_amendment_changes_a_shared_document_and_may_point_to_another(self) -> None:
         shop = self.module("shop", {
@@ -163,7 +163,7 @@ class SharedDocumentsTest(unittest.TestCase):
         self.assertEqual((result.issues.as_dicts(), result.unapplied_amendments), ([], []))
         folder = f"{documents_of(result, shop)}/skills/~shared"
         copies = self.copies(result)
-        self.assertIn(f"See {result.wired_folder}/{folder}/taxes.md.", copies[f"{folder}/prices.md"])
+        self.assertIn(f"See {result.wired_folder}{os.sep}{folder}/taxes.md.", copies[f"{folder}/prices.md"])
         self.assertNotIn("None.", copies[f"{folder}/prices.md"])
         self.assertIn(f"{folder}/taxes.md", copies)
 
@@ -178,7 +178,7 @@ class SharedDocumentsTest(unittest.TestCase):
         path = f"{documents_of(result, market)}/skills/~shared/prices.md"
         self.assertEqual(list(self.copies(result)), [path])
         self.assertIn("Prices of the market.", self.copies(result)[path])
-        self.assertIn(f"{result.wired_folder}/{path}", self.skill_text(result, "till"))
+        self.assertIn(f"{result.wired_folder}{os.sep}{path}", self.skill_text(result, "till"))
 
     def test_a_skill_of_a_module_without_the_folder_has_an_issue_for_its_pointer_alone(self) -> None:
         shop = self.module("shop", {"skills/till/README.md": skill("Read {{FILE:~shared/prices.md}}."), "skills/~shared/prices.md": "One."})

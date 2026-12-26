@@ -16,6 +16,7 @@ from baseline.features.issues.issues import Issues
 from baseline.features.wired_folder.location import wired_folder_of
 from baseline.features.wired_folder.unwire import unwire_wired_folders
 from baseline.features.wired_folder.writer import Writer
+from lib.__tests__.links import make_link
 
 # CORE - UNWIRE TESTS ---------------------------------------------------------------- #
 
@@ -155,7 +156,7 @@ class UnwireTest(unittest.TestCase):
         folder = self.wire()
         victim = self.root / "victim.txt"
         victim.write_text("keep")
-        (folder / "link.txt").symlink_to(victim)
+        make_link(victim, folder / "link.txt")
         self.edit_log(folder, ["link.txt"])
         unwire_wired_folders(self.profile, None, Issues())
         self.assertEqual(victim.read_text(), "keep")

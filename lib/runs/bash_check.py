@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Dict, Mapping, Optional, Tuple
 
+from lib.runs.shell import find_bash
 from lib.sessions.values import SESSION_ID_VARIABLE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -34,18 +34,9 @@ BASH_PREFIX = "CHECK_"
 
 
 def clean_path(path: str) -> str:
-    """Give a path with forward slashes and no repeated or trailing slash, and an empty text as it is."""
-    return re.sub("/+", "/", path.replace("\\", "/")).rstrip("/")
-
-
-def find_bash() -> Optional[str]:
-    """Give Git for Windows' bash on Windows, where the bash on the PATH can be that of WSL, else the bash on the PATH, or None."""
-    git = shutil.which("git") if sys.platform == "win32" else None
-    if git:
-        for root in (Path(git).parents[1], Path(git).parents[2]):
-            if (root / "bin" / "bash.exe").is_file():
-                return str(root / "bin" / "bash.exe")
-    return shutil.which("bash")
+    """Give a path with forward slashes and no repeated or trailing slash but the two that open a network path of Windows, and an empty text as it is."""
+    network = "/" if sys.platform == "win32" and path.startswith(("\\\\", "//")) else ""
+    return network + re.sub("/+", "/", path.replace("\\", "/")).rstrip("/")
 
 
 def bash_variables(environ: Mapping[str, str], folder: str) -> Dict[str, str]:

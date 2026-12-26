@@ -1,0 +1,5 @@
+# Text keeps Unix line ends in every clone, since the engine compares files by their bytes.
+* text=auto eol=lf
+
+# Batch files need the line ends of Windows.
+*.cmd text eol=crlf

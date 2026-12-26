@@ -32,6 +32,7 @@ from baseline.features.profiles.resolve import resolve_profile_envs
 from baseline.features.entry.scripts.run import main
 from baseline.features.entry.script_output import START_FAILURE_EXIT_CODE, USAGE_EXIT_CODE
 from baseline.features.wired_folder.places import places_of
+from lib.__tests__.links import make_link
 from lib.files.files import render_json_object
 from lib.names.names import path_key
 from lib.runs.runs import BRAND_OPTION, WIRED_OPTION
@@ -103,7 +104,7 @@ class RunScriptTest(unittest.TestCase):
                 "scripts": {
                     "branded": "tools/{brand}/echo.py",
                     "echo": "tools/echo/echo.py",
-                    "escape": "tools/escape.py",
+                    "escape": "tools/away/echo.py",
                     "gone": "tools/gone.py",
                     "notes": "tools/notes.txt",
                     "shell": "tools/echo/echo.sh",
@@ -114,14 +115,14 @@ class RunScriptTest(unittest.TestCase):
         write_text(os.path.join(cls.module, "tools", "brandx", "echo.py"), PYTHON_SCRIPT)
         write_text(os.path.join(cls.module, "tools", "echo", "echo.sh"), "echo\n")
         write_text(os.path.join(cls.module, "tools", "notes.txt"), "notes")
-        write_text(os.path.join(cls.root, "outside.py"), PYTHON_SCRIPT)
-        os.symlink(os.path.join(cls.root, "outside.py"), os.path.join(cls.module, "tools", "escape.py"))
+        write_text(os.path.join(cls.root, "outside", "echo.py"), PYTHON_SCRIPT)
+        make_link(os.path.join(cls.root, "outside"), os.path.join(cls.module, "tools", "away"))
         cls.profile = os.path.join(cls.root, "profiles", "bakery")
         write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), {})
         cls.engine_path = f"{ENGINE_PATH_PREFIX}{MODULES_FOLDER_NAME}/baker"
         cls.relative_path = os.path.join("engine", MODULES_FOLDER_NAME, "baker")
         cls.link = os.path.join(cls.root, "baker-link")
-        os.symlink(cls.module, cls.link)
+        make_link(cls.module, cls.link)
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -183,11 +184,14 @@ class RunScriptTest(unittest.TestCase):
         self.assertEqual(3, self.run_main([self.module, "echo", self.output], self.environ(TEST_EXIT_CODE="3")))
 
     def test_the_profile_given_reaches_the_script_in_the_session_variables_in_place_of_the_session_profile(self) -> None:
-        relative_profile = os.path.relpath(self.profile)
+        # From the profile's own parent, since no relative path joins two drives of Windows
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(os.path.dirname(self.profile))
+        relative_profile = os.path.basename(self.profile)
         environ = self.environ(**{PROFILE_FOLDER_VARIABLE: self.home, PROJECT_PROFILE_FOLDER_VARIABLE: self.home})
         self.assertEqual(0, self.run_main(["--profile", relative_profile, self.module, "echo", self.output], environ))
         written = self.written()
-        self.assertEqual(self.profile, written["profile"])
+        self.assertEqual(os.path.abspath(relative_profile), written["profile"])
         self.assertIsNone(written["project_profile"])
 
     def test_without_a_profile_given_the_session_variables_reach_the_script_as_they_are(self) -> None:
@@ -212,10 +216,11 @@ class RunScriptTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.output))
 
     def test_a_wired_folder_given_sets_the_session_with_no_session_variables(self) -> None:
-        wired = self.wired_folder("wired", project="/shop")
+        shop = os.path.abspath("/shop")
+        wired = self.wired_folder("wired", project=shop)
         self.assertEqual(0, self.run_main([WIRED_OPTION, wired, self.module, "branded", self.output], self.environ()))
         written = self.written()
-        self.assertEqual((written["profile"], written["project_profile"], written["wired"], written["brand"]), (self.profile, "/shop", wired, "brandx"))
+        self.assertEqual((written["profile"], written["project_profile"], written["wired"], written["brand"]), (self.profile, shop, wired, "brandx"))
         self.assertIsNone(written["launched"])
 
     def test_a_wired_folder_given_wins_over_the_session_variables_and_leaves_the_launched_wired_folder(self) -> None:
@@ -264,7 +269,7 @@ class RunScriptTest(unittest.TestCase):
         write_text(os.path.join(self.root, "scripts", "outside.py"), PYTHON_SCRIPT)
         for name, target in (("code.py", os.path.join(self.module, "features", "links", "code.py")), ("away.py", os.path.join(self.root, "scripts", "outside.py"))):
             if not os.path.lexists(os.path.join(scripts, name)):
-                os.symlink(target, os.path.join(scripts, name))
+                make_link(target, os.path.join(scripts, name))
         inside = "features/links/scripts"
         refused = ("features/links/code.py", f"{inside}/notes.sh", f"{inside}/gone.py", f"{inside}/code.py", f"{inside}/away.py", f"{inside}/../scripts/away.py", "../../../scripts/outside.py", os.path.join(self.root, "scripts", "outside.py"))
         for relative in refused:
@@ -381,7 +386,7 @@ class RunBrandScriptTest(unittest.TestCase):
             write_text(os.path.join(module, "wiring", folder, "check.py"), WITNESS_SCRIPT)
         write_text(os.path.join(module, "tools", "plain", "check.py"), WITNESS_SCRIPT)
         write_text(os.path.join(cls.root, "outside", "check.py"), WITNESS_SCRIPT)
-        os.symlink(os.path.join(cls.root, "outside"), os.path.join(module, "wiring", "brandz"))
+        make_link(os.path.join(cls.root, "outside"), os.path.join(module, "wiring", "brandz"))
         cls.profile = os.path.join(cls.root, "profiles", "bakery")
         write_json(os.path.join(cls.profile, PROFILE_FILE_NAME), profile_parts([{"path": "../../modules/baker"}]))
 

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from baseline.file_names import WIRING_LOG_PATH
 from baseline.features.wired_folder.target import OutsideWiredFolderError, resolve_target
+from lib.__tests__.links import make_link
 
 # CORE - TARGET TESTS ---------------------------------------------------------------- #
 
@@ -36,9 +37,9 @@ class ResolveTargetTest(unittest.TestCase):
     def test_the_last_name_is_not_followed_but_a_parent_link_is(self) -> None:
         outside = self.root.parent / "outside"
         outside.mkdir()
-        (self.root / "last").symlink_to(outside / "file")
+        make_link(outside / "file", self.root / "last")
         self.assertEqual(resolve_target(self.root, "last"), self.root / "last")
-        (self.root / "dir").symlink_to(outside)
+        make_link(outside, self.root / "dir")
         with self.assertRaises(OutsideWiredFolderError):
             resolve_target(self.root, "dir/file")
 

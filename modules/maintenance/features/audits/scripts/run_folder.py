@@ -45,7 +45,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     except ScriptSessionError as error:
         say(SCRIPT_NAME, str(error))
         return USAGE_EXIT_CODE
-    print(make_run_folder(data_folder))
+    print(make_run_folder(data_folder).as_posix())
     return 0
 
 

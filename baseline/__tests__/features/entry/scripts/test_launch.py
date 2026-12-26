@@ -32,6 +32,7 @@ from baseline.features.launching.variables import (
 from baseline.features.profiles.known import add_known_profile
 from baseline.features.entry.scripts import launch
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
+from lib.__tests__.environments import system_variables
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -122,7 +123,8 @@ class LaunchTest(TemporaryEngineTestCase):
         code, stderr = self.launch(cwd=self.project)
         self.assertEqual(code, 0)
         self.assertEqual(len(stderr.splitlines()), 1)
-        self.assertTrue(stderr.strip().endswith(f"register {self.project_profile}"), stderr)
+        self.assertIn(launch.REGISTER_WORD, stderr)
+        self.assertIn(str(self.project_profile), stderr.partition(launch.REGISTER_WORD)[2])
         environment = self.started[0][2]
         self.assertNotIn(PROJECT_PROFILE_FOLDER_VARIABLE, environment)
         self.assertEqual(environment[WIRED_FOLDER_VARIABLE], str(self.wired_folder(self.profile)))
@@ -157,7 +159,7 @@ class LaunchTest(TemporaryEngineTestCase):
         agent = self.programs / "exits-three"
         write_program(agent, f"#!{sys.executable}\nimport os, sys\nopen(sys.argv[1], 'w').write(os.environ['MARK'])\nsys.exit(3)\n")
         output = self.base / "mark.txt"
-        code = launch.start_and_wait(agent.name, [agent.name, str(output)], {"PATH": str(self.programs), "MARK": "seen"})
+        code = launch.start_and_wait(agent.name, [agent.name, str(output)], {**system_variables(), "PATH": str(self.programs), "MARK": "seen"})
         self.assertEqual((code, output.read_text(encoding="utf-8")), (3, "seen"))
 
     def test_a_brand_without_launch_facts_starts_the_program_of_the_launcher_with_one_line(self) -> None:
@@ -280,17 +282,32 @@ class LaunchTest(TemporaryEngineTestCase):
         processes = []
         real_popen = subprocess.Popen
         with mock.patch.object(launch.subprocess, "Popen", side_effect=lambda *a, **k: processes.append(real_popen(*a, **k))):
-            self.assertEqual(launch.start_without_waiting(app.name, [app.name], {"PATH": str(self.programs)}), 0)
+            self.assertEqual(launch.start_without_waiting(app.name, [app.name], {**system_variables(), "PATH": str(self.programs)}), 0)
         self.assertIsNone(processes[0].poll())
         release.write_text("", encoding="utf-8")
         processes[0].wait(timeout=60)
+
+    @unittest.skipUnless(os.name == "nt", "only Windows starts a batch file")
+    def test_a_batch_file_that_only_passes_its_arguments_on_gives_its_program(self) -> None:
+        self.programs.mkdir(parents=True, exist_ok=True)
+        inner = self.programs / "inner" / "tool.exe"
+        inner.parent.mkdir()
+        inner.write_bytes(b"")
+        environment = {"PATH": str(self.programs)}
+        packaged = '\nGOTO start\n:find_dp0\nSET dp0=%~dp0\nEXIT /b\n:start\nSETLOCAL\nCALL :find_dp0\n"%dp0%\\inner\\tool.exe"   %*'
+        cases = (("passes", packaged, inner), ("sets", 'set SHOP=1\n"%~dp0inner\\tool.exe" %*', None), ("gone", '"%~dp0gone.exe" %*', None), ("other", "echo %*", None))
+        for name, line, expected in cases:
+            with self.subTest(name=name):
+                batch = self.programs / f"{name}.cmd"
+                batch.write_text(f"@echo off\n{line}\n", encoding="utf-8")
+                self.assertTrue(os.path.samefile(launch.program_to_start(name, environment), expected or batch))
 
     def test_a_launcher_really_starts_the_fake_program_in_place_of_itself(self) -> None:
         agent = self.programs / FIXTURE_FACTS["program"]
         write_program(agent, FAKE_AGENT.format(python=sys.executable))
         write_envs(self.profile, {PLAIN_ENV: "replaced"})
         output = self.base / "environment.json"
-        environment = {"HOME": str(self.home), "PATH": str(self.programs), "PYTHONPATH": str(self.engine)}
+        environment = {**system_variables(), "HOME": str(self.home), "PATH": str(self.programs), "PYTHONPATH": str(self.engine)}
         command = [sys.executable, "-m", "baseline.features.entry.scripts.launch", "--profile", str(self.profile), "--brand", BRAND, "--program", FIXTURE_FACTS["program"], "--", str(output)]
         finished = subprocess.run(command, cwd=str(self.base), env=environment, capture_output=True, text=True, timeout=60)
         self.assertEqual((finished.returncode, finished.stderr), (0, ""))

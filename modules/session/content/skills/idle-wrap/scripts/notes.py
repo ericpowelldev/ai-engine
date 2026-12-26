@@ -48,7 +48,7 @@ def entry_text(heading_time: float, text: str) -> str:
 
 def append_entry(notes: Path, text: str) -> None:
     """Add an entry at the end of a notes file, creating the file when it is missing."""
-    with notes.open("a", encoding="utf-8") as handle:
+    with notes.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(entry_text(time.time(), text))
 
 

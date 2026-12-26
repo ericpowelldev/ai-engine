@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Tuple
 
 from baseline.features.profiles.env_file import EnvValue
@@ -87,6 +88,11 @@ def env_variables(envs: Mapping[str, EnvValue]) -> Tuple[Dict[str, str], List[st
     return kept, lines
 
 
+def environment_name(name: str) -> str:
+    """Give the name of a variable as the process's environment lists it: in capitals on Windows, which reads names without regard to case, and as it is elsewhere."""
+    return name.upper() if os.name == "nt" else name
+
+
 def recorded_file_envs(environ: Mapping[str, str]) -> FrozenSet[str]:
     """Give the names of the envs that an environment holds from an env file."""
     return frozenset(filter(None, environ.get(FILE_ENVS_VARIABLE, "").split(",")))
@@ -101,7 +107,7 @@ def record_file_envs(environment: Dict[str, str], names: Iterable[str]) -> None:
 
 def session_environment(environ: Mapping[str, str], variables: Mapping[str, str]) -> Dict[str, str]:
     """Give a copy of an environment without any variable of an earlier session, or any env that one set from an env file, with the given variables set."""
-    from_files = recorded_file_envs(environ)
-    environment = {name: value for name, value in environ.items() if name not in SESSION_VARIABLES and name not in from_files}
+    from_files = {environment_name(name) for name in recorded_file_envs(environ)}
+    environment = {name: value for name, value in environ.items() if name not in SESSION_VARIABLES and environment_name(name) not in from_files}
     environment.update(variables)
     return environment

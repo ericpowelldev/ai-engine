@@ -138,7 +138,7 @@ class ReadFromCursorTest(unittest.TestCase):
 
     def test_a_line_still_being_written_is_left_for_the_next_read(self) -> None:
         complete = "".join(self.lines[:2])
-        self.path.write_text(complete + self.lines[2][:30], encoding="utf-8")
+        self.path.write_bytes((complete + self.lines[2][:30]).encode("utf-8"))
         _, cursor = self.reader.read_increment(self.path, model.Cursor())
         self.assertEqual(cursor.offset, len(complete.encode("utf-8")))
 

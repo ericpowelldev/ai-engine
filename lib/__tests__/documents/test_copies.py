@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import unittest
 from types import SimpleNamespace
 
@@ -15,7 +16,7 @@ FOLDER = "/shop/content/flows/order"
 SKILL = {"documents": {"notes": "Notes of the skill."}}
 ENTRY = SimpleNamespace(name="order", module="shop-1", folder=FOLDER, fields={"documents": {"notes": "Notes.", "start": "Start."}, "skills": {"take": SKILL}})
 PLACES = SimpleNamespace(wired_documents_folder=lambda module_key: f"engine/documents/{module_key.removesuffix('-1')}")
-COPIES = "/wired/engine/documents/shop/flows/order"
+COPIES = os.path.join("/wired", "engine/documents/shop/flows/order")
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -34,9 +35,9 @@ class CopiesTest(unittest.TestCase):
         self.assertEqual(
             [(copy.source, copy.path, copy.text) for copy in copies_of(ENTRY, "flows", PLACES)],
             [
-                (f"{FOLDER}/notes.md", "engine/documents/shop/flows/order/notes.md", "Notes."),
-                (f"{FOLDER}/start.md", "engine/documents/shop/flows/order/start.md", "Start."),
-                (f"{FOLDER}/skills/take/notes.md", "engine/documents/shop/flows/order/skills/take/notes.md", "Notes of the skill."),
+                (os.path.join(FOLDER, "notes.md"), "engine/documents/shop/flows/order/notes.md", "Notes."),
+                (os.path.join(FOLDER, "start.md"), "engine/documents/shop/flows/order/start.md", "Start."),
+                (os.path.join(FOLDER, "skills", "take", "notes.md"), "engine/documents/shop/flows/order/skills/take/notes.md", "Notes of the skill."),
             ],
         )
 
@@ -49,7 +50,7 @@ class CopiesTest(unittest.TestCase):
 
     def test_a_name_leads_to_the_document_of_the_text_s_own_skill_before_the_one_of_the_item(self) -> None:
         self.assertEqual(pointed("`notes.md` `start.md`", FOLDER), f"`{COPIES}/notes.md` `{COPIES}/start.md`")
-        self.assertEqual(pointed("`notes.md` `start.md`", f"{FOLDER}/skills/take"), f"`{COPIES}/skills/take/notes.md` `{COPIES}/start.md`")
+        self.assertEqual(pointed("`notes.md` `start.md`", os.path.join(FOLDER, "skills", "take")), f"`{COPIES}/skills/take/notes.md` `{COPIES}/start.md`")
         self.assertEqual(pointed("[slip](skills/take/notes.md#top)", FOLDER), f"[slip]({COPIES}/skills/take/notes.md#top)")
 
     def test_a_text_of_no_item_or_of_another_keeps_a_name_but_never_the_path_of_a_source(self) -> None:
@@ -64,7 +65,7 @@ class WriteCopiesTest(unittest.TestCase):
             SimpleNamespace(name=name, module="shop-1", folder=f"/shop/content/flows/{name}", fields={"documents": {"notes": f"Notes of {name}."}, "shared_documents": {"till": "Till.", "unused": "Unused."}})
             for name in ("order", "refund")
         ]
-        till = "/wired/engine/documents/shop/flows/~shared/till.md"
+        till = os.path.join("/wired", "engine/documents/shop/flows/~shared/till.md")
         texts = SimpleNamespace(always_on=f"Read {till}.", skills={}, content={"flows": entries}, added_chars={"refund--notes": 5, "~shared--till": 9})
         context = SimpleNamespace(texts=texts, places=PLACES, writer=SimpleNamespace(wired_folder="/wired", write=lambda *stated: written.append(stated)))
         write_copies(context, "flows", lambda entry, copy: (entry.module, copy.text, copy.added_chars))

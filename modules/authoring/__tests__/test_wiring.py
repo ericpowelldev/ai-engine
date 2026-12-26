@@ -16,6 +16,7 @@ from typing import List
 from baseline.__tests__.engine_test_helpers import WIRING_ENGINE_PARTS, LoadedModule, agent_module_folder, stock_brand, wire_temporary_profile
 from baseline.features.launching.variables import session_variables
 from baseline.file_names import TEMPLATES_FOLDER_NAME
+from lib.__tests__.environments import system_variables
 from lib.runs.runs import run_line
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -77,7 +78,7 @@ class AuthoringWiringTest(unittest.TestCase):
         start = run_line(str(wiring.engine), wiring.wired_folder, MODULE_FOLDER, "study").split(" run ")[0] + " run "
         lines = [line for name in SKILLS for line in start_lines(texts[name], start)]
         self.assertTrue(lines)
-        environment = {**session_variables(str(wiring.profile), None, str(wiring.wired_folder), str(wiring.engine), BRAND), "HOME": str(wiring.home), "PATH": str(root / "programs"), "PYTHONDONTWRITEBYTECODE": "1"}
+        environment = {**system_variables(), **session_variables(str(wiring.profile), None, str(wiring.wired_folder), str(wiring.engine), BRAND), "HOME": str(wiring.home), "PATH": str(root / "programs"), "PYTHONDONTWRITEBYTECODE": "1"}
         (root / "project").mkdir()
         (root / "project" / ".profile").mkdir()
         (root / "project" / ".profile" / "profile.json").write_text('{"name": "project"}', encoding="utf-8")
@@ -85,14 +86,16 @@ class AuthoringWiringTest(unittest.TestCase):
         # The profile is created before the lines that read it.
         for words in sorted(commands, key=lambda words: "create-profile" not in words):
             with self.subTest(words=words):
-                done = subprocess.run(words, capture_output=True, text=True, env=environment, cwd=str(root), timeout=SCRIPT_TIMEOUT_SECONDS)
+                if os.name == "nt" and "setup" in words:
+                    self.skipTest("on Windows, setup reads the values of the real account, which no temporary home replaces")
+                done = subprocess.run(words, stdin=subprocess.DEVNULL, capture_output=True, text=True, env=environment, cwd=str(root), timeout=SCRIPT_TIMEOUT_SECONDS)
                 # The doctor exits 1 while a point of the temporary profile fails, and setup while the change to the machine, which nobody accepts here, is left to do.
                 allowed = (0, 1) if words[-1] == "--repair" or "setup" in words else (0,)
                 self.assertIn(done.returncode, allowed, done.stdout + done.stderr)
                 self.assertNotIn("Traceback", done.stderr)
         self.assertTrue((root / "made-module" / "module.json").is_file())
         self.assertTrue((root / "made-profile" / "profile.json").is_file())
-        self.assertTrue((root / "made-process" / "profiles" / "first" / "profile.json").is_file())
+        self.assertEqual((root / "made-process" / "profiles" / "first" / "profile.json").is_file(), os.name != "nt")
 
 
 # EXECUTE ---------------------------------------------------------------- #

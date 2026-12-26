@@ -12,6 +12,7 @@ from lib.forms.handed import is_text
 from lib.forms.settings_document import DOCUMENT_PATH, REPLACE_KEY, SETTINGS_KEY, SettingsDocument, read_settings_document
 from lib.options.settings_file import OptionCheck, read_options
 
+from .permission_paths import with_permission_paths
 from .settings_file import SETTINGS_HANDOFF
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -51,9 +52,14 @@ def loaded_documents(context) -> List[Tuple[str, SettingsDocument]]:
     return [(f"{context.issues.module_source(module.key)} {path}", read_settings_document(Path(module.folder, path))) for module in context.modules]
 
 
+def filled_settings(group: dict, envs, problems: List[str]) -> Any:
+    """Give the settings of an `enforce` group as they are handed: with each env filled, and each path of a permission rule in the form that the agent matches."""
+    return with_permission_paths(fill_envs(group[SETTINGS_KEY], envs, problems))
+
+
 def enforced_settings(context) -> List[Any]:
     """Give the settings of every `enforce` group as it will be handed, without reporting its problems."""
-    return [fill_envs(group[SETTINGS_KEY], context.envs, []) for _source, document in loaded_documents(context) for group in document.enforce]
+    return [filled_settings(group, context.envs, []) for _source, document in loaded_documents(context) for group in document.enforce]
 
 
 def hand_settings_documents(context) -> None:
@@ -61,7 +67,7 @@ def hand_settings_documents(context) -> None:
     for source, document in loaded_documents(context):
         problems = list(document.problems)
         for group in document.enforce:
-            settings = fill_envs(group[SETTINGS_KEY], context.envs, problems)
+            settings = filled_settings(group, context.envs, problems)
             context.handoffs.hand(SETTINGS_HANDOFF, {SETTINGS_KEY: settings, REPLACE_KEY: group.get(REPLACE_KEY, [])})
         for problem in problems:
             context.issues.add(source, problem)

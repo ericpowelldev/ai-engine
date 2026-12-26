@@ -10,6 +10,7 @@ from typing import Any, List, Sequence, Set, Tuple
 
 from lib.runs.runs import run_line_start
 
+from .permission_paths import PERMISSIONS_KEY, permission_path
 from .settings_documents import enforced_settings
 from .settings_file import SETTINGS_HANDOFF, SETTINGS_KEY
 
@@ -32,19 +33,19 @@ PLACE_RULE_PATTERN = re.compile(r"(\w+)\(//([^*]+)/\*\*\)")
 
 def folder_parts(folder) -> Tuple[str, ...]:
     """Give the path parts of an absolute folder, so that folders compare by whole parts."""
-    return PurePosixPath("/", str(folder).lstrip("/")).parts
+    return PurePosixPath("/", permission_path(str(folder)).lstrip("/")).parts
 
 
 def folder_rule(tool: str, folder: str) -> str:
     """Build the rule that allows a tool on everything under a folder, as the absolute path form `//<path>/**` that reaches outside the working folder."""
-    return f"{tool}(//{str(folder).lstrip('/')}/**)"
+    return f"{tool}(//{permission_path(str(folder)).lstrip('/')}/**)"
 
 
 def document_places(document_settings: Sequence[Any]) -> Set[Place]:
     """Give the tool and folder of each allow rule of the settings that has the plain form of a place rule."""
     places: Set[Place] = set()
     for settings in document_settings:
-        permissions = settings.get("permissions") if isinstance(settings, dict) else None
+        permissions = settings.get(PERMISSIONS_KEY) if isinstance(settings, dict) else None
         allowed = permissions.get("allow") if isinstance(permissions, dict) else None
         for rule in allowed if isinstance(allowed, list) else []:
             found = PLACE_RULE_PATTERN.fullmatch(rule) if isinstance(rule, str) else None
@@ -81,4 +82,4 @@ def place_allow_rules(context, document_settings: Sequence[Any] = ()) -> List[st
 def hand_allow_rules(context) -> None:
     """Hand one settings entry with every allow rule."""
     rules = [script_allow_rule(context), *place_allow_rules(context, enforced_settings(context))]
-    context.handoffs.hand(SETTINGS_HANDOFF, {SETTINGS_KEY: {"permissions": {"allow": rules}}})
+    context.handoffs.hand(SETTINGS_HANDOFF, {SETTINGS_KEY: {PERMISSIONS_KEY: {"allow": rules}}})

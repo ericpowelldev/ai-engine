@@ -44,13 +44,13 @@ class ProfileTestCase(unittest.TestCase):
 
     def module(self, relative: str, **parts: Any) -> str:
         """Make a module folder with a `module.json` and give its path."""
-        folder = os.path.join(self.root, relative)
+        folder = os.path.normpath(os.path.join(self.root, relative))
         write_json(os.path.join(folder, "module.json"), {"name": os.path.basename(folder), **parts})
         return folder
 
     def profile(self, relative: str, **parts: Any) -> str:
         """Write the `profile.json` of a folder and give the folder."""
-        folder = os.path.join(self.root, relative)
+        folder = os.path.normpath(os.path.join(self.root, relative))
         write_json(os.path.join(folder, "profile.json"), parts)
         return folder
 

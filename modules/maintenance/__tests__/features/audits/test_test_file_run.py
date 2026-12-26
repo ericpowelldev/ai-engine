@@ -4,13 +4,13 @@
 
 from __future__ import annotations
 
-import os
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
 from baseline.features.modules.module_code import import_module_file
+from lib.files.lock_folder import process_exists
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -21,18 +21,6 @@ TIME_LIMIT_SECONDS = 3
 GONE_WAIT_SECONDS = 5
 
 run_test_file = import_module_file(MODULE_FOLDER / "features" / "audits" / "test_file_run.py").run_test_file
-
-# HELPERS ---------------------------------------------------------------- #
-
-
-def process_exists(pid: int) -> bool:
-    """Tell whether a process with this id is still alive."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
-
 
 # CORE - TEST FILE RUN TESTS ---------------------------------------------------------------- #
 

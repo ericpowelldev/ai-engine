@@ -23,6 +23,8 @@ from baseline.file_names import CHANGELOG_FILE_NAME
 from baseline.features.modules.engine_version import Version, parse_version, read_engine_version
 from baseline.features.entry.script_output import USAGE_EXIT_CODE, say
 from baseline.features.entry.script_session import script_engine_root
+from lib.runs.process_tree import run_within
+from lib.runs.text_streams import STREAM_ENCODING
 
 # TYPES ---------------------------------------------------------------- #
 
@@ -67,14 +69,14 @@ def git(folder: Path, *arguments: str) -> str:
     """Run one git command in a folder with a time limit and no prompt, giving its output, and raise PullRefused when it fails."""
     environment = dict(os.environ, GIT_TERMINAL_PROMPT="0")
     try:
-        done = subprocess.run(
+        done = run_within(
             ["git", *arguments],
+            GIT_TIMEOUT_SECONDS,
+            own_session=False,
             cwd=str(folder),
             env=environment,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=GIT_TIMEOUT_SECONDS,
+            encoding=STREAM_ENCODING,
+            errors="replace",
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise PullRefused(f"git {arguments[0]} could not finish: {error}") from error

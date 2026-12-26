@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from lib.files.files import write_whole
+from lib.files.files import once_closed, write_whole
 
 from .outcomes import OUTCOME_FAILED, Outcome
 
@@ -85,7 +85,7 @@ def _put_back_link(state: FileState) -> bool:
     """Make the link at the given path again, with its own text, when it is not there as it was. Tell whether it was made."""
     if state.link is None or _link_of(state.given) == state.link:
         return False
-    state.given.unlink(missing_ok=True)
+    once_closed(lambda: state.given.unlink(missing_ok=True))
     os.symlink(state.link, state.given)
     return True
 

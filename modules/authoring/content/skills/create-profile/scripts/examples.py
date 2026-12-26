@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import sys
 from pathlib import Path
 from typing import Any, Iterator, List, Mapping, Optional, Sequence, Tuple
@@ -23,7 +22,7 @@ from baseline.features.entry.script_output import USAGE_EXIT_CODE, say
 from baseline.features.wired_folder.places import PlacesError, read_places
 from lib.documents.documents import read_document
 from lib.documents.item import README_FILE
-from lib.files.files import read_json_object, render_json_object, write_whole
+from lib.files.files import read_json_object, remove_folder, render_json_object, write_whole
 from lib.names.names import is_inside, path_key
 
 # TYPES ---------------------------------------------------------------- #
@@ -160,7 +159,7 @@ def remove_examples(examples: Sequence[Tuple[str, Path]]) -> None:
         if not path.exists():
             continue
         if path.name == README_FILE:
-            shutil.rmtree(path.parent)
+            remove_folder(path.parent)
         elif path.suffix == ".json" and not is_example_entry(read_json(path)):
             remove_entries(path)
         else:

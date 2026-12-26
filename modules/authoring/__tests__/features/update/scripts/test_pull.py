@@ -5,7 +5,6 @@
 import contextlib
 import io
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -17,6 +16,7 @@ from baseline.features.launching.variables import ENGINE_ROOT_VARIABLE
 from baseline.features.modules.module_code import import_module_file
 from baseline.features.modules.engine_version import parse_version
 from baseline.features.entry.script_output import USAGE_EXIT_CODE
+from lib.files.files import remove_folder
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -169,7 +169,7 @@ class PullEngineTest(unittest.TestCase):
 
     def test_a_remote_that_cannot_be_reached_is_refused_with_nothing_changed(self) -> None:
         before = self.head_of_engine()
-        shutil.rmtree(self.origin)
+        remove_folder(self.origin)
         with self.assertRaises(PULL.PullRefused):
             PULL.pull_engine(self.engine)
         self.assertEqual(self.head_of_engine(), before)

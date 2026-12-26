@@ -17,6 +17,7 @@ from baseline.features.wired_folder.log import fingerprint, read_log
 from baseline.features.wired_folder.mark import mark_text
 from baseline.features.wired_folder.target import OutsideWiredFolderError
 from baseline.features.wired_folder.writer import PART_ALWAYS_ON, PART_BODY, PART_DESCRIPTION, Load, Writer
+from lib.__tests__.links import make_link
 from lib.files.files import write_whole
 
 # CORE - WRITER TESTS ---------------------------------------------------------------- #
@@ -96,7 +97,7 @@ class WriterTest(unittest.TestCase):
     def test_a_link_that_leads_outside_is_refused(self) -> None:
         outside = Path(self._temporary.name) / "outside"
         outside.mkdir()
-        (self.folder / "link").symlink_to(outside)
+        make_link(outside, self.folder / "link")
         with self.assertRaises(OutsideWiredFolderError):
             Writer(self.folder).write("link/file.txt", "x", "mod", "conn")
 
@@ -268,7 +269,7 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         first.for_connector("mod", "conn").write("link.txt", "x")
         first.finish()
         (self.folder / "link.txt").unlink()
-        (self.folder / "link.txt").symlink_to(victim)
+        make_link(victim, self.folder / "link.txt")
         writer = Writer(self.folder)
         self.assertTrue(writer.for_connector("mod", "conn").write("link.txt", "keep"))
         self.assertEqual([(c.action, c.path) for c in writer.finish()], [("update", "link.txt")])
@@ -282,7 +283,7 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         first.for_connector("mod", "conn").write("link.txt", "x")
         first.finish()
         (self.folder / "link.txt").unlink()
-        (self.folder / "link.txt").symlink_to(victim)
+        make_link(victim, self.folder / "link.txt")
         Writer(self.folder).finish()
         self.assertFalse((self.folder / "link.txt").is_symlink())
         self.assertEqual(victim.read_text(), "keep")
@@ -296,7 +297,7 @@ class WriterKeepsAndLogsTest(unittest.TestCase):
         first.finish()
         (self.folder / "sub" / "one.txt").unlink()
         (self.folder / "sub").rmdir()
-        (self.folder / "sub").symlink_to(outside)
+        make_link(outside, self.folder / "sub")
         issues = Issues()
         Writer(self.folder).finish(issues)
         self.assertEqual((outside / "one.txt").read_text(), "keep")
@@ -385,7 +386,7 @@ class WriterUsersFilesTest(unittest.TestCase):
     def test_a_user_link_is_left_as_it_is(self) -> None:
         victim = self.root / "victim.txt"
         victim.write_text("keep")
-        (self.folder / "link.txt").symlink_to(victim)
+        make_link(victim, self.folder / "link.txt")
         issues = Issues()
         self.assertEqual(self.wire({"link.txt": "x"}, issues), [])
         self.assertTrue((self.folder / "link.txt").is_symlink())

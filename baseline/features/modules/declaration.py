@@ -91,8 +91,7 @@ BRAND_PLACEHOLDER = "{brand}"
 
 def _inside_module(relative: str) -> bool:
     """Tell whether a relative path stays inside its module's folder."""
-    pure = PurePosixPath(relative.replace("\\", "/"))
-    return bool(relative) and not pure.is_absolute() and ".." not in pure.parts
+    return bool(relative) and stays_inside(relative)
 
 
 def _has_other_braces(relative: str) -> bool:

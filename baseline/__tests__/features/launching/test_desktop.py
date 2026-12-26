@@ -16,6 +16,7 @@ from baseline.features.launching.desktop import (
 )
 from baseline.features.launching.launch_facts import DesktopFacts
 from baseline.features.launching.machine import WINDOWS
+from baseline.features.launching.shell_lines import escape_double_quoted
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -32,7 +33,7 @@ class TestDesktopLines(unittest.TestCase):
         self.assertEqual(len(lines), 2)
         self.assertEqual(lines[0], POSIX_DESKTOP_INTRO.format(variable="BRANDX_CONFIG_DIR", app="Brandx"))
         self.assertTrue(lines[1].startswith("export BRANDX_CONFIG_DIR="))
-        self.assertIn(str(FOLDER), lines[1])
+        self.assertIn(escape_double_quoted(str(FOLDER)), lines[1])
 
     def test_the_windows_lines_set_a_user_variable(self) -> None:
         lines = desktop_lines(DesktopFacts(variable="BRANDX_CONFIG_DIR", app_label="Brandx"), "brandx", FOLDER, WINDOWS)

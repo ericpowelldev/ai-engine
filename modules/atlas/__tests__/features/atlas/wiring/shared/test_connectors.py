@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from baseline.features.modules.module_code import import_module_file
 from baseline.__tests__.engine_test_helpers import LoadedModule, agent_module_folder, stock_brand, wire_temporary_profile, wiring_file
 from baseline.features.launching.variables import BRAND_VARIABLE, ENGINE_ROOT_VARIABLE, MODULE_FOLDER_VARIABLE, PROFILE_FOLDER_VARIABLE, WIRED_FOLDER_VARIABLE
+from lib.__tests__.environments import system_variables
 from lib.forms.orientation_report_part import ORIENTATION_REPORT_PART, build_script_part, script_part_words
 
 MODULE_FOLDER = Path(__file__).resolve().parents[5]
@@ -63,6 +64,7 @@ class ConnectorsTest(unittest.TestCase):
     def environment(self) -> dict:
         """Give the environment of the atlas script in a session of the wired profile, with the temporary home and engine root, started for this module's folder."""
         return {
+            **system_variables(),
             MODULE_FOLDER_VARIABLE: str(MODULE_FOLDER),
             "HOME": str(self.home),
             "PATH": os.environ.get("PATH", ""),
