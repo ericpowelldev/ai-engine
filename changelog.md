@@ -13,9 +13,9 @@ The engine runs on Windows as it does on macOS:
 - **Launchers:** the batch file starts the Python that wired the profile, and an agent whose batch file does nothing but pass its arguments to a program beside it gets them unchanged.
 - **Links:** a junction counts as a link, so the cleanup of the sessions, the list of session folders, and the scan of a wrap never follow one.
 
-A module no longer asks which system it runs on: the audit `system_checks` finds each place that does. The jobs of `.github/workflows/tests.yml` run every test on macOS and Windows at every push.
+A module no longer asks which system it runs on: the audit `system_checks` finds each place that does.
 
-Text files keep Unix line ends in every clone. Wire each profile once more to rewrite its settings and launchers.
+Text files keep Unix line ends in every clone. The next launch of a profile wires it, which rewrites its settings.
 
 Changes of form:
 
