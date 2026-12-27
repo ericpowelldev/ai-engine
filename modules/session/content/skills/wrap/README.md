@@ -43,7 +43,7 @@ End the reply with the offer, after everything else. Leave out a part that has n
    - The session's own temporary files, and the programs that it started.
    - Unused junk of other sessions that the script lists. An untracked file in a repo is on the list only when it is plainly junk, such as a log or a dump, and never when it can be work.
    - Local branches that are merged or whose remote branch is gone, and their clean worktrees.
-2. **Needs its own yes:** what a mistake would lose, each with what would be lost: a branch with commits found nowhere else, a worktree with ignored files, and a file that the session is known to have made only by a command.
+2. **Needs its own yes:** what the script marks so, each with what a mistake would lose: a branch with commits found nowhere else, a worktree with ignored files, a file known only from a command, and a file of the session that something else changed later.
 3. **Commit:** for each repo, the files of this session that the commit would hold, and its message. Name the files that others changed apart, as left out.
 4. **Push:** for each repo, the branch and the commits that would go.
 5. **The question:** ask for one yes to the parts 1, 3, and 4, and for a yes to each item of part 2 by its number.
@@ -54,9 +54,10 @@ Never offer what the script shows as in use, the current branch, the base branch
 
 Do only what the architect said yes to, in this order: commit, push, then clean up, so that nothing is removed before it is safe.
 
-- **Before each removal,** check again that the item is as the report showed it. When it changed, leave it and say so.
+- **Before the first removal,** run `{{SCRIPT:wrap_state}}` again. Leave each item that it no longer offers, or offers with another reason, and say so.
 - **A commit** has only the files that the offer named.
-- **A branch** is removed with the git command that refuses an unmerged one, and a worktree with the one that refuses changes. Force neither without a yes of its own.
+- **A worktree** goes before its branch, with `git worktree remove <path>`, also when its folder is missing. Never force it: when git refuses, leave it and say why.
+- **A branch** goes with `git branch -d <name>`. Git can refuse one that is merged elsewhere: use `git branch -D <name>` only when the second run still offers the branch with no commits found nowhere else, or when the architect gave it a yes of its own.
 - **A program** is stopped only when this session started it.
 
 Then say in a few lines what was done and what was left.

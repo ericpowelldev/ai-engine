@@ -28,5 +28,11 @@
     "path": "features/idle_wrap/wiring/claude/README.md",
     "text": "the line \"- A command hook handler that runs in the background and wakes an idle session,...\" appears 2 times: features/idle_wrap/wiring/claude/README.md, engine:modules/workers/features/hang_check/wiring/claude/README.md",
     "reason": "A fact of one agent that this module's wiring relies on, stated for itself, since the module does not depend on the other one that relies on it."
+  },
+  {
+    "audit": "typed_caps",
+    "path": "features/wrap/leftovers.py",
+    "text": "holds a size of content to the typed number 100000, and a cap is a limit of a profile",
+    "reason": "The number is the most entries of a folder that one look reads, so that a huge folder cannot hold up the wrap. It measures no content that someone wrote, and a folder over it is left alone and says so."
   }
 ]

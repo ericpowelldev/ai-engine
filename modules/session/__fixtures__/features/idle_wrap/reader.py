@@ -1,6 +1,6 @@
 """A transcript reader of the tests, which reads a small fixture format into the neutral model of a session's transcript.
 
-Each line of a fixture transcript is one JSON object with `time` in seconds, and one of: `prompt` (a prompt of the architect), `call` with `tool` (a tool call, which waits for its result) and optionally `writes` (a written file), `skill` (a used skill), or `launch` (a call that starts a worker), and `result` (the result of a call).
+Each line of a fixture transcript is one JSON object with `time` in seconds, and one of: `prompt` (a prompt of the architect), `call` with `tool` (a tool call, which waits for its result) and optionally `writes` (a written file), `command` (the text of a shell command), `skill` (a used skill), or `launch` (a call that starts a worker), and `result` (the result of a call).
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Optional, Tuple
 
-from lib.transcripts.model import Cursor, PendingUse, Session, SkillUse, Thread, WorkerLaunch, WrittenFile
+from lib.transcripts.model import Command, Cursor, PendingUse, Session, SkillUse, Thread, WorkerLaunch, WrittenFile
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -25,6 +25,8 @@ def add_call(thread: Thread, pending: dict, entry: dict, prompt: int, seconds: f
     call, tool = str(entry["call"]), str(entry.get("tool", ""))
     if "writes" in entry:
         thread.written_files.append(WrittenFile(entry["writes"], tool, prompt, seconds))
+    if "command" in entry:
+        thread.commands.append(Command(entry["command"], tool, prompt, seconds))
     if "skill" in entry:
         thread.skills.append(SkillUse(entry["skill"], prompt, seconds))
     if entry.get("launch"):
@@ -68,8 +70,9 @@ def read_thread(path: Path) -> Thread:
 
 
 def read_session(path: Path) -> Session:
-    """Read a fixture transcript as a session with no workers."""
-    return Session(main=read_thread(path))
+    """Read a fixture transcript as a session, with the workers whose transcripts lie beside it."""
+    workers = sorted(worker_transcript(path, "any").parent.glob("*.jsonl"))
+    return Session(main=read_thread(path), workers=[read_thread(worker) for worker in workers])
 
 
 def worker_transcript(path: Path, worker_id: str) -> Path:
