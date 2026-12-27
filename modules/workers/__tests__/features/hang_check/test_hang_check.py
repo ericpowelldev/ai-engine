@@ -75,6 +75,23 @@ class HangCheckTest(unittest.TestCase):
         """Keep an event without watching."""
         hang_check.note_event(self.files, event, self.clock.now() if at is None else at)
 
+    def start_task(self, name: str, transcript: Path = None) -> Path:
+        """Give the output file of a background task that a transcript, the session's own by default, tells of, last written now."""
+        output = self.transcript.parent / f"{name}.output"
+        self.write_output(output, "started\n")
+        entry = {"time": self.clock.now(), "result": "c1", "task": name, "output": str(output)}
+        transcript = transcript or self.transcript
+        transcript.parent.mkdir(parents=True, exist_ok=True)
+        with transcript.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry) + "\n")
+        return output
+
+    def write_output(self, output: Path, text: str) -> None:
+        """Add a text to an output file at the time of the fake clock."""
+        with output.open("a", encoding="utf-8") as handle:
+            handle.write(text)
+        os.utime(output, (self.clock.now(), self.clock.now()))
+
     def open_workers(self) -> dict:
         """Give the open workers, which needs no reader."""
         return hang_check.SessionWatch(None, self.transcript, self.files).open_workers()
@@ -141,24 +158,72 @@ class HangCheckTest(unittest.TestCase):
     # Background Commands //
 
     def test_a_background_task_listed_running_for_the_hang_time_wakes_the_session(self) -> None:
-        message = self.watch(self.event(running_tasks=["t1"]))
-        self.assertIn("background task t1", message)
+        message = self.watch(self.event(running_tasks={"t1": "npm run dev"}))
+        self.assertIn("background task t1 (npm run dev) has been running", message)
         self.assertGreaterEqual(self.clock.now() - START, HANG)
 
     def test_a_task_that_the_next_list_leaves_out_is_not_hung(self) -> None:
-        self.note(self.event(running_tasks=["t1"]))
-        self.assertIsNone(self.watch(self.event(running_tasks=[])))
+        self.note(self.event(running_tasks={"t1": ""}))
+        self.assertIsNone(self.watch(self.event(running_tasks={})))
 
-    def test_a_hang_is_named_once_and_again_only_after_the_repeat_time_that_is_set(self) -> None:
+    def test_a_background_task_with_no_known_output_file_is_named_again_only_after_the_repeat_time_that_is_set(self) -> None:
         for number, repeat in enumerate((REPEAT, REPEAT * 2)):
             with self.subTest(repeat=repeat):
                 self.write_settings(repeat=repeat)
-                event = self.event(running_tasks=[f"t{number}"])
+                event = self.event(running_tasks={f"t{number}": ""})
                 self.assertIsNotNone(self.watch(event))
                 first = self.clock.now()
                 self.assertIsNotNone(self.watch(event))
                 self.assertGreaterEqual(self.clock.now() - first, repeat)
                 self.assertLess(self.clock.now() - first, repeat + HANG)
+
+    def test_a_state_file_with_no_commands_still_names_its_task(self) -> None:
+        self.files.tasks.parent.mkdir(parents=True)
+        self.files.tasks.write_text(json.dumps({"at": START, "running": {"t1": START}}), encoding="utf-8")
+        self.assertIn("background task t1 has been running", self.watch(self.event()))
+
+    def test_a_command_that_still_prints_is_never_named(self) -> None:
+        output = self.start_task("t1")
+        self.clock.on_sleep = lambda: self.write_output(output, "line\n")
+        self.assertIsNone(self.watch(self.event(running_tasks={"t1": "npm run build"})))
+        self.assertGreaterEqual(self.clock.now() - START, GIVE_UP)
+
+    def test_a_command_that_printed_its_last_line_long_after_its_start_hangs_from_that_line(self) -> None:
+        output, stops = self.start_task("t1"), START + HANG * 2
+        self.clock.on_sleep = lambda: self.write_output(output, "line\n") if self.clock.now() <= stops else None
+        self.assertIn("background task t1 (npm run build) has written nothing", self.watch(self.event(running_tasks={"t1": "npm run build"})))
+        self.assertGreaterEqual(self.clock.now() - stops, HANG)
+
+    def test_a_silent_server_is_named_once_and_again_only_after_it_printed_and_fell_silent(self) -> None:
+        output, event = self.start_task("t1"), self.event(running_tasks={"t1": "npm run dev"})
+        self.assertIn("(npm run dev)", self.watch(event))
+        self.assertIsNone(self.watch(event))
+        self.write_output(output, "GET /\n")
+        printed = self.clock.now()
+        self.assertIn("(npm run dev)", self.watch(event))
+        self.assertGreaterEqual(self.clock.now() - printed, HANG)
+
+    def test_a_task_that_started_while_the_watcher_ran_is_judged_by_its_output(self) -> None:
+        self.start_task("t1")
+        starts = {START + HANG / 2: "t2"}
+
+        def start_second() -> None:
+            """Start the second task once its time has come."""
+            for at in [at for at in starts if self.clock.now() >= at]:
+                self.start_task(starts.pop(at))
+                self.note(self.event(running_tasks={"t2": "npm test"}))
+
+        self.clock.on_sleep = start_second
+        self.assertIn("background task t2 (npm test) has written nothing", self.watch(self.event(running_tasks={"t1": "npm run build"})))
+
+    def test_the_output_of_a_task_that_a_running_or_a_stopped_worker_started_is_found(self) -> None:
+        for number, stopped in enumerate(("", "a1")):
+            with self.subTest(stopped=stopped):
+                name, worker = f"t{number}", f"a{number}"
+                self.note(self.event(worker_started=worker))
+                self.note(self.event(worker_stopped=worker if stopped else ""))
+                self.start_task(name, self.transcript.with_suffix("") / "workers" / f"{worker}.jsonl")
+                self.assertIn(f"background task {name} (npm test) has written nothing", self.watch(self.event(running_tasks={name: "npm test"})))
 
     # One Watcher Per Session //
 
@@ -166,13 +231,14 @@ class HangCheckTest(unittest.TestCase):
         self.files.newest.parent.mkdir(parents=True)
         self.files.newest.write_text("older-watcher", encoding="utf-8")
         self.files.beat.write_text(json.dumps({"at": self.clock.now()}), encoding="utf-8")
-        self.assertIsNone(self.watch(self.event(running_tasks=["t1"])))
+        self.assertIsNone(self.watch(self.event(running_tasks={"t1": "npm test"})))
         self.assertEqual(self.files.newest.read_text(encoding="utf-8"), "older-watcher")
         self.assertEqual(self.clock.now(), START)
-        self.assertIn("t1", json.loads(self.files.tasks.read_text(encoding="utf-8"))["running"])
+        kept = json.loads(self.files.tasks.read_text(encoding="utf-8"))
+        self.assertEqual((kept["running"], kept["commands"]), ({"t1": START}, {"t1": "npm test"}))
 
     def test_a_new_process_of_the_session_forgets_the_old_workers_and_tasks(self) -> None:
-        self.note(self.event(worker_started="a1", running_tasks=["t1"]))
+        self.note(self.event(worker_started="a1", running_tasks={"t1": "npm test"}))
         self.assertIsNone(self.watch(self.event(new_process=True)))
         self.assertEqual(self.open_workers(), {})
         self.assertEqual(json.loads(self.files.tasks.read_text(encoding="utf-8"))["running"], {})

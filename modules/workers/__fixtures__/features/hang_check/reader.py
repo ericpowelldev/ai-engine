@@ -1,6 +1,6 @@
 """A transcript reader of the tests, which reads a small fixture format into the neutral model of a session's transcript.
 
-Each line of a fixture transcript is one JSON object with `time` in seconds, and one of: `prompt` (a prompt of the user), `call` with `tool` (a tool call, which waits for its result) and optionally `writes` (a written file), `skill` (a used skill), or `launch` (a call that starts a worker), and `result` (the result of a call).
+Each line of a fixture transcript is one JSON object with `time` in seconds, and one of: `prompt` (a prompt of the user), `call` with `tool` (a tool call, which waits for its result) and optionally `writes` (a written file), `skill` (a used skill), or `launch` (a call that starts a worker), and `result` (the result of a call) and optionally `task` with `output` (a background task that the call started, and its output file).
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Optional, Tuple
 
-from lib.transcripts.model import Cursor, PendingUse, Session, SkillUse, Thread, WorkerLaunch, WrittenFile
+from lib.transcripts.model import BackgroundTask, Cursor, PendingUse, Session, SkillUse, Thread, WorkerLaunch, WrittenFile
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -59,6 +59,8 @@ def read_increment(path: Path, cursor: Cursor) -> Tuple[Thread, Cursor]:
             add_call(thread, pending, entry, prompts, seconds)
         elif "result" in entry:
             pending.pop(str(entry["result"]), None)
+            if "task" in entry:
+                thread.background_tasks.append(BackgroundTask(entry["task"], entry["output"], prompts, seconds))
     return thread, Cursor(len(data), prompts, "", None, pending)
 
 

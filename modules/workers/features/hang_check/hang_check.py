@@ -1,11 +1,11 @@
 """The hang check's watcher, which wakes a session when a worker or a background task has hung.
 
 A brand's watcher file turns each event of the agent into a `SessionEvent` and calls `watch_session` with it and the wired folder. One watcher runs per session: a call that finds a live watcher of its session only keeps what the event tells, and any other call becomes the watcher.
-The watcher reads the settings file of `hang_settings.py`, keeps its state in the folder `hang-check/` of the session's folder, and reads the workers' transcripts through the transcript reader that the settings name.
+The watcher reads the settings file of `hang_settings.py`, keeps its state in the folder `hang-check/` of the session's folder, and reads the transcripts of the session and its workers through the transcript reader that the settings name.
 What counts as hung, with every wait counted from no earlier than the watcher's start or the machine's last wake:
 - A worker that has started and not stopped, and whose transcript has had nothing new for the wait. A worker whose transcript shows a call that starts another worker, still waiting for its result, is not hung.
-- A background task that the session's latest list of running tasks still shows, and that has been listed for the wait.
-Each hang is named once, and again only when it is still there after the repeat time. The watcher ends quietly once nothing has been in flight for `IDLE_EXIT_SECONDS`, and at the give-up time.
+- A background task that the session's latest list of running tasks still shows, and that `task_hangs.py` judges as hung by its output, or by its age when its output file is not known.
+Each hang is named once, and again only when `is_due` of `task_hangs.py` says so, after the repeat time. The watcher ends quietly once nothing has been in flight for `IDLE_EXIT_SECONDS`, and at the give-up time.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -15,10 +15,11 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from baseline.features.wired_folder.places import find_module_file
 from lib.files.files import once_closed, write_whole
+from lib.forms.handed import text_of
 from lib.options.number_checks import is_number
 from lib.options.settings_file import SESSIONS_FOLDER_KEY, TRANSCRIPT_READER_KEY
 from lib.sessions import watching
@@ -30,20 +31,21 @@ from lib.transcripts.readers import load_reader
 
 from . import hang_settings
 from .hang_settings import HANG_SECONDS, REPEAT_SECONDS
+from .task_hangs import Hang, RunningTask, is_due, task_hang
 
 # TYPES ---------------------------------------------------------------- #
 
 
 @dataclass
 class SessionEvent:
-    """What one event of the agent tells of its session: the session, its transcript, whether a new process of the session began, a worker that started or stopped, and the list of running background tasks when the event has one."""
+    """What one event of the agent tells of its session: the session, its transcript, whether a new process of the session began, a worker that started or stopped, and the list of running background tasks when the event has one, each identifier with the task's command."""
 
     session_id: str
     transcript: str
     new_process: bool = False
     worker_started: str = ""
     worker_stopped: str = ""
-    running_tasks: Optional[List[str]] = None
+    running_tasks: Optional[Dict[str, str]] = None
 
 
 @dataclass
@@ -59,20 +61,12 @@ class HangFiles:
 
 @dataclass
 class Tracking:
-    """What the watcher knows of one worker's transcript: where its read stopped, the file's last write, the time of its latest entry, and the calls in it that start a worker."""
+    """What the watcher knows of one transcript: where its read stopped, the file's last write, the time of its latest entry, and the calls in it that start a worker."""
 
     cursor: Cursor = field(default_factory=Cursor)
     written: Tuple[int, int] = (0, 0)
     last_active: float = 0.0
     launches: Set[str] = field(default_factory=set)
-
-
-@dataclass
-class Hang:
-    """One hung thing: the key it is named by once, and its words in the wake message."""
-
-    key: str
-    words: str
 
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -120,6 +114,11 @@ def worker_records(folder: Path) -> Dict[str, dict]:
     return records
 
 
+def start_times(records: Dict[str, dict]) -> Dict[str, float]:
+    """Give the start time of each worker whose record has one."""
+    return {worker: float(record["started"]) for worker, record in records.items() if is_number(record.get("started"))}
+
+
 def forget_workers(folder: Path) -> None:
     """Remove every worker record in the folder."""
     for path in folder.glob(f"*{RECORD_SUFFIX}"):
@@ -158,18 +157,18 @@ def note_worker(files: HangFiles, worker: str, stopped: bool, now: float) -> Non
     write_json(path, record)
 
 
-def note_tasks(files: HangFiles, running: List[str], now: float) -> None:
-    """Note the running tasks of a list, each with the time it was first listed."""
+def note_tasks(files: HangFiles, running: Dict[str, str], now: float) -> None:
+    """Note the running tasks of a list, each with the time it was first listed and its command."""
     before = read_json(files.tasks).get("running")
     known = before if isinstance(before, dict) else {}
-    write_json(files.tasks, {"at": now, "running": {task: known.get(task, now) for task in running}})
+    write_json(files.tasks, {"at": now, "running": {task: known.get(task, now) for task in running}, "commands": running})
 
 
 def note_event(files: HangFiles, event: SessionEvent, now: float) -> None:
     """Keep what the event tells. A new process of the session runs none of the workers and tasks of the old one, so they are forgotten."""
     if event.new_process:
         forget_workers(files.workers)
-        note_tasks(files, [], now)
+        note_tasks(files, {}, now)
     if event.worker_started:
         note_worker(files, event.worker_started, False, now)
     if event.worker_stopped:
@@ -188,36 +187,55 @@ class SessionWatch:
         """Watch the session whose transcript is at the path."""
         self.reader, self.transcript, self.files = reader, transcript, files
         self.tracking: Dict[str, Tracking] = {}
+        self.own_tracking = Tracking()
+        # The output file of each background task that a transcript read so far tells of, by the task's identifier.
+        self.outputs: Dict[str, str] = {}
+
+    def refresh(self, transcript: Path, tracking: Tracking) -> None:
+        """Read what a transcript gained since the last read, when it changed."""
+        written = watching.last_write(transcript)
+        if written in (tracking.written, (0, 0)):
+            return
+        try:
+            thread, tracking.cursor = self.reader.read_increment(transcript, tracking.cursor)
+        except OSError:
+            return
+        tracking.written = written
+        tracking.last_active = max(tracking.last_active, thread.last_timestamp)
+        tracking.launches.update(launch.tool_use_id for launch in thread.launches)
+        self.outputs.update({task.task_id: task.output_path for task in thread.background_tasks})
 
     def refresh_worker(self, worker: str, started: float) -> Tracking:
-        """Read what a worker's transcript gained since the last read, when it changed."""
+        """Read what a worker's transcript gained since the last read, and give what the watcher knows of it."""
         tracking = self.tracking.setdefault(worker, Tracking(last_active=started))
-        transcript = self.reader.worker_transcript(self.transcript, worker)
-        written = watching.last_write(transcript)
-        if written != tracking.written and written != (0, 0):
-            try:
-                thread, tracking.cursor = self.reader.read_increment(transcript, tracking.cursor)
-            except OSError:
-                return tracking
-            tracking.written = written
-            tracking.last_active = max(tracking.last_active, thread.last_timestamp)
-            tracking.launches.update(launch.tool_use_id for launch in thread.launches)
+        self.refresh(self.reader.worker_transcript(self.transcript, worker), tracking)
         return tracking
+
+    def find_outputs(self, tasks: Iterable[str]) -> None:
+        """Look for the output files of tasks that are not known yet: in the session's own transcript, then in those of its workers, the stopped ones too, since a worker's command can outlive it. With none missing, nothing is read."""
+        wanted = set(tasks)
+        if wanted <= self.outputs.keys():
+            return
+        self.refresh(self.transcript, self.own_tracking)
+        for worker, started in start_times(worker_records(self.files.workers)).items():
+            if wanted <= self.outputs.keys():
+                return
+            self.refresh_worker(worker, started)
 
     def open_workers(self) -> Dict[str, float]:
         """Give each worker that started and has not stopped, with its start time."""
-        found = {}
-        for worker, record in worker_records(self.files.workers).items():
-            if record.get("stopped") is None and is_number(record.get("started")):
-                found[worker] = float(record["started"])
-        return found
+        records = worker_records(self.files.workers)
+        return start_times({worker: record for worker, record in records.items() if record.get("stopped") is None})
 
-    def running_tasks(self) -> Dict[str, float]:
-        """Give each task that the latest list shows running, with the time it was first listed."""
-        running = read_json(self.files.tasks).get("running")
+    def running_tasks(self) -> Dict[str, RunningTask]:
+        """Give each task that the latest list shows running, with the time it was first listed, its command, and its output file as far as they are known."""
+        state = read_json(self.files.tasks)
+        running, commands = state.get("running"), state.get("commands")
         if not isinstance(running, dict):
             return {}
-        return {task: float(seen) for task, seen in running.items() if is_number(seen)}
+        seen = {task: float(at) for task, at in running.items() if is_number(at)}
+        self.find_outputs(seen)
+        return {task: RunningTask(at, text_of(commands, task) if isinstance(commands, dict) else "", self.outputs.get(task, "")) for task, at in seen.items()}
 
 
 def starts_worker(tracking: Tracking) -> bool:
@@ -234,13 +252,6 @@ def worker_hang(worker: str, tracking: Tracking, now: float, since: float, wait:
     return Hang(worker, f"worker {worker} has written nothing for {watching.minutes(now - tracking.last_active)}, in the middle of {doing}")
 
 
-def task_hang(task: str, first_seen: float, now: float, since: float, wait: float) -> Optional[Hang]:
-    """Give the hang of a background task that the session's list has shown running for the wait, or None."""
-    if now - max(first_seen, since) < wait:
-        return None
-    return Hang(f"task-{task}", f"background task {task} has been running for {watching.minutes(now - first_seen)}")
-
-
 def look(watch: SessionWatch, now: float, since: float, wait: float, give_up: float) -> Tuple[List[Hang], bool]:
     """Give the session's hangs, and whether anything is in flight: a started worker or a running task."""
     hangs: List[Optional[Hang]] = []
@@ -248,7 +259,7 @@ def look(watch: SessionWatch, now: float, since: float, wait: float, give_up: fl
     for worker, started in workers.items():
         hangs.append(worker_hang(worker, watch.refresh_worker(worker, started), now, since, wait))
     tasks = watch.running_tasks()
-    hangs += [task_hang(task, first_seen, now, since, wait) for task, first_seen in tasks.items()]
+    hangs += [task_hang(name, task, now, since, wait) for name, task in tasks.items()]
     return [hang for hang in hangs if hang is not None], bool(workers or tasks)
 
 
@@ -258,9 +269,9 @@ def wake_message(hangs: List[Hang]) -> str:
 
 
 def due(files: HangFiles, hangs: List[Hang], now: float, repeat: float) -> List[Hang]:
-    """Give the hangs not named in the last repeat time, and note them as named."""
+    """Give the hangs that may be named now, and note them as named."""
     said = read_json(files.said)
-    fresh = [hang for hang in hangs if not is_number(said.get(hang.key)) or now - said[hang.key] >= repeat]
+    fresh = [hang for hang in hangs if is_due(hang, said.get(hang.key), now, repeat)]
     if fresh:
         said.update({hang.key: now for hang in fresh})
         write_json(files.said, said)

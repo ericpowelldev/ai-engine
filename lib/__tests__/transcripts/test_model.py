@@ -8,6 +8,7 @@ import json
 import unittest
 
 from lib.transcripts.model import (
+    BackgroundTask,
     Call,
     Cursor,
     PendingUse,
@@ -79,6 +80,12 @@ class ThreadTest(unittest.TestCase):
     def test_a_thread_s_model_is_its_first_call_s(self) -> None:
         self.assertEqual(Thread("t", calls=[make_call(1)]).model, "model-a")
         self.assertEqual(Thread("t").model, "")
+
+    def test_a_started_background_task_is_listed_on_its_own_thread_only(self) -> None:
+        first, second = Thread("t1"), Thread("t2")
+        first.background_tasks.append(BackgroundTask("b1", "/b1.output"))
+        self.assertEqual([(task.task_id, task.output_path) for task in first.background_tasks], [("b1", "/b1.output")])
+        self.assertEqual(second.background_tasks, [])
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, says. `__tests__/` and `__fixtures__/` follow the folders of the module.
 
 - The tests of the limits check their options, rules, and checks over a settings file in a temporary folder, with a fixture transcript reader. `limits_test_case.py` holds the helpers that they share.
-- The test of the hang check's watcher runs it in the test's process with a fake clock, over fixture transcripts that a small fixture reader of the neutral model reads.
+- The test of the hang check's watcher runs it in the test's process with a fake clock, over fixture transcripts that a small fixture reader of the neutral model reads. The test of how a task is judged runs its functions on files in a temporary folder, whose last write it sets.
 - `__tests__/test_audit_briefs.py` at the engine's root runs the two briefs of `modules/maintenance/docs/audit-run.md` through the check of a brief, so a change of either file can fail it.
 - The test of a brand's wiring of the tiers and the limits wires a temporary profile that loads this module, a fixture module that hands parts for a worker, and the brand's agent module. It reads the written files and runs the handed commands through the entry script on a fixture transcript.
 - The test of a brand's wiring of the hang check wires a temporary profile, runs the command of the agent's event through the entry script with waits short enough to wake within a second, and checks how the event's input becomes the neutral event.

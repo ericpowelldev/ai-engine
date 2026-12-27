@@ -150,6 +150,30 @@ class ReadFromCursorTest(unittest.TestCase):
         self.assertEqual(len(thread.prompts), 1)
 
 
+# CORE - BACKGROUND TASK TESTS ---------------------------------------------------------------- #
+
+
+class BackgroundTaskTest(unittest.TestCase):
+    def started_tasks(self, *results: object) -> list:
+        """Give the background tasks of a transcript whose entries hold these tool results."""
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = folder / "session.jsonl"
+        blocks = [{"type": "tool_result", "tool_use_id": "u1", "content": "started"}]
+        path.write_text("".join(json.dumps({"type": "user", "message": {"content": blocks}, "toolUseResult": result}) + "\n" for result in results), encoding="utf-8")
+        return load_reader(READER_FILE).read_thread(path).background_tasks
+
+    def test_a_started_background_task_has_its_identifier_and_its_output_file(self) -> None:
+        output_path = "C:\\Temp\\a b\\b1.output"
+        [task] = self.started_tasks({"stdout": "", "backgroundTaskId": "b1", "backgroundOutputPath": output_path}, {"stdout": "done"})
+        self.assertEqual((task.task_id, task.output_path), ("b1", output_path))
+
+    def test_a_result_with_a_field_missing_or_of_another_type_gives_no_task(self) -> None:
+        whole = {"backgroundTaskId": "b1", "backgroundOutputPath": "/b1.output"}
+        broken = [{field: whole[field]} for field in whole] + [{**whole, field: value} for field in whole for value in (5, None, "", ["b1"])]
+        self.assertEqual(self.started_tasks(*broken, "a text", ["a list"], None), [])
+
+
 # CORE - FIND TRANSCRIPT TESTS ---------------------------------------------------------------- #
 
 
