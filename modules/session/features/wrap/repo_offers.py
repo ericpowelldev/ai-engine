@@ -89,8 +89,8 @@ def describe_worktree(worktree: WorktreeState, obstacle: str) -> None:
     worktree.reason = obstacle or "; ".join([ground, *doubts])
 
 
-def describe_branch(branch: BranchState, obstacle: str, base: str) -> None:
-    """Fill in whether the removal of a branch is offered, whether it needs a yes of its own, and the reason."""
+def describe_branch(branch: BranchState, obstacle: str, base: str, risky_holder: str) -> None:
+    """Fill in whether the removal of a branch is offered, whether it needs a yes of its own, as it does when a worktree that holds it needs one, and the reason."""
     branch.is_offered = not obstacle
     doubts = []
     if branch.lone_commits:
@@ -99,6 +99,8 @@ def describe_branch(branch: BranchState, obstacle: str, base: str) -> None:
         doubts.append(f"it is still on the remote as {branch.remote_branch}, and nothing shows that this session made it")
     if branch.has_unknown_use:
         doubts.append(UNKNOWN_USE)
+    if risky_holder:
+        doubts.append(f"it goes only with the worktree {risky_holder}, which needs a yes of its own")
     branch.needs_own_yes = branch.is_offered and bool(doubts)
     ground = f"merged into {base}" if branch.is_merged else "its remote branch is gone"
     branch.reason = obstacle or "; ".join([ground, *doubts])
@@ -111,5 +113,7 @@ def settle_offers(state: RepoState, held: Mapping[str, List[WorktreeState]], que
     for worktree in state.worktrees:
         describe_worktree(worktree, worktree_obstacle(worktree, obstacles, question.working_folders))
     for branch in state.branches:
-        holder = next((worktree.path for worktree in held.get(branch.name, []) if not worktree.is_offered), "")
-        describe_branch(branch, obstacles[branch.name] or (f"in use by the worktree {holder}" if holder else ""), state.base)
+        holders = held.get(branch.name, [])
+        holder = next((worktree.path for worktree in holders if not worktree.is_offered), "")
+        risky_holder = next((worktree.path for worktree in holders if worktree.needs_own_yes), "")
+        describe_branch(branch, obstacles[branch.name] or (f"in use by the worktree {holder}" if holder else ""), state.base, risky_holder)

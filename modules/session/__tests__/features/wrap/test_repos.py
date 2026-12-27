@@ -172,7 +172,7 @@ class BusyRepoTest(RepoTestCase):
         self.assertEqual((self.branches["fresh-gone"].lone_commits, self.branches["fresh-gone"].is_offered), (0, False))
 
     def test_a_branch_still_on_the_remote_or_used_without_a_command_of_the_session_needs_a_yes_of_its_own(self) -> None:
-        self.assertEqual({name for name, branch in self.branches.items() if branch.needs_own_yes and not branch.lone_commits}, {"shared", f"fresh-{SESSION}"})
+        self.assertEqual({name for name, branch in self.branches.items() if branch.needs_own_yes and not branch.lone_commits and not branch.worktrees}, {"shared", f"fresh-{SESSION}"})
         self.assertIn("origin/shared", self.branches["shared"].reason)
         self.assertTrue(self.branches[f"fresh-{SESSION}"].has_unknown_use)
 
@@ -192,10 +192,12 @@ class BusyRepoTest(RepoTestCase):
         self.assertEqual({name for name, worktree in self.worktrees.items() if worktree.needs_own_yes}, {"ignored", "missing"})
         self.assertIn("moved by hand", self.worktrees["missing"].reason)
 
-    def test_a_branch_goes_only_with_the_worktree_that_has_it(self) -> None:
+    def test_a_branch_goes_only_with_the_worktree_that_has_it_and_on_the_same_yes(self) -> None:
         offered = {name for name, branch in self.branches.items() if branch.is_offered and branch.worktrees}
         self.assertEqual(offered, {"tree-clean", "tree-ignored", "tree-missing"})
         self.assertIn(self.worktrees["locked"].path, self.branches["tree-locked"].reason)
+        self.assertFalse(self.branches["tree-clean"].needs_own_yes)
+        self.assertTrue(self.branches["tree-ignored"].needs_own_yes)
 
     def test_the_worktree_that_the_session_works_in_is_not_offered_and_shares_the_repos_state(self) -> None:
         clean = self.trees / "clean"
