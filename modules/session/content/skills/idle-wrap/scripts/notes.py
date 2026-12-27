@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -36,6 +37,8 @@ from .....features.wrap.session_folder import NO_SESSION_EXIT_CODE, SessionError
 NOTES_FILE_NAME = "notes.md"
 # The name of a closed notes file, numbered so that none is written over.
 CLOSED_FILE_NAME = "notes-closed-{number}.md"
+# The start of each entry, by the heading that `entry_text` writes.
+ENTRY_START = re.compile(r"^(?=## \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$)", re.MULTILINE)
 EMPTY_TEXT_EXIT_CODE = 1
 NO_NOTES_EXIT_CODE = 1
 
@@ -72,6 +75,12 @@ def open_notes(session_folder: Path) -> str:
         return (session_folder / NOTES_FILE_NAME).read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
         return ""
+
+
+def newest_first(text: str) -> str:
+    """Give the text of the notes with the newest entry first, so that a report that cuts the end leaves out the oldest."""
+    entries = [entry.strip() for entry in ENTRY_START.split(text) if entry.strip()]
+    return "\n\n".join(reversed(entries))
 
 
 def session_id_of_folder(session_folder: Path) -> str:
@@ -120,7 +129,7 @@ def show(given_session: Optional[str], environ: Mapping[str, str]) -> int:
         return NO_SESSION_EXIT_CODE
     folder = shown_folder(sessions_folder, session_id, os.getcwd())
     if folder is not None:
-        print(f"Open notes of the session {session_id_of_folder(folder)}, in {folder / NOTES_FILE_NAME}:\n\n{open_notes(folder)}")
+        print(f"Open notes of the session {session_id_of_folder(folder)}, in {folder / NOTES_FILE_NAME}:\n\n{newest_first(open_notes(folder))}")
     return 0
 
 

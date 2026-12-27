@@ -13,7 +13,7 @@ A session loses less when it ends, when it is compacted, and when it sits idle:
 - **Usage:** the orientation report says when the last run of the usage collector failed.
 - **Principles:** content arrives in time, and content states only departures, each with an audit item.
 
-The next launch of a profile wires it, which brings the new hook and the new parts of the report.
+The next launch of a profile wires it, which brings the instructions for a compaction and the new parts of the report.
 
 Changes of form:
 

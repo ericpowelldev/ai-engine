@@ -113,6 +113,8 @@ def last_output(path: str) -> float:
 def task_hang(name: str, task: RunningTask, now: float, since: float, wait: float) -> Optional[Hang]:
     """Give the hang of a running background task, or None: judged by its last output, or by the time it was first listed when its output is not known."""
     output = last_output(task.output_path)
+    if output > now + wait:  # a time far ahead comes from a wrong clock, while one just ahead is a write during this look
+        output = 0.0
     if now - max(output or task.first_seen, since) < wait:
         return None
     key, label = f"task-{name}", task_label(name, task.command)

@@ -80,6 +80,13 @@ class ShownNotesTest(kit.WrapTestCase):
         os.chdir(self.project.parent)
         self.assertIn("older note", self.show("--session", SESSION))
 
+    def test_the_newest_entry_shows_first_and_an_entry_keeps_its_own_headings(self) -> None:
+        for text in ("first note", "## A heading of the note\n\nsecond note"):
+            self.run_script(notes, ["append", text, "--session", SESSION], self.environ)
+        shown = self.show("--session", SESSION)
+        self.assertLess(shown.index("## A heading of the note"), shown.index("second note"))
+        self.assertLess(shown.index("second note"), shown.index("first note"))
+
     def test_closed_notes_show_no_more_and_no_closed_file_is_written_over(self) -> None:
         earlier = self.earlier_session("older", 100, self.project, "first round")
         close = ["close", "--session", "older"]

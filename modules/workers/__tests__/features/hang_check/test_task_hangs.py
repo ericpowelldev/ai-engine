@@ -92,6 +92,11 @@ class TaskHangTest(unittest.TestCase):
                 self.assertIn("has been running", hang.words)
                 self.assertIsNone(hang.last_output)
 
+    def test_output_dated_far_ahead_is_not_believed_and_output_written_during_the_look_is(self) -> None:
+        now = START + WAIT * 2
+        self.assertIsNotNone(hang_at(RunningTask(START, "npm test", self.make_file("ahead.output", at=now + WAIT * 10)), now))
+        self.assertIsNone(hang_at(RunningTask(START, "npm test", self.make_file("fresh.output", at=now + 1)), now))
+
     def test_no_wait_counts_from_before_the_watcher_looked(self) -> None:
         for output_path in ("", self.make_file("t1.output")):
             with self.subTest(output_path=output_path):
