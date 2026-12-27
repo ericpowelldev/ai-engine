@@ -1,5 +1,5 @@
 {
-  "version": "2.3.2",
+  "version": "2.4.0",
   "forms": {
     "options": {
       "baseline": {
@@ -103,6 +103,10 @@
         },
         "orientation": {
           "shown_parts": "list"
+        },
+        "wrap": {
+          "in_use_hours": "int",
+          "leftover_patterns": "list"
         }
       },
       "statusline": {
@@ -232,6 +236,7 @@
       },
       "session": {
         "cleanup": "bool",
+        "compaction": "bool",
         "idle_wrap": "bool",
         "orientation": "bool",
         "values": "bool",

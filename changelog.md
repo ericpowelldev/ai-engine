@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.4.0 (2026-12-26)
+
+A session loses less when it ends, when it is compacted, and when it sits idle:
+
+- **Wrap:** the skill `wrap` reports the state of each repo that the session touched, and ends with one offer: what to clean up, and what to commit and push. It removes nothing before the architect answers, and leaves alone what another session changed within the option `wrap.in_use_hours`. The option `wrap.leftover_patterns` names more leftovers in the system's temporary folder. Its part `Collect` can be amended.
+- **Lessons:** with `engine-authoring`, the wrap offers a retro for each lesson of the session.
+- **Notes:** what a wrap or an idle wrap noted shows at the start of the next session in the same folder, until `notes close`.
+- **Compaction:** the feature `compaction` asks the summary to keep the open decisions and where the work stands.
+- **Hang check:** a background task is judged by its output and named with its command, and a silent one is named once.
+- **Idle wrap:** it no longer wakes a session after the machine slept.
+- **Usage:** the orientation report says when the last run of the usage collector failed.
+- **Principles:** content arrives in time, and content states only departures, each with an audit item.
+
+The next launch of a profile wires it, which brings the new hook and the new parts of the report.
+
+Changes of form:
+
+- added features.session.compaction: bool
+- added options.session.wrap.in_use_hours: int
+- added options.session.wrap.leftover_patterns: list
+
 ## 2.3.2 (2026-12-26)
 
 The engine runs on Windows as it does on macOS:
