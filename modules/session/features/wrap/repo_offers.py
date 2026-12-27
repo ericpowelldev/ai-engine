@@ -8,9 +8,22 @@ from pathlib import Path
 from typing import Iterable, List, Mapping, Set
 
 from .leftovers import path_key
-from .repo_branches import BASE_NAMES, short_name
-from .repo_git import git_or_none
+from .repo_branches import BASE_NAMES
+from .repo_git import git_or_none, short_name
 from .repo_states import BranchState, Question, RepoState, WorktreeState
+
+# CONSTANTS ---------------------------------------------------------------- #
+
+IN_USE = "in use: it changed within the in-use time, and nothing shows that this session made it"
+UNKNOWN_USE = "it was used within the in-use time, and no command or write of this session accounts for that"
+
+# HELPERS ---------------------------------------------------------------- #
+
+
+def commits_text(count: int) -> str:
+    """Say how many commits are found nowhere else."""
+    return f"{count} commit found nowhere else" if count == 1 else f"{count} commits found nowhere else"
+
 
 # CORE - OBSTACLES ---------------------------------------------------------------- #
 
@@ -28,7 +41,7 @@ def branch_obstacle(branch: BranchState, protected: Set[str]) -> str:
     if not branch.is_merged and not branch.is_gone:
         return "not finished: it is not merged, and its remote branch is not gone"
     if branch.is_in_use:
-        return "in use: it changed within the in-use time, and nothing shows that this session made it"
+        return IN_USE
     return "its commits could not be counted" if branch.lone_commits is None else ""
 
 
@@ -36,7 +49,7 @@ def worktree_obstacle(worktree: WorktreeState, obstacles: Mapping[str, str], wor
     """Say what speaks against the removal of a worktree, or give an empty text."""
     path = Path(path_key(worktree.path))
     if worktree.is_main:
-        return "the main worktree"
+        return "the main worktree" + (f", on no branch, with {commits_text(worktree.lone_commits)}" if worktree.lone_commits else "")
     if any(path in (Path(folder), *Path(folder).parents) for folder in working_folders):
         return "the session works in it"
     if worktree.is_locked:
@@ -44,7 +57,7 @@ def worktree_obstacle(worktree: WorktreeState, obstacles: Mapping[str, str], wor
     if worktree.problem:
         return worktree.problem
     if worktree.is_in_use:
-        return "in use: it changed within the in-use time, and nothing shows that this session made it"
+        return IN_USE
     if worktree.lone_commits is None:
         return "its commits could not be counted"
     if worktree.is_missing:
@@ -59,31 +72,36 @@ def worktree_obstacle(worktree: WorktreeState, obstacles: Mapping[str, str], wor
 # CORE - OFFERS ---------------------------------------------------------------- #
 
 
-def commits_text(count: int) -> str:
-    """Say how many commits would be lost."""
-    return f"{count} commit found nowhere else" if count == 1 else f"{count} commits found nowhere else"
-
-
 def describe_worktree(worktree: WorktreeState, obstacle: str) -> None:
     """Fill in whether the removal of a worktree is offered, whether it needs a yes of its own, and the reason."""
     worktree.is_offered = not obstacle
-    worktree.needs_own_yes = worktree.is_offered and bool(worktree.ignored or worktree.lone_commits)
-    reasons = ["its folder is gone" if worktree.is_missing else f"clean, and its branch {worktree.branch} is finished"]
+    doubts = []
+    if worktree.is_missing and not worktree.is_own:
+        doubts.append("it may have been moved by hand, and nothing shows that this session made it")
     if worktree.ignored:
-        reasons.append("it has ignored files, which would be deleted")
+        doubts.append("it has ignored files, which would be deleted")
     if worktree.lone_commits:
-        reasons.append(commits_text(worktree.lone_commits))
-    worktree.reason = obstacle or "; ".join(reasons)
+        doubts.append(commits_text(worktree.lone_commits))
+    if worktree.has_unknown_use:
+        doubts.append(UNKNOWN_USE)
+    worktree.needs_own_yes = worktree.is_offered and bool(doubts)
+    ground = "its folder is gone" if worktree.is_missing else f"clean, and its branch {worktree.branch} is finished"
+    worktree.reason = obstacle or "; ".join([ground, *doubts])
 
 
 def describe_branch(branch: BranchState, obstacle: str, base: str) -> None:
     """Fill in whether the removal of a branch is offered, whether it needs a yes of its own, and the reason."""
     branch.is_offered = not obstacle
-    branch.needs_own_yes = branch.is_offered and bool(branch.lone_commits)
-    reasons = [f"merged into {base}" if branch.is_merged else "its remote branch is gone"]
+    doubts = []
     if branch.lone_commits:
-        reasons.append(commits_text(branch.lone_commits))
-    branch.reason = obstacle or "; ".join(reasons)
+        doubts.append(commits_text(branch.lone_commits))
+    if branch.remote_branch and not branch.is_own:
+        doubts.append(f"it is still on the remote as {branch.remote_branch}, and nothing shows that this session made it")
+    if branch.has_unknown_use:
+        doubts.append(UNKNOWN_USE)
+    branch.needs_own_yes = branch.is_offered and bool(doubts)
+    ground = f"merged into {base}" if branch.is_merged else "its remote branch is gone"
+    branch.reason = obstacle or "; ".join([ground, *doubts])
 
 
 def settle_offers(state: RepoState, held: Mapping[str, List[WorktreeState]], question: Question) -> None:

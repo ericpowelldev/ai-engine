@@ -108,7 +108,7 @@ def read_repo(state: RepoState, question: Question, fetch: Optional[Fetch]) -> N
     if fetch:
         state.fetch_problem = fetch(state.top)
     if not state.is_bare:
-        read_files(state)
+        read_files(state, question.traces.started)
     if state.problem:
         return
     try:
@@ -130,7 +130,7 @@ def read_repos(paths: Iterable[str], traces: SessionTraces, in_use_since: float,
             continue
         state.shared_with = first.get(state.common_folder, "")
         if state.shared_with:
-            read_files(state)
+            read_files(state, traces.started)
             continue
         read_repo(state, question, fetch)
         if not state.problem:

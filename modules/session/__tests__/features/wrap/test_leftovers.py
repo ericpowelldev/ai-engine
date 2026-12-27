@@ -1,4 +1,4 @@
-"""Tests of leftovers.py on made-up temporary folders: whose each file is, what is unused, and what is never offered. The files are made now, and a fresh one gets a time after the in-use time, which lies ahead of now."""
+"""Tests of leftovers.py on made-up temporary folders: whose each file is, what is unused, and what is never offered. The files are made now, and a fresh one gets a time after the in-use time, which lies ahead of now. No file tells when it was made but one to which a test gives a time."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -13,7 +13,7 @@ from unittest import mock
 
 from baseline.features.modules.module_code import import_module_file
 from lib.__tests__.links import make_link
-from lib.transcripts.model import Command, Thread, WrittenFile
+from lib.transcripts.model import Command, FileRead, Thread, WrittenFile
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -40,6 +40,11 @@ class LeftoversTest(unittest.TestCase):
         self.now = float(int(time.time()))
         self.in_use_since = self.now + 10_000
         self.fresh = self.in_use_since + 1_000
+        self.born: dict = {}
+        self.real_birth_time = leftovers.birth_time
+        patcher = mock.patch.object(leftovers, "birth_time", lambda path: self.born.get(Path(path).name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def make(self, name: str, moment: float = None, base: Path = None) -> Path:
         """Make a file with its parent folders, last written now or at the given time."""
@@ -127,6 +132,23 @@ class LeftoversTest(unittest.TestCase):
         traces = self.traces([(paths[0], long_before), (paths[1], long_before), (paths[2], self.fresh)], [("sed -i s/x/y/ ~tmp/b.txt", self.fresh, False)])
         self.sorted_names(traces)
         self.assertEqual([item.is_changed_later for item in self.found.own], [True, False, False])
+
+    def test_a_file_that_was_there_before_the_sessions_first_write_is_shown(self) -> None:
+        tools = {"edited.md": "Edit", "read.md": "Write", "old.md": "Write", "read-later.md": "Write", "replaced.md": "Edit", "unknown.md": "Write", "written.md": "Write"}
+        paths = {name: self.make(name, self.fresh) for name in tools}
+        self.born = {"old.md": self.fresh - 60, "replaced.md": self.fresh, "written.md": self.fresh}
+        writes = [WrittenFile(str(path), tools[name], 1, self.fresh) for name, path in paths.items()]
+        writes.append(WrittenFile(str(paths["written.md"]), "Edit", 1, self.fresh + 1))
+        reads = [FileRead(str(paths["read.md"]), 1, self.fresh - 1), FileRead(str(paths["read-later.md"]), 1, self.fresh + 1)]
+        self.sorted_names(leftovers.gather_traces([Thread("main", written_files=writes), Thread("worker", file_reads=reads)], SESSION, 1.0))
+        self.assertEqual({Path(item.path).name for item in self.found.own if item.is_older}, {"edited.md", "old.md", "read.md", "replaced.md"})
+        self.assertEqual(len(self.found.own), len(tools))
+
+    def test_the_time_a_file_was_made_is_the_systems_own_or_none(self) -> None:
+        path = self.make("a.txt", self.fresh)
+        born = self.real_birth_time(path)
+        self.assertTrue(born is None or born < self.in_use_since)
+        self.assertIsNone(self.real_birth_time(self.folder / "missing"))
 
     def test_a_link_a_repo_and_what_cannot_be_read_whole_are_never_offered(self) -> None:
         target = self.make("precious/a.txt", base=self.root).parent

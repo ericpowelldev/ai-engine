@@ -4,10 +4,14 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
+import time
 import unittest
 from pathlib import Path
 
 from baseline.features.modules.module_code import import_module_file
+from lib.transcripts.model import Command, Thread, WrittenFile
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -19,7 +23,7 @@ wrap_text = import_module_file(WRAP_FOLDER / "wrap_text.py")
 
 SESSION = "aaaa-1111"
 TRACES = leftovers.gather_traces(session_id=SESSION)
-BranchState, RepoState, WorktreeState = repo_states.BranchState, repo_states.RepoState, repo_states.WorktreeState
+BranchState, CommitState, RepoState, WorktreeState = repo_states.BranchState, repo_states.CommitState, repo_states.RepoState, repo_states.WorktreeState
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -66,6 +70,27 @@ class WrapTextTest(unittest.TestCase):
         self.assertEqual(own, [f"{top}/log-{SESSION}.txt (untracked)"])
         self.assertEqual(others, [f"{top}/a.txt (staged)", f"{top}/b.txt (changed)", f"{top}/inner/ (untracked, a git repository of its own)"])
 
+    def test_an_uncommitted_file_that_something_changed_or_removed_after_the_session_wrote_it_is_marked(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repo, now = Path(os.path.realpath(temporary)).as_posix(), time.time()
+            long_before = now - 2 * leftovers.COMMAND_SECONDS
+            for name in ("changed.txt", "known.txt", "src-command.txt"):
+                Path(repo, name).write_text("made up", encoding="utf-8")
+            moments = {"changed.txt": long_before, "known.txt": now, "src-command.txt": long_before, "gone.txt": long_before, "removed.txt": long_before}
+            writes = [WrittenFile(f"{repo}/{name}", "write", 1, moment) for name, moment in moments.items()]
+            commands = [Command(text, "shell", 1, now) for text in ("sed -i s/a/b/ src-command.txt", "rm removed.txt", "git status gone.txt.bak")]
+            traces = leftovers.gather_traces([Thread("main", written_files=writes, commands=commands)], SESSION, 1.0)
+            own, others = wrap_text.uncommitted_files(RepoState(repo, changed=[f"{repo}/{name}" for name in moments]), traces)
+        self.assertEqual((len(own), others), (len(moments), []))
+        self.assertEqual([line for line in own if "a yes of its own" in line], [f"{repo}/{name} (changed){wrap_text.CHANGED_LATER_MARK}" for name in ("changed.txt", "gone.txt")])
+
+    def test_the_commits_of_a_repo_have_their_author_and_time_and_the_marks_that_apply(self) -> None:
+        commits = [CommitState("a1", "new", "Baker", 0.0), CommitState("b2", "old", "Other", 0.0, is_earlier=True, is_by_another=True)]
+        lines = lines_of(RepoState("/shop", branch="main", push_commits=commits, push_note="it would go away", lone_commits=commits[:1]))
+        first = f"a1 new (Baker, {wrap_text.stamp(0.0)})"
+        marked = f"b2 old (Other, {wrap_text.stamp(0.0)}){wrap_text.EARLIER_MARK}{wrap_text.OTHER_AUTHOR_MARK}"
+        self.assertEqual(lines[1:], ["Commits to push:", first, marked, "Push: it would go away", "Commits on no branch, found nowhere else:", first])
+
     def test_the_branch_of_a_repo_and_its_problems_are_told_in_every_state(self) -> None:
         first = RepoState("/shop", branch="main", upstream="origin/main", ahead=2, behind=1, branches=[BranchState("topic", "1", is_gone=True, is_offered=True)])
         second = RepoState("/tree", branch="topic", upstream="origin/topic", shared_with="/shop")
@@ -75,12 +100,13 @@ class WrapTextTest(unittest.TestCase):
         self.assertEqual(lines_of(RepoState("/bare", is_bare=True, fetch_problem="offline")), ["Repo /bare: a repo with no working tree", "Fetch: offline"])
         self.assertEqual(lines_of(RepoState("/headless")), ["Repo /headless: on no branch"])
 
-    def test_a_leftover_that_something_changed_later_is_marked_and_no_leftovers_are_told_in_one_line(self) -> None:
+    def test_a_leftover_that_something_changed_later_or_that_was_there_before_is_marked_and_no_leftovers_are_told_in_one_line(self) -> None:
         own = [leftovers.Leftover("/tmp/a", 0.0, "here", "written", is_folder=True), leftovers.Leftover("/tmp/b", 0.0, "here", "written", is_changed_later=True)]
+        own.append(leftovers.Leftover("/tmp/c", 0.0, "here", "written", is_older=True))
         lines = wrap_text.leftover_lines(leftovers.Leftovers(own=own), 10)
-        self.assertEqual(len(lines), 3)
+        self.assertEqual(len(lines), 4)
         self.assertTrue(lines[1].strip().startswith("/tmp/a/ (here"))
-        self.assertEqual(["a yes of its own" in line for line in lines[1:]], [False, True])
+        self.assertEqual(["a yes of its own" in line for line in lines[1:]], [False, True, True])
         self.assertEqual(len(wrap_text.leftover_lines(leftovers.Leftovers(), 10)), 1)
 
 

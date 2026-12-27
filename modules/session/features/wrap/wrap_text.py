@@ -8,13 +8,18 @@ import os
 import time
 from typing import Iterable, List, Sequence, Tuple
 
-from .leftovers import Leftover, Leftovers, SessionTraces
-from .repo_states import BranchState, RepoState, WorktreeState
+from .leftovers import Leftover, Leftovers, SessionTraces, is_changed_after_session
+from .repo_states import BranchState, CommitState, RepoState, WorktreeState
 
 # CONSTANTS ---------------------------------------------------------------- #
 
 INDENT = "  "
 SHORT_COMMIT = 12
+
+CHANGED_LATER_MARK = "; something else changed it later, so it needs a yes of its own"
+OLDER_MARK = "; it was there before this session first wrote to it, so it needs a yes of its own"
+EARLIER_MARK = "; made before this session began"
+OTHER_AUTHOR_MARK = "; by another author than the repo's own"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -43,7 +48,7 @@ def indented(lines: Iterable[str]) -> List[str]:
 
 
 def uncommitted_files(state: RepoState, traces: SessionTraces) -> Tuple[List[str], List[str]]:
-    """Give the lines of the uncommitted files that are the session's own, and those of the others, each with its state."""
+    """Give the lines of the uncommitted files that are the session's own, and those of the others, each with its state, and with a mark on an own one that something changed after the session."""
     staged = set(state.staged)
     marked = [(path, "staged" if path in staged else "changed") for path in state.changed]
     marked += [(path, "untracked") for path in state.untracked]
@@ -51,9 +56,28 @@ def uncommitted_files(state: RepoState, traces: SessionTraces) -> Tuple[List[str
     others: List[str] = []
     for path, mark in marked:
         is_own = traces.wrote(path) or traces.is_in_name(path[len(state.top) :])
-        (own if is_own else others).append(f"{path} ({mark})")
+        later = CHANGED_LATER_MARK if is_changed_after_session(traces, path, state.top) else ""
+        (own if is_own else others).append(f"{path} ({mark}){later}")
     others += [f"{path}/ (untracked, a git repository of its own)" for path in state.nested_repos]
     return own, others
+
+
+# CORE - COMMITS ---------------------------------------------------------------- #
+
+
+def commit_line(commit: CommitState) -> str:
+    """Give the line of a commit, with a mark on one that is older than the session and on one by another author."""
+    marks = (EARLIER_MARK if commit.is_earlier else "") + (OTHER_AUTHOR_MARK if commit.is_by_another else "")
+    return f"{commit.commit} {commit.subject} ({commit.author}, {stamp(commit.made)}){marks}"
+
+
+def commit_lines(state: RepoState, most: int) -> List[str]:
+    """Give the commits that a push would send, with where it goes when that is not plain, and those that only a HEAD on no branch has."""
+    return [
+        *listed("Commits to push", [commit_line(commit) for commit in state.push_commits], most),
+        *([f"Push: {state.push_note}"] if state.push_note else []),
+        *listed("Commits on no branch, found nowhere else", [commit_line(commit) for commit in state.lone_commits], most),
+    ]
 
 
 # CORE - REPO REMOVALS ---------------------------------------------------------------- #
@@ -67,7 +91,7 @@ def worktree_line(worktree: WorktreeState, most: int) -> str:
 
 
 def branch_line(branch: BranchState) -> str:
-    """Give the line of a branch, with its last commit when its removal would lose commits."""
+    """Give the line of a branch, with its last commit when it needs a yes of its own."""
     last = f"; its last commit is {branch.commit[:SHORT_COMMIT]}" if branch.needs_own_yes else ""
     return f"branch {branch.name}: {branch.reason}{last}"
 
@@ -101,13 +125,13 @@ def branch_text(state: RepoState, branches: Iterable[BranchState]) -> str:
 
 
 def repo_lines(state: RepoState, repos: Sequence[RepoState], traces: SessionTraces, most: int) -> List[str]:
-    """Give the lines of one repo: its branch, what a push would send, its uncommitted files, and what can be removed. Of the repos, one can be the repo that this one shares its branches with."""
+    """Give the lines of one repo: its branch, its commits that are not pushed, its uncommitted files, and what can be removed. Of the repos, one can be the repo that this one shares its branches with."""
     branches = next((repo.branches for repo in repos if repo.top == state.shared_with), state.branches)
     own, others = uncommitted_files(state, traces)
     lines = [f"Problem: {state.problem}"] if state.problem else []
     if state.fetch_problem:
         lines.append(f"Fetch: {state.fetch_problem}")
-    lines += listed("Commits to push", state.push_commits, most)
+    lines += commit_lines(state, most)
     lines += listed("Uncommitted, this session's own", own, most)
     lines += listed("Uncommitted, not known as this session's own", others, most)
     if state.shared_with:
@@ -132,9 +156,9 @@ def written_lines(paths: Sequence[str], most: int) -> List[str]:
 
 
 def leftover_line(item: Leftover) -> str:
-    """Give the line of a leftover, with a mark on one that something changed after the session."""
-    mark = "; something else changed it later, so it needs a yes of its own" if item.is_changed_later else ""
-    return f"{item.path}{'/' if item.is_folder else ''} ({item.place}, {stamp(item.modified)}): {item.reason}{mark}"
+    """Give the line of a leftover, with a mark on one that something changed after the session, and on one that was there before it."""
+    marks = (CHANGED_LATER_MARK if item.is_changed_later else "") + (OLDER_MARK if item.is_older else "")
+    return f"{item.path}{'/' if item.is_folder else ''} ({item.place}, {stamp(item.modified)}): {item.reason}{marks}"
 
 
 def leftover_lines(found: Leftovers, most: int) -> List[str]:

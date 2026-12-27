@@ -14,8 +14,9 @@ from unittest import mock
 
 from baseline.__tests__.features.entry.scripts.temporary_git import commit_all, git, git_environment, make_repository
 from baseline.features.modules.module_code import import_module_file
+from lib.__tests__.links import make_link
 from lib.names.system_paths import same_path
-from lib.transcripts.model import Command, Thread
+from lib.transcripts.model import Command, Thread, WrittenFile
 
 # CONSTANTS ---------------------------------------------------------------- #
 
@@ -110,14 +111,16 @@ class BusyRepoTest(RepoTestCase):
         cls.git(cls.work, "switch", "--quiet", "--create", "gone", "main")
         cls.commit(cls.work, "gone.txt")
         cls.git(cls.work, "branch", "twin")
-        cls.git(cls.work, "push", "--quiet", "--set-upstream", "origin", "gone", "twin")
-        cls.git(cls.remote, "branch", "-D", "gone", "twin")
+        cls.git(cls.work, "branch", "fresh-gone", moment=cls.fresh)
+        cls.git(cls.work, "branch", "shared", "main")
+        cls.git(cls.work, "push", "--quiet", "--set-upstream", "origin", "gone", "twin", "fresh-gone", "shared")
+        cls.git(cls.remote, "branch", "-D", "gone", "twin", "fresh-gone")
         cls.git(cls.work, "switch", "--quiet", "main")
 
     @classmethod
     def make_worktrees(cls) -> None:
         """Make worktrees in each state, each on a new branch of its own name with no commits of its own."""
-        for name in ("clean", "ignored", "used", "locked", "missing", "dirty", "holder"):
+        for name in ("clean", "ignored", "used", "locked", "missing", "dirty", "holder", "linked"):
             cls.git(cls.work, "worktree", "add", "--quiet", str(cls.trees / name), "-b", f"tree-{name}")
         cls.git(cls.work, "worktree", "add", "--quiet", str(cls.trees / "new"), "-b", "tree-new", moment=cls.fresh)
         cls.git(cls.work, "worktree", "add", "--quiet", "--detach", str(cls.trees / "detached"))
@@ -128,6 +131,8 @@ class BusyRepoTest(RepoTestCase):
         shutil.rmtree(cls.trees / "missing")
         (cls.trees / "dirty" / "new.txt").write_text("made up", encoding="utf-8")
         make_repository(cls.trees / "holder" / ".env", cls.environment)
+        (cls.trees / "linked" / ".env").mkdir()
+        make_link(cls.root / "source", cls.trees / "linked" / ".env" / "packages")
 
     @classmethod
     def change_files(cls) -> None:
@@ -143,25 +148,38 @@ class BusyRepoTest(RepoTestCase):
         state = self.state
         self.assertEqual((state.problem, state.fetch_problem, state.branch, state.upstream, state.ahead, state.behind), ("", "", "main", "origin/main", 1, 0))
         self.assertTrue(same_path(os.path.realpath(state.top), str(self.work)))
-        self.assertEqual(len(state.push_commits), 1)
-        self.assertTrue(state.push_commits[0].endswith(" a change"))
+        self.assertEqual([(commit.subject, commit.author, commit.is_earlier, commit.is_by_another) for commit in state.push_commits], [("a change", "Test Author", False, False)])
+        self.assertEqual(state.push_note, "")
         self.assertEqual(state.changed, [f"{state.top}/renämed file.txt", f"{state.top}/third.txt"])
         self.assertEqual(state.staged, [f"{state.top}/renämed file.txt"])
         self.assertEqual((state.untracked, state.nested_repos), ([f"{state.top}/neu es.txt"], [f"{state.top}/nested"]))
 
     def test_the_fetch_runs_once_and_shows_the_branches_whose_remote_branch_is_gone(self) -> None:
         self.assertEqual(self.fetched, [self.state.top])
-        self.assertEqual({name for name, branch in self.branches.items() if branch.is_gone}, {"gone", "twin"})
+        self.assertEqual({name for name, branch in self.branches.items() if branch.is_gone}, {"fresh-gone", "gone", "twin"})
 
     def test_only_finished_branches_that_nobody_uses_are_offered(self) -> None:
         offered = {name for name, branch in self.branches.items() if branch.is_offered and not branch.worktrees}
-        self.assertEqual(offered, {"merged", "fix/tëst", f"mine-{SESSION}", f"fresh-{SESSION}", "gone", "twin"})
-        self.assertEqual({name for name, branch in self.branches.items() if branch.is_in_use}, {"fresh-empty", "main", "switched", "tree-new"})
+        self.assertEqual(offered, {"merged", "fix/tëst", f"mine-{SESSION}", f"fresh-{SESSION}", "gone", "shared", "twin"})
+        self.assertEqual({name for name, branch in self.branches.items() if branch.is_in_use}, {"fresh-empty", "fresh-gone", "main", "switched", "tree-new"})
         self.assertEqual(self.state.base, "origin/main")
         self.assertIn("base", self.branches["main"].reason)
 
     def test_commits_that_only_branches_on_the_list_have_need_a_yes_for_each(self) -> None:
-        self.assertEqual({name: branch.lone_commits for name, branch in self.branches.items() if branch.needs_own_yes}, {"gone": 1, "twin": 1})
+        self.assertEqual({name: branch.lone_commits for name, branch in self.branches.items() if branch.needs_own_yes and branch.lone_commits}, {"gone": 1, "twin": 1})
+
+    def test_the_commits_of_a_branch_in_use_are_not_counted(self) -> None:
+        self.assertEqual((self.branches["fresh-gone"].lone_commits, self.branches["fresh-gone"].is_offered), (0, False))
+
+    def test_a_branch_still_on_the_remote_or_used_without_a_command_of_the_session_needs_a_yes_of_its_own(self) -> None:
+        self.assertEqual({name for name, branch in self.branches.items() if branch.needs_own_yes and not branch.lone_commits}, {"shared", f"fresh-{SESSION}"})
+        self.assertIn("origin/shared", self.branches["shared"].reason)
+        self.assertTrue(self.branches[f"fresh-{SESSION}"].has_unknown_use)
+
+    def test_a_worktree_with_a_link_in_an_ignored_folder_is_left_alone_and_the_link_is_named(self) -> None:
+        self.assertFalse(self.worktrees["linked"].is_offered)
+        self.assertIn("linked/.env/packages", self.worktrees["linked"].reason)
+        self.assertFalse(self.branches["tree-linked"].is_offered)
 
     def test_only_clean_or_missing_worktrees_that_nobody_uses_are_offered(self) -> None:
         self.assertEqual({name for name, worktree in self.worktrees.items() if worktree.is_offered}, {"clean", "ignored", "missing"})
@@ -169,9 +187,10 @@ class BusyRepoTest(RepoTestCase):
         self.assertEqual(self.worktrees["holder"].problem, leftovers.HOLDS_REPO)
         self.assertEqual(self.worktrees["dirty"].untracked, ["new.txt"])
 
-    def test_a_worktree_with_ignored_files_names_them_and_needs_a_yes_of_its_own(self) -> None:
+    def test_a_worktree_with_ignored_files_and_a_missing_one_of_another_session_need_a_yes_of_their_own(self) -> None:
         self.assertEqual(self.worktrees["ignored"].ignored, [".env"])
-        self.assertEqual({name for name, worktree in self.worktrees.items() if worktree.needs_own_yes}, {"ignored"})
+        self.assertEqual({name for name, worktree in self.worktrees.items() if worktree.needs_own_yes}, {"ignored", "missing"})
+        self.assertIn("moved by hand", self.worktrees["missing"].reason)
 
     def test_a_branch_goes_only_with_the_worktree_that_has_it(self) -> None:
         offered = {name for name, branch in self.branches.items() if branch.is_offered and branch.worktrees}
@@ -201,10 +220,34 @@ class SingleRepoTest(RepoTestCase):
             record = work / ".git" / "worktrees" / f"made-{name}"
             for part in ("commondir", "index"):
                 os.utime(record / part, (self.fresh, self.fresh))
-        commands = [Command("git log feature/stranger", "shell", 1, self.fresh), Command("cd x && git worktree add ../made-tree -b feature/tree", "shell", 1, self.fresh - 5)]
+        commands = [Command(f"git {words} feature/stranger", "shell", 1, self.fresh) for words in ("log", "switch", "branch --list")]
+        commands.append(Command("git worktree add ../made-stranger -b feature/stranger", "shell", 1, self.fresh - 5, True))
+        commands.append(Command("cd x && git worktree add ../made-tree -b feature/tree", "shell", 1, self.fresh - 5))
         state = self.read(work, traces=leftovers.gather_traces([Thread("main", commands=commands)], SESSION, 1.0))[0]
         self.assertEqual([worktree.is_offered for worktree in state.worktrees], [False, False, True])
         self.assertEqual((self.branch_of(state, "feature/tree").is_offered, self.branch_of(state, "feature/stranger").is_offered), (True, False))
+        self.assertFalse(state.worktrees[2].needs_own_yes or self.branch_of(state, "feature/tree").needs_own_yes)
+
+        later = self.fresh + 2 * leftovers.COMMAND_SECONDS
+        file = self.root / "made-tree" / "first.txt"
+        os.utime(file, (later, later))
+        for written, needs_own_yes in (([], True), ([WrittenFile(str(file), "write", 1, later)], False)):
+            traces = leftovers.gather_traces([Thread("main", commands=commands, written_files=written)], SESSION, 1.0)
+            self.assertEqual(self.read(work, traces=traces)[0].worktrees[2].needs_own_yes, needs_own_yes)
+
+    def test_each_use_of_an_own_branch_within_the_in_use_time_is_known_from_a_command_or_asks_for_a_yes(self) -> None:
+        work = self.make_repo("uses")
+        times = [self.fresh + number * 2 * leftovers.COMMAND_SECONDS for number in range(3)]
+        self.git(work, "switch", "--quiet", "--create", "topic", moment=times[0])
+        self.git(work, "commit", "--quiet", "--allow-empty", "--message", "Fix: the oven", moment=times[1])
+        self.git(work, "switch", "--quiet", "main", moment=times[2])
+        self.git(work, "merge", "--quiet", "topic", moment=times[2])
+        texts = ["git switch -c topic", 'git add -A && git commit -m "Fix: the oven"', "git -C . switch main && git merge topic"]
+        commands = [Command(text, "shell", 1, moment) for text, moment in zip(texts, times)]
+        for known, needs_own_yes in ((commands, False), (commands[:2], True), ([commands[0], commands[2]], True)):
+            with self.subTest(known=[command.text for command in known]):
+                branch = self.branch_of(self.read(work, traces=leftovers.gather_traces([Thread("main", commands=known)], SESSION, 1.0))[0], "topic")
+                self.assertEqual((branch.is_own, branch.is_offered, branch.needs_own_yes), (True, True, needs_own_yes))
 
     def test_a_missing_worktree_on_no_branch_whose_commits_would_be_lost_needs_a_yes_of_its_own(self) -> None:
         work = self.make_repo("detached")
@@ -282,6 +325,42 @@ class SingleRepoTest(RepoTestCase):
         self.commit(work, "b.txt")
         state = self.read(work)[0]
         self.assertEqual((state.upstream, len(state.push_commits)), ("", 2))
+
+    def test_a_push_shows_the_author_and_time_of_each_commit_and_where_it_would_go(self) -> None:
+        origin = self.make_repo("push-origin")
+        work = self.root / "push-work"
+        self.git(self.root, "clone", "--quiet", str(origin), str(work))
+        self.git(work, "switch", "--quiet", "--create", "topic", "--track", "origin/main")
+        self.git(work, "commit", "--quiet", "--allow-empty", "--message", "old", "--author", "Other Baker <other@example.com>", "--date", "@1000000000 +0000")
+        self.git(work, "commit", "--quiet", "--allow-empty", "--message", "new")
+        traces = leftovers.gather_traces(session_id=SESSION, started=self.now - 1_000)
+        state = self.read(work, traces=traces)[0]
+        found = [(commit.subject, commit.author, commit.is_earlier, commit.is_by_another) for commit in state.push_commits]
+        self.assertEqual(found, [("new", "Test Author", False, False), ("old", "Other Baker", True, True)])
+        self.assertEqual(state.push_commits[1].made, 1_000_000_000.0)
+        self.assertIn("git refuses it until it names where it goes, since its upstream origin/main", state.push_note)
+
+        self.git(work, "config", "push.default", "upstream")
+        self.assertIn("it would go to origin/main", self.read(work)[0].push_note)
+        self.git(work, "config", "push.default", "current")
+        self.git(work, "update-ref", "refs/remotes/origin/topic", "HEAD~1")
+        state = self.read(work)[0]
+        self.assertEqual([commit.subject for commit in state.push_commits], ["new"])
+        self.assertIn("it would go to origin/topic, not to its upstream origin/main", state.push_note)
+
+        self.git(work, "update-ref", "-d", "refs/remotes/origin/main")
+        state = self.read(work)[0]
+        self.assertEqual(state.push_commits, [])
+        self.assertIn("its remote branch origin/main is gone", state.push_note)
+
+    def test_the_commits_that_only_a_detached_head_of_the_main_worktree_has_are_named(self) -> None:
+        work = self.make_repo("lone-head")
+        self.git(work, "switch", "--quiet", "--detach")
+        self.git(work, "commit", "--quiet", "--allow-empty", "--message", "lone")
+        state = self.read(work)[0]
+        self.assertEqual([commit.subject for commit in state.lone_commits], ["lone"])
+        self.assertIn("1 commit found nowhere else", state.worktrees[0].reason)
+        self.assertFalse(state.worktrees[0].is_offered)
 
     def test_a_broken_repo_and_a_folder_outside_of_every_repo(self) -> None:
         broken = self.make_repo("broken")

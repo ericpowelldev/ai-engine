@@ -6,15 +6,15 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Dict, Iterator, List, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from lib.runs.text_streams import STREAM_ENCODING
 
-from .leftovers import GIT_ENTRY_NAME, path_key, survey
+from .leftovers import GIT_ENTRY_NAME, Place, SessionTraces, Survey, is_change_known, is_worked_on, name_form, path_key, survey
 from .repo_files import read_status
 from .repo_git import HEADS, GitError, call_git, count_lone_commits
 from .repo_states import Question, RepoState, WorktreeState
-from .repo_use import is_made_by_session, log_entries, newest, time_of
+from .repo_use import Use, file_uses, is_known_use, log_entries, log_uses, names_made_at, newest, time_of
 
 # CORE - WORKTREE RECORDS ---------------------------------------------------------------- #
 
@@ -97,18 +97,60 @@ def read_worktree_files(worktree: WorktreeState) -> None:
 # CORE - WORKTREES ---------------------------------------------------------------- #
 
 
+def is_folder_named(traces: SessionTraces, folder: Path, moment: float) -> bool:
+    """Tell whether a command of the session that could run at a time names a worktree's folder for more than to read it."""
+    return any(is_worked_on(text, name_form(folder.name), is_whole_folder=True) for text in traces.commands_at(moment, with_background=False))
+
+
+def has_unknown_change(traces: SessionTraces, folder: Path, seen: Survey, since: float) -> bool:
+    """Tell whether a file or a folder of a worktree changed since a time and no write or command of the session accounts for it. The commands that name the worktree are looked up once for each second."""
+    place = Place(folder.parent, "")
+    named: Dict[int, bool] = {}
+    for path, modified in (*seen.files, *seen.folders):
+        second = int(modified)
+        if modified < since:
+            continue
+        if second not in named:
+            named[second] = is_folder_named(traces, folder, modified)
+        if not named[second] and not is_change_known(traces, place, path, modified, with_background=False):
+            return True
+    return False
+
+
+def has_unknown_use(traces: SessionTraces, folder: Path, logged: List[Use], times: List[Optional[float]], since: float) -> bool:
+    """Tell whether git's log of a worktree or the time of one of git's own files shows a use of it since a time that no command of the session accounts for. A command that names the folder also accounts for such a file, which git writes again when it only looks."""
+    by_files = [use for moment in times for use in file_uses(moment, logged, ()) if not is_folder_named(traces, folder, use.moment)]
+    return any(use.moment >= since and not is_known_use(traces, use) for use in (*logged, *by_files))
+
+
+def link_problem(folder: Path, links: List[Path]) -> str:
+    """Say which link keeps a worktree from being removed, or give an empty text. Git can go through a link and delete what it leads to."""
+    if not links:
+        return ""
+    names = [link.relative_to(folder.parent).as_posix() for link in sorted(links)]
+    return f"it has the link {names[0]}{f' and {len(names) - 1} more' if names[1:] else ''}, and its removal could delete what a link leads to"
+
+
 def judge_worktree_use(worktree: WorktreeState, record: Path, question: Question) -> None:
-    """Tell when a linked worktree was last used and whether the session made it. Its files are left unread when something quicker shows that it is in use."""
+    """Tell when a linked worktree was last used, whether the session made it, whether an own one has a use within the in-use time that the session does not account for, and whether a link is in it. Its files are left unread when something quicker shows that it is in use."""
     traces, since = question.traces, question.in_use_since
-    logged = [moment for _before, moment, _message in log_entries(record / "logs" / "HEAD")]
-    worktree.last_used = newest(time_of(record / "HEAD"), time_of(record / "index"), *logged[-1:])
-    made = time_of(record / "commondir")
-    worktree.is_own = traces.is_in_name(f"{worktree.path} {worktree.branch}") or is_made_by_session(traces, Path(worktree.path).name, made)
+    folder = Path(worktree.path)
+    names = [folder.name, worktree.branch]
+    entries = log_entries(record / "logs" / "HEAD")
+    logged = log_uses(entries, names, names[:1])
+    times = [time_of(record / "HEAD"), time_of(record / "index")]
+    worktree.last_used = newest(*times, *(moment for _before, moment, _message in entries[-1:]))
+    made = names_made_at(traces, time_of(record / "commondir")).worktrees
+    worktree.is_own = traces.is_in_name(f"{worktree.path} {worktree.branch}") or any(name_form(name) in made for name in names if name)
+    seen = Survey()
     if not worktree.is_missing and not worktree.problem and (worktree.is_own or (worktree.last_used or 0) < since):
-        seen = survey(Path(worktree.path), is_repo_top=True)
-        worktree.problem = seen.problem
+        seen = survey(folder, is_repo_top=True)
+        worktree.problem = seen.problem or link_problem(folder, seen.links)
         worktree.last_used = newest(worktree.last_used, seen.latest)
-    worktree.is_in_use = not worktree.is_own and (worktree.last_used is None or worktree.last_used >= since)
+    is_recent = worktree.last_used is None or worktree.last_used >= since
+    worktree.is_in_use = is_recent and not worktree.is_own
+    if is_recent and worktree.is_own:
+        worktree.has_unknown_use = worktree.last_used is None or has_unknown_use(traces, folder, logged, times, since) or has_unknown_change(traces, folder, seen, since)
 
 
 def read_worktrees(state: RepoState, question: Question) -> Dict[str, List[WorktreeState]]:
@@ -120,12 +162,12 @@ def read_worktrees(state: RepoState, question: Question) -> Dict[str, List[Workt
         record = Path(state.common_folder) if worktree.is_main else records.get(path_key(worktree.path))
         for name in filter(None, [worktree.branch, *(interrupted_branches(record) if record else [])]):
             held.setdefault(name, []).append(worktree)
+        if not worktree.branch and worktree.commit:
+            worktree.lone_commits = count_lone_commits(state.common_folder, worktree.commit)
         if worktree.is_main:
             continue
         worktree.is_missing = not os.path.lexists(worktree.path)
         worktree.problem = folder_problem(worktree, record) if record else "git's record of it was not found"
-        if not worktree.branch:
-            worktree.lone_commits = count_lone_commits(state.common_folder, worktree.commit)
         if not worktree.is_missing and not worktree.problem:
             read_worktree_files(worktree)
         if record:

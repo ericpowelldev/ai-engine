@@ -50,6 +50,12 @@ def failure_line(words: Sequence[str], output: str) -> str:
     told = next((line for line in lines if line.startswith(("fatal:", "error:"))), lines[0] if lines else "no reason given")
     return f"git {words[0]} failed: {ADDRESS_LOGIN.sub('://', told)}"
 
+
+def short_name(reference: str) -> str:
+    """Give the name of a branch without the folder that its reference is in."""
+    return re.sub(f"^(?:{HEADS}|{REMOTES})", "", reference)
+
+
 # CORE - GIT CALLS ---------------------------------------------------------------- #
 
 

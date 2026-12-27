@@ -151,6 +151,7 @@ class WholeSessionTest(kit.WrapTestCase):
         self.clone_work()
         self.git(self.work, "branch", f"mine-{SESSION}")
         self.git(self.work, "branch", "fresh")
+        self.git(self.work, "branch", "made-here")
         write(self.work / "second.txt")
         commit_all(self.work, self.git_environment)
         for name in ("shop", "start", "extra"):
@@ -163,6 +164,7 @@ class WholeSessionTest(kit.WrapTestCase):
         entries += [
             {"time": 1, "call": "old", "tool": "write", "writes": str(others)},
             {"time": now, "call": "run", "tool": "shell", "command": f"make-it --into {made.as_posix()}"},
+            {"time": now, "call": "make", "tool": "shell", "command": "git branch made-here"},
         ]
         self.write_transcript(entries, [{"time": now, "call": "a", "tool": "write", "writes": str(by_worker)}], folder=str(self.root / "start"))
         out = self.run_state("--folder", str(self.root / "extra"))
@@ -174,7 +176,8 @@ class WholeSessionTest(kit.WrapTestCase):
         self.assertEqual(len(items_under(out, "Commits to push")), 1)
         self.assertEqual(items_under(out, "Uncommitted, this session's own"), [f"{own.as_posix()} (untracked)"])
         self.assertEqual(items_under(out, "Uncommitted, not known"), [f"{others.as_posix()} (untracked)"])
-        self.assertEqual([item.split(":")[0] for item in items_under(out, "Offered for removal")], [f"branch mine-{SESSION}"])
+        self.assertEqual([item.split(":")[0] for item in items_under(out, "Offered for removal")], ["branch made-here"])
+        self.assertEqual([item.split(":")[0] for item in items_under(out, "Needs a yes of its own to remove")], [f"branch mine-{SESSION}"])
         self.assertIn("branch fresh", [item.split(":")[0] for item in items_under(out, "Left alone")])
         self.assertIn("Files that the agent wrote, besides 1 that no longer exist:", out)
         self.assertEqual(set(items_under(out, "Files that the agent wrote")), {path.as_posix() for path in (own, scratch, by_worker)})
