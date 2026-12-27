@@ -6,7 +6,7 @@ The usage ledger of a profile and its reports: each turn, each worker, and the e
 
 | Feature | What it does |
 |---|---|
-| `ledger` | Fills the ledger at those moments, and brings the scripts `usage-report` and `measure-session` that read it |
+| `ledger` | Fills the ledger at those moments, and brings the scripts `usage-report` and `measure-session` that read it. While a failure to fill it is recorded, the part `usage` of the orientation report says so at the start of a session |
 
 ## Options
 

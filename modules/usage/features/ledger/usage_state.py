@@ -49,6 +49,14 @@ class StoredState:
     modified: int
 
 
+@dataclass(frozen=True)
+class CollectorFailure:
+    """What the failure file says of the run that failed: its time in UTC and its error, each an empty text when the file does not tell it."""
+
+    time: str = ""
+    error: str = ""
+
+
 # The state files of every session by the transcript that each names.
 StoredStates = Dict[str, List[StoredState]]
 
@@ -63,6 +71,8 @@ PROMPT_KEY = "prompt"
 LAUNCHES_KEPT = 500
 # The age after which a lock whose owner cannot be told is broken.
 STALE_LOCK_SECONDS = 300
+FAILURE_TIME_KEY = "time"
+FAILURE_ERROR_KEY = "error"
 FAILURE_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 # HELPERS - STATE ---------------------------------------------------------------- #
@@ -203,12 +213,42 @@ def release_lock(folder: Path) -> None:
 
 
 def record_failure(folder: Path, error: BaseException, now: datetime) -> None:
-    """Write the failure file: the time and the error of the run that failed, replacing an earlier one."""
-    text = f"time={now.strftime(FAILURE_TIME_FORMAT)}\nerror={type(error).__name__}: {error}\n"
+    """Write the failure file: the time in UTC and the error of the run that failed, replacing an earlier one."""
+    text = f"{FAILURE_TIME_KEY}={now.strftime(FAILURE_TIME_FORMAT)}\n{FAILURE_ERROR_KEY}={type(error).__name__}: {error}\n"
     try:
         write_whole(folder / FAILURE_FILE, text)
     except OSError:
         pass
+
+
+def is_failure_time(text: str) -> bool:
+    """Tell whether a text is a time as the failure file states it."""
+    try:
+        datetime.strptime(text, FAILURE_TIME_FORMAT)
+    except ValueError:
+        return False
+    return True
+
+
+def failure_from(text: str) -> CollectorFailure:
+    """Build a failure from the failure file's text: the first line of each key, since the error's message can have lines of its own."""
+    stated: Dict[str, str] = {}
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        stated.setdefault(key, value.strip())
+    time_text = stated.get(FAILURE_TIME_KEY, "")
+    return CollectorFailure(time_text if is_failure_time(time_text) else "", stated.get(FAILURE_ERROR_KEY, ""))
+
+
+def read_failure(folder: Path) -> Optional[CollectorFailure]:
+    """Give the failure that the failure file records, or None when there is no such file. One that cannot be read is still a failure, of which nothing is known."""
+    path = folder / FAILURE_FILE
+    try:
+        return failure_from(once_closed(lambda: path.read_text(encoding="utf-8", errors="replace")))
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError:
+        return CollectorFailure()
 
 
 def clear_failure(folder: Path) -> None:

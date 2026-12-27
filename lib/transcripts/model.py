@@ -104,6 +104,16 @@ class WorkerLaunch:
 
 
 @dataclass
+class BackgroundTask:
+    """One background task that a tool call started: its identifier, and the path of the file that its output is written to."""
+
+    task_id: str
+    output_path: str
+    prompt: int = 0
+    timestamp: float = 0.0
+
+
+@dataclass
 class PendingUse:
     """A tool call whose result has not been read yet."""
 
@@ -191,6 +201,7 @@ class Thread:
     written_files: List[WrittenFile] = field(default_factory=list)
     commands: List[Command] = field(default_factory=list)
     launches: List[WorkerLaunch] = field(default_factory=list)
+    background_tasks: List[BackgroundTask] = field(default_factory=list)
     compactions: int = 0
     agent_type: str = ""
     launch_id: str = ""

@@ -25,6 +25,7 @@ from baseline.file_names import (
 )
 from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.modules.declaration import FEATURES_KEY
+from baseline.features.modules.module_code import import_module_file
 from baseline.features.wired_folder.places import places_of
 from lib.names.names import path_key
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
@@ -46,6 +47,7 @@ TIMEOUT_SECONDS = 30
 
 SESSION_START = wiring_file(MODULE_FOLDER, "values", BRAND, "session_start")
 SESSION_START_HOOK = wiring_file(MODULE_FOLDER, "values", BRAND, "session_start_hook")
+SESSION_ORIGIN = import_module_file(MODULE_FOLDER / "features" / "values" / "session_origin.py")
 VALUES_ONLY = (SESSION_START_HOOK.VALUES_FEATURE,)
 
 # CORE - TESTS ---------------------------------------------------------------- #
@@ -132,6 +134,15 @@ class SessionStartTest(unittest.TestCase):
         environ = {SESSION_START.ENV_FILE_VARIABLE: str(self.root / "missing" / "env.sh")}
         self.assertEqual(self.run_main(json.dumps({SESSION_START.SESSION_ID_KEY: SESSION_ID}), environ), 0)
         self.assertIsNotNone(find_session_folder(self.sessions, SESSION_ID))
+
+    def test_the_origin_keeps_the_folder_of_the_first_start_and_the_latest_transcript(self) -> None:
+        started_in = "/srv/bakery"
+        starts = ((started_in, "/srv/logs/one.jsonl", "/srv/logs/one.jsonl"), ("/srv/bakery/shop", "/srv/logs/two.jsonl", "/srv/logs/two.jsonl"), ("", "", "/srv/logs/two.jsonl"))
+        for folder, transcript, kept_transcript in starts:
+            event = {SESSION_START.SESSION_ID_KEY: SESSION_ID, SESSION_START.CWD_KEY: folder, SESSION_START.TRANSCRIPT_PATH_KEY: transcript}
+            self.assertEqual(self.run_main(json.dumps(event), {}), 0)
+            origin = SESSION_ORIGIN.read_origin(find_session_folder(self.sessions, SESSION_ID))
+            self.assertEqual(origin, (started_in, kept_transcript))
 
     def test_a_text_over_the_output_limit_ends_with_a_notice_inside_it_even_when_the_report_cannot_be_imported(self) -> None:
         output = io.StringIO()

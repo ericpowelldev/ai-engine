@@ -121,8 +121,8 @@ class HangCheckWiringTest(unittest.TestCase):
         base = {"session_id": SESSION_ID, "transcript_path": "/t.jsonl"}
         started = watcher.session_event({**base, "hook_event_name": "SubagentStart", "agent_id": "a1"})
         self.assertEqual((started.worker_started, started.worker_stopped, started.running_tasks), ("a1", "", None))
-        stopped = watcher.session_event({**base, "hook_event_name": "SubagentStop", "agent_id": "a1", "background_tasks": [{"id": "t1", "status": "running"}, {"id": "t2", "status": "done"}, "bad"]})
-        self.assertEqual((stopped.worker_started, stopped.worker_stopped, stopped.running_tasks), ("", "a1", ["t1"]))
+        stopped = watcher.session_event({**base, "hook_event_name": "SubagentStop", "agent_id": "a1", "background_tasks": [{"id": "t1", "status": "running", "command": "npm test"}, {"id": "t2", "status": "done"}, "bad"]})
+        self.assertEqual((stopped.worker_started, stopped.worker_stopped, stopped.running_tasks), ("", "a1", {"t1": "npm test"}))
         self.assertTrue(watcher.session_event({**base, "hook_event_name": "SessionStart", "source": "resume"}).new_process)
         self.assertFalse(watcher.session_event({**base, "hook_event_name": "SessionStart", "source": "compact"}).new_process)
 
@@ -131,7 +131,12 @@ class HangCheckWiringTest(unittest.TestCase):
         kinds = ("shell", "monitor", "workflow", "teammate", "cloud session", "MCP task", "a kind of its own")
         tasks = [{"id": kind, "type": kind, "status": "running"} for kind in kinds]
         tasks += [{"id": "untyped", "status": "running"}, {"id": "a1", "type": "subagent", "status": "running"}]
-        self.assertEqual(watcher.running_tasks({"background_tasks": tasks}), [*kinds, "untyped"])
+        self.assertEqual(list(watcher.running_tasks({"background_tasks": tasks})), [*kinds, "untyped"])
+
+    def test_a_running_task_with_no_command_of_text_has_an_empty_one(self) -> None:
+        watcher = wiring_file(MODULE_FOLDER, "hang_check", BRAND, "hang_watcher")
+        tasks = [{"id": "t1", "status": "running"}, {"id": "t2", "status": "running", "command": 5}]
+        self.assertEqual(watcher.running_tasks({"background_tasks": tasks}), {"t1": "", "t2": ""})
 
 
 # EXECUTE ---------------------------------------------------------------- #

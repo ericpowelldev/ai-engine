@@ -15,6 +15,8 @@ What the engine is for, and the aims of its design.
 
 - **Mechanize first.** Wherever a script can replace an agent's reasoning, or produce an output that the agent reasons from, the engine uses a script. Reasoning and description are left only to what cannot be mechanized.
 - **Nothing in an agent's context without work to do.**
+- **Content arrives in time.** Content reaches the agent before it reasons about the work that the content governs, never after a first attempt. A check that catches a miss is only a backstop.
+- **Content states only departures.** Content states only where the architect's way departs from what the agent does by default.
 - **An option changes one behavior.** That behavior is what its test proves. No option's behavior cuts across another option.
 - **No limit the engine has no need of,** such as one on the number of profiles, modules, flows, projects, or atlases.
 - **Missing or empty means all, or the default.** This holds for a field, a list, an option, and a setting.

@@ -2,7 +2,7 @@
 
 A brand's watcher file calls `watch_session` on each prompt of a session, with the session's identifier, the path of its transcript, and the wired folder. Each call becomes the session's newest watcher, so a new prompt ends the wait of the watcher before it.
 The watcher reads the settings file of `idle_wrap_settings.py`, keeps its state in the folder `idle-wrap/` of the session's folder in the sessions folder, and reads the session's transcript in increments from a saved place, through the transcript reader that the settings name.
-It wakes the session once the session has been idle for the idle time (no entry for that long, and no tool call waiting for its result) and wrote a file in a prompt after the prompt of its last wrap. Work that it has already named is never named again. It ends quietly at the give-up time.
+It wakes the session once the session has been idle for the idle time (no entry for that long, and no tool call waiting for its result) and wrote a file in a prompt after the prompt of its last wrap. Work that it has already named is never named again. It ends quietly at the give-up time, and when it finds unwrapped work later than `LATE_SECONDS` after the idle time.
 A prompt counts as a wrap when it uses a skill named in `WRAP_SKILLS`, and the writes of that same prompt belong to the wrap.
 """
 
@@ -57,6 +57,8 @@ IDLE_WRAP_SKILL = "idle-wrap"
 WRAP_SKILLS = (IDLE_WRAP_SKILL, "wrap")
 # The longest sleep between two looks.
 STEP_SECONDS = 60
+# How far past the idle time the session may be idle before the watcher takes the machine to have slept, so that a wake would come after the cache is gone.
+LATE_SECONDS = 5 * 60
 LABEL_START = "Idle wrap:"
 
 # HELPERS ---------------------------------------------------------------- #
@@ -154,7 +156,7 @@ def wake_message(idle: float) -> str:
 
 
 def watch_until_idle(settings: Dict[str, Any], reader, transcript: Path, files: Tuple[Path, Path], name: str, clock: Clock) -> Optional[str]:
-    """Watch the session until it is idle with unwrapped work, and give the wake message, or None when a newer watcher takes over or the give-up time passes."""
+    """Watch the session until it is idle with unwrapped work, and give the wake message, or None when a newer watcher takes over, the give-up time passes, or the machine slept past the time to wake."""
     newest, progress_path = files
     idle_seconds = settings[IDLE_SECONDS]
     step = watching.step_seconds(idle_seconds, STEP_SECONDS)
@@ -163,6 +165,9 @@ def watch_until_idle(settings: Dict[str, Any], reader, transcript: Path, files: 
     while watching.is_newest(newest, name) and clock.now() < started + settings[GIVE_UP_SECONDS]:
         read_more(reader, transcript, progress)
         idle = idle_for(progress, started, clock.now())
+        if progress.is_unwrapped() and idle > idle_seconds + LATE_SECONDS:
+            save_progress(progress_path, progress)
+            return None
         if progress.is_unwrapped() and idle >= idle_seconds:
             progress.named_prompt = progress.write_prompt
             save_progress(progress_path, progress)

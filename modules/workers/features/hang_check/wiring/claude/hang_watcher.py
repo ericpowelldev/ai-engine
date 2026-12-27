@@ -8,7 +8,7 @@ It turns the hook's input into the event of the module's watcher (the session's 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, Optional
 
 from lib.forms.handed import text_of
 from lib.sessions.watching import Clock
@@ -27,12 +27,13 @@ SUBAGENT_TYPE = "subagent"
 # HELPERS ---------------------------------------------------------------- #
 
 
-def running_tasks(event: dict) -> Optional[List[str]]:
-    """Give the identifiers of the background tasks of every type but subagent that the hook's list shows running, or None when the input has no list."""
+def running_tasks(event: dict) -> Optional[Dict[str, str]]:
+    """Give the background tasks of every type but subagent that the hook's list shows running, each identifier with the task's command, empty for a task that has none, or None when the input has no list."""
     tasks = event.get("background_tasks")
     if not isinstance(tasks, list):
         return None
-    return [str(task["id"]) for task in tasks if isinstance(task, dict) and task.get("type") != SUBAGENT_TYPE and task.get("status") == RUNNING_STATUS and task.get("id")]
+    counted = [task for task in tasks if isinstance(task, dict) and task.get("type") != SUBAGENT_TYPE and task.get("status") == RUNNING_STATUS and task.get("id")]
+    return {str(task["id"]): text_of(task, "command") for task in counted}
 
 
 def session_event(event: dict) -> SessionEvent:

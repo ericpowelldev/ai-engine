@@ -49,7 +49,8 @@ HEADING = re.compile(r"^## (.+)$", re.MULTILINE)
 
 REPORT_PARTS = wiring_file(MODULE_FOLDER, "orientation", "shared", "report_parts")
 FIXTURE_CONNECTORS = wiring_file(FIXTURE_MODULE, "notes", "shared", "connectors")
-VALUES_PART_NAME = wiring_file(MODULE_FOLDER, "values", "shared", "connectors").PART_NAME
+VALUES_CONNECTORS = wiring_file(MODULE_FOLDER, "values", "shared", "connectors")
+VALUES_PART_NAME, NOTES_PART_NAME = VALUES_CONNECTORS.PART_NAME, VALUES_CONNECTORS.NOTES_PART_NAME
 PARTS_FILE = import_module_file(REPORT_FOLDER / "parts_file.py")
 PRINT_REPORT = import_module_file(MODULE_FOLDER / REPORT_SCRIPT)
 START_REPORT = import_module_file(REPORT_FOLDER / "start_report.py")
@@ -85,10 +86,10 @@ class ReportTest(unittest.TestCase):
 
     def test_the_parts_file_lists_the_handed_parts_then_the_entry_documents_with_only_the_readme(self) -> None:
         data = json.loads((self.result.wired_folder / read_places(self.result.wired_folder).wired_module_file(MODULE_KEY, PARTS_FILE.PARTS_FILE_NAME)).read_text(encoding="utf-8"))
-        self.assertEqual([part["name"] for part in data["parts"]], ["notes", "empty", "greeting", "broken", VALUES_PART_NAME, REPORT_PARTS.ENTRY_DOCUMENTS_PART_NAME])
+        self.assertEqual([part["name"] for part in data["parts"]], ["notes", "empty", "greeting", "broken", VALUES_PART_NAME, NOTES_PART_NAME, REPORT_PARTS.ENTRY_DOCUMENTS_PART_NAME])
         self.assertEqual(data["parts"][-1]["arguments"], [REPORT_PARTS.README_NAME])
         scripts = [part for part in data["parts"] if "script" in part]
-        self.assertEqual([part["name"] for part in scripts], ["greeting", "broken", VALUES_PART_NAME, REPORT_PARTS.ENTRY_DOCUMENTS_PART_NAME])
+        self.assertEqual([part["name"] for part in scripts], ["greeting", "broken", VALUES_PART_NAME, NOTES_PART_NAME, REPORT_PARTS.ENTRY_DOCUMENTS_PART_NAME])
         self.assertTrue(all("module" not in part and Path(part["module_folder"]).is_dir() for part in scripts))
         self.assertEqual(scripts[-1]["module_folder"], str(MODULE_FOLDER))
 

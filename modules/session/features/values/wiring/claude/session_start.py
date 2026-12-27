@@ -1,6 +1,6 @@
 """session_start.py: the action at the start of a Claude session. Its arguments name the features it acts for.
 
-It reads the event's JSON on standard input: the folder the session works in (`cwd`) and the session's identifier. For `values`, a valid identifier is exported in the file that `CLAUDE_ENV_FILE` names, so every later command of the session has it, and the session's folder is made in the sessions folder. For `cleanup`, the unused session folders are removed, with the days that the argument `--unused-days=<days>` gives. For `orientation`, the orientation report is printed into the session, cut to the most that Claude takes from one hook's output, or one line in its place when it cannot be made. It wires nothing and always exits 0.
+It reads the event's JSON on standard input: the folder the session works in (`cwd`) and the session's identifier. For `values`, a valid identifier is exported in the file that `CLAUDE_ENV_FILE` names, so every later command of the session has it, and the session's folder is made in the sessions folder, where the event's `cwd` and `transcript_path` are kept as the session's origin. For `cleanup`, the unused session folders are removed, with the days that the argument `--unused-days=<days>` gives. For `orientation`, the orientation report is printed into the session, cut to the most that Claude takes from one hook's output, or one line in its place when it cannot be made. It wires nothing and always exits 0.
 
 Usage: engine.py run --wired <wired folder> <module path> session-start <feature>... [--unused-days=<days>]
 """
@@ -22,6 +22,7 @@ from lib.forms.handed import text_of
 from lib.sessions.folders import is_valid_session_id, make_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE
 
+from ...session_origin import SessionOrigin, read_origin, write_origin
 from .session_start_hook import CLEANUP_FEATURE, ORIENTATION_FEATURE, UNUSED_DAYS_ARGUMENT, VALUES_FEATURE
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -35,6 +36,7 @@ CUT_NOTICE = "\n[Cut here: this is longer than Claude takes from one hook's outp
 
 CWD_KEY = "cwd"
 SESSION_ID_KEY = "session_id"
+TRANSCRIPT_PATH_KEY = "transcript_path"
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -53,11 +55,24 @@ def append_export(env_file: str, session_id: str) -> None:
         pass
 
 
-def keep_session_folder(environ: Mapping[str, str], session_id: str) -> None:
-    """Make the session's folder in the sessions folder of the session's wired folder, leaving an existing one, or one that cannot be made, as it is."""
+def keep_session_folder(environ: Mapping[str, str], session_id: str) -> Optional[Path]:
+    """Give the session's folder in the sessions folder of the session's wired folder, made when missing, or None when it cannot be made."""
     try:
-        make_session_folder(script_sessions_folder(environ), session_id)
+        return make_session_folder(script_sessions_folder(environ), session_id)
     except (ScriptSessionError, OSError):
+        return None
+
+
+def keep_origin(session_folder: Path, event: Mapping[str, Any]) -> None:
+    """Keep the folder of the session's first start and the event's transcript path as the session's origin, or do nothing when there is no folder or the file cannot be written."""
+    kept = read_origin(session_folder)
+    # The event's folder moves with the session, so a later start must not replace the first one.
+    folder = kept.folder if kept is not None else text_of(event, CWD_KEY)
+    if not folder:
+        return
+    try:
+        write_origin(session_folder, SessionOrigin(folder, text_of(event, TRANSCRIPT_PATH_KEY) or (kept.transcript_path if kept is not None else "")))
+    except (OSError, ValueError):
         pass
 
 
@@ -83,14 +98,16 @@ def within_output_limit(text: str) -> str:
 
 
 def keep_identifier(event: Mapping[str, Any], environ: Mapping[str, str]) -> None:
-    """Export the event's session identifier and make the session's folder, or do nothing without a valid one."""
+    """Export the event's session identifier, make the session's folder, and keep the session's origin there, or do nothing without a valid identifier."""
     session_id = event.get(SESSION_ID_KEY)
     if not is_valid_session_id(session_id):
         return
     env_file = environ.get(ENV_FILE_VARIABLE, "")
     if env_file:
         append_export(env_file, session_id)
-    keep_session_folder(environ, session_id)
+    session_folder = keep_session_folder(environ, session_id)
+    if session_folder is not None:
+        keep_origin(session_folder, event)
 
 
 # CORE - CLEANUP ---------------------------------------------------------------- #

@@ -19,6 +19,7 @@ from typing import Dict, Iterator, List, Optional, Tuple
 
 from lib.names.system_paths import one_spelling
 from lib.transcripts.model import (
+    BackgroundTask,
     Call,
     Command,
     Cursor,
@@ -70,6 +71,9 @@ WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 COMMAND_TOOLS = ("Bash", "PowerShell")
 LAUNCH_TOOLS = ("Agent", "Task")
 UNKNOWN_TOOL = "(unknown)"
+# The fields of a call's result that name the background task it started and the file of the task's output.
+TASK_ID_FIELD = "backgroundTaskId"
+TASK_OUTPUT_FIELD = "backgroundOutputPath"
 # The kind of a user entry's origin when the architect typed it. A task notification and another session's message have kinds of their own.
 HUMAN_ORIGIN = "human"
 # A command that the architect types is written into the prompt's text in this form.
@@ -236,7 +240,7 @@ def lines_from_end(path: Path) -> Iterator[bytes]:
 
 
 def input_text(inputs: dict, *keys: str) -> str:
-    """Give the first of some input fields that holds a text, or an empty text."""
+    """Give the first of some fields of a tool's input or result that holds a text, or an empty text."""
     return next((inputs[key] for key in keys if isinstance(inputs.get(key), str)), "")
 
 
@@ -338,6 +342,16 @@ def add_tool_results(reading: Reading, entry: dict, seconds: float) -> None:
             reading.thread.tool_results.append(ToolResult(use.tool, result_chars(block.get("content")), use.prompt, use.path, seconds))
 
 
+def add_background_task(reading: Reading, entry: dict, seconds: float) -> None:
+    """Record the background task that the result in a user entry tells of. A result that lacks its identifier or its output file, or has another type for one, records nothing."""
+    result = entry.get("toolUseResult")
+    if not isinstance(result, dict):
+        return
+    task_id, output_path = input_text(result, TASK_ID_FIELD), input_text(result, TASK_OUTPUT_FIELD)
+    if task_id and output_path:
+        reading.thread.background_tasks.append(BackgroundTask(task_id, output_path, reading.prompts, seconds))
+
+
 def add_entry(reading: Reading, position: int, entry: dict) -> None:
     """Record one entry of a transcript."""
     kind = entry.get("type")
@@ -350,6 +364,7 @@ def add_entry(reading: Reading, position: int, entry: dict) -> None:
         if text is not None:
             add_prompt(reading, entry, text, seconds)
         add_tool_results(reading, entry, seconds)
+        add_background_task(reading, entry, seconds)
     elif kind == "system" and "compact" in str(entry.get("subtype")):
         reading.thread.compactions += 1
 

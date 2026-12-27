@@ -56,8 +56,8 @@ The group `workers` of the profile's section `limits` (the engine's `docs/load-o
 
 Of the feature `hang_check`:
 
-- `hang_check.hang_seconds`: the seconds that a worker stays quiet, or a background task stays listed as running, before it counts as hung.
-- `hang_check.repeat_seconds`: the seconds after a hang is named before it may be named again.
+- `hang_check.hang_seconds`: the seconds that a worker or a background task writes nothing before it counts as hung, or that a background task is listed as running when its output file is not known.
+- `hang_check.repeat_seconds`: the seconds after a hang is named before it may be named again (`docs/hang-check.md`).
 - `hang_check.give_up_seconds`: the seconds that a watcher lives, and the age from which it no longer looks at a worker.
 
 ## Scripts
