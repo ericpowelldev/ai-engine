@@ -12,7 +12,7 @@ The brand's wiring makes the agent start a watcher at each prompt, through the w
 
 1. Reads the settings file and becomes the session's newest watcher, or ends, as every watcher does.
 2. Looks at the session until it is no longer the newest watcher or `give_up_seconds` have passed since its start. At each look it reads what the transcript gained since the saved place, folds it into the progress, saves the progress, and sleeps. The sleep is a tenth of `idle_seconds`, the upper bound being `STEP_SECONDS` of `idle_wrap.py`.
-3. When the session is idle with unwrapped work, it records that work as named, saves the progress, and gives the wake message, which the wake adapter passes to the session. The message starts with `LABEL_START` of `idle_wrap.py`, says how long the session was idle, and names the skill `idle-wrap`.
+3. When the session is idle with unwrapped work, it records that work as named, saves the progress, and gives the wake message, which the wake adapter passes to the session. The message starts with `LABEL_START` of `idle_wrap.py`, says how long the session was idle, and names the skill `idle-wrap`. When the session has been idle for more than `LATE_SECONDS` of `idle_wrap.py` past `idle_seconds`, it saves the progress and ends without a message, and the work is not recorded as named.
 
 A transcript that cannot be read at one look changes nothing, and the watcher looks again at the next one.
 

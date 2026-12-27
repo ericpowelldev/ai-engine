@@ -83,6 +83,20 @@ class IdleWrapWatcherTest(unittest.TestCase):
         self.assertGreaterEqual(waited, IDLE)
         self.assertLess(waited, IDLE + watching.step_seconds(IDLE, idle_wrap.STEP_SECONDS) + 1)
 
+    def test_a_machine_that_slept_past_the_time_to_wake_wakes_nobody_and_leaves_the_work_to_the_next_prompt(self) -> None:
+        self.use_transcript("wrote-a-file.jsonl")
+        clock = FakeClock(START)
+        clock.on_sleep = lambda: setattr(clock, "time", START + IDLE + idle_wrap.LATE_SECONDS + 1)
+        self.assertIsNone(self.watch(clock))
+        self.assertLess(clock.now(), START + GIVE_UP)
+        self.assertIsNotNone(self.watch(FakeClock(clock.now())))
+
+    def test_a_look_that_comes_no_later_than_the_limit_still_wakes_the_session(self) -> None:
+        self.use_transcript("wrote-a-file.jsonl")
+        clock = FakeClock(START)
+        clock.on_sleep = lambda: setattr(clock, "time", START + IDLE + idle_wrap.LATE_SECONDS)
+        self.assertIsNotNone(self.watch(clock))
+
     def test_a_session_that_wrote_nothing_is_never_woken_and_the_watcher_ends_at_the_give_up_time(self) -> None:
         self.use_transcript("wrote-nothing.jsonl")
         self.assertIsNone(self.watch())
