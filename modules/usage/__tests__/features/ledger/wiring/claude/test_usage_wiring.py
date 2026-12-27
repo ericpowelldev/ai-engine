@@ -1,4 +1,4 @@
-"""Tests of wiring a temporary profile that loads usage and the agent module of the brand Claude, on a temporary engine root and a temporary home: the issues of each wiring, the hooks in the settings file, the usage settings file, and the hooks and reports run through the entry script on a fixture transcript."""
+"""Tests of wiring a temporary profile that loads usage and the agent module of the brand Claude, on a temporary engine root and a temporary home: the issues of each wiring, the hooks in the settings file, the usage settings file, and the hooks, the reports, and the part of the orientation report run through the entry script on a fixture transcript."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -9,6 +9,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List
 
@@ -39,7 +40,9 @@ TIMEOUT_SECONDS = 30
 # VARIABLES ---------------------------------------------------------------- #
 
 USAGE_HOOKS = wiring_file(MODULE_FOLDER, FEATURE, BRAND, "usage_hooks")
+CONNECTORS = wiring_file(MODULE_FOLDER, FEATURE, "shared", "connectors")
 USAGE_SETTINGS = import_module_file(MODULE_FOLDER / FEATURES_FOLDER_NAME / FEATURE / "usage_settings.py")
+USAGE_STATE = import_module_file(MODULE_FOLDER / FEATURES_FOLDER_NAME / FEATURE / "usage_state.py")
 
 # HELPERS ---------------------------------------------------------------- #
 
@@ -144,6 +147,19 @@ class UsageWiringTest(unittest.TestCase):
         measured = self.run_command(result, run_line(str(self.engine), result.wired_folder, MODULE_FOLDER, "measure-session", ["--session", SESSION_ID]), "")
         self.assertEqual(measured.returncode, 0, measured.stderr)
         self.assertIn(f"session {SESSION_ID}", measured.stdout)
+
+    def test_the_part_of_the_orientation_report_names_a_failure_until_a_run_of_the_collector_succeeds(self) -> None:
+        result = self.wire()
+        command = run_line(str(self.engine), result.wired_folder, MODULE_FOLDER, CONNECTORS.SCRIPT_NAME)
+        ledger = self.ledger_folder(result)
+        ledger.mkdir(parents=True, exist_ok=True)
+        USAGE_STATE.record_failure(ledger, RuntimeError("cannot read"), datetime.now(timezone.utc))
+        failed = self.run_command(result, command, "")
+        self.assertEqual((failed.returncode, failed.stderr), (0, ""))
+        self.assertIn("RuntimeError: cannot read", failed.stdout)
+        self.collect(result, {"hook_event_name": "Stop", "session_id": SESSION_ID, "transcript_path": str(SESSION_TRANSCRIPT)})
+        cleared = self.run_command(result, command, "")
+        self.assertEqual((cleared.returncode, cleared.stdout, cleared.stderr), (0, "", ""))
 
 
 # EXECUTE ---------------------------------------------------------------- #

@@ -20,9 +20,9 @@ This document gives what helps to choose and combine them: what each is for, and
 | `engine-flows` | It handles the content-type `flows`: ways of working, one of which the architect selects for a session, by an option or in the session | Every flow and its skills |
 | `engine-maintenance` | The skill `audit-module` and two checks, and, in a feature that is off by default, the tools for whoever maintains the engine or a copy of it | No audit can be run from a session, and the two checks are gone |
 | `engine-request-reminders` | It handles the content-type `request-reminders`: a few short lines that the agent gets again after each request of the architect, before it reasons | Every module's request reminders |
-| `engine-session` | The life of one session: its named values, the orientation report at its start, the skill `wrap`, the idle wrap, and the cleanup of long unused session folders | The orientation report, so what others hand for it is not shown: the glossary, the predicted activities, the flows, an atlas's status, and the changes from outside. No values are kept, so a flow selected in a session is not kept. The session folders that other modules make are never removed |
+| `engine-session` | The life of one session: its named values, the orientation report at its start, the skill `wrap`, the idle wrap, and the cleanup of long unused session folders | The orientation report, so what others hand for it is not shown: the glossary, the predicted activities, the flows, an atlas's status, a failure of the usage collector, and the changes from outside. No values are kept, so a flow selected in a session is not kept. The session folders that other modules make are never removed |
 | `engine-statusline` | The status line, with the parts that loaded modules hand, and the group of the context and the rate limits in use | The engine's status line, with the flow of a session in it |
-| `engine-usage` | The ledger of the token use of each session and worker, and two reports on it. It only monitors | Nothing is recorded, and use from that time cannot be reported later |
+| `engine-usage` | The ledger of the token use of each session and worker, two reports on it, and a line in the orientation report while the ledger could not be filled. It only monitors | Nothing is recorded, and use from that time cannot be reported later |
 | `engine-workers` | One worker for each tier and one explorer, each with rules, terms, and instructions, the guidance on which tier fits a task and on how a brief is written, the check of a brief, the limits of a worker, and a watcher for a worker or a background task that has hung | A session has only the workers that the agent itself brings, without rules, terms, instructions, tiers, or limits from the engine |
 
 ## What depends on what
@@ -33,7 +33,7 @@ No module needs another to load. This table names what does nothing, or only a p
 |---|---|---|
 | Every skill in a `content/skills/`, of `engine-session`, `engine-atlas`, `engine-authoring`, `engine-maintenance`, and the architect's modules | `engine-content`, feature `skills` | The skill is not wired |
 | The checks `fast-audits` and `names-in-step`, and the architect's checks | `engine-checks`, and for these two its option `each`, which turns them on | They never run |
-| The parts of the orientation report, from the baseline, `engine-content`, `engine-flows`, `engine-session`, and `engine-atlas` | `engine-session`, feature `orientation` | They are not shown |
+| The parts of the orientation report, from the baseline, `engine-content`, `engine-flows`, `engine-session`, `engine-atlas`, and `engine-usage` | `engine-session`, feature `orientation` | They are not shown |
 | The part `flow` of the status line | `engine-statusline`, feature `line` | It is not shown |
 | Selecting a flow in a session | `engine-session`, feature `values` | A command has no session's identifier, so the flow is not kept |
 | Rules, terms, and instructions for a worker | `engine-content`, features `activities`, `glossary`, and `instructions`, and `engine-workers`, feature `tiers` | The workers carry none |
