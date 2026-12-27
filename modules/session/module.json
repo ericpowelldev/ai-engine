@@ -1,10 +1,11 @@
 {
   "name": "engine-session",
-  "description": "The life of one session: its values, the orientation report at its start, its wrap, its idle wrap, and the cleanup of old session folders.",
+  "description": "The life of one session: its values, the orientation report at its start, its compaction, its wrap, its idle wrap, and the cleanup of old session folders.",
   "features": {
     "values": true,
     "cleanup": true,
     "orientation": true,
+    "compaction": true,
     "wrap": true,
     "idle_wrap": true
   },
@@ -24,6 +25,7 @@
     "entry-documents": "features/orientation/scripts/entry_documents.py",
     "get": "features/values/scripts/get_value.py",
     "session-start": "features/values/wiring/{brand}/session_start.py",
-    "set": "features/values/scripts/set_value.py"
+    "set": "features/values/scripts/set_value.py",
+    "summary-instructions": "features/compaction/scripts/summary_instructions.py"
   }
 }

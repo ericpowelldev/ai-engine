@@ -1,6 +1,6 @@
 # engine-session
 
-The life of one session: its values, the orientation report at its start, its wrap, its idle wrap, and the cleanup of old session folders.
+The life of one session: its values, the orientation report at its start, its compaction, its wrap, its idle wrap, and the cleanup of old session folders.
 
 ## Features
 
@@ -9,6 +9,7 @@ The life of one session: its values, the orientation report at its start, its wr
 | `values` | Named texts of a session, kept while it runs by the script `set`, repeated by the orientation report, and the identifier that every later command of the session has |
 | `cleanup` | The removal, at a session's start, of the session folders left unused |
 | `orientation` | The orientation report, printed at every start of a session, and the skill `orient`, a quick study of the project that starts from it |
+| `compaction` | What the summary of a compaction is asked to keep: the open decisions and where the work stands |
 | `wrap` | The skill `wrap`, which brings the records up to date and cleans up, and the text on where temporary files go, for a session and for its workers |
 | `idle_wrap` | The skill `idle-wrap`, and the watcher that wakes an idle session to run it |
 
@@ -25,6 +26,7 @@ The life of one session: its values, the orientation report at its start, its wr
 | `features.values` | `true` |
 | `features.cleanup` | `true` |
 | `features.orientation` | `true` |
+| `features.compaction` | `true` |
 | `features.wrap` | `true` |
 | `features.idle_wrap` | `true` |
 
