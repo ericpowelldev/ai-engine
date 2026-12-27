@@ -164,9 +164,10 @@ class AtlasTest(unittest.TestCase):
         self.assertFalse((self.atlas / PROJECT_MODULE_FOLDER_NAME).exists())
         self.assertEqual(self.known_paths(), [str(profile)])
         records = DEFAULTS["records"]
-        for name in (*atlas.ROOT_TEMPLATE_NAMES, f"{records['tasks']['path']}/{atlas.TASK_BOARD_NAME}", records["log"]["path"]):
+        files = [records[type_name]["path"] for type_name in atlas.FILE_TEMPLATE_NAMES]
+        for name in (*atlas.ROOT_TEMPLATE_NAMES, f"{records['tasks']['path']}/{atlas.TASK_BOARD_NAME}", *files):
             self.assertTrue((self.atlas / name).is_file(), name)
-        for name in [entry["path"] for type_name, entry in records.items() if type_name != atlas.LOG_TYPE]:
+        for name in [entry["path"] for type_name, entry in records.items() if type_name not in atlas.FILE_TEMPLATE_NAMES]:
             self.assertTrue((self.atlas / name).is_dir(), name)
         readme = (self.atlas / atlas.README_NAME).read_text(encoding="utf-8")
         self.assertIn(PROJECT, readme)
@@ -341,6 +342,16 @@ class AtlasTest(unittest.TestCase):
         self.assertIn("does not name jottings", out)
         readme.write_text(f"{text}\n| notes | `jottings/` | Notes |\n", encoding="utf-8")
         self.assertEqual(self.on_atlas("verify")[0], 0)
+
+    def test_verify_reports_a_missing_handoff_only_while_the_map_keeps_it_in_the_atlas(self) -> None:
+        self.create()
+        handoff = self.atlas / DEFAULTS["records"]["handoff"]["path"]
+        handoff.unlink()
+        code, out, _err = self.on_atlas("verify")
+        self.assertEqual(code, atlas.PROBLEMS_EXIT_CODE)
+        self.assertIn(f"the handoff file {handoff.name} is missing", out)
+        self.set_atlas_profile({"handoff": {"store": "outside", "where": "the shop's board", "form": "one card"}})
+        self.assertNotIn(handoff.name, self.on_atlas("verify")[1])
 
     def test_verify_finds_a_sound_atlas_and_then_a_stray_folder_and_a_stale_task_board(self) -> None:
         self.create()

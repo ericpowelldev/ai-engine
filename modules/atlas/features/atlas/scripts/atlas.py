@@ -10,7 +10,7 @@ Usage:
   engine.py run [--profile <folder>] <module path> atlas verify [--atlas <folder>]
   engine.py run [--profile <folder>] <module path> atlas orientation
 
-The profile is the session's, which the entry script's `--profile` sets. The atlas is the folder that `--atlas` names, else the working folder, and either one must be an atlas: a folder whose profile names a project for this module. Its settings are those of the profile with the atlas's own profile laid over it. A task or an epic is named by its numbers from the top, such as `2/1`. For a type of record that the map stores outside, the action goes to the tooling that the map names as {"module": <path>, "script": <script name>}, a script of a loaded module whose folder the path reaches from the atlas's .profile/ folder, that takes the same action and arguments and exits 3 when it lacks the action. `orientation` prints the status of the working folder when it is an atlas, and nothing otherwise. The script exits 2 when it refuses, 1 when a verification finds problems or a tooling fails, and 3 when an outside type has no tooling or its tooling lacks the action.
+The profile is the session's, which the entry script's `--profile` sets. The atlas is the folder that `--atlas` names, else the working folder, and either one must be an atlas: a folder whose profile names a project for this module. Its settings are those of the profile with the atlas's own profile laid over it. A task or an epic is named by its numbers from the top, such as `2/1`. For a type of record that the map stores outside, the action goes to the tooling that the map names as {"module": <path>, "script": <script name>}, a script of a loaded module whose folder the path reaches from the atlas's .profile/ folder, that takes the same action and arguments and exits 3 when it lacks the action. `orientation` prints the status of the working folder, and a line that says to read its handoff, when it is an atlas, and nothing otherwise. The script exits 2 when it refuses, 1 when a verification finds problems or a tooling fails, and 3 when an outside type has no tooling or its tooling lacks the action.
 """
 
 # IMPORTS ---------------------------------------------------------------- #
@@ -38,8 +38,8 @@ from lib.runs.process_tree import run_within
 from lib.runs.runs import RUN_WORD, entry_script_path
 from lib.runs.text_streams import STREAM_ENCODING, with_stream_encoding
 
-from ..atlas_creation import LOG_TEMPLATE_NAME, README_NAME, ROOT_TEMPLATE_NAMES, CreateRequest, create_atlas, render_template, table_cell
-from ..atlas_map import LOG_TYPE, STORE_OUTSIDE, TASKS_TYPE, entry_problems, local_path_of, outside_types
+from ..atlas_creation import FILE_TEMPLATE_NAMES, README_NAME, ROOT_TEMPLATE_NAMES, CreateRequest, create_atlas, render_template, table_cell
+from ..atlas_map import HANDOFF_TYPE, LOG_TYPE, STORE_OUTSIDE, TASKS_TYPE, entry_problems, local_path_of, outside_types
 from ..atlas_settings import Refusal, Settings, find_atlas_folder, is_atlas_folder, project_profile_folder_of, read_settings, script_places
 from ..atlas_tasks import CARD_NAME, CARD_STATUS_LINE, NUMBERED_FOLDER, TASK_BOARD_NAME, TASK_NAME_FORM, atlas_status, numbered_folders, read_tasks, render_task_board, task_tree_problems
 
@@ -246,9 +246,10 @@ def structure_problems(atlas: Atlas, environ: Mapping[str, str]) -> List[str]:
             expected = render_task_board(read_tasks(tasks), atlas.settings.statuses)
             if not current.is_file() or current.read_text(encoding="utf-8") != expected:
                 problems.append(f"{tasks.name}/{TASK_BOARD_NAME} is missing or out of date: a task action writes it again")
-    log = local_path_of(atlas.folder, records, LOG_TYPE)
-    if log is not None and not log.is_file():
-        problems.append(f"the log file {log.name} is missing")
+    for type_name in FILE_TEMPLATE_NAMES:
+        path = local_path_of(atlas.folder, records, type_name)
+        if path is not None and not path.is_file():
+            problems.append(f"the {type_name} file {path.name} is missing")
     return problems
 
 
@@ -348,7 +349,7 @@ def write_log(atlas: Atlas, text: str) -> str:
     if not text.strip():
         raise Refusal("the log entry is empty")
     entry = f"- {datetime.now().strftime('%Y-%m-%d %H:%M')} " + text.strip().replace("\n", "\n  ")
-    existing = log.read_text(encoding="utf-8") if log.is_file() else render_template(LOG_TEMPLATE_NAME)
+    existing = log.read_text(encoding="utf-8") if log.is_file() else render_template(FILE_TEMPLATE_NAMES[LOG_TYPE])
     separator = "" if existing.endswith("\n") or not existing else "\n"
     write_whole(log, existing + separator + entry + "\n")
     return entry
@@ -357,6 +358,15 @@ def write_log(atlas: Atlas, text: str) -> str:
 def show_status(atlas: Atlas) -> str:
     """Give the status of the atlas."""
     return atlas_status(atlas.folder, atlas.settings.project, atlas.settings.statuses, atlas.settings.records)
+
+
+def handoff_line(atlas: Atlas) -> str:
+    """Give the line that tells a new session to read the handoff, or nothing when the atlas has no such file."""
+    records = atlas.settings.records
+    handoff = local_path_of(atlas.folder, records, HANDOFF_TYPE)
+    if handoff is None or not handoff.is_file():
+        return ""
+    return f"Handoff: {records[HANDOFF_TYPE]['path']}. Read it before the first work.\n"
 
 
 def verify_atlas(atlas: Atlas, arguments: List[str], environ: Mapping[str, str]) -> int:
@@ -399,10 +409,12 @@ def run_create(arguments: argparse.Namespace, places: ScriptProfile, settings: S
 
 
 def run_orientation(folder: str, places: ScriptProfile) -> int:
-    """Print the status of the folder (the working folder) when it is an atlas, and nothing otherwise."""
+    """Print the status of the folder (the working folder), and where its handoff is, when it is an atlas, and nothing otherwise."""
     atlas_folder = Path(folder).resolve()
     if is_atlas_folder(atlas_folder, places):
-        print(show_status(Atlas(atlas_folder, read_settings(places, atlas_folder), places)))
+        atlas = Atlas(atlas_folder, read_settings(places, atlas_folder), places)
+        print(show_status(atlas))
+        print(handoff_line(atlas), end="")
     return 0
 
 

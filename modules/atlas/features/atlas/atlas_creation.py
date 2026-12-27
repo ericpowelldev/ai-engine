@@ -1,4 +1,4 @@
-"""Creating an atlas in the folder the architect names: its profile, a module of its own only when one is wanted, its entry documents, its log, and the places of its local records, with its profile added to the engine's known profiles."""
+"""Creating an atlas in the folder the architect names: its profile, a module of its own only when one is wanted, its entry documents, its handoff, its log, and the places of its local records, with its profile added to the engine's known profiles."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -18,7 +18,7 @@ from baseline.features.profiles.profile_file import path_text
 from baseline.features.entry.script_session import ScriptProfile
 from lib.files.files import write_whole
 
-from .atlas_map import LOG_TYPE, STORE_LOCAL, TASKS_TYPE, local_path_of
+from .atlas_map import HANDOFF_TYPE, LOG_TYPE, STORE_LOCAL, TASKS_TYPE, local_path_of
 from .atlas_settings import Refusal, Settings, project_profile_folder_of
 from .atlas_tasks import TASK_BOARD_NAME, render_task_board
 
@@ -40,19 +40,21 @@ class CreateRequest:
 TEMPLATE_FOLDER = Path(__file__).resolve().parent / "template"
 README_NAME = "README.md"
 ENTRY_DOCUMENT_NAME = "AGENTS.md"
-LOG_TEMPLATE_NAME = "log.md"
 ROOT_TEMPLATE_NAMES = (README_NAME, ENTRY_DOCUMENT_NAME)
+# The types of record whose place is one file, each with the template that the file starts from.
+FILE_TEMPLATE_NAMES = {HANDOFF_TYPE: "HANDOFF.md", LOG_TYPE: "log.md"}
 # The short name by which an atlas's profile names this module.
 MODULE_NAME = "engine-atlas"
 
 # What goes in the place of each type of record, for the table of places in an atlas's README.
 RECORD_MEANINGS = {
+    HANDOFF_TYPE: "Where the work stands now, and what comes next",
     "research": "The project's own research, one topic per document",
     "references": "Material from outside the project",
     "blueprints": "What to build, and how it should work",
     TASKS_TYPE: "The tasks, one numbered folder each, and the generated task board",
     "plans": "The plans, beside the tasks",
-    LOG_TYPE: "The log: decisions, findings, and where a session stopped",
+    LOG_TYPE: "The log: decisions and findings",
     "notes": "Freeform notes, in no set form",
     "assets": "Everything else that the project makes, such as mockups, scripts, and deliverables",
 }
@@ -97,17 +99,18 @@ def write_own_module(folder: Path, name: str, engine_root: str, home_folder: str
 
 
 def write_records(folder: Path, settings: Settings, project: str) -> None:
-    """Write the entry documents, and the places of the local records, the log, and the generated task board."""
+    """Write the entry documents, the place of each local record, a file or a folder, and the generated task board."""
     places = render_places(settings.records)
     for file_name in ROOT_TEMPLATE_NAMES:
         write_whole(folder / file_name, render_template(file_name, project=project, places=places))
     for type_name in settings.records:
         path = local_path_of(folder, settings.records, type_name)
-        if path is not None and type_name != LOG_TYPE:
+        if path is None:
+            continue
+        if type_name in FILE_TEMPLATE_NAMES:
+            write_whole(path, render_template(FILE_TEMPLATE_NAMES[type_name]))
+        else:
             path.mkdir(parents=True, exist_ok=True)
-    log = local_path_of(folder, settings.records, LOG_TYPE)
-    if log is not None:
-        write_whole(log, render_template(LOG_TEMPLATE_NAME))
     tasks = local_path_of(folder, settings.records, TASKS_TYPE)
     if tasks is not None:
         write_whole(tasks / TASK_BOARD_NAME, render_task_board([], settings.statuses))

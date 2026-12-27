@@ -1,5 +1,5 @@
 ---
-description: Write to the log of an atlas. Use to record a decision, a finding, or where a session stopped in an atlas.
+description: Write to the log of an atlas. Use to record a decision or a finding in an atlas.
 feature: atlas
 ---
 
@@ -17,6 +17,7 @@ Write an entry for each of these:
 
 - A decision, with what was decided and why.
 - A finding that changes the work.
-- Where a session stopped, and what comes next.
+
+Where the work stands and what comes next goes in the handoff, which the skill `wrap` writes.
 
 An entry is a few plain sentences that a reader with no other context can follow. A line break inside the text continues the entry.

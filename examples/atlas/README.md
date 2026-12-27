@@ -12,11 +12,12 @@ The atlas's own profile adds the atlas's own module to the load order, and it mo
 
 | Record | Place | What goes there |
 |---|---|---|
+| handoff | `HANDOFF.md` | Where the work stands now, and what comes next |
 | research | `knowledge/research` | The project's own research, one topic per document |
 | references | `knowledge/references` | Material from outside the project |
 | blueprints | `blueprints` | What to build, and how it should work |
 | tasks | `work` | The tasks, one numbered folder each, and the generated task board |
 | plans | `work` | The plans, beside the tasks |
-| log | `knowledge/log.md` | The log: decisions, findings, and where a session stopped |
+| log | `knowledge/log.md` | The log: decisions and findings |
 | notes | `knowledge/notes` | Freeform notes, in no set form |
 | assets | the library's shared photo album | photos of the table layout and the sign sheets |

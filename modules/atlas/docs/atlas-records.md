@@ -1,6 +1,6 @@
 # The records of an atlas
 
-An atlas is a folder with a profile of its own, its entry documents, and the places of its local records. This document gives the form of each: the folder that `create` writes, an entry of the map, the tasks and their cards, the generated task board, and the log.
+An atlas is a folder with a profile of its own, its entry documents, and the places of its local records. This document gives the form of each: the folder that `create` writes, an entry of the map, the tasks and their cards, the generated task board, the log, and the handoff.
 
 ## The folder
 
@@ -14,6 +14,7 @@ An atlas is a folder with a profile of its own, its entry documents, and the pla
   .module/                  only with `--module`: a module of its own, from the engine's template
   README.md                 an overview of the project, to fill in, and what goes where
   AGENTS.md                 the short entry document for the agent
+  HANDOFF.md                where the work stands now, and what comes next
   blueprints/
   work/                     the tasks, and the plans beside them
     task-board.md           generated: the task board
@@ -25,7 +26,7 @@ An atlas is a folder with a profile of its own, its entry documents, and the pla
   assets/
 ```
 
-A local type gets its folder, except the log, whose `path` is a file. The log is written into the place of the type `log`, and the task board into the place of `tasks`, each only when the map keeps that type in the atlas. `README.md` and `AGENTS.md` are filled from the files of `features/atlas/template/`, with the project and, in `README.md`, a table of the places that the map gives. No folder of records gets a README of its own. The project is the one that `--project` gives, and the name is the one that `--name` gives: a label, which is never compared with the name of another atlas or profile.
+A local type gets its folder, except `handoff` and `log`, whose `path` is a file that starts from its template. The task board is written into the place of `tasks`. Each is written only when the map keeps its type in the atlas. `README.md` and `AGENTS.md` are filled from the files of `features/atlas/template/`, with the project and, in `README.md`, a table of the places that the map gives. No folder of records gets a README of its own. The project is the one that `--project` gives, and the name is the one that `--name` gives: a label, which is never compared with the name of another atlas or profile.
 
 A folder is an atlas when its `.profile/` has a `profile.json` that, laid over the profile the script runs under, sets this module's option `project` to a text with something in it. Its names and envs resolve as those of any profile do. With `--module`, the atlas's profile also names `.module/` and lists it in a `load_order` after the inherited modules. The atlas script works on the folder that `--atlas` names, else on the working folder, and refuses when that folder is not an atlas.
 
@@ -43,7 +44,7 @@ The map is the option `records`: one entry per type of record, by the type's nam
 | `form` | How an outside type is stored there, a text with something in it |
 | `tooling` | Optional, for an outside type: the script that reaches the outside store, written `{"module": <path>, "script": <script name>}`: the folder of a module, its path resolved from the atlas's `.profile/` folder, and a script that the module's `module.json` names |
 
-The script acts on two types by their names: `tasks` (the actions `task`, `status`, and `show`) and `log` (the action `log`). Every other type is a place where the agent keeps or finds records by the map, and the script checks only its entry.
+The script acts on three types by their names: `tasks` (the actions `task`, `status`, and `show`), `log` (the action `log`), and `handoff` (the action `orientation`, which only points to it). Every other type is a place where the agent keeps or finds records by the map, and the script checks only its entry.
 
 When the type of an action is stored outside, the action goes to its tooling: the script is started with the same action and arguments, and the atlas's folder in `--atlas`. Its output is printed, and it exits with `LACKS_EXIT_CODE` of `features/atlas/scripts/atlas.py` when it lacks the action. A tooling that does not finish within `TOOLING_TIMEOUT_SECONDS` of `features/atlas/scripts/atlas.py` counts as failed.
 
@@ -77,6 +78,10 @@ The log is a markdown file that starts from `features/atlas/template/log.md`. Ea
   <a further line of the text>
 ```
 
+## The handoff
+
+The handoff is a markdown file that starts from `features/atlas/template/HANDOFF.md`. It says only what holds now, in the four sections of that file. The skill `wrap` rewrites it whole, by the amendment `content/amendments/wrap.md`, which says what goes in each section. While the file exists, `orientation` prints a line that says to read it.
+
 ## What `verify` checks
 
 - `README.md` and `AGENTS.md` are in the atlas's folder.
@@ -84,6 +89,6 @@ The log is a markdown file that starts from `features/atlas/template/log.md`. Ea
 - A table in `README.md` names the `path` of each local type, with or without a slash at its end.
 - Each named tooling can start.
 - The tasks folder exists, every folder in it is numbered with a name in lowercase kebab case, no number repeats within a parent, each card has a status that the option `statuses` lists, and the task board is current.
-- The log file exists.
+- The log file and the handoff file exist.
 
 Then it hands `verify` to each distinct tooling of the outside types.

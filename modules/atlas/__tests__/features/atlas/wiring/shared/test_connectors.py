@@ -4,6 +4,7 @@
 
 import contextlib
 import io
+import json
 import os
 import subprocess
 import tempfile
@@ -24,6 +25,7 @@ atlas = import_module_file(MODULE_FOLDER / "features" / "atlas" / "scripts" / "a
 # CONSTANTS ---------------------------------------------------------------- #
 
 BRAND = stock_brand()
+DEFAULTS = json.loads((MODULE_FOLDER / "module.json").read_text(encoding="utf-8"))["options"]
 TIMEOUT_SECONDS = 60
 ATLAS_NAME = "shop-atlas"
 PROJECT = "The shop"
@@ -95,7 +97,7 @@ class ConnectorsTest(unittest.TestCase):
 
     # The Part At The Start Of A Session //
 
-    def test_the_atlas_part_prints_the_status_in_an_atlas_and_nothing_elsewhere(self) -> None:
+    def test_the_atlas_part_prints_the_status_and_an_existing_handoff_in_an_atlas_and_nothing_elsewhere(self) -> None:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = atlas.main(["create", "--folder", str(self.atlas), "--name", ATLAS_NAME, "--project", PROJECT], self.environment())
@@ -105,6 +107,12 @@ class ConnectorsTest(unittest.TestCase):
         in_atlas = self.run_words(words, self.atlas)
         self.assertEqual(in_atlas.returncode, 0, in_atlas.stderr)
         self.assertIn(f"Project: {PROJECT}", in_atlas.stdout)
+        handoff = self.atlas / DEFAULTS["records"]["handoff"]["path"]
+        self.assertIn(f"Handoff: {handoff.name}.", in_atlas.stdout)
+        handoff.unlink()
+        without = self.run_words(words, self.atlas)
+        self.assertEqual(without.returncode, 0, without.stderr)
+        self.assertNotIn("Handoff:", without.stdout)
         elsewhere = self.run_words(words, self.projects)
         self.assertEqual((elsewhere.returncode, elsewhere.stdout), (0, ""), elsewhere.stderr)
 

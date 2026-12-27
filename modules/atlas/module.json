@@ -8,6 +8,7 @@
     "project": "",
     "statuses": ["ready", "in_progress", "in_review", "blocked", "done"],
     "records": {
+      "handoff": { "store": "local", "path": "HANDOFF.md" },
       "research": { "store": "local", "path": "knowledge/research" },
       "references": { "store": "local", "path": "knowledge/references" },
       "blueprints": { "store": "local", "path": "blueprints" },

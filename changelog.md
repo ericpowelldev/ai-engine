@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.5.0 (2026-12-27)
+
+An atlas has a handoff, so that a new session can go on where the last one stopped:
+
+- **Handoff:** the type of record `handoff` is the file `HANDOFF.md` at the root of an atlas, which `create` writes and `verify` checks. In an atlas, the skill `wrap` rewrites it, and creates it with its row in the atlas's `README.md` when it is missing. Until then, `verify` reports both as missing.
+- **Orientation:** the part `atlas` of the orientation report says to read the handoff.
+- **Log:** the log of an atlas is for decisions and findings, and where a session stopped goes in the handoff.
+
+Changes of form:
+
+- added options.atlas.records.handoff.path: str
+- added options.atlas.records.handoff.store: str
+
 ## 2.4.0 (2026-12-26)
 
 A session loses less when it ends, when it is compacted, and when it sits idle:

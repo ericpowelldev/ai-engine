@@ -12,4 +12,4 @@ Three skills cover the work in an atlas:
 
 Every action starts the same way: `{{SCRIPT:atlas}} <action> ...`. The script works on the atlas that `--atlas <folder>` names, else on the working folder, and refuses when that folder is not an atlas. It reads the atlas's settings from the session's profile with the atlas's profile laid over it. It exits with a refusal and a reason when it refuses a request, and with a distinct code when a record stored outside has no tooling or its tooling lacks the action: report either plainly to the architect, and never do by hand what the script refused.
 
-To read where the work stands, run `show`. It prints the project, the number of tasks in each status, and the tasks that are next.
+To read where the work stands, read the handoff, the type `handoff` of the map, and run `show`. It prints the project, the number of tasks in each status, and the tasks that are next.

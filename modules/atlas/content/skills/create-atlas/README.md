@@ -7,7 +7,7 @@ feature: atlas
 
 # Create atlas
 
-Create one atlas in a folder that the architect confirms: its profile, a README, an entry document, a log, and the places of its local records, and a module of its own only when the architect wants one.
+Create one atlas in a folder that the architect confirms: its profile, a README, an entry document, a handoff, a log, and the places of its local records, and a module of its own only when the architect wants one.
 
 ## 1. Gather
 
@@ -28,6 +28,6 @@ The script writes the atlas's profile in `.profile/`: its `profile.json` with th
 
 Report what was created: the atlas's folder, its profile, and its module when it has one. Say these things:
 
-- A session started by a launcher in the atlas's folder works with the atlas's profile, and its orientation shows the atlas's status.
+- A session started by a launcher in the atlas's folder works with the atlas's profile, and its orientation shows the atlas's status and points to its handoff.
 - Where the project keeps records outside the atlas, the map in `.profile/profile.json` says so. The skill {{SKILL:atlas-map}} explains the map.
 - The overview in the atlas's `README.md` is for the architect to write, and so is the cell *What goes there* of a local type that the engine does not define.
