@@ -12,7 +12,7 @@ None.
 
 ## Forms that others rely on
 
-None is handed. The skill `entry` marks the part `Size of a draft`, which other modules amend by that name. The scripts read the places file of a wired folder, the limits of a profile, the engine's version file, and the form of a stable version tag.
+None is handed. The skill `entry` marks the part `Size of a draft`, which other modules amend by that name. The amendment `content/amendments/wrap.md` amends the part `Report` of the skill named `wrap`, which must stay marked as amendable. It names the skill `retro` in plain words, since a placeholder in an amendment follows the item it changes. The scripts read the places file of a wired folder, the limits of a profile, the engine's version file, and the form of a stable version tag.
 
 ## The engine's maintenance
 

@@ -6,7 +6,7 @@ What an architect uses to write and care for profiles, modules, and content.
 
 | Feature | What it brings |
 |---|---|
-| `entry` | The skills `entry`, which adds or changes one piece of content, and `retro`, which traces a problem to its cause in the content |
+| `entry` | The skills `entry`, which adds or changes one piece of content, and `retro`, which traces a problem to its cause in the content, and an amendment of `wrap` that offers a retro for each lesson of the session |
 | `study` | The skill `study`, which reads how the engine and its modules work before they are judged or changed |
 | `doctor` | The skill `doctor`, which checks a profile on this machine and mends what it can |
 | `creation` | The skills `create-module` and `create-profile` |
