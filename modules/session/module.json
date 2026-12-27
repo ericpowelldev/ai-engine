@@ -19,11 +19,16 @@
     },
     "orientation": {
       "shown_parts": []
+    },
+    "wrap": {
+      "in_use_hours": 24,
+      "leftover_patterns": []
     }
   },
   "scripts": {
     "entry-documents": "features/orientation/scripts/entry_documents.py",
     "get": "features/values/scripts/get_value.py",
+    "notes": "content/skills/idle-wrap/scripts/notes.py",
     "session-start": "features/values/wiring/{brand}/session_start.py",
     "set": "features/values/scripts/set_value.py",
     "summary-instructions": "features/compaction/scripts/summary_instructions.py"

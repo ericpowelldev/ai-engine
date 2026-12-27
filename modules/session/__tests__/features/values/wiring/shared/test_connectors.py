@@ -1,4 +1,4 @@
-"""Tests of the part `values` of the orientation report: a wiring run of a temporary profile that loads this module and the orientation report's module for a made-up brand, on a temporary engine root and a temporary home, then the script `report` through the entry script of that engine root."""
+"""Tests of the parts `values` and `session notes` of the orientation report: a wiring run of a temporary profile that loads this module and the orientation report's module for a made-up brand, on a temporary engine root and a temporary home, then the script `report` through the entry script of that engine root."""
 
 # IMPORTS ---------------------------------------------------------------- #
 
@@ -20,6 +20,7 @@ from baseline.features.launching.variables import WIRED_FOLDER_VARIABLE
 from baseline.features.wired_folder.places import read_places
 from lib.__tests__.environments import system_variables
 from lib.runs.runs import ENTRY_SCRIPT_FILE_NAME
+from lib.sessions.folders import find_session_folder
 from lib.sessions.values import SESSION_ID_VARIABLE, set_value
 
 # CONSTANTS ---------------------------------------------------------------- #
@@ -30,6 +31,7 @@ BRAND = "brandx"
 SESSION_ID = "session-1"
 EMPTY_SESSION_ID = "session-2"
 FLOW = "swap-day"
+NOTES_FILE_NAME = "notes.md"
 TIMEOUT_SECONDS = 60
 HEADING = re.compile(r"^## (.+)$", re.MULTILINE)
 CONNECTORS = wiring_file(MODULE_FOLDER, "values", "shared", "connectors")
@@ -99,6 +101,12 @@ class ValuesPartTest(unittest.TestCase):
 
     def test_a_session_with_no_value_has_no_part_values(self) -> None:
         self.assertNotIn(CONNECTORS.PART_NAME, HEADING.findall(self.report(EMPTY_SESSION_ID)))
+
+    def test_open_notes_show_in_their_part_and_not_for_a_session_that_no_folder_ties_to_them(self) -> None:
+        note = "the oven list is not confirmed"
+        write_text(find_session_folder(Path(read_places(self.result.wired_folder).sessions_folder), SESSION_ID) / NOTES_FILE_NAME, note)
+        self.assertIn(note, part_lines(self.report(SESSION_ID), CONNECTORS.NOTES_PART_NAME))
+        self.assertNotIn(CONNECTORS.NOTES_PART_NAME, HEADING.findall(self.report(EMPTY_SESSION_ID)))
 
 
 # EXECUTE ---------------------------------------------------------------- #

@@ -6,6 +6,10 @@ A session's values are named texts kept in a file of the session's own folder. T
 
 A session is known by its identifier, which is letters, digits, hyphens, and underscores, so that it is safe as a folder name. Its folder is in the profile's sessions folder, which the places file of the session's wired folder names, and is named `<unix start>-<identifier>`: the time the folder was made, in seconds, which is the session's start unless the folder was made later. The library finds a folder by the identifier. The action at the start of a session makes the folder, as does a write of the session that finds none. The folder also holds the files that other modules keep for the session, and `cleanup.md` says when it is removed.
 
+## The session's origin
+
+The action at every start of a session writes `origin.json` in the session's folder, one JSON object: `folder`, the folder the session started in, which a later start of the same session leaves as it is, and `transcript_path`, the file of its transcript, empty when the agent gives none. `features/values/session_origin.py` writes and reads it, and a missing or damaged file reads as none.
+
 ## The values file
 
 The values are in `values.json` in the session's folder, one JSON object of names and texts:
@@ -28,3 +32,7 @@ A command of a session has `ENGINE_SESSION_ID` only when the brand's action at t
 ## The values in the orientation report
 
 The feature hands the part `values` of the orientation report, in the form `orientation_report_part` of the engine's library: a script part that runs `get`. The part holds every value of the session as `name: value` lines; with no value, the part is empty and the report leaves it out. The report is printed at every start, resume, clear, and compaction of a session, so the agent reads the values again after each.
+
+## The notes of a session
+
+The script `notes` keeps short notes in `notes.md` in the session's folder: what a wrap found and the architect has not confirmed, and what an idle wrap captured. The feature also hands the part `session notes` of the orientation report, which runs `notes show`: it prints the session's own open notes, or else those of the latest earlier session that has some and started in the same folder. They show at each start in that folder until `notes close` renames the file.

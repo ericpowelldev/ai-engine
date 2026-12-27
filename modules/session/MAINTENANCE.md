@@ -15,7 +15,8 @@ Each test file runs alone, as the engine's `MAINTENANCE.md`, section *Tests*, sa
 
 - `report-parts.json` in the module's folder of the wired folder, written by the shared wiring of `orientation`. Its form belongs to `features/orientation/parts_file.py`.
 - `idle-wrap.json` in the module's folder of the wired folder, written by the brand's wiring of `idle_wrap`, which the watcher reads.
-- In the session's folder of the sessions folder: the values, the notes of `idle-wrap`, the watcher's state, and the file `used` of `cleanup`.
+- `wrap.json` in the module's folder of the wired folder, written by the shared wiring of `wrap`. Its form belongs to `features/wrap/wrap_settings.py`.
+- In the session's folder of the sessions folder: the values, the origin, the notes of the script `notes`, the watcher's state, and the file `used` of `cleanup`.
 
 ## Forms that others rely on
 

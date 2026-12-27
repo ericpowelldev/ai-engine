@@ -23,6 +23,8 @@ The life of one session: its values, the orientation report at its start, its co
 | `idle_wrap.give_up_seconds` | `21600` |
 | `idle_wrap.idle_seconds` | `3300` |
 | `orientation.shown_parts` | `[]` |
+| `wrap.in_use_hours` | `24` |
+| `wrap.leftover_patterns` | `[]` |
 | `features.values` | `true` |
 | `features.cleanup` | `true` |
 | `features.orientation` | `true` |
@@ -36,6 +38,8 @@ The life of one session: its values, the orientation report at its start, its co
 - `idle_wrap.give_up_seconds`: how long one watcher of the idle wrap lasts.
 - `idle_wrap.idle_seconds`: how long a session sits idle before the idle wrap wakes it.
 - `orientation.shown_parts`: the names of the report's parts that show; an empty list shows every part.
+- `wrap.in_use_hours`: within how many hours a change marks a thing that is not the session's own as in use, a number above zero.
+- `wrap.leftover_patterns`: shell patterns of the names, in the system's temporary folder, of files that the wrap counts as leftovers.
 
 The module's limits are the groups `session_report`, for a part of the report and, by `session_report.total`, for the whole of it (`docs/report.md`), and `script_output`, for what the skill `wrap` is shown, of the profile's section `limits` (the engine's `docs/load-order-and-settings.md`, section *Limits*).
 

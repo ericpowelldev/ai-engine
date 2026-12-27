@@ -14,11 +14,13 @@ One hook of the event `SessionStart` does the work of the features `values`, `cl
 |---|---|
 | `session_id` | The session's identifier |
 | `cwd` | The folder the session started in, its working folder |
+| `transcript_path` | The file of the session's transcript |
 
 For `values`, when the identifier is valid, it:
 
 1. appends `export ENGINE_SESSION_ID=<identifier>`, quoted for a shell, to the file that the variable `CLAUDE_ENV_FILE` names, whose exports Claude gives to every later command of the session;
-2. makes the session's folder in the sessions folder that the places file of the wired folder names, leaving an existing one as it is.
+2. makes the session's folder in the sessions folder that the places file of the wired folder names, leaving an existing one as it is;
+3. writes the session's origin there (`docs/values.md`): the `cwd` of the session's first start that gives one, and the latest `transcript_path`.
 
 An event without a valid identifier, a missing `CLAUDE_ENV_FILE`, or a file or folder that cannot be written is passed over.
 
@@ -28,6 +30,6 @@ For `orientation`, it then prints the report on standard output, which Claude ad
 
 ## Claude's features it uses
 
-- The hook event `SessionStart` and its input fields `cwd` and `session_id`.
+- The hook event `SessionStart` and its input fields `cwd`, `session_id`, and `transcript_path`.
 - `CLAUDE_ENV_FILE`, the file in which a hook of the start of a session sets the environment of the session's later commands.
 - A command hook's standard output, which enters the session's context, and the hook's `timeout`.

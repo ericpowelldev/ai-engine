@@ -30,7 +30,7 @@ Read the folder the session works in. The first case that fits decides the place
 
 ## 4. Clean up
 
-Remove the session's temporary files: those it left in the folder for temporary files, and any it made elsewhere. Stop only the programs that the session started.
+Remove the session's temporary files: those it left in the folder for temporary files, and any it made elsewhere. Leave a file that open work still needs, such as a plan that is not built yet. Stop only the programs that the session started.
 
 ## 5. Report
 
